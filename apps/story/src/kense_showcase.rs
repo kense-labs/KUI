@@ -1,5 +1,6 @@
 //! Real interactive GPUI product interfaces for KStack, KStudio, KWork, and K on the Kense homepage.
 
+mod icons;
 mod klang;
 mod kstack;
 mod kstudio;
@@ -19,16 +20,16 @@ pub const IDS: &[&str] = &[
 ];
 
 /// Instantiate a Kense homepage GPUI product interface when `id` matches [`IDS`].
-pub fn story(id: &str, _w: &mut Window, cx: &mut Context<crate::StoryHost>) -> Option<AnyView> {
+pub fn story(id: &str, w: &mut Window, cx: &mut Context<crate::StoryHost>) -> Option<AnyView> {
     if !IDS.contains(&id) {
         return None;
     }
     crate::ensure_story_fonts(cx);
     let inner: AnyView = match id {
-        "kense-sandbox" => cx.new(kstudio::KStudioApp::new).into(),
-        "kense-workbench" => cx.new(kwork::KWorkApp::new).into(),
-        "kense-klang" => cx.new(klang::KlangIdeApp::new).into(),
-        _ => cx.new(kstack::KStackConsole::new).into(),
+        "kense-sandbox" => cx.new(|cx| kstudio::KStudioApp::new(w, cx)).into(),
+        "kense-workbench" => cx.new(|cx| kwork::KWorkApp::new(w, cx)).into(),
+        "kense-klang" => cx.new(|cx| klang::KlangIdeApp::new(w, cx)).into(),
+        _ => cx.new(|cx| kstack::KStackConsole::new(w, cx)).into(),
     };
     Some(cx.new(|cx| HostShell::new(inner, cx)).into())
 }
@@ -163,7 +164,7 @@ mod tests {
             crate::ensure_story_fonts(cx);
             cx.set_global(UiLanguage::Chinese);
         });
-        let (view, window) = app.add_window_view(|_, cx| kstack::KStackConsole::new(cx));
+        let (view, window) = app.add_window_view(kstack::KStackConsole::new);
         window.simulate_resize(size(px(1108.), px(628.)));
         window.run_until_parked();
 
@@ -201,7 +202,7 @@ mod tests {
             crate::ensure_story_fonts(cx);
             cx.set_global(UiLanguage::Chinese);
         });
-        let (view, window) = app.add_window_view(|_, cx| kstudio::KStudioApp::new(cx));
+        let (view, window) = app.add_window_view(kstudio::KStudioApp::new);
         window.simulate_resize(size(px(1108.), px(628.)));
         window.run_until_parked();
 
@@ -234,7 +235,7 @@ mod tests {
             crate::ensure_story_fonts(cx);
             cx.set_global(UiLanguage::English);
         });
-        let (view, window) = app.add_window_view(|_, cx| kwork::KWorkApp::new(cx));
+        let (view, window) = app.add_window_view(kwork::KWorkApp::new);
         window.simulate_resize(size(px(1108.), px(628.)));
         window.run_until_parked();
 
@@ -269,7 +270,7 @@ mod tests {
             crate::ensure_story_fonts(cx);
             cx.set_global(UiLanguage::Chinese);
         });
-        let (view, window) = app.add_window_view(|_, cx| klang::KlangIdeApp::new(cx));
+        let (view, window) = app.add_window_view(klang::KlangIdeApp::new);
         window.simulate_resize(size(px(1108.), px(628.)));
         window.run_until_parked();
 

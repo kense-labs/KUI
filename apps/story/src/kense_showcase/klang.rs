@@ -1,7 +1,14 @@
-//! Authentic interactive K Language IDE (`K for Visual Studio Code` + `k lsp` compiler server).
+//! Pixel-accurate interactive K Language VS Code Workbench (`K for Visual Studio Code` + `k lsp`).
 
-use super::{is_dark, is_zh, tr, traffic_lights};
+use super::{
+    icons::{box_icon, klang_mark, p_icon},
+    is_dark, is_zh, tr, traffic_lights,
+};
 use gpui::{prelude::*, *};
+use kui::primitives::{
+    editor::{EditEvent, Editor, InputMode},
+    pro_icons::ProIcon,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum BottomTab {
@@ -10,13 +17,15 @@ pub(super) enum BottomTab {
     Terminal,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum CodeKind {
-    Comment,
-    Decl,
-    Proof,
-    Body,
-    ErrorLine,
+#[derive(Clone, Copy)]
+enum Tok {
+    Plain,
+    Kw,
+    Ty,
+    Num,
+    Str,
+    Cmt,
+    Err,
 }
 
 pub(super) struct KlangIdeApp {
@@ -28,13 +37,22 @@ pub(super) struct KlangIdeApp {
     pub(super) run_count: usize,
     pub(super) term_lines: Vec<SharedString>,
     pub(super) lsp_lines: Vec<SharedString>,
+    term_editor: Entity<Editor>,
+}
+
+struct KLine {
+    spans: &'static [(Tok, &'static str)],
+    inlay: Option<&'static str>,
+    lens: Option<(&'static str, bool)>,
 }
 
 struct KSourceFile {
     path: &'static str,
+    folder: &'static str,
     name: &'static str,
+    symbol: &'static str,
     outline: [&'static str; 4],
-    lines: [(&'static str, Option<&'static str>, CodeKind); 13],
+    lines: [KLine; 12],
     jit_cmd: &'static str,
     jit_out: &'static str,
 }
@@ -42,204 +60,474 @@ struct KSourceFile {
 const FILES: [KSourceFile; 3] = [
     KSourceFile {
         path: "bench/klang/graph_csr.k",
+        folder: "bench › klang",
         name: "graph_csr.k",
+        symbol: "checkfree fn bfs",
         outline: [
-            "type Vertex = u32 in dist",
-            "type EdgeEnd = u32 upto out",
-            "checkfree fn bfs(...) -> i64",
-            "fn main()",
+            "Vertex  (u32 in dist)",
+            "EdgeEnd  (upto out)",
+            "bfs(src, start)",
+            "main()",
         ],
         lines: [
-            (
-                "// Real CSR breadth-first search from kense-labs/klang",
-                None,
-                CodeKind::Comment,
-            ),
-            (
-                "var dist: i32[>..] = [];",
-                Some("/* data-stack grow-only */"),
-                CodeKind::Decl,
-            ),
-            (
-                "type Vertex = u32 in dist;",
-                Some("/* proven: 0 <= v < dist.len */"),
-                CodeKind::Proof,
-            ),
-            ("var out: Vertex[>..] = [];", None, CodeKind::Decl),
-            (
-                "type EdgeEnd = u32 upto out;",
-                Some("/* proven: 0 <= e <= out.len */"),
-                CodeKind::Proof,
-            ),
-            (
-                "checkfree fn bfs(src: Vertex, start: EdgeEnd[>..]&, q: Vertex[>..<]&) -> i64 {",
-                None,
-                CodeKind::Decl,
-            ),
-            (
-                "    assert(start.len > dist.len);",
-                Some("/* discharges start[u + 1] */"),
-                CodeKind::Proof,
-            ),
-            (
-                "    dist[src] = 0; q.push(src);",
-                Some("/* 0 bounds checks */"),
-                CodeKind::Body,
-            ),
-            (
-                "    for k in start[u]..start[u as i64 + 1] {",
-                None,
-                CodeKind::Body,
-            ),
-            (
-                "        let w = out[k];",
-                Some("/* : Vertex (in-bounds) */"),
-                CodeKind::Body,
-            ),
-            (
-                "        if dist[w] < 0 { dist[w] = d + 1; q.push(w); }",
-                None,
-                CodeKind::Body,
-            ),
-            ("    }", None, CodeKind::Body),
-            ("}", None, CodeKind::Decl),
+            KLine {
+                spans: &[(
+                    Tok::Cmt,
+                    "// CSR breadth-first search · 0 runtime bounds checks",
+                )],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "var "),
+                    (Tok::Plain, "dist: "),
+                    (Tok::Ty, "i32"),
+                    (Tok::Plain, "[>..] = [];"),
+                ],
+                inlay: Some("  // data-stack arena"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "type "),
+                    (Tok::Ty, "Vertex"),
+                    (Tok::Plain, " = "),
+                    (Tok::Ty, "u32 "),
+                    (Tok::Kw, "in "),
+                    (Tok::Plain, "dist;"),
+                ],
+                inlay: Some("  // 0 <= v < dist.len"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "var "),
+                    (Tok::Plain, "out: "),
+                    (Tok::Ty, "Vertex"),
+                    (Tok::Plain, "[>..] = [];  "),
+                    (Tok::Kw, "type "),
+                    (Tok::Ty, "EdgeEnd"),
+                    (Tok::Plain, " = "),
+                    (Tok::Ty, "u32 "),
+                    (Tok::Kw, "upto "),
+                    (Tok::Plain, "out;"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "checkfree fn "),
+                    (Tok::Plain, "bfs(src: "),
+                    (Tok::Ty, "Vertex"),
+                    (Tok::Plain, ", start: "),
+                    (Tok::Ty, "EdgeEnd"),
+                    (Tok::Plain, "[>..]&) -> "),
+                    (Tok::Ty, "i64"),
+                    (Tok::Plain, " {"),
+                ],
+                inlay: None,
+                lens: Some((
+                    "1 instantiation  |  checkfree verified (0 bounds checks)",
+                    false,
+                )),
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "assert"),
+                    (Tok::Plain, "(start.len > dist.len);"),
+                ],
+                inlay: Some("  // proves start[u + 1]"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    dist[src] = "),
+                    (Tok::Num, "0"),
+                    (Tok::Plain, "; q.push(src);"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "for "),
+                    (Tok::Plain, "k "),
+                    (Tok::Kw, "in "),
+                    (Tok::Plain, "start[u]..start[u "),
+                    (Tok::Kw, "as "),
+                    (Tok::Ty, "i64"),
+                    (Tok::Plain, " + "),
+                    (Tok::Num, "1"),
+                    (Tok::Plain, "] {"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "        "),
+                    (Tok::Kw, "let "),
+                    (Tok::Plain, "w = out[k];"),
+                ],
+                inlay: Some(": Vertex"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "        "),
+                    (Tok::Kw, "if "),
+                    (Tok::Plain, "dist[w] < "),
+                    (Tok::Num, "0"),
+                    (Tok::Plain, " { dist[w] = d + "),
+                    (Tok::Num, "1"),
+                    (Tok::Plain, "; q.push(w); }"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Plain, "    } }")],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "fn "),
+                    (Tok::Plain, "main() { print(bfs("),
+                    (Tok::Num, "0"),
+                    (Tok::Plain, ", start)); }"),
+                ],
+                inlay: None,
+                lens: Some(("Run with JIT  |  Generate C", true)),
+            },
         ],
         jit_cmd: "$ k run --jit bench/klang/graph_csr.k",
-        jit_out: "JIT (TinyCC) compiled in 14 ms -> 9000000 edges · BFS checksum 49810422 (54.2 ms, 1.00x C++)",
+        jit_out: "TinyCC JIT (14 ms) -> 9,000,000 edges · BFS checksum 49810422 (54.2 ms, 1.00x C++)",
     },
     KSourceFile {
         path: "samples/02_memory.k",
+        folder: "samples",
         name: "02_memory.k",
+        symbol: "fn main",
         outline: [
-            "struct Item { id, weight }",
-            "struct Row { label, cells }",
-            "fn reset(buf: u8[>..]&)",
-            "fn main()",
+            "Item  { id, weight }",
+            "items  Item[>..]",
+            "first  Item&",
+            "main()",
         ],
         lines: [
-            (
-                "// Data-stack arena: growth is a pointer bump; scope exit is O(1) free.",
-                None,
-                CodeKind::Comment,
-            ),
-            (
-                "struct Item { id: i32, weight: f32 }",
-                Some("/* 8 bytes flat */"),
-                CodeKind::Decl,
-            ),
-            ("fn main() {", None, CodeKind::Decl),
-            (
-                "    var items: Item[>..] = [];",
-                Some("/* frame #1 on data stack */"),
-                CodeKind::Body,
-            ),
-            (
-                "    let first: Item& = items.push(Item { 1, 0.5 });",
-                Some("/* pinned ref across pushes */"),
-                CodeKind::Proof,
-            ),
-            (
-                "    for i in 2..100001 { items.push(Item { i as i32, 0.5 }); }",
-                None,
-                CodeKind::Body,
-            ),
-            (
-                "    first.weight = 99.5;",
-                Some("/* valid after 100k pushes! */"),
-                CodeKind::Body,
-            ),
-            ("    for round in 3 {", None, CodeKind::Body),
-            (
-                "        var scratch: u8[>..] = [];",
-                Some("/* freed by 1 sp reset at '}' */"),
-                CodeKind::Proof,
-            ),
-            (
-                "        for i in 10000 { scratch.push((i % 256) as! u8); }",
-                None,
-                CodeKind::Body,
-            ),
-            ("    }", None, CodeKind::Body),
-            (
-                "    print(items.len, \" items, first=\", items[0].weight);",
-                None,
-                CodeKind::Body,
-            ),
-            ("}", None, CodeKind::Decl),
+            KLine {
+                spans: &[(
+                    Tok::Cmt,
+                    "// Data-stack arena: O(1) scope-exit pointer reset, 0 malloc/free",
+                )],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "struct "),
+                    (Tok::Ty, "Item"),
+                    (Tok::Plain, " { id: "),
+                    (Tok::Ty, "i32"),
+                    (Tok::Plain, ", weight: "),
+                    (Tok::Ty, "f32"),
+                    (Tok::Plain, " }"),
+                ],
+                inlay: Some("  // 8 bytes flat"),
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Kw, "fn "), (Tok::Plain, "main() {")],
+                inlay: None,
+                lens: Some(("Run with JIT  |  Generate C", true)),
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "var "),
+                    (Tok::Plain, "items: "),
+                    (Tok::Ty, "Item"),
+                    (Tok::Plain, "[>..] = [];"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "let "),
+                    (Tok::Plain, "first = items.push("),
+                    (Tok::Ty, "Item"),
+                    (Tok::Plain, " { "),
+                    (Tok::Num, "1"),
+                    (Tok::Plain, ", "),
+                    (Tok::Num, "0.5"),
+                    (Tok::Plain, " });"),
+                ],
+                inlay: Some(": Item&"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "for "),
+                    (Tok::Plain, "i "),
+                    (Tok::Kw, "in "),
+                    (Tok::Num, "2"),
+                    (Tok::Plain, ".."),
+                    (Tok::Num, "100001"),
+                    (Tok::Plain, " { items.push("),
+                    (Tok::Ty, "Item"),
+                    (Tok::Plain, " { i, "),
+                    (Tok::Num, "0.5"),
+                    (Tok::Plain, " }); }"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    first.weight = "),
+                    (Tok::Num, "99.5"),
+                    (Tok::Plain, ";"),
+                ],
+                inlay: Some("  // valid across 100k pushes"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "for "),
+                    (Tok::Plain, "round "),
+                    (Tok::Kw, "in "),
+                    (Tok::Num, "3"),
+                    (Tok::Plain, " {"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "        "),
+                    (Tok::Kw, "var "),
+                    (Tok::Plain, "scratch: "),
+                    (Tok::Ty, "u8"),
+                    (Tok::Plain, "[>..] = [];"),
+                ],
+                inlay: Some("  // O(1) sp reset at '}'"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "        scratch.push("),
+                    (Tok::Num, "42"),
+                    (Tok::Plain, ");"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Plain, "    }")],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    print(items.len, "),
+                    (Tok::Str, "\" items\""),
+                    (Tok::Plain, "); }"),
+                ],
+                inlay: None,
+                lens: None,
+            },
         ],
         jit_cmd: "$ k run --jit samples/02_memory.k",
-        jit_out: "100000 items, first=99.5 | 3x 10000B scratch freed in 0 ns (0 malloc / 0 free)",
+        jit_out: "100000 items, first=99.5 | 3x scratch frames freed in 0 ns (0 malloc / 0 free)",
     },
     KSourceFile {
         path: "bench/klang/respond.k",
+        folder: "bench › klang",
         name: "respond.k",
+        symbol: "fn render",
         outline: [
-            "struct Item { sku, qty, price }",
-            "struct Resp { id, user, items }",
-            "fn render(out: u8[>..]&, r: Resp&)",
-            "fn main()",
+            "Item  { sku, qty }",
+            "Resp  { id, items }",
+            "render(out, r)",
+            "main()",
         ],
         lines: [
-            (
-                "// Contiguous wire-packed DTO: strings & item slices inline behind varint.",
-                None,
-                CodeKind::Comment,
-            ),
-            (
-                "struct Item { sku: u8[varint], qty: varint, price: varint }",
-                Some("/* 0 heap pointers */"),
-                CodeKind::Decl,
-            ),
-            (
-                "struct Resp { id: varint, user: u8[varint], items: Item[varint] }",
-                Some("/* 1 contiguous block */"),
-                CodeKind::Proof,
-            ),
-            ("fn render(out: u8[>..]&, r: Resp&) {", None, CodeKind::Decl),
-            ("    out.append(\"{\\\"id\\\":\");", None, CodeKind::Body),
-            (
-                "    emit_int(out, r.id);",
-                Some("/* tmp: u8[..24] inline */"),
-                CodeKind::Body,
-            ),
-            ("    out.append(\",\\\"user\\\":\");", None, CodeKind::Body),
-            ("    emit_str(out, r.user[..]);", None, CodeKind::Body),
-            (
-                "    for it in r.items {",
-                Some("/* sequential cache scan */"),
-                CodeKind::Proof,
-            ),
-            ("        emit_item(out, it);", None, CodeKind::Body),
-            ("    }", None, CodeKind::Body),
-            ("    out.append(\"]}\");", None, CodeKind::Body),
-            ("}", None, CodeKind::Decl),
+            KLine {
+                spans: &[(
+                    Tok::Cmt,
+                    "// Wire-packed DTO: varint slices inline in 1 contiguous block",
+                )],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "struct "),
+                    (Tok::Ty, "Item"),
+                    (Tok::Plain, " { sku: "),
+                    (Tok::Ty, "u8"),
+                    (Tok::Plain, "[varint], qty: "),
+                    (Tok::Ty, "varint"),
+                    (Tok::Plain, " }"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "struct "),
+                    (Tok::Ty, "Resp"),
+                    (Tok::Plain, " { id: "),
+                    (Tok::Ty, "varint"),
+                    (Tok::Plain, ", user: "),
+                    (Tok::Ty, "u8"),
+                    (Tok::Plain, "[varint], items: "),
+                    (Tok::Ty, "Item"),
+                    (Tok::Plain, "[varint] }"),
+                ],
+                inlay: Some("  // 0 heap pointers"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Kw, "fn "),
+                    (Tok::Plain, "render(out: "),
+                    (Tok::Ty, "u8"),
+                    (Tok::Plain, "[>..]&, r: "),
+                    (Tok::Ty, "Resp"),
+                    (Tok::Plain, "&) {"),
+                ],
+                inlay: None,
+                lens: Some(("2 references", false)),
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    out.append("),
+                    (Tok::Str, "\"{\\\"id\\\":\""),
+                    (Tok::Plain, ");"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Plain, "    emit_int(out, r.id);")],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    out.append("),
+                    (Tok::Str, "\",\\\"user\\\":\""),
+                    (Tok::Plain, ");"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Plain, "    emit_str(out, r.user[..]);")],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    "),
+                    (Tok::Kw, "for "),
+                    (Tok::Plain, "it "),
+                    (Tok::Kw, "in "),
+                    (Tok::Plain, "r.items { emit_item(out, it); }"),
+                ],
+                inlay: Some("  // sequential L1 scan"),
+                lens: None,
+            },
+            KLine {
+                spans: &[
+                    (Tok::Plain, "    out.append("),
+                    (Tok::Str, "\"]}\""),
+                    (Tok::Plain, ");"),
+                ],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Plain, "}")],
+                inlay: None,
+                lens: None,
+            },
+            KLine {
+                spans: &[(Tok::Kw, "fn "), (Tok::Plain, "main() { run_bench(); }")],
+                inlay: None,
+                lens: Some(("Run with JIT  |  Generate C", true)),
+            },
         ],
         jit_cmd: "$ k run --jit bench/klang/respond.k",
-        jit_out: "400,000 JSON DTO responses built & freed by sp reset -> 41.8 ms (2.6x faster than heap DTO)",
+        jit_out: "400,000 JSON DTO responses built & freed -> 41.8 ms (2.6x faster than heap DTO)",
     },
 ];
 
 impl KlangIdeApp {
-    pub(super) fn new(_cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let zh = is_zh(cx);
+        let term_editor = cx.new(|cx| {
+            let mut e = Editor::new("k command", InputMode::Single, w, cx);
+            e.font_size = 11.0;
+            e.set_placeholder(tr(
+                zh,
+                "输入 k run --jit 或 k check 回车执行...",
+                "Type `k run --jit` or `k check` and press Enter...",
+            ));
+            e
+        });
+        cx.subscribe_in(&term_editor, w, |this, _, ev: &EditEvent, win, cx| {
+            if matches!(ev, EditEvent::Submitted) {
+                let cmd = this.term_editor.read(cx).value().trim().to_owned();
+                if !cmd.is_empty() {
+                    this.term_editor
+                        .update(cx, |e, cx| e.set_value("", win, cx));
+                    this.term_lines.push(format!("$ {cmd}").into());
+                    if cmd.contains("check") {
+                        this.term_lines.push(
+                            "[ok] k check: 0 errors, 0 warnings · escape & bounds proofs verified"
+                                .into(),
+                        );
+                    } else {
+                        this.run_jit();
+                    }
+                    cx.notify();
+                }
+            }
+        })
+        .detach();
+
         Self {
             file_idx: 0,
-            selected_line: 5,
+            selected_line: 4,
             inlay_hints: true,
             inject_e0312: false,
             bottom_tab: BottomTab::Terminal,
             run_count: 1,
             term_lines: vec![
-                "$ k lsp --probe".into(),
-                "k lsp server v0.4 ready · entryFile = bench/klang/graph_csr.k".into(),
+                "$ k lsp --version".into(),
+                "k 0.4.2 language-server · entryFile = bench/klang/graph_csr.k".into(),
                 "$ k check --diagnostics json bench/klang/graph_csr.k".into(),
-                "✓ 0 errors, 0 warnings · checkfree fn bfs verified (0 bounds checks)".into(),
+                "[ok] 0 errors, 0 warnings · checkfree fn bfs verified (0 bounds checks)".into(),
             ],
             lsp_lines: vec![
-                "[k lsp] analyzed 3 workspace files in 3.8 ms".into(),
-                "[k lsp] checkfree proof: out[k] bounded by EdgeEnd (u32 upto out)".into(),
-                "[k lsp] checkfree proof: dist[w] bounded by Vertex (u32 in dist)".into(),
-                "[k lsp] data-stack escape analysis: 0 escaping references".into(),
+                "[Info  - 10:14:02] Starting k lsp server on workspace klang...".into(),
+                "[Info  - 10:14:02] Indexed 3 files in 3.8 ms".into(),
+                "[Proof - graph_csr.k:5] out[k] proven in-bounds via `EdgeEnd = u32 upto out`"
+                    .into(),
+                "[Proof - graph_csr.k:9] 0 escaping data-stack references".into(),
             ],
+            term_editor,
         }
     }
 
@@ -255,7 +543,7 @@ impl KlangIdeApp {
         self.term_lines.push(f.jit_out.into());
     }
 
-    fn emit_c_or_wasi(&mut self) {
+    fn emit_c(&mut self) {
         let f = &FILES[self.file_idx];
         if self.inject_e0312 {
             self.bottom_tab = BottomTab::Problems;
@@ -265,139 +553,164 @@ impl KlangIdeApp {
         self.term_lines
             .push(format!("$ k -o build/{}.c {}", f.name, f.path).into());
         self.term_lines
-            .push("✓ Generated freestanding C99 + WASI binary (0 runtime malloc symbols)".into());
+            .push("[ok] Emitted freestanding C99 (0 runtime malloc symbols)".into());
+    }
+
+    fn tok_color(tok: Tok, dark: bool) -> Rgba {
+        match (tok, dark) {
+            (Tok::Plain, true) => rgb(0xd4d4d4),
+            (Tok::Plain, false) => rgb(0x1f2328),
+            (Tok::Kw, true) => rgb(0x569cd6),
+            (Tok::Kw, false) => rgb(0x0000ff),
+            (Tok::Ty, true) => rgb(0x4ec9b0),
+            (Tok::Ty, false) => rgb(0x267f99),
+            (Tok::Num, true) => rgb(0xb5cea8),
+            (Tok::Num, false) => rgb(0x098658),
+            (Tok::Str, true) => rgb(0xce9178),
+            (Tok::Str, false) => rgb(0xa31515),
+            (Tok::Cmt, true) => rgb(0x6a9955),
+            (Tok::Cmt, false) => rgb(0x008000),
+            (Tok::Err, _) => rgb(0xf87171),
+        }
     }
 
     fn render_explorer(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let act_bg = if dark { rgb(0x141519) } else { rgb(0xeef1f6) };
-        let side_bg = if dark { rgb(0x18191e) } else { rgb(0xf6f8fb) };
-        let border_c = if dark { rgb(0x262830) } else { rgb(0xdce1ea) };
-        let active_bg = if dark { rgb(0x262934) } else { rgb(0xdbeafe) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x475569) };
-        let muted = if dark { rgb(0x71717a) } else { rgb(0x94a3b8) };
+        // Exact VS Code `Default Dark Modern` (`#181818` ActivityBar & SideBar, `#2b2b2b` border, `#0078d4` accent)
+        let bar_bg = if dark { rgb(0x181818) } else { rgb(0xf8f8f8) };
+        let border_c = if dark { rgb(0x2b2b2b) } else { rgb(0xe5e5e5) };
+        let sel_bg = if dark { rgb(0x37373d) } else { rgb(0xe4e6f1) };
+        let hover_bg = if dark { rgb(0x2a2d2e) } else { rgb(0xededf0) };
+        let ink = if dark { rgb(0xcccccc) } else { rgb(0x3b3b3b) };
+        let bright = if dark { rgb(0xffffff) } else { rgb(0x111111) };
+        let muted = if dark { rgb(0x858585) } else { rgb(0x71717a) };
 
-        let mut file_rows = div().flex().flex_col().gap(px(2.));
+        let mut file_rows = div().flex().flex_col().gap(px(1.));
         for (idx, f) in FILES.iter().enumerate() {
             let active = self.file_idx == idx;
             file_rows = file_rows.child(
                 div()
                     .id(("kl-exp-file", idx))
                     .cursor_pointer()
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(5.))
-                    .bg(if active { active_bg } else { rgba(0x00000000) })
+                    .h(px(24.))
+                    .px(px(14.))
+                    .bg(if active { sel_bg } else { rgba(0x00000000) })
+                    .hover(move |s| if active { s } else { s.bg(hover_bg) })
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .text_size(px(11.))
-                    .text_color(if active { ink } else { sub })
+                    .text_size(px(11.5))
+                    .text_color(if active { bright } else { ink })
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.file_idx = idx;
                         v.selected_line = 2;
                         cx.notify();
                     }))
+                    // Verbatim `klang/vscode/fileicons/klang-dark-icon.svg`!
+                    .child(klang_mark(
+                        13.,
+                        if dark { rgb(0xe5e5e5) } else { rgb(0x1f1f1f) },
+                    ))
                     .child(
                         div()
                             .font_family("Fira Code")
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(10.))
-                            .text_color(rgb(0xf43f5e))
-                            .child("K"),
-                    )
-                    .child(div().font_family("Fira Code").child(f.name)),
+                            .text_size(px(11.))
+                            .child(f.name),
+                    ),
             );
         }
 
         let cur = &FILES[self.file_idx];
-        let mut outline_rows = div().flex().flex_col().gap(px(3.));
+        let mut outline_rows = div().flex().flex_col().gap(px(1.));
         for (o_idx, sym) in cur.outline.iter().enumerate() {
+            let is_fn = sym.contains('(') && !sym.contains("u32") && !sym.contains("upto");
             outline_rows = outline_rows.child(
                 div()
                     .id(("kl-outline-sym", o_idx))
                     .cursor_pointer()
-                    .px(px(6.))
-                    .py(px(2.))
-                    .rounded(px(4.))
+                    .h(px(22.))
+                    .px(px(12.))
+                    .overflow_hidden()
+                    .hover(move |s| s.bg(hover_bg))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
                     .font_family("Fira Code")
                     .text_size(px(10.))
-                    .text_color(sub)
+                    .text_color(ink)
                     .on_click(cx.listener(move |v, _, _, cx| {
-                        v.selected_line = (o_idx * 2 + 2).min(11);
+                        v.selected_line = (o_idx * 3 + 2).min(11);
                         cx.notify();
                     }))
-                    .child(format!(
-                        "{} {sym}",
-                        if sym.starts_with("fn") || sym.starts_with("checkfree") {
-                            "f"
-                        } else {
-                            "t"
-                        }
-                    )),
+                    .child(p_icon(
+                        if is_fn { ProIcon::Code } else { ProIcon::Grid },
+                        11.5,
+                        if is_fn { rgb(0xb180d7) } else { rgb(0x4ec9b0) },
+                    ))
+                    .child(*sym),
             );
         }
 
         div()
             .flex()
             .h_full()
+            // 42px VS Code Activity Bar with vector icons (`Copy`, `Search`, `GitBranch`, `Play`, `Extensions`, `Settings`)
             .child(
-                // 38px VS Code Activity Bar
                 div()
-                    .w(px(38.))
+                    .w(px(42.))
                     .flex_none()
                     .h_full()
-                    .bg(act_bg)
+                    .bg(bar_bg)
                     .border_r_1()
                     .border_color(border_c)
-                    .py(px(10.))
+                    .py(px(8.))
                     .flex()
                     .flex_col()
                     .items_center()
                     .justify_between()
                     .child(
                         div()
+                            .w_full()
                             .flex()
                             .flex_col()
                             .items_center()
                             .gap(px(12.))
-                            .font_family("Fira Code")
-                            .text_size(px(11.))
                             .child(
                                 div()
-                                    .w(px(26.))
-                                    .h(px(26.))
-                                    .rounded(px(6.))
-                                    .bg(rgb(0xe11d48))
+                                    .w_full()
+                                    .h(px(32.))
+                                    .border_l_2()
+                                    .border_color(rgb(0x0078d4))
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(0xffffff))
-                                    .child("K"),
+                                    .child(p_icon(ProIcon::Copy, 17., bright)),
                             )
-                            .child(div().text_color(ink).child("[]"))
-                            .child(div().text_color(muted).child("?"))
-                            .child(div().text_color(muted).child("+-")),
+                            .child(p_icon(ProIcon::Search, 17., muted))
+                            .child(p_icon(ProIcon::GitBranch, 17., muted))
+                            .child(
+                                div()
+                                    .id("kl-act-run")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.run_jit();
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::Play, 17., muted)),
+                            )
+                            .child(box_icon(17., muted)),
                     )
-                    .child(
-                        div()
-                            .font_family("Fira Code")
-                            .text_size(px(9.5))
-                            .text_color(muted)
-                            .child("lsp"),
-                    ),
+                    .child(p_icon(ProIcon::Settings, 17., muted)),
             )
+            // 184px VS Code Primary Side Bar (`EXPLORER` + `OUTLINE`)
             .child(
-                // 184px Explorer + Outline
                 div()
                     .w(px(184.))
                     .flex_none()
                     .h_full()
-                    .bg(side_bg)
+                    .bg(bar_bg)
                     .border_r_1()
                     .border_color(border_c)
-                    .p(px(8.))
+                    .py(px(8.))
                     .flex()
                     .flex_col()
                     .justify_between()
@@ -405,45 +718,64 @@ impl KlangIdeApp {
                         div()
                             .flex()
                             .flex_col()
-                            .gap(px(6.))
+                            .gap(px(4.))
                             .child(
                                 div()
-                                    .px(px(4.))
+                                    .px(px(12.))
+                                    .pb(px(2.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_between()
                                     .text_size(px(10.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(muted)
-                                    .child(tr(zh, "资源管理器 · KLANG", "EXPLORER · KLANG")),
+                                    .child(tr(zh, "资源管理器", "EXPLORER"))
+                                    .child(p_icon(ProIcon::MoreHorizontal, 13., muted)),
+                            )
+                            .child(
+                                div()
+                                    .px(px(8.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .text_size(px(10.5))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(ink)
+                                    .child(p_icon(ProIcon::ChevronDown, 11., muted))
+                                    .child("KLANG"),
                             )
                             .child(file_rows)
                             .child(div().my(px(4.)).h(px(1.)).bg(border_c))
                             .child(
                                 div()
-                                    .px(px(4.))
-                                    .text_size(px(10.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(muted)
-                                    .child(tr(zh, "大纲 · K LSP", "OUTLINE · K LSP")),
+                                    .px(px(8.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .text_size(px(10.5))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(ink)
+                                    .child(p_icon(ProIcon::ChevronDown, 11., muted))
+                                    .child(tr(zh, "大纲 · OUTLINE", "OUTLINE")),
                             )
                             .child(outline_rows),
                     )
                     .child(
                         div()
-                            .p(px(7.))
-                            .rounded(px(6.))
-                            .bg(if dark { rgb(0x121318) } else { rgb(0xeef2f7) })
+                            .mx(px(8.))
+                            .px(px(8.))
+                            .py(px(5.))
+                            .rounded(px(5.))
                             .border_1()
                             .border_color(border_c)
                             .flex()
-                            .flex_col()
-                            .gap(px(2.))
+                            .items_center()
+                            .gap(px(6.))
                             .font_family("Fira Code")
                             .text_size(px(9.5))
-                            .child(
-                                div()
-                                    .text_color(rgb(0x22c55e))
-                                    .child("● klang-language.vsix"),
-                            )
-                            .child(div().text_color(muted).child("TinyCC JIT · C99 · WASI")),
+                            .text_color(muted)
+                            .child(div().size(px(6.)).rounded_full().bg(rgb(0x22c55e)))
+                            .child("klang-language.vsix"),
                     ),
             )
     }
@@ -454,17 +786,18 @@ impl KlangIdeApp {
         dark: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let ed_bg = if dark { rgb(0x0f1014) } else { rgb(0xffffff) };
-        let tab_strip_bg = if dark { rgb(0x16171d) } else { rgb(0xf1f5f9) };
-        let panel_bg = if dark { rgb(0x121318) } else { rgb(0xf8fafc) };
-        let border_c = if dark { rgb(0x242630) } else { rgb(0xdce1ea) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x475569) };
-        let muted = if dark { rgb(0x6b7280) } else { rgb(0x94a3b8) };
+        let ed_bg = if dark { rgb(0x1f1f1f) } else { rgb(0xffffff) };
+        let strip_bg = if dark { rgb(0x181818) } else { rgb(0xf8f8f8) };
+        let border_c = if dark { rgb(0x2b2b2b) } else { rgb(0xe5e5e5) };
+        let sel_line_bg = if dark { rgb(0x282828) } else { rgb(0xf3f6fc) };
+        let inlay_bg = if dark { rgb(0x2d2d30) } else { rgb(0xeef2f6) };
+        let ink = if dark { rgb(0xcccccc) } else { rgb(0x3b3b3b) };
+        let bright = if dark { rgb(0xffffff) } else { rgb(0x111111) };
+        let muted = if dark { rgb(0x858585) } else { rgb(0x71717a) };
 
         let cur = &FILES[self.file_idx];
 
-        // Open editor tabs
+        // VS Code Editor Tabs (`#181818` inactive, `#1f1f1f` active with `#0078d4` 1px top accent)
         let mut tabs = div().flex().items_center();
         for (idx, f) in FILES.iter().enumerate() {
             let active = self.file_idx == idx;
@@ -472,14 +805,14 @@ impl KlangIdeApp {
                 div()
                     .id(("kl-ed-tab", idx))
                     .cursor_pointer()
-                    .h(px(32.))
+                    .h(px(33.))
                     .px(px(12.))
-                    .bg(if active { ed_bg } else { tab_strip_bg })
+                    .bg(if active { ed_bg } else { strip_bg })
                     .border_r_1()
                     .border_color(border_c)
                     .border_t_2()
                     .border_color(if active {
-                        rgb(0xe11d48)
+                        rgb(0x0078d4)
                     } else {
                         rgba(0x00000000)
                     })
@@ -488,161 +821,132 @@ impl KlangIdeApp {
                     .gap(px(6.))
                     .font_family("Fira Code")
                     .text_size(px(11.))
-                    .text_color(if active { ink } else { muted })
+                    .text_color(if active { bright } else { muted })
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.file_idx = idx;
                         cx.notify();
                     }))
-                    .child(div().text_color(rgb(0xf43f5e)).child("K"))
+                    .child(klang_mark(12.5, if active { bright } else { muted }))
                     .child(f.name),
             );
         }
 
-        // Interactive `k lsp` Code Lenses bar (exact vscode/README.md!)
-        let lens_btn =
-            |id: &'static str, label: &'static str, accent: Option<Rgba>| -> Stateful<Div> {
-                div()
-                    .id(id)
-                    .debug_selector(move || id.into())
-                    .cursor_pointer()
-                    .px(px(7.))
-                    .py(px(2.))
-                    .rounded(px(4.))
-                    .bg(accent.unwrap_or(if dark { rgb(0x1b1d26) } else { rgb(0xeef2f7) }))
-                    .font_family("Fira Code")
-                    .text_size(px(10.))
-                    .text_color(if accent.is_some() {
-                        rgb(0xffffff)
-                    } else if dark {
-                        rgb(0x93c5fd)
-                    } else {
-                        rgb(0x1d4ed8)
-                    })
-                    .child(label)
-            };
-
+        // Editor lines with inline `k lsp` CodeLenses (`vscode/README.md` line 28) & Inlay Hints!
         let mut code_rows = div()
             .flex_1()
             .min_h_0()
             .id("kl-code-scroll")
             .overflow_y_scroll()
-            .py(px(6.))
+            .py(px(4.))
             .flex()
             .flex_col();
 
-        for (ln_idx, (code, hint, kind)) in cur.lines.iter().enumerate() {
+        for (ln_idx, line) in cur.lines.iter().enumerate() {
+            // Optional `k lsp` CodeLens above declaration (`1 instantiation` or `▶ Run | Generate C`)
+            if let Some((lens_txt, is_run)) = line.lens {
+                code_rows = code_rows.child(
+                    div()
+                        .id(("kl-inline-lens", ln_idx))
+                        .cursor_pointer()
+                        .pl(px(46.))
+                        .pt(px(2.))
+                        .font_family("Fira Code")
+                        .text_size(px(9.5))
+                        .text_color(if dark { rgb(0x9ca3af) } else { rgb(0x64748b) })
+                        .on_click(cx.listener(move |v, _, _, cx| {
+                            if is_run {
+                                v.run_jit();
+                            } else {
+                                v.bottom_tab = BottomTab::LspOutput;
+                            }
+                            cx.notify();
+                        }))
+                        .child(lens_txt),
+                );
+            }
+
             let selected = self.selected_line == ln_idx;
             let is_err_line = self.inject_e0312 && ln_idx == 8;
             let row_bg = if is_err_line {
-                rgba(0xe11d482b)
+                rgba(0xf43f5e26)
             } else if selected {
-                if dark { rgb(0x191c26) } else { rgb(0xeff6ff) }
+                sel_line_bg
             } else {
                 rgba(0x00000000)
             };
 
-            let code_color = match if is_err_line {
-                CodeKind::ErrorLine
+            let mut span_row = div().flex().items_center();
+            if is_err_line {
+                span_row = span_row.child(div().text_color(Self::tok_color(Tok::Err, dark)).child(
+                    "        return &scratch[0];  // ~~~~ error[E0312]: escapes data-stack frame",
+                ));
             } else {
-                *kind
-            } {
-                CodeKind::Comment => {
-                    if dark {
-                        rgb(0x6b7280)
-                    } else {
-                        rgb(0x64748b)
-                    }
+                for (tok, txt) in line.spans {
+                    span_row =
+                        span_row.child(div().text_color(Self::tok_color(*tok, dark)).child(*txt));
                 }
-                CodeKind::Decl => {
-                    if dark {
-                        rgb(0xfda4af)
-                    } else {
-                        rgb(0xbe123c)
-                    }
+                if self.inlay_hints
+                    && let Some(hint) = line.inlay
+                {
+                    span_row = span_row.child(
+                        div()
+                            .ml(px(6.))
+                            .px(px(4.))
+                            .rounded(px(3.))
+                            .bg(inlay_bg)
+                            .text_size(px(9.5))
+                            .text_color(muted)
+                            .child(hint),
+                    );
                 }
-                CodeKind::Proof => {
-                    if dark {
-                        rgb(0x7dd3fc)
-                    } else {
-                        rgb(0x0369a1)
-                    }
-                }
-                CodeKind::Body => ink,
-                CodeKind::ErrorLine => rgb(0xfb7185),
-            };
-
-            let display_code = if is_err_line {
-                "        return &scratch[0];              // <-- E0312: escapes data-stack frame!"
-            } else {
-                *code
-            };
+            }
 
             code_rows = code_rows.child(
                 div()
                     .id(("kl-code-ln", ln_idx))
                     .cursor_pointer()
                     .px(px(12.))
-                    .py(px(2.))
+                    .py(px(1.5))
                     .bg(row_bg)
                     .flex()
                     .items_center()
-                    .justify_between()
+                    .gap(px(12.))
                     .font_family("Fira Code")
                     .text_size(px(11.))
+                    .line_height(px(16.5))
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.selected_line = ln_idx;
                         cx.notify();
                     }))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(10.))
-                            .child(
-                                div()
-                                    .w(px(20.))
-                                    .text_color(muted)
-                                    .child(format!("{:>2}", ln_idx + 1)),
-                            )
-                            .child(div().text_color(code_color).child(display_code)),
+                            .w(px(22.))
+                            .flex_none()
+                            .text_color(muted)
+                            .child(format!("{:>2}", ln_idx + 1)),
                     )
-                    .when(self.inlay_hints && !is_err_line, |d| {
-                        d.when_some(*hint, |d, h| {
-                            d.child(
-                                div()
-                                    .px(px(5.))
-                                    .rounded(px(3.))
-                                    .bg(if dark { rgb(0x171a22) } else { rgb(0xf1f5f9) })
-                                    .text_size(px(9.5))
-                                    .text_color(rgb(0x34d399))
-                                    .child(h),
-                            )
-                        })
-                    }),
+                    .child(span_row),
             );
         }
 
-        // Bottom Panel (PROBLEMS | K OUTPUT | TERMINAL)
+        // Bottom Panel (`PROBLEMS` | `OUTPUT` | `TERMINAL`)
         let p_tab = |id: &'static str, tab: BottomTab, label: SharedString| {
             let active = self.bottom_tab == tab;
             div()
                 .id(id)
                 .cursor_pointer()
-                .px(px(8.))
-                .py(px(4.))
-                .border_b_2()
+                .h(px(28.))
+                .px(px(4.))
+                .border_b_1()
                 .border_color(if active {
-                    rgb(0xe11d48)
+                    rgb(0x0078d4)
                 } else {
                     rgba(0x00000000)
                 })
+                .flex()
+                .items_center()
                 .text_size(px(10.5))
-                .font_weight(if active {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::NORMAL
-                })
-                .text_color(if active { ink } else { muted })
+                .text_color(if active { bright } else { muted })
                 .on_click(cx.listener(move |v, _, _, cx| {
                     v.bottom_tab = tab;
                     cx.notify();
@@ -651,9 +955,9 @@ impl KlangIdeApp {
         };
 
         let prob_label: SharedString = if self.inject_e0312 {
-            tr(zh, "问题 PROBLEMS (1)", "PROBLEMS (1)").into()
+            tr(zh, "问题 1", "PROBLEMS 1").into()
         } else {
-            tr(zh, "问题 PROBLEMS (0)", "PROBLEMS (0)").into()
+            tr(zh, "问题 0", "PROBLEMS 0").into()
         };
 
         let panel_body: AnyElement = match self.bottom_tab {
@@ -667,21 +971,26 @@ impl KlangIdeApp {
                         .text_size(px(10.5))
                         .child(
                             div()
-                                .text_color(rgb(0xfb7185))
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .text_color(rgb(0xf87171))
+                                .child(p_icon(ProIcon::AlertTriangle, 12.5, rgb(0xf87171)))
                                 .child(format!(
-                                    "× {}:9:16  error[E0312]: reference into local data-stack frame `scratch` cannot escape scope",
+                                    "{}:9:16  error[E0312]: reference into local data-stack frame `scratch` cannot escape",
                                     cur.path
                                 )),
                         )
                         .child(
                             div()
+                                .pl(px(18.))
                                 .flex()
                                 .items_center()
-                                .gap(px(8.))
+                                .gap(px(10.))
                                 .child(
                                     div()
-                                        .text_color(sub)
-                                        .child("  note: `scratch` resets stack pointer in O(1) at line 11"),
+                                        .text_color(muted)
+                                        .child("related: `scratch` resets data-stack pointer in O(1) at scope exit"),
                                 )
                                 .child(
                                     div()
@@ -691,26 +1000,34 @@ impl KlangIdeApp {
                                         .px(px(7.))
                                         .py(px(2.))
                                         .rounded(px(4.))
-                                        .bg(rgb(0x22c55e))
-                                        .text_color(rgb(0x052e16))
-                                        .font_weight(FontWeight::BOLD)
+                                        .bg(rgb(0x0078d4))
+                                        .text_color(rgb(0xffffff))
+                                        .font_weight(FontWeight::SEMIBOLD)
                                         .on_click(cx.listener(|v, _, _, cx| {
                                             v.inject_e0312 = false;
                                             cx.notify();
                                         }))
-                                        .child(tr(zh, "一键修复 Quick Fix", "Quick Fix E0312")),
+                                        .font_family(if zh {
+                                            "KUI Story Sans"
+                                        } else {
+                                            "KUI Preview Latin"
+                                        })
+                                        .child(tr(zh, "快速修复 Quick Fix", "Quick Fix E0312")),
                                 ),
                         )
                         .into_any_element()
                 } else {
                     div()
-                        .font_family("Fira Code")
-                        .text_size(px(10.5))
-                        .text_color(rgb(0x22c55e))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(11.))
+                        .text_color(rgb(0x34d399))
+                        .child(p_icon(ProIcon::Check, 13., rgb(0x34d399)))
                         .child(tr(
                             zh,
-                            "✓ k lsp 实时检查通过：0 个错误，0 个警告 · 所有数据栈引用均未越出作用域且无越界分支。",
-                            "✓ No problems detected in workspace: 0 escaping references, 0 bounds checks in `checkfree`.",
+                            "工作区未检测到问题：k lsp 已验证 0 个越出引用与 checkfree 无越界访问。",
+                            "No problems have been detected in the workspace (0 escaping refs, 0 bounds checks).",
                         ))
                         .into_any_element()
                 }
@@ -723,7 +1040,7 @@ impl KlangIdeApp {
                     .font_family("Fira Code")
                     .text_size(px(10.));
                 for l in &self.lsp_lines {
-                    col = col.child(div().text_color(sub).child(l.clone()));
+                    col = col.child(div().text_color(ink).child(l.clone()));
                 }
                 col.into_any_element()
             }
@@ -734,11 +1051,11 @@ impl KlangIdeApp {
                     .gap(px(3.))
                     .font_family("Fira Code")
                     .text_size(px(10.));
-                let start = self.term_lines.len().saturating_sub(5);
+                let start = self.term_lines.len().saturating_sub(4);
                 for l in &self.term_lines[start..] {
                     let c = if l.starts_with('$') {
-                        rgb(0x93c5fd)
-                    } else if l.starts_with('✓') || l.contains("1.00x") || l.contains("0 malloc")
+                        rgb(0x60a5fa)
+                    } else if l.starts_with("[ok]") || l.contains("1.00x") || l.contains("0 malloc")
                     {
                         rgb(0x34d399)
                     } else {
@@ -746,6 +1063,28 @@ impl KlangIdeApp {
                     };
                     col = col.child(div().text_color(c).child(l.clone()));
                 }
+                // Live typable terminal prompt (`$ ` + `Editor`)!
+                col = col.child(
+                    div()
+                        .id("kl-term-input-row")
+                        .pt(px(2.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .cursor(CursorStyle::IBeam)
+                        .on_click(cx.listener(|v, _, win, cx| {
+                            v.term_editor.update(cx, |e, cx| e.focus(win, cx));
+                        }))
+                        .child(div().text_color(rgb(0x34d399)).child("$"))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .h(px(18.))
+                                .text_color(bright)
+                                .child(self.term_editor.clone()),
+                        ),
+                );
                 col.into_any_element()
             }
         };
@@ -757,11 +1096,12 @@ impl KlangIdeApp {
             .bg(ed_bg)
             .flex()
             .flex_col()
-            // Editor tab bar
+            // 1. Editor Tabs + VS Code Play / Actions toolbar (`vscode/README.md` line 61: "The editor's play button...")
             .child(
                 div()
-                    .h(px(32.))
-                    .bg(tab_strip_bg)
+                    .h(px(33.))
+                    .pr(px(8.))
+                    .bg(strip_bg)
                     .border_b_1()
                     .border_color(border_c)
                     .flex()
@@ -770,94 +1110,131 @@ impl KlangIdeApp {
                     .child(tabs)
                     .child(
                         div()
-                            .px(px(10.))
-                            .font_family("Fira Code")
-                            .text_size(px(10.))
-                            .text_color(muted)
-                            .child(cur.path),
-                    ),
-            )
-            // Code Lens action bar (`k lsp` lenses)
-            .child(
-                div()
-                    .px(px(12.))
-                    .py(px(6.))
-                    .bg(if dark { rgb(0x13151c) } else { rgb(0xf8fafc) })
-                    .border_b_1()
-                    .border_color(border_c)
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(6.))
-                    .child(
-                        div()
                             .flex()
-                            .flex_wrap()
                             .items_center()
                             .gap(px(6.))
                             .child(
-                                lens_btn(
-                                    "kl-lens-jit",
-                                    tr(zh, "▶ Run with JIT", "▶ Run with JIT"),
-                                    Some(rgb(0xe11d48)),
-                                )
-                                .on_click(cx.listener(
-                                    |v, _, _, cx| {
+                                div()
+                                    .id("kl-lens-jit")
+                                    .debug_selector(|| "kl-lens-jit".into())
+                                    .cursor_pointer()
+                                    .h(px(22.))
+                                    .px(px(7.))
+                                    .rounded(px(4.))
+                                    .bg(if dark { rgb(0x26262a) } else { rgb(0xe8eef5) })
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .font_family("Fira Code")
+                                    .text_size(px(10.))
+                                    .text_color(rgb(0x34d399))
+                                    .on_click(cx.listener(|v, _, _, cx| {
                                         v.run_jit();
                                         cx.notify();
-                                    },
-                                )),
+                                    }))
+                                    .child(p_icon(ProIcon::Play, 11.5, rgb(0x34d399)))
+                                    .child("Run JIT"),
                             )
                             .child(
-                                lens_btn(
-                                    "kl-lens-wasi",
-                                    tr(zh, "生成 C99 / WASI", "Emit C99 / WASI"),
-                                    None,
-                                )
-                                .on_click(cx.listener(
-                                    |v, _, _, cx| {
-                                        v.emit_c_or_wasi();
+                                div()
+                                    .id("kl-lens-wasi")
+                                    .cursor_pointer()
+                                    .h(px(22.))
+                                    .px(px(7.))
+                                    .rounded(px(4.))
+                                    .border_1()
+                                    .border_color(border_c)
+                                    .flex()
+                                    .items_center()
+                                    .font_family("Fira Code")
+                                    .text_size(px(10.))
+                                    .text_color(ink)
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.emit_c();
                                         cx.notify();
-                                    },
-                                )),
+                                    }))
+                                    .child("Emit C99"),
                             )
                             .child(
-                                lens_btn(
-                                    "kl-lens-e0312",
-                                    if self.inject_e0312 {
-                                        tr(zh, "✓ 修复 E0312 越出", "✓ Fix E0312 escape")
+                                div()
+                                    .id("kl-lens-e0312")
+                                    .debug_selector(|| "kl-lens-e0312".into())
+                                    .cursor_pointer()
+                                    .h(px(22.))
+                                    .px(px(7.))
+                                    .rounded(px(4.))
+                                    .bg(if self.inject_e0312 {
+                                        rgba(0x22c55e28)
                                     } else {
-                                        tr(zh, "! 注入 E0312 越出测试", "! Test E0312 escape")
-                                    },
-                                    if self.inject_e0312 {
-                                        Some(rgb(0x16a34a))
+                                        rgba(0xf43f5e24)
+                                    })
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .text_size(px(10.5))
+                                    .text_color(if self.inject_e0312 {
+                                        rgb(0x4ade80)
                                     } else {
-                                        None
-                                    },
-                                )
-                                .on_click(cx.listener(
-                                    |v, _, _, cx| {
+                                        rgb(0xfb7185)
+                                    })
+                                    .on_click(cx.listener(|v, _, _, cx| {
                                         v.inject_e0312 = !v.inject_e0312;
                                         v.bottom_tab = BottomTab::Problems;
                                         cx.notify();
-                                    },
-                                )),
+                                    }))
+                                    .child(p_icon(
+                                        if self.inject_e0312 {
+                                            ProIcon::Check
+                                        } else {
+                                            ProIcon::AlertTriangle
+                                        },
+                                        11.,
+                                        if self.inject_e0312 {
+                                            rgb(0x4ade80)
+                                        } else {
+                                            rgb(0xfb7185)
+                                        },
+                                    ))
+                                    .child(if self.inject_e0312 {
+                                        tr(zh, "修复 E0312", "Fix E0312")
+                                    } else {
+                                        tr(zh, "测试 E0312", "Test E0312")
+                                    }),
                             ),
+                    ),
+            )
+            // 2. VS Code Breadcrumb Bar (`bench › klang › K graph_csr.k › checkfree fn bfs` + Inlay toggle)
+            .child(
+                div()
+                    .h(px(22.))
+                    .px(px(12.))
+                    .bg(ed_bg)
+                    .border_b_1()
+                    .border_color(border_c)
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .font_family("Fira Code")
+                    .text_size(px(10.))
+                    .text_color(muted)
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .child(cur.folder)
+                            .child("›")
+                            .child(klang_mark(10.5, ink))
+                            .child(div().text_color(ink).child(cur.name))
+                            .child("›")
+                            .child(cur.symbol),
                     )
                     .child(
                         div()
                             .id("kl-lens-hints")
                             .cursor_pointer()
-                            .px(px(7.))
-                            .py(px(2.))
-                            .rounded(px(4.))
-                            .border_1()
-                            .border_color(border_c)
-                            .font_family("Fira Code")
-                            .text_size(px(9.5))
                             .text_color(if self.inlay_hints {
-                                rgb(0x34d399)
+                                rgb(0x4ec9b0)
                             } else {
                                 muted
                             })
@@ -866,20 +1243,20 @@ impl KlangIdeApp {
                                 cx.notify();
                             }))
                             .child(if self.inlay_hints {
-                                tr(zh, "Inlay 证明提示: 开", "Inlay proofs: ON")
+                                "Inlay Hints: ON"
                             } else {
-                                tr(zh, "Inlay 证明提示: 关", "Inlay proofs: OFF")
+                                "Inlay Hints: OFF"
                             }),
                     ),
             )
-            // Code editor body
+            // 3. Code buffer
             .child(code_rows)
-            // Bottom Diagnostics / Output / Terminal Panel
+            // 4. VS Code Bottom Panel
             .child(
                 div()
-                    .h(px(142.))
+                    .h(px(138.))
                     .flex_none()
-                    .bg(panel_bg)
+                    .bg(strip_bg)
                     .border_t_1()
                     .border_color(border_c)
                     .flex()
@@ -891,12 +1268,12 @@ impl KlangIdeApp {
                             .border_color(border_c)
                             .flex()
                             .items_center()
-                            .gap(px(10.))
+                            .gap(px(14.))
                             .child(p_tab("kl-ptab-prob", BottomTab::Problems, prob_label))
                             .child(p_tab(
                                 "kl-ptab-lsp",
                                 BottomTab::LspOutput,
-                                "K OUTPUT (k lsp)".into(),
+                                "OUTPUT · K".into(),
                             ))
                             .child(p_tab(
                                 "kl-ptab-term",
@@ -911,7 +1288,7 @@ impl KlangIdeApp {
                             .id("kl-panel-scroll")
                             .overflow_y_scroll()
                             .px(px(12.))
-                            .py(px(8.))
+                            .py(px(7.))
                             .child(panel_body),
                     ),
             )
@@ -922,15 +1299,11 @@ impl Render for KlangIdeApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let zh = is_zh(cx);
         let dark = is_dark(cx);
-        let title_bg = if dark { rgb(0x16171d) } else { rgb(0xeef1f6) };
-        let border_c = if dark { rgb(0x262830) } else { rgb(0xd4dae3) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let muted = if dark { rgb(0x8e929f) } else { rgb(0x64748b) };
-        let status_bg = if self.inject_e0312 {
-            rgb(0xbe123c)
-        } else {
-            rgb(0x0066b8)
-        };
+        let chrome_bg = if dark { rgb(0x181818) } else { rgb(0xf8f8f8) };
+        let search_bg = if dark { rgb(0x242424) } else { rgb(0xededf0) };
+        let border_c = if dark { rgb(0x2b2b2b) } else { rgb(0xe5e5e5) };
+        let ink = if dark { rgb(0xcccccc) } else { rgb(0x3b3b3b) };
+        let muted = if dark { rgb(0x858585) } else { rgb(0x71717a) };
 
         let cur = &FILES[self.file_idx];
 
@@ -942,34 +1315,54 @@ impl Render for KlangIdeApp {
             .overflow_hidden()
             .flex()
             .flex_col()
-            // Native VS Code macOS titlebar
+            // Exact VS Code Modern Titlebar (`traffic_lights` + centered command center search bar)
             .child(
                 div()
                     .h(px(30.))
                     .px(px(12.))
-                    .bg(title_bg)
+                    .bg(chrome_bg)
                     .border_b_1()
                     .border_color(border_c)
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(traffic_lights())
                     .child(
                         div()
-                            .font_family("Fira Code")
-                            .text_size(px(11.))
-                            .text_color(ink)
-                            .child(format!("{} — klang — Visual Studio Code", cur.name)),
+                            .flex()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(traffic_lights())
+                            .child(p_icon(ProIcon::ArrowLeft, 12.5, muted))
+                            .child(p_icon(ProIcon::ArrowRight, 12.5, muted)),
                     )
                     .child(
                         div()
+                            .w(px(280.))
+                            .h(px(20.))
+                            .rounded(px(5.))
+                            .bg(search_bg)
+                            .border_1()
+                            .border_color(border_c)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(6.))
                             .font_family("Fira Code")
-                            .text_size(px(10.))
-                            .text_color(muted)
-                            .child("k lsp v0.4"),
+                            .text_size(px(10.5))
+                            .text_color(ink)
+                            .child(p_icon(ProIcon::Search, 11.5, muted))
+                            .child(format!("klang — {}", cur.name)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(p_icon(ProIcon::SidebarLeft, 13., muted))
+                            .child(p_icon(ProIcon::SidebarRight, 13., muted)),
                     ),
             )
-            // Main workspace row
+            // Main Workbench
             .child(
                 div()
                     .flex_1()
@@ -978,47 +1371,107 @@ impl Render for KlangIdeApp {
                     .child(self.render_explorer(zh, dark, cx))
                     .child(self.render_editor_and_panel(zh, dark, cx)),
             )
-            // VS Code Status Bar (exact vscode/README.md `✓ K` + `▶ Run`!)
+            // Exact VS Code Modern Status Bar (`vscode/README.md` lines 50–57: `✓ K` / `K: 1 errors` + `▶ Run`)
             .child(
                 div()
-                    .h(px(23.))
-                    .px(px(10.))
-                    .bg(status_bg)
+                    .h(px(22.))
+                    .pr(px(10.))
+                    .bg(if self.inject_e0312 {
+                        rgb(0x991b1b)
+                    } else {
+                        chrome_bg
+                    })
+                    .border_t_1()
+                    .border_color(border_c)
                     .flex()
                     .items_center()
                     .justify_between()
                     .font_family("Fira Code")
                     .text_size(px(10.))
-                    .text_color(rgb(0xffffff))
+                    .text_color(if self.inject_e0312 {
+                        rgb(0xffffff)
+                    } else {
+                        ink
+                    })
                     .child(
                         div()
+                            .h_full()
                             .flex()
                             .items_center()
-                            .gap(px(12.))
-                            .child("main*")
+                            .gap(px(10.))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .px(px(8.))
+                                    .bg(rgb(0x0078d4))
+                                    .flex()
+                                    .items_center()
+                                    .text_color(rgb(0xffffff))
+                                    .child("><"),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
+                                    .child(p_icon(
+                                        ProIcon::GitBranch,
+                                        11.,
+                                        if self.inject_e0312 {
+                                            rgb(0xffffff)
+                                        } else {
+                                            ink
+                                        },
+                                    ))
+                                    .child("main*"),
+                            )
                             .child(
                                 div()
                                     .id("kl-status-check")
                                     .cursor_pointer()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
                                     .on_click(cx.listener(|v, _, _, cx| {
                                         v.bottom_tab = BottomTab::Problems;
                                         cx.notify();
                                     }))
-                                    .child(if self.inject_e0312 {
-                                        "× K: 1 error (E0312)"
-                                    } else {
-                                        "✓ K · 0 errors"
-                                    }),
+                                    .child(p_icon(
+                                        if self.inject_e0312 {
+                                            ProIcon::Close
+                                        } else {
+                                            ProIcon::Check
+                                        },
+                                        11.,
+                                        if self.inject_e0312 {
+                                            rgb(0xffffff)
+                                        } else {
+                                            rgb(0x34d399)
+                                        },
+                                    ))
+                                    .child(if self.inject_e0312 { "K: 1 error" } else { "K" }),
                             )
                             .child(
                                 div()
                                     .id("kl-status-run")
                                     .cursor_pointer()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(4.))
                                     .on_click(cx.listener(|v, _, _, cx| {
                                         v.run_jit();
                                         cx.notify();
                                     }))
-                                    .child(format!("▶ Run (#{})", self.run_count)),
+                                    .child(p_icon(
+                                        ProIcon::Play,
+                                        10.5,
+                                        if self.inject_e0312 {
+                                            rgb(0xffffff)
+                                        } else {
+                                            ink
+                                        },
+                                    ))
+                                    .child(format!("Run (#{})", self.run_count)),
                             ),
                     )
                     .child(
@@ -1027,8 +1480,9 @@ impl Render for KlangIdeApp {
                             .items_center()
                             .gap(px(12.))
                             .child(format!("Ln {}, Col 1", self.selected_line + 1))
+                            .child("Spaces: 4")
                             .child("UTF-8")
-                            .child("K (k lsp)"),
+                            .child("K"),
                     ),
             )
     }

@@ -1,13 +1,26 @@
-//! Authentic interactive KStack Cluster Management Platform (`KStack 集群管理`).
+//! Pixel-accurate interactive KStack Zeron Cluster Console (`App.tsx`, `AppSidebar.tsx`, `DeployPage.tsx`, `DashboardPage.tsx`).
 
-use super::{is_dark, is_zh, tr};
+use super::{
+    icons::{
+        box_icon, cloud_icon, flask_icon, gauge_icon, gpu_icon, heart_icon, kstack_mark,
+        logout_icon, p_icon, server_icon, workflow_icon,
+    },
+    is_dark, is_zh, tr,
+};
 use gpui::{prelude::*, *};
+use kui::primitives::{
+    editor::{Editor, InputMode},
+    pro_icons::ProIcon,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum NavPage {
     Overview,
     Monitor,
+    Scheduling,
+    Clouds,
     Nodes,
+    Gpus,
     Models,
     Deploy,
     Deployments,
@@ -27,16 +40,17 @@ pub(super) struct DeploymentRow {
 
 pub(super) struct KStackConsole {
     pub(super) page: NavPage,
+    nav_collapsed: bool,
+    assistant_open: bool,
     quick_mode: bool,
     pub(super) model_idx: usize,
     pub(super) chip_idx: usize,
     topo_idx: usize,
     pub(super) dgpu_share: bool,
     pub(super) gpu_mask: [bool; 8],
-    pub(super) ai_drawer: bool,
     pub(super) deployments: Vec<DeploymentRow>,
-    playground_idx: usize,
     pub(super) token_count: usize,
+    name_editor: Entity<Editor>,
 }
 
 struct ModelPreset {
@@ -53,7 +67,7 @@ const MODELS: [ModelPreset; 4] = [
         pub_name: "qwen3-32b",
         weight_gib: 32.4,
         engine_gib: 3.6,
-        image: "gpuworks/gpuworks-runner:cuda13.0-vllm0.30.0-r2",
+        image: "gpuworks/gpuworks-runner:cuda13.0-vllm0.30.0",
     },
     ModelPreset {
         id: "deepseek-ai/DeepSeek-R1-Distill-70B",
@@ -74,12 +88,11 @@ const MODELS: [ModelPreset; 4] = [
         pub_name: "glm-4.5-air",
         weight_gib: 22.0,
         engine_gib: 3.1,
-        image: "gpuworks/gpuworks-runner:hggc-sglang-mooncake",
+        image: "gpuworks/gpuworks-runner:ppu-sglang-mooncake",
     },
 ];
 
 struct ChipPreset {
-    vendor: &'static str,
     zh_name: &'static str,
     en_name: &'static str,
     vram_gib: f32,
@@ -88,28 +101,24 @@ struct ChipPreset {
 
 const CHIPS: [ChipPreset; 4] = [
     ChipPreset {
-        vendor: "NVIDIA",
         zh_name: "NVIDIA H800 · 80 GiB",
         en_name: "NVIDIA H800 · 80 GiB",
         vram_gib: 80.0,
         node_name: "hz-gpu-node-04",
     },
     ChipPreset {
-        vendor: "Ascend",
         zh_name: "华为 Ascend 910C · 64 GiB",
         en_name: "Huawei Ascend 910C · 64 GiB",
         vram_gib: 64.0,
         node_name: "bj-ascend-02",
     },
     ChipPreset {
-        vendor: "PPU",
         zh_name: "平头哥 PPU ZW810E · 96 GiB",
         en_name: "T-Head PPU ZW810E · 96 GiB",
         vram_gib: 96.0,
         node_name: "sh-ppu-node-09",
     },
     ChipPreset {
-        vendor: "AMD",
         zh_name: "AMD MI300X · 192 GiB",
         en_name: "AMD MI300X · 192 GiB",
         vram_gib: 192.0,
@@ -118,16 +127,24 @@ const CHIPS: [ChipPreset; 4] = [
 ];
 
 impl KStackConsole {
-    pub(super) fn new(_cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let name_editor = cx.new(|cx| {
+            let mut e = Editor::new("Deployment name", InputMode::Single, w, cx);
+            e.font_size = 12.0;
+            e.set_value("my-qwen", w, cx);
+            e.set_placeholder("my-qwen");
+            e
+        });
         Self {
             page: NavPage::Deploy,
+            nav_collapsed: false,
+            assistant_open: false,
             quick_mode: true,
             model_idx: 0,
             chip_idx: 0,
             topo_idx: 0,
             dgpu_share: false,
             gpu_mask: [true, false, false, false, false, false, false, false],
-            ai_drawer: false,
             deployments: vec![
                 DeploymentRow {
                     name: "qwen3-prod".into(),
@@ -140,22 +157,22 @@ impl KStackConsole {
                 DeploymentRow {
                     name: "r1-ascend".into(),
                     model: "DeepSeek-R1-Distill-32B".into(),
-                    engine: "vllm-ascend · Mooncake",
+                    engine: "vllm-ascend",
                     public_name: "deepseek-r1".into(),
                     node: "bj-ascend-02",
                     sleeping: false,
                 },
                 DeploymentRow {
-                    name: "embed-bge".into(),
+                    name: "embed-bge-m3".into(),
                     model: "BAAI/bge-m3".into(),
-                    engine: "vllm · dGPU 12GiB",
+                    engine: "sglang · dGPU",
                     public_name: "bge-m3".into(),
                     node: "hz-gpu-node-04",
                     sleeping: true,
                 },
             ],
-            playground_idx: 0,
-            token_count: 3,
+            token_count: 4,
+            name_editor,
         }
     }
 
@@ -163,205 +180,247 @@ impl KStackConsole {
         self.gpu_mask.iter().filter(|&&on| on).count().max(1)
     }
 
+    /// Exact `.app-header` (`44px`, `background: var(--surface-base)` — `styles.css` lines 164–203).
     fn render_topbar(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let brand_bg = if dark { rgb(0x11151d) } else { rgb(0xffffff) };
-        let brand_ink = if dark { rgb(0xf8fafc) } else { rgb(0x0f172a) };
-        let border_c = if dark { rgb(0x1e293b) } else { rgb(0xe2e8f0) };
+        let base_bg = if dark { rgb(0x1b1b1b) } else { rgb(0xf5f5f5) };
+        let sec_bg = if dark { rgb(0x292929) } else { rgb(0xffffff) };
+        let border_c = if dark { rgb(0x363636) } else { rgb(0xdcdcdc) };
+        let hover_bg = if dark { rgb(0x2a2a2a) } else { rgb(0xeaeaea) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
+        let muted = if dark { rgb(0xb8b8b8) } else { rgb(0x525252) };
 
         div()
-            .h(px(40.))
+            .h(px(44.))
             .w_full()
             .flex_none()
+            .px(px(14.))
+            .bg(base_bg)
             .flex()
             .items_center()
-            .border_b_1()
-            .border_color(border_c)
+            .justify_between()
+            // `.app-header-start` -> `Brand` (`kstack_mark` + `KStack` + hairline sep + console title)
             .child(
                 div()
-                    .w(px(184.))
-                    .h_full()
-                    .flex_none()
-                    .px(px(14.))
+                    .id("ks-brand-home")
+                    .cursor_pointer()
+                    .flex()
+                    .items_center()
+                    .gap(px(9.))
+                    .on_click(cx.listener(|v, _, _, cx| {
+                        v.page = NavPage::Overview;
+                        cx.notify();
+                    }))
+                    .child(kstack_mark(20., dark))
+                    .child(
+                        div()
+                            .text_size(px(15.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(ink)
+                            .child("KStack"),
+                    )
+                    .child(div().w(px(1.)).h(px(14.)).bg(border_c))
+                    .child(div().text_size(px(12.)).text_color(muted).child(tr(
+                        zh,
+                        "异构算力与推理控制台",
+                        "Inference Cluster Console",
+                    ))),
+            )
+            // `.app-header-actions`: NoticeBell + `AssistantHeaderButton` + Language + UserMenu
+            .child(
+                div()
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .bg(brand_bg)
-                    .border_r_1()
-                    .border_color(border_c)
+                    .text_size(px(12.))
+                    .text_color(muted)
                     .child(
                         div()
-                            .w(px(20.))
-                            .h(px(20.))
-                            .rounded(px(5.))
-                            .bg(rgb(0x0b57d0))
+                            .p(px(5.))
+                            .rounded(px(6.))
+                            .hover(move |s| s.bg(hover_bg))
+                            .child(p_icon(ProIcon::Bell, 14.5, muted)),
+                    )
+                    // Exact `AssistantHeaderButton` (`App.tsx` lines 171–180: hairline secondary button!)
+                    .child(
+                        div()
+                            .id("ks-ai-assistant-btn")
+                            .cursor_pointer()
+                            .h(px(28.))
+                            .px(px(10.))
+                            .rounded(px(6.))
+                            .bg(if self.assistant_open { ink } else { sec_bg })
+                            .border_1()
+                            .border_color(border_c)
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(0xffffff))
-                            .child("K"),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(brand_ink)
-                            .child("KStack"),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .h_full()
-                    .px(px(16.))
-                    .bg(rgb(0x0b57d0))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .text_color(rgb(0xffffff))
-                    .child(
-                        div()
-                            .text_size(px(13.5))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(tr(
-                                zh,
-                                "KStack 集群管理",
-                                "KStack Cluster Management Platform",
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(12.))
+                            .gap(px(5.))
                             .text_size(px(11.5))
-                            .child(
-                                div()
-                                    .id("kstack-ai-btn")
-                                    .cursor_pointer()
-                                    .px(px(8.))
-                                    .py(px(3.))
-                                    .rounded(px(5.))
-                                    .bg(if self.ai_drawer {
-                                        rgba(0xffffff38)
-                                    } else {
-                                        rgba(0xffffff1c)
-                                    })
-                                    .hover(|s| s.bg(rgba(0xffffff30)))
-                                    .on_click(cx.listener(|v, _, _, cx| {
-                                        v.ai_drawer = !v.ai_drawer;
-                                        cx.notify();
-                                    }))
-                                    .child(tr(zh, "* AI 助手", "* AI Assistant")),
-                            )
-                            .child(
-                                div()
-                                    .text_color(rgba(0xffffffd8))
-                                    .child(tr(zh, "中文", "EN")),
-                            )
-                            .child(div().text_color(rgba(0xffffffd8)).child(tr(
-                                zh,
-                                "管理员",
-                                "Administrator",
-                            ))),
-                    ),
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(if self.assistant_open {
+                                if dark { rgb(0x111111) } else { rgb(0xffffff) }
+                            } else {
+                                ink
+                            })
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.assistant_open = !v.assistant_open;
+                                cx.notify();
+                            }))
+                            .child(p_icon(
+                                ProIcon::Sparkles,
+                                13.,
+                                if self.assistant_open {
+                                    if dark { rgb(0x111111) } else { rgb(0xffffff) }
+                                } else {
+                                    ink
+                                },
+                            ))
+                            .child(tr(zh, "AI 助手", "Assistant")),
+                    )
+                    .child(
+                        div()
+                            .px(px(6.))
+                            .py(px(4.))
+                            .rounded(px(6.))
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .child(p_icon(ProIcon::Globe, 13.5, muted))
+                            .child(tr(zh, "中文", "EN")),
+                    )
+                    .child(
+                        div()
+                            .px(px(6.))
+                            .py(px(4.))
+                            .rounded(px(6.))
+                            .flex()
+                            .items_center()
+                            .gap(px(5.))
+                            .child(p_icon(ProIcon::User, 13.5, muted))
+                            .child("admin"),
+                    )
+                    .child(logout_icon(13.5, muted)),
             )
     }
 
+    fn nav_icon(page: NavPage, color: Hsla) -> AnyElement {
+        match page {
+            NavPage::Overview => gauge_icon(14.5, color),
+            NavPage::Monitor => heart_icon(14.5, color),
+            NavPage::Scheduling => workflow_icon(14.5, color),
+            NavPage::Clouds => cloud_icon(14.5, color),
+            NavPage::Nodes => server_icon(14.5, color),
+            NavPage::Gpus => gpu_icon(14.5, color),
+            NavPage::Models => box_icon(14.5, color),
+            NavPage::Deploy | NavPage::Deployments => p_icon(ProIcon::List, 14.5, color),
+            NavPage::Playground => flask_icon(14.5, color),
+            NavPage::ApiTokens => p_icon(ProIcon::KeyLock, 14.5, color),
+        }
+    }
+
+    /// Exact `AppSidebar.tsx` + `navigation.tsx` (same `--surface-base` grey, no right border, footer collapse button).
     fn render_sidebar(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let sb_bg = if dark { rgb(0x0f131a) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x1e293b) } else { rgb(0xe5e7eb) };
-        let group_c = if dark { rgb(0x64748b) } else { rgb(0x94a3b8) };
-        let row_ink = if dark { rgb(0xcbd5e1) } else { rgb(0x334155) };
-        let act_bg = if dark { rgb(0x13294b) } else { rgb(0xe8f1ff) };
-        let act_ink = if dark { rgb(0x60a5fa) } else { rgb(0x0b57d0) };
-        let hover_bg = if dark { rgb(0x171e2b) } else { rgb(0xf1f5f9) };
+        let sb_bg = if dark { rgb(0x1b1b1b) } else { rgb(0xf5f5f5) };
+        let border_c = if dark { rgb(0x2e2e2e) } else { rgb(0xe2e2e2) };
+        let group_c = if dark { rgb(0x8a8a8a) } else { rgb(0x737373) };
+        let row_ink = if dark { rgb(0xd4d4d4) } else { rgb(0x333333) };
+        let icon_c = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
+        // Exact `tokens.ts` line 151: `itemSelectedBg: colors.borderSoft`, `itemSelectedColor: colors.ink`
+        let act_bg = if dark { rgb(0x2d2d2d) } else { rgb(0xe6e6e6) };
+        let act_ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
+        let hover_bg = if dark { rgb(0x242424) } else { rgb(0xededed) };
 
         type NavGroup = (
-            &'static str,
-            &'static str,
+            Option<(&'static str, &'static str)>,
             &'static [(NavPage, &'static str, &'static str)],
         );
+        // Exact `navigation.tsx` lines 33–69!
         let groups: &[NavGroup] = &[
+            (None, &[(NavPage::Overview, "概览", "Overview")]),
             (
-                "概览",
-                "Overview",
+                Some(("观测与分析", "Observability")),
                 &[
-                    (NavPage::Overview, "概览", "Overview"),
-                    (NavPage::Monitor, "监控中心", "Monitor Center"),
+                    (NavPage::Monitor, "监控中心", "Monitor"),
+                    (NavPage::Scheduling, "调度拓扑", "Scheduling"),
                 ],
             ),
             (
-                "资源",
-                "Resources",
+                Some(("计算资源", "Compute")),
                 &[
-                    (NavPage::Nodes, "计算节点 (1,003)", "Compute Nodes"),
-                    (NavPage::Models, "模型与规格 (392)", "Models (392)"),
+                    (NavPage::Clouds, "外部平台", "Platforms"),
+                    (NavPage::Nodes, "计算节点", "Nodes"),
+                    (NavPage::Gpus, "GPU 设备", "GPUs"),
                 ],
             ),
             (
-                "推理服务",
-                "Inference",
+                Some(("模型与镜像", "Models")),
+                &[(NavPage::Models, "模型目录", "Models")],
+            ),
+            (
+                Some(("推理服务", "Inference")),
                 &[
-                    (NavPage::Deploy, "部署", "Deploy"),
+                    (NavPage::Deploy, "创建部署", "Deploy"),
                     (NavPage::Deployments, "部署列表", "Deployments"),
                     (NavPage::Playground, "试验场", "Playground"),
                 ],
             ),
             (
-                "平台",
-                "Platform",
-                &[(NavPage::ApiTokens, "API 令牌", "API Tokens")],
+                Some(("平台管理", "Admin")),
+                &[(NavPage::ApiTokens, "API 令牌", "API Keys")],
             ),
         ];
 
-        let mut col = div()
-            .w(px(184.))
-            .h_full()
-            .flex_none()
-            .bg(sb_bg)
-            .border_r_1()
-            .border_color(border_c)
-            .py(px(10.))
+        let mut list = div()
+            .flex_1()
+            .min_h_0()
+            .id("ks-side-scroll")
+            .overflow_y_scroll()
             .px(px(8.))
+            .pt(px(2.))
             .flex()
             .flex_col()
-            .gap(px(10.));
+            .gap(px(8.));
 
-        for (g_idx, (gzh, g_en, rows)) in groups.iter().enumerate() {
-            let mut sec = div().flex().flex_col().gap(px(2.)).child(
-                div()
-                    .px(px(8.))
-                    .pb(px(2.))
-                    .text_size(px(10.5))
-                    .text_color(group_c)
-                    .child(tr(zh, gzh, g_en)),
-            );
+        for (g_idx, (grp_lbl, rows)) in groups.iter().enumerate() {
+            let mut sec = div().flex().flex_col().gap(px(2.));
+            if !self.nav_collapsed
+                && let Some((gzh, gen_s)) = grp_lbl
+            {
+                sec = sec.child(
+                    div()
+                        .px(px(9.))
+                        .pb(px(1.))
+                        .text_size(px(10.5))
+                        .text_color(group_c)
+                        .child(tr(zh, gzh, gen_s)),
+                );
+            }
             for (r_idx, (page, lzh, len)) in rows.iter().enumerate() {
                 let active = self.page == *page;
                 let target = *page;
-                let suffix = if target == NavPage::Deployments {
-                    format!(" ({})", self.deployments.len())
-                } else {
-                    String::new()
-                };
                 let nav_sel = format!("kstack-nav-{}-{}", g_idx, r_idx);
+                let ic = Self::nav_icon(
+                    target,
+                    if active {
+                        act_ink.into()
+                    } else {
+                        icon_c.into()
+                    },
+                );
                 sec = sec.child(
                     div()
                         .id(("kstack-nav", g_idx * 10 + r_idx))
                         .debug_selector(move || nav_sel.clone())
                         .cursor_pointer()
                         .h(px(30.))
-                        .px(px(10.))
-                        .rounded(px(6.))
+                        .px(px(9.))
+                        .rounded(px(8.))
                         .flex()
                         .items_center()
-                        .gap(px(7.))
+                        .gap(px(8.))
                         .bg(if active { act_bg } else { rgba(0x00000000) })
                         .text_color(if active { act_ink } else { row_ink })
                         .font_weight(if active {
-                            FontWeight::SEMIBOLD
+                            FontWeight::MEDIUM
                         } else {
                             FontWeight::NORMAL
                         })
@@ -370,260 +429,224 @@ impl KStackConsole {
                             v.page = target;
                             cx.notify();
                         }))
-                        .child(div().w(px(5.)).h(px(5.)).rounded_full().bg(if active {
-                            act_ink
-                        } else {
-                            group_c
-                        }))
-                        .child(format!("{}{suffix}", tr(zh, lzh, len))),
+                        .child(ic)
+                        .when(!self.nav_collapsed, |d| {
+                            d.child(div().text_size(px(12.)).child(tr(zh, lzh, len)))
+                        }),
                 );
             }
-            col = col.child(sec);
+            list = list.child(sec);
         }
-        col
+
+        div()
+            .w(px(if self.nav_collapsed { 48. } else { 182. }))
+            .h_full()
+            .flex_none()
+            .bg(sb_bg)
+            .flex()
+            .flex_col()
+            .justify_between()
+            .child(list)
+            // Exact `SidebarFooter` (`AppSidebar.tsx` lines 72–86)
+            .child(
+                div()
+                    .mx(px(8.))
+                    .pt(px(6.))
+                    .pb(px(10.))
+                    .border_t_1()
+                    .border_color(border_c)
+                    .child(
+                        div()
+                            .id("ks-collapse-nav")
+                            .cursor_pointer()
+                            .h(px(28.))
+                            .px(px(8.))
+                            .rounded(px(6.))
+                            .hover(move |s| s.bg(hover_bg))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_size(px(11.5))
+                            .text_color(group_c)
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.nav_collapsed = !v.nav_collapsed;
+                                cx.notify();
+                            }))
+                            .child(p_icon(ProIcon::SidebarLeft, 14., icon_c))
+                            .when(!self.nav_collapsed, |d| {
+                                d.child(tr(zh, "收起导航", "Collapse"))
+                            }),
+                    ),
+            )
     }
 
-    fn page_banner(
-        icon_txt: &'static str,
-        crumb: &str,
+    /// Exact `PageHeader.tsx` + `styles.css` lines 218–226 (`4×18` vertical brand bar before `18px/600` title!).
+    fn page_header(
+        crumb: Option<&str>,
         title: &str,
-        sub: &str,
+        desc: &str,
         right: Option<AnyElement>,
         dark: bool,
     ) -> Div {
-        let card_bg = if dark { rgb(0x131822) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x1f2937) } else { rgb(0xe5e7eb) };
-        let muted = if dark { rgb(0x94a3b8) } else { rgb(0x64748b) };
-        let ink = if dark { rgb(0xf8fafc) } else { rgb(0x0f172a) };
+        let brand_c = if dark { rgb(0xf2f2f2) } else { rgb(0x1a1a1a) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
+        let muted = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
 
-        let mut row = div()
-            .p(px(12.))
-            .rounded(px(8.))
-            .bg(card_bg)
-            .border_1()
-            .border_color(border_c)
+        div()
             .flex()
-            .items_center()
+            .items_start()
             .justify_between()
             .gap(px(12.))
             .child(
                 div()
                     .flex()
-                    .items_center()
-                    .gap(px(10.))
+                    .flex_col()
+                    .gap(px(3.))
+                    .when_some(crumb, |d, c| {
+                        d.child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(muted)
+                                .child(c.to_owned()),
+                        )
+                    })
                     .child(
                         div()
-                            .w(px(34.))
-                            .h(px(34.))
-                            .rounded(px(7.))
-                            .bg(rgb(0x0b57d0))
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(0xffffff))
-                            .child(icon_txt),
+                            .gap(px(8.))
+                            .child(div().w(px(4.)).h(px(17.)).rounded(px(2.)).bg(brand_c))
+                            .child(
+                                div()
+                                    .text_size(px(16.5))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(ink)
+                                    .child(title.to_owned()),
+                            ),
                     )
                     .child(
                         div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(1.))
-                            .child(
-                                div()
-                                    .text_size(px(10.5))
-                                    .text_color(muted)
-                                    .child(crumb.to_owned()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(15.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(ink)
-                                    .child(title.to_owned()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(muted)
-                                    .child(sub.to_owned()),
-                            ),
+                            .text_size(px(11.5))
+                            .text_color(muted)
+                            .child(desc.to_owned()),
                     ),
-            );
-        if let Some(r) = right {
-            row = row.child(r);
-        }
-        row
+            )
+            .when_some(right, |d, el| d.child(el))
     }
 
     fn render_deploy_page(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let card_bg = if dark { rgb(0x131822) } else { rgb(0xffffff) };
-        let sub_bg = if dark { rgb(0x0d1118) } else { rgb(0xf8fafc) };
-        let border_c = if dark { rgb(0x1f2937) } else { rgb(0xe5e7eb) };
-        let muted = if dark { rgb(0x94a3b8) } else { rgb(0x64748b) };
-        let ink = if dark { rgb(0xf8fafc) } else { rgb(0x0f172a) };
+        let card_bg = if dark { rgb(0x252525) } else { rgb(0xffffff) };
+        let tray_bg = if dark { rgb(0x1b1b1b) } else { rgb(0xf5f5f5) };
+        let input_bg = if dark { rgb(0x1b1b1b) } else { rgb(0xffffff) };
+        let border_c = if dark { rgb(0x383838) } else { rgb(0xe2e2e2) };
+        let brand_bg = if dark { rgb(0xf2f2f2) } else { rgb(0x1a1a1a) };
+        let brand_fg = if dark { rgb(0x111111) } else { rgb(0xffffff) };
+        let muted = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
 
         let model = &MODELS[self.model_idx];
         let chip = &CHIPS[self.chip_idx];
-        let gpu_cnt = self.selected_gpu_count() as f32;
-        let card_cap = if self.dgpu_share {
-            (chip.vram_gib * 0.6).round()
+        let gpus = self.selected_gpu_count() as f32;
+        let cap_per_gpu = if self.dgpu_share {
+            chip.vram_gib * 0.60
         } else {
             chip.vram_gib
         };
-        let total_cap = card_cap * gpu_cnt;
-        let fixed_need = model.weight_gib + model.engine_gib;
-        let fits = total_cap >= fixed_need + 4.0;
-        let kv_pool = (total_cap - fixed_need).max(0.0);
-        let est_tokens = (kv_pool * 9_350.0) as usize;
+        let total_cap = cap_per_gpu * gpus;
+        let required = model.weight_gib + model.engine_gib;
+        let kv_pool = (total_cap - required).max(0.0);
+        let fits = total_cap >= required + 4.0;
 
+        // Zeron Segmented (`tokens.ts` lines 167–173: `trackBg: colors.canvas`, `itemSelectedBg: colors.primary`)
         let mode_switch = div()
-            .flex()
-            .items_center()
-            .rounded(px(6.))
+            .p(px(2.))
+            .rounded(px(7.))
+            .bg(tray_bg)
             .border_1()
             .border_color(border_c)
-            .overflow_hidden()
+            .flex()
+            .items_center()
+            .gap(px(2.))
             .child(
                 div()
-                    .id("ks-quick-mode")
+                    .id("ks-mode-quick")
                     .cursor_pointer()
                     .px(px(10.))
-                    .py(px(5.))
-                    .text_size(px(11.5))
+                    .py(px(4.))
+                    .rounded(px(5.))
                     .bg(if self.quick_mode {
-                        rgb(0x0b57d0)
+                        brand_bg
                     } else {
-                        card_bg
+                        rgba(0x00000000)
                     })
-                    .text_color(if self.quick_mode { rgb(0xffffff) } else { ink })
+                    .text_size(px(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if self.quick_mode { brand_fg } else { muted })
                     .on_click(cx.listener(|v, _, _, cx| {
                         v.quick_mode = true;
                         cx.notify();
                     }))
-                    .child(tr(zh, "快捷部署", "Quick Deploy")),
+                    .child(tr(zh, "快捷部署", "Quick")),
             )
             .child(
                 div()
-                    .id("ks-expert-mode")
+                    .id("ks-mode-expert")
                     .cursor_pointer()
                     .px(px(10.))
-                    .py(px(5.))
-                    .text_size(px(11.5))
+                    .py(px(4.))
+                    .rounded(px(5.))
                     .bg(if !self.quick_mode {
-                        rgb(0x0b57d0)
+                        brand_bg
                     } else {
-                        card_bg
+                        rgba(0x00000000)
                     })
-                    .text_color(if !self.quick_mode { rgb(0xffffff) } else { ink })
+                    .text_size(px(11.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(if !self.quick_mode { brand_fg } else { muted })
                     .on_click(cx.listener(|v, _, _, cx| {
                         v.quick_mode = false;
                         cx.notify();
                     }))
-                    .child(tr(zh, "专家部署", "Expert Deploy")),
+                    .child(tr(zh, "专家部署", "Expert")),
             )
             .into_any_element();
 
-        // Model selector pills
-        let mut model_pills = div().flex().flex_wrap().gap(px(5.));
-        for (idx, m) in MODELS.iter().enumerate() {
-            let sel = self.model_idx == idx;
-            model_pills = model_pills.child(
-                div()
-                    .id(("ks-model", idx))
-                    .cursor_pointer()
-                    .px(px(9.))
-                    .py(px(4.))
-                    .rounded(px(5.))
-                    .border_1()
-                    .border_color(if sel { rgb(0x0b57d0) } else { border_c })
-                    .bg(if sel {
-                        if dark { rgb(0x13294b) } else { rgb(0xe8f1ff) }
-                    } else {
-                        sub_bg
-                    })
-                    .text_size(px(11.5))
-                    .text_color(if sel {
-                        if dark { rgb(0x60a5fa) } else { rgb(0x0b57d0) }
-                    } else {
-                        ink
-                    })
-                    .on_click(cx.listener(move |v, _, _, cx| {
-                        v.model_idx = idx;
-                        cx.notify();
-                    }))
-                    .child(m.id),
-            );
-        }
-
-        // Target chip selector pills
-        let mut chip_pills = div().flex().flex_wrap().gap(px(5.));
-        for (idx, c) in CHIPS.iter().enumerate() {
-            let sel = self.chip_idx == idx;
-            chip_pills = chip_pills.child(
-                div()
-                    .id(("ks-chip", idx))
-                    .cursor_pointer()
-                    .px(px(9.))
-                    .py(px(4.))
-                    .rounded(px(5.))
-                    .border_1()
-                    .border_color(if sel { rgb(0x0b57d0) } else { border_c })
-                    .bg(if sel {
-                        if dark { rgb(0x13294b) } else { rgb(0xe8f1ff) }
-                    } else {
-                        sub_bg
-                    })
-                    .text_size(px(11.5))
-                    .text_color(if sel {
-                        if dark { rgb(0x60a5fa) } else { rgb(0x0b57d0) }
-                    } else {
-                        ink
-                    })
-                    .on_click(cx.listener(move |v, _, _, cx| {
-                        v.chip_idx = idx;
-                        cx.notify();
-                    }))
-                    .child(tr(zh, c.zh_name, c.en_name)),
-            );
-        }
-
-        // Topology cards (Single-node / Multi-node / PD-disaggregation)
-        let topos = [
+        let modes = [
             (
-                tr(zh, "单机", "Single-node"),
-                tr(zh, "每个副本跑在一台节点上", "Each replica on one node"),
+                tr(zh, "自动选择", "Auto Select"),
+                tr(zh, "按显存与拓扑匹配", "Match VRAM & topo"),
             ),
             (
-                tr(zh, "多机并行", "Multi-node"),
-                tr(zh, "2 台节点 · TP/PP", "2 nodes · TP/PP"),
+                tr(zh, "手动指定", "Manual Pin"),
+                tr(zh, "选择节点与 GPU", "Pick node & GPUs"),
             ),
             (
-                tr(zh, "PD 分离", "PD Split"),
-                tr(zh, "分离 prefill 与 decode", "Disaggregated prefill/decode"),
+                tr(zh, "多机协同", "Multi-Node"),
+                tr(zh, "2 台计算节点", "2 compute nodes"),
+            ),
+            (
+                tr(zh, "PD 分离", "PD Disagg"),
+                tr(zh, "Prefill / Decode", "Prefill / Decode"),
             ),
         ];
-        let mut topo_row = div().flex().flex_wrap().gap(px(6.));
-        for (idx, (t_title, t_sub)) in topos.iter().enumerate() {
+        let mut mode_cards = div().flex().flex_wrap().gap(px(6.));
+        for (idx, (t1, t2)) in modes.iter().enumerate() {
             let sel = self.topo_idx == idx;
-            topo_row = topo_row.child(
+            mode_cards = mode_cards.child(
                 div()
-                    .id(("ks-topo", idx))
+                    .id(("ks-topo-card", idx))
                     .cursor_pointer()
-                    .px(px(10.))
+                    .px(px(9.))
                     .py(px(6.))
                     .rounded(px(6.))
+                    .bg(if sel { tray_bg } else { input_bg })
                     .border_1()
-                    .border_color(if sel { rgb(0x0b57d0) } else { border_c })
-                    .bg(if sel {
-                        if dark { rgb(0x13294b) } else { rgb(0xf0f6ff) }
-                    } else {
-                        sub_bg
-                    })
+                    .border_color(if sel { brand_bg } else { border_c })
+                    .flex()
+                    .flex_col()
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.topo_idx = idx;
-                        if idx == 1 {
+                        if idx >= 2 {
                             v.gpu_mask[1] = true;
                         }
                         cx.notify();
@@ -632,37 +655,31 @@ impl KStackConsole {
                         div()
                             .text_size(px(11.5))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(if sel {
-                                if dark { rgb(0x60a5fa) } else { rgb(0x0b57d0) }
-                            } else {
-                                ink
-                            })
-                            .child(*t_title),
+                            .text_color(ink)
+                            .child(*t1),
                     )
-                    .child(div().text_size(px(10.)).text_color(muted).child(*t_sub)),
+                    .child(div().text_size(px(10.)).text_color(muted).child(*t2)),
             );
         }
 
-        // 8 clickable GPU slot indices (exact tutorial-deploy-node.png!)
         let mut gpu_slots = div().flex().items_center().gap(px(4.));
-        for g in 0..8 {
+        for g in 0..8usize {
             let on = self.gpu_mask[g];
             gpu_slots = gpu_slots.child(
                 div()
                     .id(("ks-gpu-slot", g))
                     .cursor_pointer()
-                    .w(px(22.))
-                    .h(px(22.))
+                    .size(px(21.))
                     .rounded(px(4.))
+                    .bg(if on { brand_bg } else { input_bg })
                     .border_1()
-                    .border_color(if on { rgb(0x0b57d0) } else { border_c })
-                    .bg(if on { rgb(0x0b57d0) } else { sub_bg })
+                    .border_color(if on { brand_bg } else { border_c })
                     .flex()
                     .items_center()
                     .justify_center()
                     .font_family("Fira Code")
-                    .text_size(px(10.5))
-                    .text_color(if on { rgb(0xffffff) } else { muted })
+                    .text_size(px(10.))
+                    .text_color(if on { brand_fg } else { muted })
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.gpu_mask[g] = !v.gpu_mask[g];
                         if v.gpu_mask.iter().all(|&x| !x) {
@@ -674,204 +691,302 @@ impl KStackConsole {
             );
         }
 
-        let w_pct = ((model.weight_gib / total_cap) * 100.0).clamp(6.0, 82.0);
-        let e_pct = ((model.engine_gib / total_cap) * 100.0).clamp(4.0, 18.0);
-        let k_pct = (100.0 - w_pct - e_pct).max(0.0);
+        let w_ratio = (model.weight_gib / total_cap).clamp(0.08, 0.80);
+        let e_ratio = (model.engine_gib / total_cap).clamp(0.05, 0.16);
+        let k_ratio = (1.0 - w_ratio - e_ratio).max(0.04);
 
+        let req_label = |txt: &'static str| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(3.))
+                .text_size(px(11.5))
+                .child(div().text_color(rgb(0xef4444)).child("*"))
+                .child(div().text_color(ink).child(txt))
+        };
+
+        // `.deploy-config-layout`: Left `.deploy-config-inputs` + Right `264px` `.deploy-config-evaluation` (`deployLayout.css`!)
         div()
             .flex()
             .flex_col()
-            .gap(px(10.))
-            .child(Self::page_banner(
-                "▲",
-                tr(zh, "推理服务 / 部署", "Inference Services / Deploy"),
-                tr(zh, "部署", "Deploy"),
+            .gap(px(12.))
+            .child(Self::page_header(
+                Some(tr(zh, "推理服务 / 部署列表 / 创建部署", "Inference / Deployments / Create")),
+                tr(zh, "创建部署", "Deploy Model"),
                 tr(
                     zh,
-                    "选择模型与计算节点，校验显存和网络条件后创建推理服务",
-                    "Select a model and compute nodes, validate VRAM, then create an inference service",
+                    "选择模型与目标芯片，启动前自动评估权重、引擎开销与 KV Cache 显存容量",
+                    "Select model and target accelerator; pre-validate weights, runtime overhead, and KV cache",
                 ),
                 Some(mode_switch),
                 dark,
             ))
-            // Basic Configuration Card
-            .child(
-                div()
-                    .p(px(12.))
-                    .rounded(px(8.))
-                    .bg(card_bg)
-                    .border_1()
-                    .border_color(border_c)
-                    .flex()
-                    .flex_col()
-                    .gap(px(9.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_size(px(13.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(ink)
-                                    .child(tr(zh, "基础配置", "Basic Configuration")),
-                            )
-                            .child(
-                                div()
-                                    .font_family("Fira Code")
-                                    .text_size(px(10.5))
-                                    .text_color(muted)
-                                    .child(format!("image: {}", model.image)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(muted)
-                                    .child(tr(zh, "* 模型（内置 1,235 份真机验证规格）", "* Model (1,235 verified launch specs)")),
-                            )
-                            .child(model_pills),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .text_color(muted)
-                                    .child(tr(zh, "* 目标加速卡厂商与型号", "* Target Accelerator")),
-                            )
-                            .child(chip_pills),
-                    ),
-            )
-            // Bottom Split: Left Node & GPU Selector + Right `配置评估` Card
             .child(
                 div()
                     .flex()
-                    .gap(px(10.))
                     .items_start()
+                    .gap(px(12.))
+                    // Left `.deploy-config-inputs`
                     .child(
                         div()
                             .flex_1()
-                            .p(px(12.))
-                            .rounded(px(8.))
-                            .bg(card_bg)
-                            .border_1()
-                            .border_color(border_c)
+                            .min_w_0()
                             .flex()
                             .flex_col()
-                            .gap(px(9.))
+                            .gap(px(10.))
+                            // Card 1: Basic Configuration
                             .child(
                                 div()
-                                    .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .child(
-                                        div()
-                                            .text_size(px(12.5))
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .text_color(ink)
-                                            .child(tr(zh, "节点与拓扑选择", "Node & Topology Placement")),
-                                    )
-                                    .child(
-                                        div()
-                                            .id("ks-dgpu-toggle")
-                                            .cursor_pointer()
-                                            .px(px(8.))
-                                            .py(px(3.))
-                                            .rounded(px(5.))
-                                            .border_1()
-                                            .border_color(if self.dgpu_share {
-                                                rgb(0x0b57d0)
-                                            } else {
-                                                border_c
-                                            })
-                                            .bg(if self.dgpu_share {
-                                                if dark { rgb(0x13294b) } else { rgb(0xe8f1ff) }
-                                            } else {
-                                                sub_bg
-                                            })
-                                            .text_size(px(11.))
-                                            .text_color(if self.dgpu_share {
-                                                if dark { rgb(0x60a5fa) } else { rgb(0x0b57d0) }
-                                            } else {
-                                                muted
-                                            })
-                                            .on_click(cx.listener(|v, _, _, cx| {
-                                                v.dgpu_share = !v.dgpu_share;
-                                                cx.notify();
-                                            }))
-                                            .child(if self.dgpu_share {
-                                                tr(zh, "✓ dGPU 显存配额 60%", "✓ dGPU Quota 60%")
-                                            } else {
-                                                tr(zh, "开启单卡 dGPU 切分", "Enable dGPU Slicing")
-                                            }),
-                                    ),
-                            )
-                            .child(topo_row)
-                            .child(
-                                div()
-                                    .p(px(9.))
-                                    .rounded(px(6.))
-                                    .bg(sub_bg)
+                                    .p(px(13.))
+                                    .rounded(px(8.))
+                                    .bg(card_bg)
                                     .border_1()
                                     .border_color(border_c)
                                     .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .gap(px(8.))
+                                    .flex_col()
+                                    .gap(px(10.))
+                                    .child(
+                                        div()
+                                            .text_size(px(13.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(ink)
+                                            .child(tr(zh, "基础配置", "Basic Configuration")),
+                                    )
                                     .child(
                                         div()
                                             .flex()
-                                            .flex_col()
+                                            .gap(px(10.))
                                             .child(
                                                 div()
-                                                    .font_family("Fira Code")
-                                                    .text_size(px(11.5))
-                                                    .font_weight(FontWeight::SEMIBOLD)
-                                                    .text_color(ink)
-                                                    .child(format!(
-                                                        "{} · 8 × {}",
-                                                        chip.node_name, chip.vendor
-                                                    )),
+                                                    .flex_1()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap(px(4.))
+                                                    .child(req_label(tr(zh, "模型", "Model")))
+                                                    .child(
+                                                        div()
+                                                            .id("ks-sel-model")
+                                                            .cursor_pointer()
+                                                            .h(px(32.))
+                                                            .px(px(10.))
+                                                            .rounded(px(6.))
+                                                            .bg(input_bg)
+                                                            .border_1()
+                                                            .border_color(border_c)
+                                                            .flex()
+                                                            .items_center()
+                                                            .justify_between()
+                                                            .on_click(cx.listener(|v, _, _, cx| {
+                                                                v.model_idx =
+                                                                    (v.model_idx + 1) % MODELS.len();
+                                                                cx.notify();
+                                                            }))
+                                                            .child(
+                                                                div()
+                                                                    .font_family("Fira Code")
+                                                                    .text_size(px(11.5))
+                                                                    .text_color(ink)
+                                                                    .child(model.id),
+                                                            )
+                                                            .child(p_icon(
+                                                                ProIcon::ChevronDown,
+                                                                12.,
+                                                                muted,
+                                                            )),
+                                                    ),
                                             )
                                             .child(
                                                 div()
-                                                    .text_size(px(10.5))
-                                                    .text_color(muted)
-                                                    .child(tr(
-                                                        zh,
-                                                        "点击右侧卡号切换分配的加速卡：",
-                                                        "Click GPU slot indices to toggle cards:",
-                                                    )),
+                                                    .flex_1()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap(px(4.))
+                                                    .child(req_label(tr(zh, "目标芯片", "Target Chip")))
+                                                    .child(
+                                                        div()
+                                                            .id("ks-sel-chip")
+                                                            .cursor_pointer()
+                                                            .h(px(32.))
+                                                            .px(px(10.))
+                                                            .rounded(px(6.))
+                                                            .bg(input_bg)
+                                                            .border_1()
+                                                            .border_color(border_c)
+                                                            .flex()
+                                                            .items_center()
+                                                            .justify_between()
+                                                            .on_click(cx.listener(|v, _, _, cx| {
+                                                                v.chip_idx =
+                                                                    (v.chip_idx + 1) % CHIPS.len();
+                                                                cx.notify();
+                                                            }))
+                                                            .child(
+                                                                div()
+                                                                    .text_size(px(11.5))
+                                                                    .text_color(ink)
+                                                                    .child(tr(
+                                                                        zh,
+                                                                        chip.zh_name,
+                                                                        chip.en_name,
+                                                                    )),
+                                                            )
+                                                            .child(p_icon(
+                                                                ProIcon::ChevronDown,
+                                                                12.,
+                                                                muted,
+                                                            )),
+                                                    ),
                                             ),
                                     )
-                                    .child(gpu_slots),
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .gap(px(10.))
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap(px(4.))
+                                                    .child(req_label(tr(zh, "部署名称", "Name")))
+                                                    .child(
+                                                        div()
+                                                            .id("ks-name-box")
+                                                            .h(px(32.))
+                                                            .px(px(10.))
+                                                            .rounded(px(6.))
+                                                            .bg(input_bg)
+                                                            .border_1()
+                                                            .border_color(border_c)
+                                                            .flex()
+                                                            .items_center()
+                                                            .cursor(CursorStyle::IBeam)
+                                                            .on_click(cx.listener(|v, _, win, cx| {
+                                                                v.name_editor.update(cx, |e, cx| {
+                                                                    e.focus(win, cx)
+                                                                });
+                                                            }))
+                                                            .child(
+                                                                div()
+                                                                    .flex_1()
+                                                                    .min_w_0()
+                                                                    .h(px(20.))
+                                                                    .text_color(ink)
+                                                                    .child(self.name_editor.clone()),
+                                                            ),
+                                                    ),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap(px(4.))
+                                                    .child(
+                                                        div()
+                                                            .text_size(px(11.5))
+                                                            .text_color(ink)
+                                                            .child(tr(zh, "对外模型名", "Served ID")),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .h(px(32.))
+                                                            .px(px(10.))
+                                                            .rounded(px(6.))
+                                                            .bg(input_bg)
+                                                            .border_1()
+                                                            .border_color(border_c)
+                                                            .flex()
+                                                            .items_center()
+                                                            .font_family("Fira Code")
+                                                            .text_size(px(11.5))
+                                                            .text_color(muted)
+                                                            .child(model.pub_name),
+                                                    ),
+                                            ),
+                                    ),
+                            )
+                            // Card 2: Node & GPU Placement
+                            .child(
+                                div()
+                                    .p(px(13.))
+                                    .rounded(px(8.))
+                                    .bg(card_bg)
+                                    .border_1()
+                                    .border_color(border_c)
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(9.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .child(
+                                                div()
+                                                    .text_size(px(13.))
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .text_color(ink)
+                                                    .child(tr(zh, "节点与加速卡调度", "Node & GPU Placement")),
+                                            )
+                                            .child(
+                                                div()
+                                                    .font_family("Fira Code")
+                                                    .text_size(px(10.5))
+                                                    .text_color(muted)
+                                                    .child(model.image),
+                                            ),
+                                    )
+                                    .child(mode_cards)
+                                    .child(
+                                        div()
+                                            .p(px(9.))
+                                            .rounded(px(6.))
+                                            .bg(tray_bg)
+                                            .border_1()
+                                            .border_color(border_c)
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .gap(px(8.))
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(7.))
+                                                    .child(server_icon(14., ink))
+                                                    .child(
+                                                        div()
+                                                            .font_family("Fira Code")
+                                                            .text_size(px(11.5))
+                                                            .font_weight(FontWeight::SEMIBOLD)
+                                                            .text_color(ink)
+                                                            .child(chip.node_name),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .text_size(px(10.5))
+                                                            .text_color(rgb(0x22c55e))
+                                                            .child(tr(zh, "已匹配", "Matched")),
+                                                    ),
+                                            )
+                                            .child(gpu_slots),
+                                    ),
                             ),
                     )
-                    // Authentic KStack `配置评估` Card with left blue bar & 3-color VRAM bar!
+                    // Right `.deploy-config-evaluation` (`DeployStepSummary.tsx` + `VRAMBreakdown`)
                     .child(
                         div()
-                            .w(px(292.))
+                            .w(px(254.))
                             .flex_none()
-                            .p(px(12.))
+                            .p(px(13.))
                             .rounded(px(8.))
                             .bg(card_bg)
                             .border_1()
                             .border_color(border_c)
-                            .border_l_4()
-                            .border_color(rgb(0x0b57d0))
                             .flex()
                             .flex_col()
-                            .gap(px(7.))
+                            .gap(px(10.))
                             .child(
                                 div()
                                     .flex()
@@ -882,100 +997,129 @@ impl KStackConsole {
                                             .text_size(px(13.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(ink)
-                                            .child(tr(zh, "配置评估", "Configuration Evaluation")),
+                                            .child(tr(zh, "配置评估", "Evaluation")),
                                     )
                                     .child(
                                         div()
                                             .px(px(6.))
-                                            .py(px(1.))
+                                            .py(px(1.5))
                                             .rounded(px(4.))
                                             .bg(if fits {
-                                                rgba(0x22c55e24)
+                                                rgba(0x22c55e22)
                                             } else {
-                                                rgba(0xef444424)
+                                                rgba(0xef444422)
                                             })
                                             .text_size(px(10.5))
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .text_color(if fits {
-                                                rgb(0x16a34a)
+                                                rgb(0x22c55e)
                                             } else {
-                                                rgb(0xef4444)
+                                                rgb(0xf87171)
                                             })
                                             .child(if fits {
-                                                tr(zh, "估算置信度: 实测", "Confidence: Verified")
+                                                tr(zh, "✓ 校验通过", "✓ Passed")
                                             } else {
-                                                tr(zh, "显存不足: 请多选卡", "VRAM Insufficient")
+                                                tr(zh, "! 显存不足", "! Insufficient")
                                             }),
                                     ),
                             )
-                            .child(
-                                div()
-                                    .text_size(px(11.5))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(if fits { rgb(0x16a34a) } else { rgb(0xef4444) })
-                                    .child(format!(
-                                        "{}: {:.1} / {:.1} GiB ({} GPU)",
-                                        tr(zh, "固定启动需求", "Startup requirement"),
-                                        fixed_need,
-                                        total_cap,
-                                        self.selected_gpu_count()
-                                    )),
-                            )
-                            // 3-color stacked VRAM bar (Weight blue + Engine indigo + KV green)
+                            // Stacked `VRAMBreakdown` (`chart-2` `#22d3ee`, `chart-5` `#a78bfa`, `chart-4` `#34d399`)
                             .child(
                                 div()
                                     .w_full()
-                                    .h(px(14.))
-                                    .rounded(px(4.))
+                                    .h(px(8.))
+                                    .rounded_full()
                                     .overflow_hidden()
-                                    .bg(sub_bg)
                                     .flex()
-                                    .child(div().h_full().w(relative(w_pct / 100.0)).bg(rgb(0x1677ff)))
-                                    .child(div().h_full().w(relative(e_pct / 100.0)).bg(rgb(0x4f46e5)))
+                                    .child(div().h_full().w(relative(w_ratio)).bg(rgb(0x06b6d4)))
+                                    .child(div().h_full().w(relative(e_ratio)).bg(rgb(0x8b5cf6)))
+                                    .child(div().h_full().w(relative(k_ratio)).bg(rgb(0x10b981))),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(4.))
+                                    .text_size(px(11.))
                                     .child(
                                         div()
-                                            .h_full()
-                                            .w(relative(if fits { k_pct / 100.0 } else { 0.0 }))
-                                            .bg(rgb(0x22c55e)),
+                                            .flex()
+                                            .justify_between()
+                                            .text_color(muted)
+                                            .child(tr(zh, "模型权重", "Weights"))
+                                            .child(
+                                                div()
+                                                    .font_family("Fira Code")
+                                                    .text_color(ink)
+                                                    .child(format!("{:.1} GiB", model.weight_gib)),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .justify_between()
+                                            .text_color(muted)
+                                            .child("KV Cache")
+                                            .child(
+                                                div()
+                                                    .font_family("Fira Code")
+                                                    .text_color(rgb(0x10b981))
+                                                    .child(format!("{:.1} GiB", kv_pool)),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .justify_between()
+                                            .text_color(muted)
+                                            .child(tr(zh, "可用上限", "Budget"))
+                                            .child(
+                                                div()
+                                                    .font_family("Fira Code")
+                                                    .text_color(ink)
+                                                    .child(format!("{:.0} GiB", total_cap)),
+                                            ),
                                     ),
                             )
                             .child(
                                 div()
+                                    .id("ks-dgpu-toggle")
+                                    .cursor_pointer()
+                                    .p(px(7.))
+                                    .rounded(px(6.))
+                                    .bg(tray_bg)
                                     .flex()
-                                    .flex_wrap()
-                                    .gap(px(8.))
-                                    .text_size(px(10.5))
+                                    .items_center()
+                                    .justify_between()
+                                    .text_size(px(11.))
                                     .text_color(muted)
-                                    .child(format!("■ {} {:.1}G", tr(zh, "权重", "Weights"), model.weight_gib))
-                                    .child(format!("■ {} {:.1}G", tr(zh, "引擎预留", "Engine"), model.engine_gib))
-                                    .child(format!("■ KV {:.1}G", kv_pool)),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(10.5))
-                                    .text_color(muted)
-                                    .child(format!(
-                                        "KV pool {:.1} GiB · {} {} tokens",
-                                        kv_pool,
-                                        tr(zh, "预计承载", "Est."),
-                                        est_tokens
-                                    )),
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.dgpu_share = !v.dgpu_share;
+                                        cx.notify();
+                                    }))
+                                    .child(tr(zh, "dGPU 60% 显存配额", "dGPU 60% quota"))
+                                    .child(
+                                        div()
+                                            .font_family("Fira Code")
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(if self.dgpu_share { ink } else { muted })
+                                            .child(if self.dgpu_share { "ON" } else { "OFF" }),
+                                    ),
                             )
                             .child(
                                 div()
                                     .id("ks-launch-btn")
                                     .debug_selector(|| "ks-launch-btn".into())
                                     .cursor_pointer()
-                                    .mt(px(2.))
                                     .h(px(32.))
                                     .rounded(px(6.))
-                                    .bg(if fits { rgb(0x0b57d0) } else { rgb(0x64748b) })
+                                    .bg(brand_bg)
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     .text_size(px(12.))
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgb(0xffffff))
+                                    .text_color(brand_fg)
                                     .on_click(cx.listener(move |v, _, _, cx| {
                                         if !fits {
                                             v.gpu_mask[1] = true;
@@ -984,12 +1128,23 @@ impl KStackConsole {
                                         }
                                         let m = &MODELS[v.model_idx];
                                         let c = &CHIPS[v.chip_idx];
+                                        let custom =
+                                            v.name_editor.read(cx).value().trim().to_owned();
+                                        let row_name = if custom.is_empty() {
+                                            format!("{}-{}", m.pub_name, v.deployments.len() + 1)
+                                        } else {
+                                            custom
+                                        };
                                         v.deployments.insert(
                                             0,
                                             DeploymentRow {
-                                                name: format!("{}-{}", m.pub_name, v.deployments.len() + 1).into(),
+                                                name: row_name.into(),
                                                 model: m.id.into(),
-                                                engine: if v.dgpu_share { "vllm · dGPU" } else { "vllm · LTO" },
+                                                engine: if v.dgpu_share {
+                                                    "vllm · dGPU"
+                                                } else {
+                                                    "vllm · NIXL"
+                                                },
                                                 public_name: m.pub_name.into(),
                                                 node: c.node_name,
                                                 sleeping: false,
@@ -999,169 +1154,194 @@ impl KStackConsole {
                                         cx.notify();
                                     }))
                                     .child(if fits {
-                                        tr(zh, "创建推理部署 →", "Create Deployment →")
+                                        tr(zh, "创建推理部署", "Create Deployment")
                                     } else {
-                                        tr(zh, "自动扩容至 2 张 GPU", "Auto-add 2nd GPU")
+                                        tr(zh, "扩容至 2 张 GPU", "Add 2nd GPU")
                                     }),
                             ),
                     ),
             )
     }
 
+    /// Exact `DashboardPage.tsx` + `OverviewParts.tsx` (`Block` grey tray `rounded-2xl` -> `Panel` `rounded-xl`).
     fn render_overview_page(&self, zh: bool, dark: bool) -> impl IntoElement {
-        let card_bg = if dark { rgb(0x131822) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x1f2937) } else { rgb(0xe5e7eb) };
-        let muted = if dark { rgb(0x94a3b8) } else { rgb(0x64748b) };
-        let ink = if dark { rgb(0xf8fafc) } else { rgb(0x0f172a) };
+        let tray_bg = if dark { rgb(0x171717) } else { rgb(0xf4f4f5) };
+        let panel_bg = if dark { rgb(0x242424) } else { rgb(0xffffff) };
+        let border_c = if dark { rgb(0x333333) } else { rgb(0xe4e4e7) };
+        let muted = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
 
         let running_cnt = self.deployments.iter().filter(|d| !d.sleeping).count();
         let total_dep = self.deployments.len();
-        let dep_str = format!("{total_dep}");
-        let run_str = format!("{running_cnt}");
+        let dep_s = format!("{running_cnt} / {total_dep}");
 
-        let stats = [
+        // Exact `.monitor-signal-grid` (`styles.css` lines 25–95: 4 signal tiles with status dot + 22px tabular value!)
+        let signals = [
             (
-                tr(zh, "计算节点总数", "Total compute nodes"),
-                "1,003",
-                false,
+                tr(zh, "就绪副本", "Ready Replicas"),
+                dep_s.as_str(),
+                rgb(0x10b981),
+                tr(zh, "全部通过 /v1 健康探针", "All /v1 probes healthy"),
             ),
             (
-                tr(zh, "在线计算节点", "Online compute nodes"),
-                "1,003",
-                true,
-            ),
-            (tr(zh, "GPU 总数", "Managed GPUs"), "4,012", false),
-            (
-                tr(zh, "显存总量 (GiB)", "Total VRAM (GiB)"),
-                "320,960",
-                false,
+                tr(zh, "请求吞吐", "Request Rate"),
+                "48.2 req/s",
+                rgb(0x06b6d4),
+                "Input 8,420 / Output 5,130 tok/s",
             ),
             (
-                tr(zh, "平均 GPU 利用率", "Average GPU utilization"),
-                "74 %",
-                true,
-            ),
-            (tr(zh, "最高 GPU 温度", "Max GPU temperature"), "62 C", true),
-            (tr(zh, "GPU 总功耗", "Total GPU power"), "1,180 kW", false),
-            (
-                tr(zh, "控制面内存占用", "Server RAM (40MB bin)"),
-                "1.6 / 16 GiB",
-                false,
-            ),
-            (tr(zh, "公有云与 K8s", "Clouds & K8s"), "4 Valid", true),
-            (
-                tr(zh, "部署总数", "Total deployments"),
-                dep_str.as_str(),
-                false,
+                tr(zh, "首字延迟 P50", "TTFT P50"),
+                "142 ms",
+                rgb(0x10b981),
+                tr(zh, "过去 6h 窗口稳定", "6h window steady"),
             ),
             (
-                tr(zh, "运行中部署", "Running deployments"),
-                run_str.as_str(),
-                true,
-            ),
-            (
-                tr(zh, "网关并发请求", "/v1 Active Concurrency"),
-                "2,000",
-                false,
+                tr(zh, "集群总显存", "Fleet VRAM"),
+                "320.9 TiB",
+                rgb(0x8b5cf6),
+                tr(zh, "1,003 节点 · 4,012 张卡", "1,003 nodes · 4,012 GPUs"),
             ),
         ];
 
-        let mut grid = div().flex().flex_wrap().gap(px(8.));
-        for (lbl, val, green) in stats {
-            grid = grid.child(
+        let mut sig_row = div().flex().gap(px(8.));
+        for (lbl, val, dot_c, detail) in signals {
+            sig_row = sig_row.child(
                 div()
-                    .w(px(196.))
+                    .flex_1()
                     .p(px(10.))
-                    .rounded(px(7.))
-                    .bg(card_bg)
-                    .border_1()
-                    .border_color(border_c)
-                    .child(div().text_size(px(10.5)).text_color(muted).child(lbl))
-                    .child(
-                        div()
-                            .mt(px(3.))
-                            .font_family("Fira Code")
-                            .text_size(px(17.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(if green { rgb(0x16a34a) } else { ink })
-                            .child(val.to_owned()),
-                    ),
-            );
-        }
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(Self::page_banner(
-                "●",
-                tr(zh, "概览", "Overview"),
-                tr(zh, "概览", "Overview"),
-                tr(
-                    zh,
-                    "实时查看跨 7 地域集群容量、GPU 利用率、温度、功耗和服务健康状态",
-                    "Monitor multi-region cluster capacity, GPU utilization, temperature, and /v1 health",
-                ),
-                None,
-                dark,
-            ))
-            .child(
-                div()
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(7.))
-                    .bg(rgba(0x22c55e1a))
-                    .border_1()
-                    .border_color(rgba(0x22c55e55))
-                    .text_size(px(11.5))
-                    .text_color(if dark { rgb(0x86efac) } else { rgb(0x15803d) })
-                    .child(tr(
-                        zh,
-                        "✓ 平台运行正常 · 计算节点、推理部署、公有云与共享 Kubernetes 集群均处于健康状态。",
-                        "✓ Platform healthy · All compute nodes, deployments, clouds, and shared K8s pools are online.",
-                    )),
-            )
-            .child(grid)
-            .child(
-                div()
-                    .p(px(12.))
                     .rounded(px(8.))
-                    .bg(card_bg)
+                    .bg(panel_bg)
                     .border_1()
                     .border_color(border_c)
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
+                    .gap(px(4.))
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(div().size(px(7.)).rounded_full().bg(dot_c))
+                            .child(div().text_size(px(11.)).text_color(muted).child(lbl)),
+                    )
+                    .child(
+                        div()
+                            .font_family("Fira Code")
+                            .text_size(px(18.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(ink)
-                            .child(tr(zh, "异构厂商容量分布", "Capacity by Accelerator Vendor")),
+                            .child(val.to_owned()),
                     )
+                    .child(div().text_size(px(10.5)).text_color(muted).child(detail)),
+            );
+        }
+
+        // Vendor capacity rows (`OverviewParts.tsx` `vendorGroups`)
+        let vendors = [
+            (
+                "NVIDIA H800 / A100",
+                "2,400 GPUs · 192.0 TiB",
+                0.72_f32,
+                rgb(0x10b981),
+            ),
+            (
+                "Huawei Ascend 910C",
+                "960 NPUs · 61.4 TiB",
+                0.58,
+                rgb(0x06b6d4),
+            ),
+            (
+                "T-Head PPU + AMD MI300X",
+                "652 XPUs · 67.5 TiB",
+                0.44,
+                rgb(0x8b5cf6),
+            ),
+        ];
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(Self::page_header(
+                None,
+                tr(zh, "概览", "Overview"),
+                tr(
+                    zh,
+                    "集群实时推理信号、异构加速卡占用分布与存储健康状态",
+                    "Live serving signals, heterogeneous card occupancy, and cluster capacity",
+                ),
+                None,
+                dark,
+            ))
+            // `Block` 1: Serving Signals
+            .child(
+                div()
+                    .p(px(10.))
+                    .rounded(px(12.))
+                    .bg(tray_bg)
+                    .border_1()
+                    .border_color(border_c)
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
                     .child(
                         div()
-                            .w_full()
-                            .h(px(10.))
-                            .rounded_full()
-                            .overflow_hidden()
-                            .flex()
-                            .child(div().h_full().w(relative(0.58)).bg(rgb(0x1677ff)))
-                            .child(div().h_full().w(relative(0.22)).bg(rgb(0x10b981)))
-                            .child(div().h_full().w(relative(0.12)).bg(rgb(0x6366f1)))
-                            .child(div().h_full().w(relative(0.08)).bg(rgb(0xf59e0b))),
+                            .px(px(4.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(ink)
+                            .child(tr(zh, "推理服务信号 (6h)", "Serving Signals (6h)")),
                     )
+                    .child(sig_row),
+            )
+            // `Block` 2: Heterogeneous Fleet Composition
+            .child(
+                div()
+                    .p(px(12.))
+                    .rounded(px(12.))
+                    .bg(panel_bg)
+                    .border_1()
+                    .border_color(border_c)
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
                     .child(
                         div()
+                            .text_size(px(12.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(ink)
+                            .child(tr(zh, "异构厂商算力分布", "Fleet Capacity by Vendor")),
+                    )
+                    .children(vendors.into_iter().map(|(name, cap, ratio, bar_c)| {
+                        div()
                             .flex()
-                            .justify_between()
-                            .text_size(px(10.5))
-                            .text_color(muted)
-                            .child("NVIDIA H800/4090 (612 nodes)")
-                            .child("Ascend 910C (224)")
-                            .child("T-Head PPU (96)")
-                            .child("AMD / Hygon / Apple (71)"),
-                    ),
+                            .flex_col()
+                            .gap(px(4.))
+                            .child(
+                                div()
+                                    .flex()
+                                    .justify_between()
+                                    .text_size(px(11.))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::MEDIUM)
+                                            .text_color(ink)
+                                            .child(name),
+                                    )
+                                    .child(
+                                        div().font_family("Fira Code").text_color(muted).child(cap),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .w_full()
+                                    .h(px(6.))
+                                    .rounded_full()
+                                    .bg(tray_bg)
+                                    .overflow_hidden()
+                                    .child(div().h_full().w(relative(ratio)).bg(bar_c)),
+                            )
+                    })),
             )
     }
 
@@ -1171,31 +1351,37 @@ impl KStackConsole {
         dark: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let card_bg = if dark { rgb(0x131822) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x1f2937) } else { rgb(0xe5e7eb) };
-        let muted = if dark { rgb(0x94a3b8) } else { rgb(0x64748b) };
-        let ink = if dark { rgb(0xf8fafc) } else { rgb(0x0f172a) };
+        let card_bg = if dark { rgb(0x252525) } else { rgb(0xffffff) };
+        let border_c = if dark { rgb(0x383838) } else { rgb(0xe2e2e2) };
+        let brand_bg = if dark { rgb(0xf2f2f2) } else { rgb(0x1a1a1a) };
+        let brand_fg = if dark { rgb(0x111111) } else { rgb(0xffffff) };
+        let muted = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
 
         let new_btn = div()
-            .id("ks-goto-deploy")
+            .id("ks-dep-new")
             .cursor_pointer()
-            .px(px(10.))
-            .py(px(6.))
+            .h(px(30.))
+            .px(px(12.))
             .rounded(px(6.))
-            .bg(rgb(0x0b57d0))
+            .bg(brand_bg)
+            .flex()
+            .items_center()
+            .gap(px(5.))
             .text_size(px(11.5))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(0xffffff))
+            .text_color(brand_fg)
             .on_click(cx.listener(|v, _, _, cx| {
                 v.page = NavPage::Deploy;
                 cx.notify();
             }))
-            .child(tr(zh, "+ 新建部署", "+ New Deployment"))
+            .child(p_icon(ProIcon::Plus, 12., brand_fg))
+            .child(tr(zh, "创建部署", "Deploy Model"))
             .into_any_element();
 
         let mut rows = div().flex().flex_col();
-        for (idx, d) in self.deployments.iter().enumerate() {
-            let sleeping = d.sleeping;
+        for (idx, dep) in self.deployments.iter().enumerate() {
+            let sleeping = dep.sleeping;
             rows = rows.child(
                 div()
                     .px(px(12.))
@@ -1206,97 +1392,66 @@ impl KStackConsole {
                     .items_center()
                     .justify_between()
                     .gap(px(8.))
+                    .text_size(px(11.5))
                     .child(
                         div()
                             .w(px(120.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(0x0b57d0))
-                            .child(d.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(170.))
-                            .text_size(px(11.5))
-                            .text_color(ink)
-                            .child(d.model.clone()),
-                    )
-                    .child(
-                        div()
-                            .w(px(130.))
                             .font_family("Fira Code")
-                            .text_size(px(10.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(ink)
+                            .child(dep.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .font_family("Fira Code")
                             .text_color(muted)
-                            .child(d.engine),
+                            .child(format!("{} -> {}", dep.model, dep.public_name)),
                     )
+                    .child(div().w(px(100.)).text_color(muted).child(dep.engine))
                     .child(
                         div()
-                            .w(px(110.))
+                            .w(px(108.))
                             .font_family("Fira Code")
-                            .text_size(px(11.))
-                            .text_color(ink)
-                            .child(d.node),
+                            .text_color(muted)
+                            .child(dep.node),
                     )
                     .child(
                         div()
-                            .w(px(82.))
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::SEMIBOLD)
+                            .w(px(68.))
                             .text_color(if sleeping {
                                 rgb(0xf59e0b)
                             } else {
-                                rgb(0x16a34a)
+                                rgb(0x22c55e)
                             })
                             .child(if sleeping {
-                                tr(zh, "● 已休眠", "● Sleeping")
+                                tr(zh, "已休眠", "Asleep")
                             } else {
-                                tr(zh, "● 运行中", "● Running")
+                                tr(zh, "运行中", "Running")
                             }),
                     )
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                div()
-                                    .id(("ks-sleep-row", idx))
-                                    .cursor_pointer()
-                                    .px(px(8.))
-                                    .py(px(3.))
-                                    .rounded(px(5.))
-                                    .border_1()
-                                    .border_color(border_c)
-                                    .text_size(px(11.))
-                                    .text_color(ink)
-                                    .on_click(cx.listener(move |v, _, _, cx| {
-                                        if let Some(r) = v.deployments.get_mut(idx) {
-                                            r.sleeping = !r.sleeping;
-                                            cx.notify();
-                                        }
-                                    }))
-                                    .child(if sleeping {
-                                        tr(zh, "唤醒 (Wake)", "Wake")
-                                    } else {
-                                        tr(zh, "休眠 (Sleep)", "Sleep")
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .id(("ks-play-row", idx))
-                                    .cursor_pointer()
-                                    .px(px(8.))
-                                    .py(px(3.))
-                                    .rounded(px(5.))
-                                    .bg(rgba(0x0b57d01f))
-                                    .text_size(px(11.))
-                                    .text_color(if dark { rgb(0x60a5fa) } else { rgb(0x0b57d0) })
-                                    .on_click(cx.listener(move |v, _, _, cx| {
-                                        v.playground_idx = idx;
-                                        v.page = NavPage::Playground;
-                                        cx.notify();
-                                    }))
-                                    .child(tr(zh, "试验场 →", "Test /v1 →")),
-                            ),
+                            .id(("ks-sleep-btn", idx))
+                            .cursor_pointer()
+                            .px(px(8.))
+                            .py(px(3.))
+                            .rounded(px(5.))
+                            .border_1()
+                            .border_color(border_c)
+                            .text_size(px(11.))
+                            .text_color(ink)
+                            .on_click(cx.listener(move |v, _, _, cx| {
+                                if let Some(d) = v.deployments.get_mut(idx) {
+                                    d.sleeping = !d.sleeping;
+                                }
+                                cx.notify();
+                            }))
+                            .child(if sleeping {
+                                tr(zh, "唤醒", "Wake")
+                            } else {
+                                tr(zh, "休眠让卡", "Sleep")
+                            }),
                     ),
             );
         }
@@ -1304,15 +1459,14 @@ impl KStackConsole {
         div()
             .flex()
             .flex_col()
-            .gap(px(10.))
-            .child(Self::page_banner(
-                "=",
-                tr(zh, "推理服务 / 部署列表", "Inference / Deployments"),
+            .gap(px(12.))
+            .child(Self::page_header(
+                None,
                 tr(zh, "部署列表", "Deployments"),
                 tr(
                     zh,
-                    "集中查看模型服务、/v1 API 端点状态与 sleep/wake 轮换操作",
-                    "Inspect active /v1 model deployments and toggle sleep/wake GPU sharing",
+                    "管理在线推理实例、统一 /v1 路由模型名与单卡休眠轮换",
+                    "Manage active /v1 endpoints, served model names, and GPU sleep/wake sharing",
                 ),
                 Some(new_btn),
                 dark,
@@ -1324,23 +1478,6 @@ impl KStackConsole {
                     .border_1()
                     .border_color(border_c)
                     .overflow_hidden()
-                    .child(
-                        div()
-                            .px(px(12.))
-                            .py(px(8.))
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap(px(8.))
-                            .text_size(px(11.))
-                            .text_color(muted)
-                            .child(div().w(px(120.)).child(tr(zh, "名称", "Name")))
-                            .child(div().w(px(170.)).child(tr(zh, "模型", "Model")))
-                            .child(div().w(px(130.)).child(tr(zh, "引擎 / 协议", "Engine")))
-                            .child(div().w(px(110.)).child(tr(zh, "计算节点", "Node")))
-                            .child(div().w(px(82.)).child(tr(zh, "状态", "Status")))
-                            .child(div().child(tr(zh, "操作", "Actions"))),
-                    )
                     .child(rows),
             )
     }
@@ -1351,74 +1488,110 @@ impl KStackConsole {
         dark: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let card_bg = if dark { rgb(0x131822) } else { rgb(0xffffff) };
-        let sub_bg = if dark { rgb(0x0d1118) } else { rgb(0xf8fafc) };
-        let border_c = if dark { rgb(0x1f2937) } else { rgb(0xe5e7eb) };
-        let muted = if dark { rgb(0x94a3b8) } else { rgb(0x64748b) };
-        let ink = if dark { rgb(0xf8fafc) } else { rgb(0x0f172a) };
+        let card_bg = if dark { rgb(0x252525) } else { rgb(0xffffff) };
+        let sub_bg = if dark { rgb(0x1b1b1b) } else { rgb(0xf5f5f5) };
+        let border_c = if dark { rgb(0x383838) } else { rgb(0xe2e2e2) };
+        let brand_bg = if dark { rgb(0xf2f2f2) } else { rgb(0x1a1a1a) };
+        let brand_fg = if dark { rgb(0x111111) } else { rgb(0xffffff) };
+        let muted = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
 
         match self.page {
-            NavPage::Playground => {
-                let dep = self
-                    .deployments
-                    .get(self.playground_idx)
-                    .or_else(|| self.deployments.first());
-                let model_name = dep
-                    .map(|d| d.public_name.to_string())
-                    .unwrap_or_else(|| "qwen3-32b".into());
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.))
-                    .child(Self::page_banner(
-                        ">_",
-                        tr(zh, "推理服务 / 试验场", "Inference / Playground"),
-                        tr(zh, "试验场 (/v1/chat/completions)", "Playground (/v1/chat/completions)"),
-                        tr(zh, "直连统一 OpenAI 兼容网关，实时检视首字延迟 TTFT 与吞吐", "Send live requests through KStack's /v1 gateway with token telemetry"),
-                        None,
-                        dark,
-                    ))
-                    .child(
-                        div()
-                            .p(px(14.))
-                            .rounded(px(8.))
-                            .bg(card_bg)
-                            .border_1()
-                            .border_color(border_c)
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.))
-                            .child(
-                                div()
-                                    .font_family("Fira Code")
-                                    .text_size(px(11.))
-                                    .text_color(rgb(0x16a34a))
-                                    .child(format!("POST /v1/chat/completions · model=\"{model_name}\" · TTFT 142ms · 156.4 tok/s")),
-                            )
-                            .child(
-                                div()
-                                    .p(px(10.))
-                                    .rounded(px(6.))
-                                    .bg(sub_bg)
-                                    .text_size(px(12.))
-                                    .text_color(ink)
-                                    .child(tr(
-                                        zh,
-                                        "助手回复：已完成显存预算核对。单张 H800 80GiB 在开启 dGPU 切分后可同时承载 qwen3-32b (INT8) 与 bge-m3 向量服务。",
-                                        "Assistant: VRAM placement verified. A single H800 80GiB with dGPU slicing serves both qwen3-32b and bge-m3 concurrently.",
-                                    )),
-                            ),
-                    )
-            }
-            NavPage::Nodes => div()
+            NavPage::Playground => div()
                 .flex()
                 .flex_col()
-                .gap(px(10.))
-                .child(Self::page_banner(
-                    "#",
-                    tr(zh, "资源 / 计算节点", "Resources / Compute Nodes"),
-                    tr(zh, "计算节点 (1,003 台在线)", "Compute Nodes (1,003 Online)"),
-                    tr(zh, "物理机、RunPod/阿里云实例与已有 Kubernetes 节点统一纳管", "Bare-metal, cloud VMs, and shared Kubernetes nodes in one pool"),
+                .gap(px(12.))
+                .child(Self::page_header(
+                    None,
+                    tr(zh, "试验场", "Playground"),
+                    tr(zh, "直连统一 /v1/chat/completions 网关验证首字延迟与吞吐", "Verify /v1/chat/completions latency and token throughput"),
+                    None,
+                    dark,
+                ))
+                .child(
+                    div()
+                        .p(px(14.))
+                        .rounded(px(8.))
+                        .bg(card_bg)
+                        .border_1()
+                        .border_color(border_c)
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .font_family("Fira Code")
+                                .text_size(px(11.))
+                                .text_color(rgb(0x22c55e))
+                                .child("POST /v1/chat/completions · model=\"qwen3-32b\" · TTFT 142ms · 156.4 tok/s"),
+                        )
+                        .child(
+                            div()
+                                .p(px(10.))
+                                .rounded(px(6.))
+                                .bg(sub_bg)
+                                .text_size(px(12.))
+                                .text_color(ink)
+                                .child(tr(
+                                    zh,
+                                    "已完成显存预算核对：单张 H800 80GiB 开启 dGPU 配额后可同时稳定运行 qwen3-32b 与 bge-m3。",
+                                    "VRAM verified: single H800 80GiB with dGPU quota serves qwen3-32b and bge-m3 concurrently.",
+                                )),
+                        ),
+                ),
+            NavPage::ApiTokens => div()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .child(Self::page_header(
+                    None,
+                    tr(zh, "API 令牌", "API Keys"),
+                    tr(zh, "签发 gw-... 访问密钥并按令牌统计输入与输出词元", "Issue gw-... keys with prompt/completion token accounting"),
+                    Some(
+                        div()
+                            .id("ks-add-tok")
+                            .cursor_pointer()
+                            .h(px(28.))
+                            .px(px(10.))
+                            .rounded(px(6.))
+                            .bg(brand_bg)
+                            .flex()
+                            .items_center()
+                            .text_size(px(11.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(brand_fg)
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.token_count += 1;
+                                cx.notify();
+                            }))
+                            .child(tr(zh, "+ 创建令牌", "+ Create Key"))
+                            .into_any_element(),
+                    ),
+                    dark,
+                ))
+                .child(
+                    div()
+                        .p(px(12.))
+                        .rounded(px(8.))
+                        .bg(card_bg)
+                        .border_1()
+                        .border_color(border_c)
+                        .font_family("Fira Code")
+                        .text_size(px(11.5))
+                        .text_color(ink)
+                        .child(format!(
+                            "Active keys: {} · gw-prod-kwork-9f2a... (14.8M tokens)",
+                            self.token_count
+                        )),
+                ),
+            _ => div()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .child(Self::page_header(
+                    None,
+                    tr(zh, "异构计算节点与模型目录", "Compute Nodes & Verified Catalog"),
+                    tr(zh, "392 个模型 · 1,235 份真机验证启动规格", "392 models · 1,235 hardware-verified launch specs"),
                     None,
                     dark,
                 ))
@@ -1431,7 +1604,7 @@ impl KStackConsole {
                         .border_color(border_c)
                         .flex()
                         .flex_col()
-                        .gap(px(8.))
+                        .gap(px(6.))
                         .children(CHIPS.iter().map(|c| {
                             div()
                                 .p(px(8.))
@@ -1448,83 +1621,19 @@ impl KStackConsole {
                                         .text_color(ink)
                                         .child(c.node_name),
                                 )
-                                .child(div().text_size(px(11.5)).text_color(muted).child(tr(zh, c.zh_name, c.en_name)))
-                                .child(div().text_size(px(11.)).text_color(rgb(0x16a34a)).child(tr(zh, "● 在线 · Agent WebSocket", "● Online · Agent WS")))
+                                .child(
+                                    div()
+                                        .text_size(px(11.5))
+                                        .text_color(muted)
+                                        .child(tr(zh, c.zh_name, c.en_name)),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(rgb(0x22c55e))
+                                        .child(tr(zh, "● 在线", "● Online")),
+                                )
                         })),
-                ),
-            NavPage::ApiTokens => div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .child(Self::page_banner(
-                    "#",
-                    tr(zh, "平台 / API 令牌", "Platform / API Tokens"),
-                    tr(zh, "API 令牌与用量配额", "API Tokens & Token Accounting"),
-                    tr(zh, "签发 gw-... 推理密钥并按令牌统计输入/输出 token 消耗", "Issue gw-... gateway keys with per-token prompt/completion accounting"),
-                    Some(
-                        div()
-                            .id("ks-new-token")
-                            .cursor_pointer()
-                            .px(px(10.))
-                            .py(px(5.))
-                            .rounded(px(6.))
-                            .bg(rgb(0x0b57d0))
-                            .text_size(px(11.5))
-                            .text_color(rgb(0xffffff))
-                            .on_click(cx.listener(|v, _, _, cx| {
-                                v.token_count += 1;
-                                cx.notify();
-                            }))
-                            .child(tr(zh, "+ 创建令牌", "+ Create Token"))
-                            .into_any_element(),
-                    ),
-                    dark,
-                ))
-                .child(
-                    div()
-                        .p(px(12.))
-                        .rounded(px(8.))
-                        .bg(card_bg)
-                        .border_1()
-                        .border_color(border_c)
-                        .font_family("Fira Code")
-                        .text_size(px(11.5))
-                        .text_color(ink)
-                        .child(format!(
-                            "Active tokens: {} · gw-prod-kwork-9f2a... (14.8M tokens) · gw-ci-bench-41c0... (3.2M tokens)",
-                            self.token_count
-                        )),
-                ),
-            _ => div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .child(Self::page_banner(
-                    "*",
-                    tr(zh, "目录与实时监控", "Catalog & Live Telemetry"),
-                    if self.page == NavPage::Models {
-                        tr(zh, "392 个模型 · 1,235 份真机启动规格", "392 Models · 1,235 Verified Launch Specs")
-                    } else {
-                        tr(zh, "监控中心 · 单请求 OTLP 追踪", "Monitor Center · Per-Request OTLP Trace")
-                    },
-                    tr(zh, "点击左侧「部署」或「概览」可直接交互体验选卡与显存评估", "Select Deploy or Overview in the left sidebar to configure placements"),
-                    None,
-                    dark,
-                ))
-                .child(
-                    div()
-                        .p(px(12.))
-                        .rounded(px(8.))
-                        .bg(card_bg)
-                        .border_1()
-                        .border_color(border_c)
-                        .text_size(px(12.))
-                        .text_color(muted)
-                        .child(tr(
-                            zh,
-                            "覆盖 Qwen3、DeepSeek-R1、GLM-4.5、Kimi、Llama、Gemma、语音与多模态模型；每个规格均绑定真机验证过的镜像、引擎与启动参数。",
-                            "Covers Qwen3, DeepSeek-R1, GLM-4.5, Kimi, Llama, Gemma, audio, and vision models with hardware-verified images and engine flags.",
-                        )),
                 ),
         }
     }
@@ -1534,7 +1643,12 @@ impl Render for KStackConsole {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let zh = is_zh(cx);
         let dark = is_dark(cx);
-        let canvas_bg = if dark { rgb(0x0b0e14) } else { rgb(0xf3f5f9) };
+        // Exact Zeron tokens (`zeron.generated.ts`: `--surface-base` `#1b1b1b`/`#f5f5f5`, `--surface-floating` `#1f1f1f`/`#ffffff`)
+        let shell_bg = if dark { rgb(0x1b1b1b) } else { rgb(0xf5f5f5) };
+        let floating_bg = if dark { rgb(0x1f1f1f) } else { rgb(0xffffff) };
+        let border_c = if dark { rgb(0x2f2f2f) } else { rgb(0xe0e0e0) };
+        let ink = if dark { rgb(0xf9f9f9) } else { rgb(0x0a0a0a) };
+        let muted = if dark { rgb(0xa3a3a3) } else { rgb(0x666666) };
 
         let body: AnyElement = match self.page {
             NavPage::Deploy => self.render_deploy_page(zh, dark, cx).into_any_element(),
@@ -1547,9 +1661,13 @@ impl Render for KStackConsole {
 
         div()
             .size_full()
+            .rounded(px(10.))
+            .border_1()
+            .border_color(border_c)
+            .overflow_hidden()
             .flex()
             .flex_col()
-            .bg(canvas_bg)
+            .bg(shell_bg)
             .child(self.render_topbar(zh, dark, cx))
             .child(
                 div()
@@ -1557,36 +1675,64 @@ impl Render for KStackConsole {
                     .min_h_0()
                     .flex()
                     .child(self.render_sidebar(zh, dark, cx))
+                    // Exact `.app-content` (`styles.css` line 212: white/dark rounded-12px panel inset 10px from right & bottom!)
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .min_h_0()
-                            .id("ks-stage-scroll")
-                            .overflow_y_scroll()
-                            .p(px(12.))
+                            .mr(px(10.))
+                            .mb(px(10.))
+                            .rounded(px(12.))
+                            .bg(floating_bg)
+                            .border_1()
+                            .border_color(border_c)
+                            .overflow_hidden()
                             .flex()
-                            .flex_col()
-                            .gap(px(8.))
-                            .when(self.ai_drawer, |el| {
-                                el.child(
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .min_h_0()
+                                    .id("ks-stage-scroll")
+                                    .overflow_y_scroll()
+                                    .px(px(18.))
+                                    .py(px(14.))
+                                    .child(body),
+                            )
+                            // Optional resident `AssistantPanel` (`App.tsx` line 164)
+                            .when(self.assistant_open, |d| {
+                                d.child(
                                     div()
-                                        .px(px(12.))
-                                        .py(px(7.))
-                                        .rounded(px(7.))
-                                        .bg(rgba(0x0b57d020))
-                                        .border_1()
-                                        .border_color(rgb(0x0b57d0))
-                                        .text_size(px(11.5))
-                                        .text_color(if dark { rgb(0x93c5fd) } else { rgb(0x0b57d0) })
-                                        .child(tr(
-                                            zh,
-                                            "* KStack AI 助手 (只读 MCP 已连接)：当前集群空闲 76 GiB H800 显存与 61 GiB Ascend 910C 显存，可直接一键部署 Qwen3-32B。",
-                                            "* KStack AI Assistant (MCP ready): 76 GiB H800 and 61 GiB Ascend 910C VRAM available for immediate Qwen3-32B placement.",
-                                        )),
+                                        .w(px(210.))
+                                        .flex_none()
+                                        .h_full()
+                                        .border_l_1()
+                                        .border_color(border_c)
+                                        .p(px(12.))
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(8.))
+                                        .child(
+                                            div()
+                                                .text_size(px(12.5))
+                                                .font_weight(FontWeight::BOLD)
+                                                .text_color(ink)
+                                                .child(tr(zh, "KStack AI 助手", "KStack Assistant")),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(px(11.))
+                                                .line_height(px(17.))
+                                                .text_color(muted)
+                                                .child(tr(
+                                                    zh,
+                                                    "建议：hz-gpu-node-04 当前空闲 76 GiB，部署 Qwen3-32B 后仍保留 44 GiB KV Cache。",
+                                                    "hz-gpu-node-04 has 76 GiB free; Qwen3-32B leaves 44 GiB for KV cache.",
+                                                )),
+                                        ),
                                 )
-                            })
-                            .child(body),
+                            }),
                     ),
             )
     }

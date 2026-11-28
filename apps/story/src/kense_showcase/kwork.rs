@@ -1,13 +1,22 @@
-//! Authentic interactive KWork (`Kwrok`) Desktop AI Workbench (`kwrok-workbench.png`).
+//! Pixel-accurate interactive KWork (`Kwrok`) Desktop Workbench (`kwrok-workbench.png`).
 
-use super::{is_dark, is_zh, tr};
+use super::{
+    icons::{
+        claude_mark, codex_mark, file_diff_icon, kwork_sidebar_crest, opencode_mark, p_icon,
+        sheet_icon,
+    },
+    is_dark, is_zh, tr,
+};
 use gpui::{prelude::*, *};
+use kui::primitives::{
+    editor::{EditEvent, Editor, InputMode},
+    pro_icons::ProIcon,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum RightTab {
     Diff,
     OfficeSheet,
-    Terminal,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -27,59 +36,24 @@ pub(super) struct FollowUpTurn {
 
 pub(super) struct KWorkApp {
     pub(super) chat_idx: usize,
+    pub(super) sidebar_open: bool,
     pub(super) right_open: bool,
     pub(super) right_tab: RightTab,
+    pub(super) sheet_tab_open: bool,
     pub(super) diff_sub: DiffSubTab,
     pub(super) diff_collapsed: bool,
     pub(super) hunk_staged: bool,
     pub(super) runtime_idx: usize,
-    pub(super) preset_idx: usize,
     pub(super) whisper_active: bool,
-    pub(super) draft_override: Option<SharedString>,
-    pub(super) inbox_banner: bool,
+    pub(super) inbox_view: bool,
     pub(super) follow_ups: [Vec<FollowUpTurn>; 3],
     pub(super) selected_row: usize,
     pub(super) sheet_ai_applied: bool,
-    pub(super) term_logs: Vec<SharedString>,
+    search_editor: Entity<Editor>,
+    composer_editor: Entity<Editor>,
 }
 
-const RUNTIMES: [&str; 3] = ["Codex", "Claude Code", "DeepSeek"];
-
-struct PresetPrompt {
-    label_zh: &'static str,
-    label_en: &'static str,
-    prompt_zh: &'static str,
-    prompt_en: &'static str,
-    reply_zh: &'static str,
-    reply_en: &'static str,
-}
-
-const PRESETS: [PresetPrompt; 3] = [
-    PresetPrompt {
-        label_zh: "运行回归测试",
-        label_en: "Run cargo test",
-        prompt_zh: "运行 reading_time 单元与边界回归测试，确认 0 词与 221 词全部通过。",
-        prompt_en: "Run the reading_time unit and boundary tests to confirm 0 and 221 words pass.",
-        reply_zh: "已在工作区执行 `cargo test reading_time`：4 项断言全部通过（耗时 0.18s），无需额外修改。",
-        reply_en: "Ran `cargo test reading_time` in workspace: all 4 assertions passed in 0.18s with zero warnings.",
-    },
-    PresetPrompt {
-        label_zh: "支持中文字数统计",
-        label_en: "Support CJK count",
-        prompt_zh: "如果笔记包含中文字符，按每分钟 300 字与英文 220 词混合向上取整。",
-        prompt_en: "If a field note mixes CJK characters, blend 300 CJK chars/min with 220 Latin words/min.",
-        reply_zh: "已在 `src/reading_time.rs` 补充 CJK 字符分支：`cjk.div_ceil(300) + words.div_ceil(220)`，最短仍保持 1 分钟。",
-        reply_en: "Added CJK character weighting in `src/reading_time.rs`: blends `cjk / 300` + `words / 220` with `.max(1)` floor.",
-    },
-    PresetPrompt {
-        label_zh: "同步到 Notes.xlsx",
-        label_en: "Sync Notes.xlsx",
-        prompt_zh: "把最新阅读时长公式同步进右侧 Kantor 表格 Notes.xlsx 的 D 列。",
-        prompt_en: "Sync the updated reading-time formula into column D of Notes.xlsx in Kantor Office.",
-        reply_zh: "已通过 Kantor 协同引擎更新 `Notes.xlsx` D2:D6 公式为 `=MAX(1, CEILING(C2/220, 1))`，可在右侧表格查看。",
-        reply_en: "Updated `Notes.xlsx` D2:D6 to `=MAX(1, CEILING(C2/220, 1))` via Kantor Office engine.",
-    },
-];
+const RUNTIMES: [&str; 3] = ["Codex", "Claude Code", "OpenCode"];
 
 struct SheetRow {
     id: &'static str,
@@ -94,7 +68,7 @@ const SHEET_ROWS: [SheetRow; 5] = [
     SheetRow {
         id: "FN-01",
         title_zh: "山谷气象站速记",
-        title_en: "Glacier station quick note",
+        title_en: "Station quick note",
         words: 0,
         old_min: 0,
         new_min: 1,
@@ -102,7 +76,7 @@ const SHEET_ROWS: [SheetRow; 5] = [
     SheetRow {
         id: "FN-02",
         title_zh: "高原站点采样记录",
-        title_en: "Alpine tundra sample log",
+        title_en: "Alpine sample log",
         words: 148,
         old_min: 0,
         new_min: 1,
@@ -126,7 +100,7 @@ const SHEET_ROWS: [SheetRow; 5] = [
     SheetRow {
         id: "FN-05",
         title_zh: "年度设备巡检清单",
-        title_en: "Winter rig inspection",
+        title_en: "Annual rig inspection",
         words: 690,
         old_min: 3,
         new_min: 4,
@@ -134,200 +108,174 @@ const SHEET_ROWS: [SheetRow; 5] = [
 ];
 
 impl KWorkApp {
-    pub(super) fn new(_cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(w: &mut Window, cx: &mut Context<Self>) -> Self {
+        let zh = is_zh(cx);
+        let search_editor = cx.new(|cx| {
+            let mut e = Editor::new(tr(zh, "搜索", "Search"), InputMode::Search, w, cx);
+            e.font_size = 12.5;
+            e.set_placeholder(tr(zh, "搜索", "Search"));
+            e
+        });
+        let composer_editor = cx.new(|cx| {
+            let mut e = Editor::new(
+                tr(zh, "继续追问...", "Ask a follow-up..."),
+                InputMode::Single,
+                w,
+                cx,
+            );
+            e.font_size = 13.0;
+            e.set_placeholder(tr(zh, "继续追问...", "Ask a follow-up..."));
+            e
+        });
+        cx.subscribe_in(&composer_editor, w, |this, _, ev: &EditEvent, win, cx| {
+            if matches!(ev, EditEvent::Submitted) {
+                this.submit_follow_up(win, cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&search_editor, |_, _, _: &EditEvent, cx| cx.notify())
+            .detach();
+
         Self {
             chat_idx: 0,
+            sidebar_open: true,
             right_open: true,
             right_tab: RightTab::Diff,
+            sheet_tab_open: false,
             diff_sub: DiffSubTab::Changes,
             diff_collapsed: false,
             hunk_staged: false,
             runtime_idx: 0,
-            preset_idx: 0,
             whisper_active: false,
-            draft_override: None,
-            inbox_banner: false,
+            inbox_view: false,
             follow_ups: [Vec::new(), Vec::new(), Vec::new()],
             selected_row: 0,
             sheet_ai_applied: true,
-            term_logs: vec![
-                "$ cargo test -p field_notes reading_time".into(),
-                "running 2 tests".into(),
-                "test reading_time::tests::counts_partial_minutes ... ok".into(),
-                "test reading_time::tests::empty_note_is_one_minute ... ok".into(),
-                "test result: ok. 2 passed; 0 failed; finished in 0.14s".into(),
-            ],
+            search_editor,
+            composer_editor,
         }
     }
 
-    fn current_draft(&self, zh: bool) -> SharedString {
-        if let Some(custom) = &self.draft_override {
-            return custom.clone();
-        }
-        let p = &PRESETS[self.preset_idx];
-        tr(zh, p.prompt_zh, p.prompt_en).into()
-    }
-
-    fn send_current(&mut self, zh: bool) {
-        let prompt = self.current_draft(zh);
-        let agent = RUNTIMES[self.runtime_idx];
-        let reply: SharedString = if self.whisper_active {
-            self.whisper_active = false;
-            tr(
-                zh,
-                "已根据离线 Whisper 语音指令复核 `src/reading_time.rs` 并在本地沙箱跑通测试，PR 摘要已就绪。",
-                "Processed offline Whisper voice note: verified `src/reading_time.rs` and prepared PR summary.",
-            )
-            .into()
-        } else if self.draft_override.is_some() {
-            tr(
-                zh,
-                "已完成 `src/reading_time.rs` (+13 -1) 变更审查：`div_ceil(220).max(1)` 无整数越界风险，建议直接合并。",
-                "Reviewed `src/reading_time.rs` (+13 -1): `div_ceil(220).max(1)` is overflow-safe and covered by unit tests.",
-            )
-            .into()
+    fn submit_follow_up(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        let zh = is_zh(cx);
+        let typed = self.composer_editor.read(cx).value().trim().to_owned();
+        let prompt: SharedString = if !typed.is_empty() {
+            self.composer_editor
+                .update(cx, |e, cx| e.set_value("", w, cx));
+            typed.into()
         } else {
-            let p = &PRESETS[self.preset_idx];
-            if self.preset_idx == 2 {
-                self.right_open = true;
-                self.right_tab = RightTab::OfficeSheet;
-                self.sheet_ai_applied = true;
-            }
-            tr(zh, p.reply_zh, p.reply_en).into()
+            tr(
+                zh,
+                "运行 cargo test 验证 0 词与 221 词边界断言。",
+                "Run cargo test to verify the 0-word and 221-word boundary assertions.",
+            )
+            .into()
         };
-        self.draft_override = None;
-        self.preset_idx = (self.preset_idx + 1) % PRESETS.len();
+        let agent = RUNTIMES[self.runtime_idx];
+        let reply: SharedString = tr(
+            zh,
+            "已在工作区执行 cargo test reading_time：全部断言通过（0.14s），无警告。",
+            "Ran cargo test reading_time in workspace: all assertions passed in 0.14s with zero warnings.",
+        )
+        .into();
+        self.whisper_active = false;
         self.follow_ups[self.chat_idx].push(FollowUpTurn {
             prompt,
             agent,
             reply,
         });
+        cx.notify();
+    }
+
+    fn runtime_icon(&self, side: f32, ink: Hsla, dark: bool) -> AnyElement {
+        match self.runtime_idx {
+            0 => codex_mark(side, ink),
+            1 => claude_mark(side),
+            _ => opencode_mark(side, dark).into_any_element(),
+        }
     }
 
     fn render_sidebar(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let side_bg = if dark { rgb(0x1c1c1f) } else { rgb(0xf3f4f6) };
-        let border_c = if dark { rgb(0x28292e) } else { rgb(0xe2e5ec) };
-        let active_bg = if dark { rgb(0x2b2c31) } else { rgb(0xe2e6ee) };
-        let ink = if dark { rgb(0xf3f4f6) } else { rgb(0x111827) };
-        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x4b5563) };
-        let muted = if dark { rgb(0x71717a) } else { rgb(0x9ca3af) };
+        let side_bg = if dark { rgb(0x1b1b1e) } else { rgb(0xf4f4f5) };
+        let border_c = if dark { rgb(0x252529) } else { rgb(0xe4e4e7) };
+        let active_bg = if dark { rgb(0x2a2b30) } else { rgb(0xffffff) };
+        let hover_bg = if dark { rgb(0x222327) } else { rgb(0xeaecef) };
+        let ink = if dark { rgb(0xf4f4f5) } else { rgb(0x18181b) };
+        let text = if dark { rgb(0xd4d4d8) } else { rgb(0x3f3f46) };
+        let muted = if dark { rgb(0x8e8e96) } else { rgb(0x71717a) };
 
-        let nav_row = |id: &'static str,
-                       icon: &'static str,
-                       label: &'static str,
-                       active: bool,
-                       badge: Option<&'static str>| {
+        let git_lit = !self.inbox_view && self.right_open && self.right_tab == RightTab::Diff;
+        let docs_lit =
+            !self.inbox_view && self.right_open && self.right_tab == RightTab::OfficeSheet;
+
+        let nav_row = |id: &'static str, icon: ProIcon, label: &'static str, selected: bool| {
             div()
                 .id(id)
                 .cursor_pointer()
-                .px(px(8.))
-                .py(px(5.))
-                .rounded(px(7.))
-                .bg(if active { active_bg } else { rgba(0x00000000) })
+                .h(px(30.))
+                .px(px(9.))
+                .rounded(px(8.))
+                .bg(if selected {
+                    active_bg
+                } else {
+                    rgba(0x00000000)
+                })
+                .hover(move |s| if selected { s } else { s.bg(hover_bg) })
                 .flex()
                 .items_center()
-                .justify_between()
-                .text_size(px(11.5))
-                .text_color(if active { ink } else { sub })
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .w(px(14.))
-                                .font_family("Fira Code")
-                                .text_size(px(10.5))
-                                .text_color(if active { ink } else { muted })
-                                .child(icon),
-                        )
-                        .child(label),
-                )
-                .when_some(badge, |d, b| {
-                    d.child(
-                        div()
-                            .px(px(5.))
-                            .py(px(1.))
-                            .rounded_full()
-                            .bg(if dark { rgb(0x2d3240) } else { rgb(0xdbeafe) })
-                            .text_size(px(9.5))
-                            .text_color(if dark { rgb(0x93c5fd) } else { rgb(0x1d4ed8) })
-                            .child(b),
-                    )
-                })
+                .gap(px(9.))
+                .text_size(px(12.5))
+                .text_color(if selected { ink } else { text })
+                .child(p_icon(icon, 15., if selected { ink } else { muted }))
+                .child(label)
         };
 
-        let chats: [(&str, &str, Option<&str>); 3] = [
-            (tr(zh, "Reading time", "Reading time"), "●", None),
-            (tr(zh, "Field guide", "Field guide"), "•", Some("27m")),
-            (tr(zh, "Release notes", "Release notes"), "•", Some("1h")),
+        let query = self.search_editor.read(cx).value().trim().to_lowercase();
+        let chats: [(&str, Option<&str>); 3] = [
+            ("Reading time", None),
+            ("Field guide", Some("27m")),
+            ("Release notes", Some("1h")),
         ];
 
-        let mut chat_list = div().flex().flex_col().gap(px(2.));
-        for (idx, (title, _dot, age)) in chats.iter().enumerate() {
+        let mut chat_rows = div().flex().flex_col().gap(px(1.));
+        for (idx, (title, age)) in chats.iter().enumerate() {
+            if !query.is_empty() && !title.to_lowercase().contains(&query) {
+                continue;
+            }
             let active = self.chat_idx == idx;
-            chat_list = chat_list.child(
+            let row_lit = active && !git_lit && !docs_lit && !self.inbox_view;
+            chat_rows = chat_rows.child(
                 div()
-                    .id(("kw-chat-item", idx))
+                    .id(("kw-chat-row", idx))
                     .cursor_pointer()
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(7.))
-                    .bg(if active { active_bg } else { rgba(0x00000000) })
+                    .h(px(30.))
+                    .px(px(9.))
+                    .rounded(px(8.))
+                    .bg(if row_lit { active_bg } else { rgba(0x00000000) })
+                    .hover(move |s| if row_lit { s } else { s.bg(hover_bg) })
                     .flex()
                     .items_center()
                     .justify_between()
-                    .text_size(px(11.5))
-                    .text_color(if active { ink } else { sub })
+                    .text_size(px(12.5))
+                    .text_color(if active { ink } else { text })
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.chat_idx = idx;
-                        if idx == 1 {
-                            v.right_open = true;
-                            v.right_tab = RightTab::OfficeSheet;
-                        } else if idx == 0 {
-                            v.right_open = true;
-                            v.right_tab = RightTab::Diff;
-                        }
+                        v.inbox_view = false;
                         cx.notify();
                     }))
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(7.))
-                            .child(
-                                div()
-                                    .w(px(14.))
-                                    .h(px(14.))
-                                    .rounded_full()
-                                    .bg(if active {
-                                        rgb(0x2f5bea)
-                                    } else if dark {
-                                        rgb(0x2a2b32)
-                                    } else {
-                                        rgb(0xd1d5db)
-                                    })
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .font_family("Fira Code")
-                                    .text_size(px(8.5))
-                                    .text_color(rgb(0xffffff))
-                                    .child(">_"),
-                            )
+                            .gap(px(9.))
+                            .child(codex_mark(15., if active { ink } else { text }))
                             .child(*title),
                     )
                     .child(if active {
-                        div()
-                            .w(px(6.))
-                            .h(px(6.))
-                            .rounded_full()
-                            .bg(ink)
-                            .into_any_element()
+                        div().size(px(6.)).rounded_full().bg(ink).into_any_element()
                     } else if let Some(t) = age {
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(11.))
                             .text_color(muted)
                             .child(*t)
                             .into_any_element()
@@ -338,75 +286,117 @@ impl KWorkApp {
         }
 
         div()
-            .w(px(176.))
+            .relative()
+            .w(px(206.))
             .flex_none()
             .h_full()
             .bg(side_bg)
             .border_r_1()
             .border_color(border_c)
+            .overflow_hidden()
             .flex()
             .flex_col()
             .justify_between()
+            .child(kwork_sidebar_crest(dark))
             .child(
                 div()
+                    .relative()
                     .flex()
                     .flex_col()
+                    // Exact KWrok titlebar row (`SidebarLeft`, `ArrowLeft`, `ArrowRight`)
                     .child(
-                        // Window / navigation header
                         div()
-                            .h(px(36.))
-                            .px(px(10.))
+                            .h(px(40.))
+                            .pl(px(62.))
+                            .pr(px(10.))
                             .flex()
                             .items_center()
-                            .justify_between()
-                            .child(super::traffic_lights())
+                            .gap(px(10.))
                             .child(
                                 div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(8.))
-                                    .font_family("Fira Code")
-                                    .text_size(px(10.5))
-                                    .text_color(muted)
-                                    .child("<-")
-                                    .child("->"),
+                                    .id("kw-sb-toggle")
+                                    .cursor_pointer()
+                                    .p(px(4.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.sidebar_open = !v.sidebar_open;
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::SidebarLeft, 15., muted)),
+                            )
+                            .child(
+                                div()
+                                    .id("kw-sb-back")
+                                    .cursor_pointer()
+                                    .p(px(4.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.chat_idx = v.chat_idx.saturating_sub(1);
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::ArrowLeft, 14., muted)),
+                            )
+                            .child(
+                                div()
+                                    .id("kw-sb-fwd")
+                                    .cursor_pointer()
+                                    .p(px(4.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.chat_idx = (v.chat_idx + 1).min(2);
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::ArrowRight, 14., muted)),
                             ),
                     )
+                    // Search field (`ProIcon::Search` + live `Editor`)
+                    .child(
+                        div().px(px(8.)).pb(px(4.)).child(
+                            div()
+                                .id("kw-search-row")
+                                .h(px(30.))
+                                .px(px(9.))
+                                .rounded(px(8.))
+                                .flex()
+                                .items_center()
+                                .gap(px(9.))
+                                .cursor(CursorStyle::IBeam)
+                                .on_click(cx.listener(|v, _, win, cx| {
+                                    v.search_editor.update(cx, |e, cx| e.focus(win, cx));
+                                }))
+                                .child(p_icon(ProIcon::Search, 15., muted))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .h(px(20.))
+                                        .text_color(ink)
+                                        .child(self.search_editor.clone()),
+                                ),
+                        ),
+                    )
+                    // Primary nav items (1:1 `kwrok-workbench.png`)
                     .child(
                         div()
                             .px(px(8.))
-                            .py(px(4.))
                             .flex()
                             .flex_col()
-                            .gap(px(2.))
-                            .child(
-                                nav_row(
-                                    "kw-nav-search",
-                                    "?",
-                                    tr(zh, "搜索", "Search"),
-                                    false,
-                                    None,
-                                )
-                                .on_click(cx.listener(
-                                    |v, _, _, cx| {
-                                        v.inbox_banner = false;
-                                        cx.notify();
-                                    },
-                                )),
-                            )
+                            .gap(px(1.))
                             .child(
                                 nav_row(
                                     "kw-nav-new",
-                                    "+",
+                                    ProIcon::Plus,
                                     tr(zh, "新建对话", "New chat"),
                                     false,
-                                    None,
                                 )
                                 .on_click(cx.listener(
-                                    |v, _, _, cx| {
+                                    |v, _, win, cx| {
                                         v.follow_ups[v.chat_idx].clear();
-                                        v.draft_override = None;
-                                        v.inbox_banner = false;
+                                        v.inbox_view = false;
+                                        v.composer_editor.update(cx, |e, cx| e.focus(win, cx));
                                         cx.notify();
                                     },
                                 )),
@@ -414,14 +404,13 @@ impl KWorkApp {
                             .child(
                                 nav_row(
                                     "kw-nav-inbox",
-                                    "[]",
+                                    ProIcon::Inbox,
                                     tr(zh, "收件箱", "Inbox"),
-                                    self.inbox_banner,
-                                    Some("2"),
+                                    self.inbox_view,
                                 )
                                 .on_click(cx.listener(
                                     |v, _, _, cx| {
-                                        v.inbox_banner = !v.inbox_banner;
+                                        v.inbox_view = !v.inbox_view;
                                         cx.notify();
                                     },
                                 )),
@@ -429,14 +418,15 @@ impl KWorkApp {
                             .child(
                                 nav_row(
                                     "kw-nav-docs",
-                                    "=",
-                                    tr(zh, "文档 · Kantor", "Documents"),
-                                    self.right_open && self.right_tab == RightTab::OfficeSheet,
-                                    None,
+                                    ProIcon::PageDoc,
+                                    tr(zh, "文档", "Documents"),
+                                    docs_lit,
                                 )
                                 .on_click(cx.listener(
                                     |v, _, _, cx| {
+                                        v.inbox_view = false;
                                         v.right_open = true;
+                                        v.sheet_tab_open = true;
                                         v.right_tab = RightTab::OfficeSheet;
                                         cx.notify();
                                     },
@@ -445,13 +435,13 @@ impl KWorkApp {
                             .child(
                                 nav_row(
                                     "kw-nav-git",
-                                    "+-",
+                                    ProIcon::GitBranch,
                                     tr(zh, "Git 变更", "Git changes"),
-                                    self.right_open && self.right_tab == RightTab::Diff,
-                                    Some("1"),
+                                    git_lit,
                                 )
                                 .on_click(cx.listener(
                                     |v, _, _, cx| {
+                                        v.inbox_view = false;
                                         v.right_open = true;
                                         v.right_tab = RightTab::Diff;
                                         cx.notify();
@@ -460,86 +450,74 @@ impl KWorkApp {
                             )
                             .child(
                                 nav_row(
-                                    "kw-nav-term",
-                                    ">_",
-                                    tr(zh, "工作区终端", "Terminal"),
-                                    self.right_open && self.right_tab == RightTab::Terminal,
-                                    None,
+                                    "kw-nav-more",
+                                    ProIcon::MoreHorizontal,
+                                    tr(zh, "更多操作", "More actions"),
+                                    false,
                                 )
                                 .on_click(cx.listener(
                                     |v, _, _, cx| {
-                                        v.right_open = true;
-                                        v.right_tab = RightTab::Terminal;
+                                        v.right_open = !v.right_open;
                                         cx.notify();
                                     },
                                 )),
                             ),
                     )
-                    .child(div().mx(px(10.)).my(px(6.)).h(px(1.)).bg(border_c))
+                    // Chats section header (`Chats` + `ProIcon::Folder` on right!)
                     .child(
                         div()
-                            .px(px(8.))
+                            .mt(px(14.))
+                            .px(px(17.))
+                            .pb(px(4.))
                             .flex()
-                            .flex_col()
-                            .gap(px(4.))
+                            .items_center()
+                            .justify_between()
                             .child(
                                 div()
-                                    .px(px(6.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_between()
-                                    .text_size(px(10.5))
-                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_size(px(11.5))
+                                    .font_weight(FontWeight::MEDIUM)
                                     .text_color(muted)
-                                    .child(tr(zh, "对话", "Chats"))
-                                    .child(
-                                        div()
-                                            .font_family("Fira Code")
-                                            .text_size(px(9.5))
-                                            .child("Field Notes"),
-                                    ),
+                                    .child(tr(zh, "对话", "Chats")),
                             )
-                            .child(chat_list),
-                    ),
+                            .child(p_icon(ProIcon::Folder, 14., muted)),
+                    )
+                    .child(div().px(px(8.)).child(chat_rows)),
             )
+            // Bottom Settings row (`ProIcon::Settings` + `Settings`)
             .child(
                 div()
-                    .id("kw-settings-btn")
+                    .id("kw-settings")
                     .cursor_pointer()
-                    .h(px(36.))
-                    .px(px(14.))
+                    .relative()
+                    .h(px(40.))
+                    .px(px(17.))
                     .border_t_1()
                     .border_color(border_c)
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .text_size(px(11.5))
-                    .text_color(sub)
+                    .gap(px(9.))
+                    .text_size(px(12.5))
+                    .text_color(text)
+                    .hover(move |s| s.bg(hover_bg))
                     .on_click(cx.listener(|v, _, _, cx| {
                         v.runtime_idx = (v.runtime_idx + 1) % RUNTIMES.len();
                         cx.notify();
                     }))
-                    .child(tr(zh, "设置", "Settings"))
-                    .child(
-                        div()
-                            .font_family("Fira Code")
-                            .text_size(px(9.5))
-                            .text_color(muted)
-                            .child(RUNTIMES[self.runtime_idx]),
-                    ),
+                    .child(p_icon(ProIcon::Settings, 15., muted))
+                    .child(tr(zh, "设置", "Settings")),
             )
     }
 
     fn render_chat_stage(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let stage_bg = if dark { rgb(0x0f0f11) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x232429) } else { rgb(0xe5e7eb) };
-        let bubble_bg = if dark { rgb(0x1e1f24) } else { rgb(0xf1f5f9) };
-        let bubble_bd = if dark { rgb(0x2d2e36) } else { rgb(0xdbe2ea) };
-        let code_bg = if dark { rgb(0x1f2229) } else { rgb(0xeef2f7) };
-        let composer_bg = if dark { rgb(0x16171b) } else { rgb(0xf8fafc) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let sub = if dark { rgb(0xb4b6be) } else { rgb(0x334155) };
-        let muted = if dark { rgb(0x71717a) } else { rgb(0x64748b) };
+        let stage_bg = if dark { rgb(0x0c0c0e) } else { rgb(0xffffff) };
+        let bubble_bg = if dark { rgb(0x212125) } else { rgb(0xededf0) };
+        let code_bg = if dark { rgb(0x1f2025) } else { rgb(0xf1f3f6) };
+        let composer_bg = if dark { rgb(0x161619) } else { rgb(0xf6f6f8) };
+        let composer_bd = if dark { rgb(0x2a2a30) } else { rgb(0xdadadd) };
+        let hover_bg = if dark { rgb(0x1d1d22) } else { rgb(0xf1f1f4) };
+        let ink = if dark { rgb(0xf5f5f7) } else { rgb(0x18181b) };
+        let text = if dark { rgb(0xe4e4e7) } else { rgb(0x27272a) };
+        let muted = if dark { rgb(0x8e8e96) } else { rgb(0x71717a) };
 
         let chat_title = match self.chat_idx {
             0 => "Reading time",
@@ -555,13 +533,13 @@ impl KWorkApp {
             ),
             1 => tr(
                 zh,
-                "把现场笔记字数与阅读时长同步进 Notes.xlsx，并检查 0 词笔记的显示。",
-                "Sync the field-note word counts into Notes.xlsx and verify zero-word notes show 1 min.",
+                "把现场笔记字数与阅读时长同步进 Notes.xlsx，并核对 0 词笔记的显示。",
+                "Sync field-note word counts into Notes.xlsx and verify zero-word notes show 1 min.",
             ),
             _ => tr(
                 zh,
-                "根据 main 分支最近提交生成 KWork v0.4 桌面工作台发布说明。",
-                "Draft the KWork v0.4 desktop workbench release notes from recent commits on main.",
+                "根据 main 分支最近提交生成桌面工作台更新说明。",
+                "Draft the desktop workbench release notes from recent commits on main.",
             ),
         };
 
@@ -570,151 +548,160 @@ impl KWorkApp {
             .min_h_0()
             .id("kw-chat-scroll")
             .overflow_y_scroll()
-            .px(px(22.))
-            .py(px(14.))
+            .px(px(34.))
+            .pt(px(18.))
+            .pb(px(12.))
             .flex()
             .flex_col()
-            .gap(px(14.));
+            .gap(px(18.));
 
-        if self.inbox_banner {
+        if self.inbox_view {
             thread = thread.child(
                 div()
-                    .p(px(10.))
-                    .rounded(px(9.))
-                    .bg(if dark { rgb(0x151924) } else { rgb(0xeff6ff) })
+                    .p(px(12.))
+                    .rounded(px(10.))
+                    .bg(composer_bg)
                     .border_1()
-                    .border_color(if dark { rgb(0x263554) } else { rgb(0xbfdbfe) })
+                    .border_color(composer_bd)
                     .flex()
                     .items_center()
                     .justify_between()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .child(div().text_color(ink).child(tr(
                         zh,
-                        "收件箱 (2)：#48 Reading time 补丁待审查 · Notes.xlsx 公式已同步",
-                        "Inbox (2): PR #48 Reading time ready for review · Notes.xlsx synced",
+                        "收件箱 · PR #48 reading_time.rs (+13 -1) 等待审阅确认",
+                        "Inbox · PR #48 reading_time.rs (+13 -1) ready for review",
                     )))
                     .child(
                         div()
-                            .id("kw-inbox-open-pr")
+                            .id("kw-inbox-review")
                             .cursor_pointer()
-                            .px(px(7.))
-                            .py(px(2.))
-                            .rounded(px(5.))
-                            .bg(rgb(0x2f5bea))
+                            .px(px(8.))
+                            .py(px(3.))
+                            .rounded(px(6.))
+                            .bg(rgb(0x3b5bdb))
                             .text_color(rgb(0xffffff))
-                            .text_size(px(10.))
+                            .text_size(px(11.))
                             .on_click(cx.listener(|v, _, _, cx| {
+                                v.inbox_view = false;
                                 v.right_open = true;
                                 v.right_tab = RightTab::Diff;
                                 v.diff_sub = DiffSubTab::PullRequest;
-                                v.inbox_banner = false;
                                 cx.notify();
                             }))
-                            .child(tr(zh, "查看 PR", "Open PR")),
+                            .child(tr(zh, "打开 PR", "Open PR")),
                     ),
             );
         }
 
-        // Right-aligned user bubble (exact kwrok-workbench.png!)
+        // Right-aligned user bubble (exact `kwrok-workbench.png`!)
         thread = thread.child(
             div().flex().justify_end().child(
                 div()
                     .max_w(px(340.))
-                    .px(px(13.))
-                    .py(px(9.))
+                    .px(px(14.))
+                    .py(px(10.))
                     .rounded(px(12.))
                     .bg(bubble_bg)
-                    .border_1()
-                    .border_color(bubble_bd)
-                    .text_size(px(12.))
-                    .line_height(rems(1.42))
+                    .text_size(px(12.5))
+                    .line_height(px(19.))
                     .text_color(ink)
                     .child(user_prompt),
             ),
         );
 
-        // Agent primary turn
+        // Agent response body (exact `kwrok-workbench.png`!)
         let agent_turn = if self.chat_idx == 0 {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(10.))
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .text_size(px(11.5))
                         .text_color(muted)
-                        .child(tr(zh, "用时 12 秒", "Took 12s")),
+                        .child(tr(zh, "用时 12s", "Took 12s")),
                 )
                 .child(
                     div()
                         .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(4.))
-                        .text_size(px(12.))
-                        .line_height(rems(1.45))
-                        .text_color(ink)
-                        .child(tr(
-                            zh,
-                            "已更新阅读时长估算逻辑：",
-                            "Updated the reading-time estimate in",
-                        ))
+                        .flex_col()
+                        .gap(px(2.))
+                        .text_size(px(12.5))
+                        .line_height(px(20.))
+                        .text_color(text)
                         .child(
                             div()
-                                .id("kw-pill-file")
-                                .cursor_pointer()
-                                .px(px(6.))
-                                .py(px(1.))
-                                .rounded(px(4.))
-                                .bg(code_bg)
-                                .border_1()
-                                .border_color(border_c)
-                                .font_family("Fira Code")
-                                .text_size(px(11.))
-                                .text_color(if dark { rgb(0x93c5fd) } else { rgb(0x1d4ed8) })
-                                .on_click(cx.listener(|v, _, _, cx| {
-                                    v.right_open = true;
-                                    v.right_tab = RightTab::Diff;
-                                    v.diff_sub = DiffSubTab::Changes;
-                                    v.diff_collapsed = false;
-                                    cx.notify();
-                                }))
-                                .child("reading_time.rs"),
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(4.))
+                                .child(tr(
+                                    zh,
+                                    "已更新",
+                                    "Updated the reading-time estimate in",
+                                ))
+                                .child(
+                                    div()
+                                        .id("kw-inline-file")
+                                        .cursor_pointer()
+                                        .px(px(5.))
+                                        .py(px(1.))
+                                        .rounded(px(4.))
+                                        .bg(code_bg)
+                                        .font_family("Fira Code")
+                                        .text_size(px(11.5))
+                                        .line_height(px(16.))
+                                        .text_color(ink)
+                                        .on_click(cx.listener(|v, _, _, cx| {
+                                            v.right_open = true;
+                                            v.right_tab = RightTab::Diff;
+                                            v.diff_sub = DiffSubTab::Changes;
+                                            v.diff_collapsed = false;
+                                            cx.notify();
+                                        }))
+                                        .child("reading_time.rs"),
+                                )
+                                .child(tr(
+                                    zh,
+                                    "中的阅读时长估算。短笔记现在保持",
+                                    ". Short notes",
+                                )),
                         )
                         .child(tr(
                             zh,
-                            "— 短笔记固定至少 1 分钟，长文按 220 词/分钟向上取整。",
-                            ". Short notes stay at one minute, and longer notes round up at 220 words/min.",
+                            "1 分钟，较长笔记按每分钟 220 词向上取整。",
+                            "now stay at one minute, and longer notes round up at 220 words per minute.",
                         )),
                 )
                 .child(
                     div()
                         .pt(px(2.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(12.5))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(ink)
-                        .child(tr(zh, "边界条件验证", "Boundary checks")),
+                        .child(tr(zh, "边界检查", "Boundary checks")),
                 )
                 .child(
                     div()
                         .pl(px(8.))
                         .flex()
                         .flex_col()
-                        .gap(px(3.))
-                        .font_family("Fira Code")
-                        .text_size(px(11.))
-                        .text_color(sub)
-                        .child(tr(zh, "• 空笔记 -> 1 min", "• Empty note -> 1 min"))
-                        .child(tr(zh, "• 220 词 -> 1 min", "• 220 words -> 1 min"))
-                        .child(tr(zh, "• 221 词 -> 2 min", "• 221 words -> 2 min")),
+                        .gap(px(5.))
+                        .text_size(px(12.5))
+                        .text_color(text)
+                        .child(tr(zh, "• 空笔记 → 1 min", "• Empty note → 1 min"))
+                        .child(tr(zh, "• 220 词 → 1 min", "• 220 words → 1 min"))
+                        .child(tr(zh, "• 221 词 → 2 min", "• 221 words → 2 min")),
                 )
                 .child(
                     div()
-                        .text_size(px(12.))
-                        .text_color(sub)
+                        .pt(px(2.))
+                        .text_size(px(12.5))
+                        .text_color(text)
                         .child(tr(
                             zh,
-                            "新增回归测试已全部通过。",
+                            "新增回归测试已通过。",
                             "The new regression test passes.",
                         )),
                 )
@@ -722,50 +709,39 @@ impl KWorkApp {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(7.))
+                .gap(px(8.))
+                .child(div().text_size(px(11.5)).text_color(muted).child(tr(zh, "用时 9s", "Took 9s")))
                 .child(
                     div()
-                        .text_size(px(10.5))
-                        .text_color(muted)
-                        .child(tr(zh, "用时 9 秒 · Kantor Office 协同", "Took 9s · Kantor Office")),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .line_height(rems(1.45))
-                        .text_color(ink)
+                        .text_size(px(12.5))
+                        .line_height(px(20.))
+                        .text_color(text)
                         .child(tr(
                             zh,
-                            "已把 5 条现场采样笔记写入右侧 Notes.xlsx，并将 0 词与 148 词行的阅读时长修正为 1 min。",
-                            "Synced 5 field notes into Notes.xlsx on the right; 0-word and 148-word rows now evaluate to 1 min.",
+                            "已把 5 条采样记录同步至 Notes.xlsx，点击左侧「文档」或右侧「+」即可查看表格公式。",
+                            "Synced 5 field records into Notes.xlsx. Click Documents or '+' on the right tab bar to inspect formulas.",
                         )),
                 )
         } else {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(7.))
+                .gap(px(8.))
+                .child(div().text_size(px(11.5)).text_color(muted).child(tr(zh, "用时 7s", "Took 7s")))
                 .child(
                     div()
-                        .text_size(px(10.5))
-                        .text_color(muted)
-                        .child(tr(zh, "用时 7 秒 · Git 历史汇总", "Took 7s · Git changelog")),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .line_height(rems(1.45))
-                        .text_color(ink)
+                        .text_size(px(12.5))
+                        .line_height(px(20.))
+                        .text_color(text)
                         .child(tr(
                             zh,
-                            "已整理 v0.4 变更摘要：统一多智能体会话、右侧 Git Diff 逐行审查、Kantor 原生表格与 Whisper 离线听写。",
-                            "Prepared v0.4 changelog: unified multi-agent threads, inline Git Diff review, Kantor spreadsheets, and offline Whisper dictation.",
+                            "已汇总最近 6 次提交：统一多智能体对话、行级 Git Diff 审查与离线语音听写。",
+                            "Drafted release notes from the last 6 commits on main.",
                         )),
                 )
         };
         thread = thread.child(agent_turn);
 
-        // Appended live follow-up turns!
         for (f_idx, turn) in self.follow_ups[self.chat_idx].iter().enumerate() {
             thread = thread
                 .child(
@@ -773,13 +749,11 @@ impl KWorkApp {
                         div()
                             .id(("kw-fup-q", f_idx))
                             .max_w(px(340.))
-                            .px(px(12.))
-                            .py(px(8.))
+                            .px(px(13.))
+                            .py(px(9.))
                             .rounded(px(12.))
                             .bg(bubble_bg)
-                            .border_1()
-                            .border_color(bubble_bd)
-                            .text_size(px(11.5))
+                            .text_size(px(12.5))
                             .text_color(ink)
                             .child(turn.prompt.clone()),
                     ),
@@ -788,69 +762,36 @@ impl KWorkApp {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(4.))
-                        .child(div().text_size(px(10.)).text_color(muted).child(format!(
-                            "{} · {}",
-                            turn.agent,
-                            tr(zh, "刚刚", "just now")
-                        )))
+                        .gap(px(5.))
                         .child(
                             div()
-                                .text_size(px(11.5))
-                                .line_height(rems(1.42))
-                                .text_color(ink)
+                                .text_size(px(11.))
+                                .text_color(muted)
+                                .child(format!("{} · Took 2s", turn.agent)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.5))
+                                .line_height(px(19.5))
+                                .text_color(text)
                                 .child(turn.reply.clone()),
                         ),
                 );
         }
 
-        // Quick prompt selector pills
-        let mut quick_row = div().flex().flex_wrap().items_center().gap(px(5.));
-        for (p_idx, preset) in PRESETS.iter().enumerate() {
-            let active = self.draft_override.is_none() && self.preset_idx == p_idx;
-            quick_row = quick_row.child(
-                div()
-                    .id(("kw-preset-chip", p_idx))
-                    .cursor_pointer()
-                    .px(px(7.))
-                    .py(px(2.))
-                    .rounded_full()
-                    .bg(if active {
-                        if dark { rgb(0x252834) } else { rgb(0xe0e7ff) }
-                    } else {
-                        rgba(0x00000000)
-                    })
-                    .border_1()
-                    .border_color(if active { rgb(0x2f5bea) } else { border_c })
-                    .text_size(px(10.))
-                    .text_color(if active { ink } else { muted })
-                    .on_click(cx.listener(move |v, _, _, cx| {
-                        v.preset_idx = p_idx;
-                        v.draft_override = None;
-                        v.whisper_active = false;
-                        cx.notify();
-                    }))
-                    .child(tr(zh, preset.label_zh, preset.label_en)),
-            );
-        }
-
-        let draft_text = self.current_draft(zh);
-
         div()
             .flex_1()
-            .min_w(px(260.))
+            .min_w(px(280.))
             .h_full()
             .bg(stage_bg)
             .flex()
             .flex_col()
             .justify_between()
-            // Top breadcrumb bar
+            // Seamless top header (`Field Notes / Reading time` + `Search` & `SidebarRight`)
             .child(
                 div()
-                    .h(px(36.))
+                    .h(px(40.))
                     .px(px(16.))
-                    .border_b_1()
-                    .border_color(border_c)
                     .flex()
                     .items_center()
                     .justify_between()
@@ -858,10 +799,25 @@ impl KWorkApp {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(6.))
-                            .text_size(px(12.))
+                            .gap(px(7.))
+                            .text_size(px(12.5))
+                            .when(!self.sidebar_open, |d| {
+                                d.child(
+                                    div()
+                                        .id("kw-reopen-sb")
+                                        .cursor_pointer()
+                                        .p(px(4.))
+                                        .rounded(px(5.))
+                                        .hover(move |s| s.bg(hover_bg))
+                                        .on_click(cx.listener(|v, _, _, cx| {
+                                            v.sidebar_open = true;
+                                            cx.notify();
+                                        }))
+                                        .child(p_icon(ProIcon::SidebarLeft, 15., muted)),
+                                )
+                            })
                             .child(div().text_color(muted).child("Field Notes"))
-                            .child(div().text_color(muted).child("/"))
+                            .child(div().text_color(muted.opacity(0.6)).child("/"))
                             .child(
                                 div()
                                     .font_weight(FontWeight::SEMIBOLD)
@@ -873,63 +829,70 @@ impl KWorkApp {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(6.))
+                            .gap(px(4.))
                             .child(
                                 div()
-                                    .id("kw-toggle-inspector")
+                                    .id("kw-hdr-search")
                                     .cursor_pointer()
-                                    .px(px(7.))
-                                    .py(px(2.))
-                                    .rounded(px(5.))
-                                    .border_1()
-                                    .border_color(border_c)
-                                    .font_family("Fira Code")
-                                    .text_size(px(10.))
-                                    .text_color(sub)
+                                    .p(px(5.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
+                                    .on_click(cx.listener(|v, _, win, cx| {
+                                        v.sidebar_open = true;
+                                        v.search_editor.update(cx, |e, cx| e.focus(win, cx));
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::Search, 15., muted)),
+                            )
+                            .child(
+                                div()
+                                    .id("kw-hdr-right-pane")
+                                    .cursor_pointer()
+                                    .p(px(5.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
                                     .on_click(cx.listener(|v, _, _, cx| {
                                         v.right_open = !v.right_open;
                                         cx.notify();
                                     }))
-                                    .child(if self.right_open {
-                                        tr(zh, "[|] 收起分栏", "[|] Hide pane")
-                                    } else {
-                                        tr(zh, "[|] 展开分栏", "[|] Split pane")
-                                    }),
+                                    .child(p_icon(ProIcon::SidebarRight, 15., muted)),
                             ),
                     ),
             )
-            // Conversation thread
             .child(thread)
-            // Bottom floating rounded-2xl composer (exact kwrok-workbench.png!)
+            // Exact floating rounded-2xl composer (`kwrok-workbench.png` — NO clutter chips above!)
             .child(
                 div()
-                    .px(px(16.))
-                    .pb(px(12.))
+                    .px(px(28.))
+                    .pb(px(16.))
                     .pt(px(4.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(quick_row)
                     .child(
                         div()
-                            .p(px(11.))
-                            .rounded(px(14.))
+                            .id("kw-composer-card")
+                            .px(px(14.))
+                            .pt(px(12.))
+                            .pb(px(10.))
+                            .rounded(px(16.))
                             .bg(composer_bg)
                             .border_1()
                             .border_color(if self.whisper_active {
-                                rgb(0x2f5bea)
+                                rgb(0x4779e9)
                             } else {
-                                bubble_bd
+                                composer_bd
                             })
                             .flex()
                             .flex_col()
-                            .gap(px(10.))
+                            .gap(px(18.))
+                            .cursor(CursorStyle::IBeam)
+                            .on_click(cx.listener(|v, _, win, cx| {
+                                v.composer_editor.update(cx, |e, cx| e.focus(win, cx));
+                            }))
                             .child(
                                 div()
-                                    .text_size(px(11.5))
-                                    .line_height(rems(1.38))
+                                    .w_full()
+                                    .h(px(22.))
                                     .text_color(ink)
-                                    .child(draft_text),
+                                    .child(self.composer_editor.clone()),
                             )
                             .child(
                                 div()
@@ -937,80 +900,100 @@ impl KWorkApp {
                                     .items_center()
                                     .justify_between()
                                     .child(
+                                        // Bottom-left: Paperclip + Mic + Context
                                         div()
                                             .flex()
                                             .items_center()
-                                            .gap(px(8.))
+                                            .gap(px(10.))
                                             .child(
                                                 div()
-                                                    .id("kw-whisper-btn")
+                                                    .id("kw-attach")
                                                     .cursor_pointer()
-                                                    .px(px(7.))
-                                                    .py(px(2.))
-                                                    .rounded(px(6.))
-                                                    .bg(if self.whisper_active {
-                                                        rgb(0x2f5bea)
-                                                    } else if dark {
-                                                        rgb(0x22232a)
-                                                    } else {
-                                                        rgb(0xe2e8f0)
-                                                    })
-                                                    .text_size(px(10.))
-                                                    .text_color(if self.whisper_active {
-                                                        rgb(0xffffff)
-                                                    } else {
-                                                        sub
-                                                    })
-                                                    .on_click(cx.listener(move |v, _, _, cx| {
-                                                        v.whisper_active = !v.whisper_active;
-                                                        if v.whisper_active {
-                                                            v.draft_override = Some(
-                                                                tr(
-                                                                    zh,
-                                                                    "[Whisper 离线听写] 帮我检查 reading_time.rs 改动并生成 PR 描述。",
-                                                                    "[Offline Whisper] Double-check reading_time.rs and summarize the PR.",
-                                                                )
-                                                                .into(),
+                                                    .p(px(3.))
+                                                    .rounded(px(5.))
+                                                    .hover(move |s| s.bg(hover_bg))
+                                                    .on_click(cx.listener(|v, _, win, cx| {
+                                                        v.composer_editor.update(cx, |e, cx| {
+                                                            e.set_value(
+                                                                "@src/reading_time.rs ",
+                                                                win,
+                                                                cx,
                                                             );
-                                                        } else {
-                                                            v.draft_override = None;
-                                                        }
-                                                        cx.notify();
+                                                            e.focus(win, cx);
+                                                        });
                                                     }))
-                                                    .child(if self.whisper_active {
-                                                        tr(zh, "● 听写中", "● Dictating")
-                                                    } else {
-                                                        tr(zh, "Whisper 听写", "Whisper")
-                                                    }),
+                                                    .child(p_icon(ProIcon::Paperclip, 15., muted)),
                                             )
                                             .child(
                                                 div()
-                                                    .text_size(px(10.5))
+                                                    .id("kw-mic")
+                                                    .cursor_pointer()
+                                                    .p(px(3.))
+                                                    .rounded(px(5.))
+                                                    .hover(move |s| s.bg(hover_bg))
+                                                    .on_click(cx.listener(move |v, _, win, cx| {
+                                                        v.whisper_active = !v.whisper_active;
+                                                        if v.whisper_active {
+                                                            v.composer_editor.update(
+                                                                cx,
+                                                                |e, cx| {
+                                                                    e.set_value(
+                                                                        tr(
+                                                                            zh,
+                                                                            "再补一条 440 词等于 2 分钟的断言测试",
+                                                                            "Also add an assertion for 440 words -> 2 min",
+                                                                        ),
+                                                                        win,
+                                                                        cx,
+                                                                    );
+                                                                    e.focus(win, cx);
+                                                                },
+                                                            );
+                                                        }
+                                                        cx.notify();
+                                                    }))
+                                                    .child(p_icon(
+                                                        ProIcon::Mic,
+                                                        15.,
+                                                        if self.whisper_active {
+                                                            rgb(0xef4444)
+                                                        } else {
+                                                            muted
+                                                        },
+                                                    )),
+                                            )
+                                            .child(
+                                                div()
+                                                    .id("kw-ctx-btn")
+                                                    .cursor_pointer()
+                                                    .text_size(px(12.))
                                                     .text_color(muted)
-                                                    .child("Context · reading_time.rs"),
+                                                    .on_click(cx.listener(|v, _, _, cx| {
+                                                        v.right_open = true;
+                                                        v.right_tab = RightTab::Diff;
+                                                        cx.notify();
+                                                    }))
+                                                    .child(tr(zh, "Context", "Context")),
                                             ),
                                     )
                                     .child(
+                                        // Bottom-right: Runtime mark + name, MoreHorizontal, blue ArrowUp circle
                                         div()
                                             .flex()
                                             .items_center()
-                                            .gap(px(8.))
+                                            .gap(px(10.))
                                             .child(
                                                 div()
-                                                    .id("kw-runtime-pill")
+                                                    .id("kw-runtime-btn")
                                                     .cursor_pointer()
-                                                    .px(px(7.))
-                                                    .py(px(2.))
-                                                    .rounded_full()
-                                                    .bg(if dark {
-                                                        rgb(0x23242b)
-                                                    } else {
-                                                        rgb(0xe2e8f0)
-                                                    })
+                                                    .px(px(6.))
+                                                    .py(px(3.))
+                                                    .rounded(px(6.))
+                                                    .hover(move |s| s.bg(hover_bg))
                                                     .flex()
                                                     .items_center()
-                                                    .gap(px(5.))
-                                                    .text_size(px(10.5))
+                                                    .gap(px(6.))
+                                                    .text_size(px(12.))
                                                     .font_weight(FontWeight::MEDIUM)
                                                     .text_color(ink)
                                                     .on_click(cx.listener(|v, _, _, cx| {
@@ -1018,36 +1001,33 @@ impl KWorkApp {
                                                             (v.runtime_idx + 1) % RUNTIMES.len();
                                                         cx.notify();
                                                     }))
-                                                    .child(
-                                                        div()
-                                                            .w(px(6.))
-                                                            .h(px(6.))
-                                                            .rounded_full()
-                                                            .bg(rgb(0x22c55e)),
-                                                    )
+                                                    .child(self.runtime_icon(
+                                                        15.,
+                                                        ink.into(),
+                                                        dark,
+                                                    ))
                                                     .child(RUNTIMES[self.runtime_idx]),
                                             )
+                                            .child(p_icon(ProIcon::MoreHorizontal, 15., muted))
                                             .child(
                                                 div()
                                                     .id("kw-send-btn")
                                                     .debug_selector(|| "kw-send-btn".into())
                                                     .cursor_pointer()
-                                                    .w(px(24.))
-                                                    .h(px(24.))
+                                                    .size(px(26.))
                                                     .rounded_full()
-                                                    .bg(rgb(0x2f5bea))
+                                                    .bg(rgb(0x3b5bdb))
                                                     .flex()
                                                     .items_center()
                                                     .justify_center()
-                                                    .font_family("Fira Code")
-                                                    .text_size(px(11.))
-                                                    .font_weight(FontWeight::BOLD)
-                                                    .text_color(rgb(0xffffff))
-                                                    .on_click(cx.listener(move |v, _, _, cx| {
-                                                        v.send_current(zh);
-                                                        cx.notify();
+                                                    .on_click(cx.listener(|v, _, win, cx| {
+                                                        v.submit_follow_up(win, cx);
                                                     }))
-                                                    .child("↑"),
+                                                    .child(p_icon(
+                                                        ProIcon::ArrowUp,
+                                                        14.,
+                                                        rgb(0xffffff),
+                                                    )),
                                             ),
                                     ),
                             ),
@@ -1061,48 +1041,23 @@ impl KWorkApp {
         dark: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let pane_bg = if dark { rgb(0x0b0b0d) } else { rgb(0xf8fafc) };
-        let card_bg = if dark { rgb(0x121317) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x22242a) } else { rgb(0xe2e8f0) };
-        let tab_on = if dark { rgb(0x1a1b20) } else { rgb(0xffffff) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x475569) };
-        let muted = if dark { rgb(0x71717a) } else { rgb(0x94a3b8) };
+        let pane_bg = if dark { rgb(0x09090b) } else { rgb(0xfafafa) };
+        let border_c = if dark { rgb(0x1f1f23) } else { rgb(0xe4e4e7) };
+        let tab_on = if dark { rgb(0x19191d) } else { rgb(0xffffff) };
+        let hover_bg = if dark { rgb(0x16161a) } else { rgb(0xf1f1f4) };
+        let ink = if dark { rgb(0xf4f4f5) } else { rgb(0x18181b) };
+        let muted = if dark { rgb(0x8e8e96) } else { rgb(0x71717a) };
 
         let body: AnyElement = match self.right_tab {
             RightTab::Diff => self.render_diff_pane(zh, dark, cx).into_any_element(),
             RightTab::OfficeSheet => self.render_office_pane(zh, dark, cx).into_any_element(),
-            RightTab::Terminal => self.render_terminal_pane(zh, dark, cx).into_any_element(),
         };
 
-        let top_tab = |id: &'static str, tab: RightTab, label: &'static str| {
-            let active = self.right_tab == tab;
-            div()
-                .id(id)
-                .debug_selector(move || id.into())
-                .cursor_pointer()
-                .px(px(9.))
-                .py(px(4.))
-                .rounded(px(6.))
-                .bg(if active { tab_on } else { rgba(0x00000000) })
-                .border_1()
-                .border_color(if active { border_c } else { rgba(0x00000000) })
-                .text_size(px(11.))
-                .font_weight(if active {
-                    FontWeight::SEMIBOLD
-                } else {
-                    FontWeight::NORMAL
-                })
-                .text_color(if active { ink } else { muted })
-                .on_click(cx.listener(move |v, _, _, cx| {
-                    v.right_tab = tab;
-                    cx.notify();
-                }))
-                .child(label)
-        };
+        let diff_active = self.right_tab == RightTab::Diff;
+        let sheet_active = self.right_tab == RightTab::OfficeSheet;
 
         div()
-            .w(px(348.))
+            .w(px(396.))
             .flex_none()
             .h_full()
             .bg(pane_bg)
@@ -1110,10 +1065,10 @@ impl KWorkApp {
             .border_color(border_c)
             .flex()
             .flex_col()
+            // Top tab strip (`[± Diff ×]  +` on left, `Expand` + `SidebarRight` on right — exact `kwrok-workbench.png`!)
             .child(
-                // Inspector top tab strip
                 div()
-                    .h(px(36.))
+                    .h(px(40.))
                     .px(px(10.))
                     .border_b_1()
                     .border_color(border_c)
@@ -1125,24 +1080,119 @@ impl KWorkApp {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .child(top_tab("kw-rtab-diff", RightTab::Diff, "+- Diff"))
-                            .child(top_tab(
-                                "kw-rtab-sheet",
-                                RightTab::OfficeSheet,
-                                "Notes.xlsx",
-                            ))
-                            .child(top_tab(
-                                "kw-rtab-term",
-                                RightTab::Terminal,
-                                tr(zh, ">_ 终端", ">_ Term"),
-                            )),
+                            .child(
+                                div()
+                                    .id("kw-rtab-diff")
+                                    .cursor_pointer()
+                                    .h(px(28.))
+                                    .px(px(9.))
+                                    .rounded(px(7.))
+                                    .bg(if diff_active {
+                                        tab_on
+                                    } else {
+                                        rgba(0x00000000)
+                                    })
+                                    .border_1()
+                                    .border_color(if diff_active {
+                                        border_c
+                                    } else {
+                                        rgba(0x00000000)
+                                    })
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(7.))
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(if diff_active { ink } else { muted })
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.right_tab = RightTab::Diff;
+                                        cx.notify();
+                                    }))
+                                    .child(file_diff_icon(
+                                        14.,
+                                        if diff_active { ink } else { muted },
+                                    ))
+                                    .child("Diff")
+                                    .child(p_icon(ProIcon::Close, 11., muted)),
+                            )
+                            .when(self.sheet_tab_open, |row| {
+                                row.child(
+                                    div()
+                                        .id("kw-rtab-sheet-open")
+                                        .cursor_pointer()
+                                        .h(px(28.))
+                                        .px(px(9.))
+                                        .rounded(px(7.))
+                                        .bg(if sheet_active {
+                                            tab_on
+                                        } else {
+                                            rgba(0x00000000)
+                                        })
+                                        .border_1()
+                                        .border_color(if sheet_active {
+                                            border_c
+                                        } else {
+                                            rgba(0x00000000)
+                                        })
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.))
+                                        .text_size(px(12.))
+                                        .text_color(if sheet_active { ink } else { muted })
+                                        .on_click(cx.listener(|v, _, _, cx| {
+                                            v.right_tab = RightTab::OfficeSheet;
+                                            cx.notify();
+                                        }))
+                                        .child(sheet_icon(13., rgb(0x22c55e)))
+                                        .child("Notes.xlsx"),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .id("kw-rtab-sheet")
+                                    .debug_selector(|| "kw-rtab-sheet".into())
+                                    .cursor_pointer()
+                                    .size(px(26.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.sheet_tab_open = true;
+                                        v.right_tab = if v.right_tab == RightTab::Diff {
+                                            RightTab::OfficeSheet
+                                        } else {
+                                            RightTab::Diff
+                                        };
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::Plus, 14., muted)),
+                            ),
                     )
                     .child(
                         div()
-                            .text_size(px(10.))
-                            .font_family("Fira Code")
-                            .text_color(sub)
-                            .child(if self.hunk_staged { "staged" } else { "git" }),
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .child(div().p(px(5.)).rounded(px(6.)).child(p_icon(
+                                ProIcon::Expand,
+                                13.,
+                                muted,
+                            )))
+                            .child(
+                                div()
+                                    .id("kw-close-right")
+                                    .cursor_pointer()
+                                    .p(px(5.))
+                                    .rounded(px(6.))
+                                    .hover(move |s| s.bg(hover_bg))
+                                    .on_click(cx.listener(|v, _, _, cx| {
+                                        v.right_open = false;
+                                        cx.notify();
+                                    }))
+                                    .child(p_icon(ProIcon::SidebarRight, 14., muted)),
+                            ),
                     ),
             )
             .child(
@@ -1151,31 +1201,32 @@ impl KWorkApp {
                     .min_h_0()
                     .id("kw-right-scroll")
                     .overflow_y_scroll()
-                    .p(px(10.))
-                    .bg(card_bg.opacity(if dark { 0.0 } else { 0.4 }))
+                    .px(px(12.))
+                    .py(px(10.))
                     .child(body),
             )
     }
 
     fn render_diff_pane(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let card_bg = if dark { rgb(0x111216) } else { rgb(0xffffff) };
-        let capsule_bg = if dark { rgb(0x16171c) } else { rgb(0xeef2f6) };
-        let pill_on = if dark { rgb(0x262830) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x23252c) } else { rgb(0xdbe2ea) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x475569) };
-        let muted = if dark { rgb(0x71717a) } else { rgb(0x94a3b8) };
+        let card_bg = if dark { rgb(0x0f1013) } else { rgb(0xffffff) };
+        let capsule_bg = if dark { rgb(0x141519) } else { rgb(0xededf0) };
+        let pill_on = if dark { rgb(0x25262c) } else { rgb(0xffffff) };
+        let border_c = if dark { rgb(0x22232a) } else { rgb(0xe2e4e9) };
+        let hover_bg = if dark { rgb(0x1a1b20) } else { rgb(0xf1f1f4) };
+        let ink = if dark { rgb(0xf4f4f5) } else { rgb(0x18181b) };
+        let sub = if dark { rgb(0xd4d4d8) } else { rgb(0x3f3f46) };
+        let muted = if dark { rgb(0x8e8e96) } else { rgb(0x71717a) };
 
         let sub_btn = |id: &'static str, tab: DiffSubTab, label: &'static str| {
             let active = self.diff_sub == tab;
             div()
                 .id(id)
                 .cursor_pointer()
-                .px(px(8.))
-                .py(px(3.))
+                .px(px(10.))
+                .py(px(4.))
                 .rounded(px(6.))
                 .bg(if active { pill_on } else { rgba(0x00000000) })
-                .text_size(px(10.5))
+                .text_size(px(11.5))
                 .font_weight(if active {
                     FontWeight::SEMIBOLD
                 } else {
@@ -1189,25 +1240,82 @@ impl KWorkApp {
                 .child(label)
         };
 
-        let diff_lines: [(&str, &str, &str, i32); 14] = [
-            ("5", "-", "    words / WORDS_PER_MINUTE", -1),
-            ("5", "+", "    words.div_ceil(WORDS_PER_MINUTE).max(1)", 1),
-            ("6", "+", "}", 1),
-            ("7", "+", "", 1),
-            ("8", "+", "#[cfg(test)]", 1),
-            ("9", "+", "mod tests {", 1),
-            ("10", "+", "    use super::minutes;", 1),
-            ("11", "+", "", 1),
-            ("12", "+", "    #[test]", 1),
-            ("13", "+", "    fn counts_partial_minutes() {", 1),
-            ("14", "+", "        assert_eq!(minutes(0), 1);", 1),
-            ("15", "+", "        assert_eq!(minutes(220), 1);", 1),
-            ("16", "+", "        assert_eq!(minutes(221), 2);", 1),
-            ("17", "+", "    }", 1),
+        let kw_c = if dark { rgb(0xc084fc) } else { rgb(0x7c3aed) };
+        let num_c = if dark { rgb(0x60a5fa) } else { rgb(0x2563eb) };
+        let attr_c = if dark { rgb(0xcbd5e1) } else { rgb(0x475569) };
+
+        type DiffSpan = (&'static str, u8); // 0 = ink, 1 = keyword, 2 = number, 3 = attr
+        let diff_lines: [(&str, &str, &[DiffSpan], i32); 14] = [
+            ("5", "-", &[("    words / WORDS_PER_MINUTE", 0)], -1),
+            (
+                "5",
+                "+",
+                &[
+                    ("    words.div_ceil(WORDS_PER_MINUTE).max(", 0),
+                    ("1", 2),
+                    (")", 0),
+                ],
+                1,
+            ),
+            ("6", "+", &[("}", 0)], 1),
+            ("7", "+", &[("", 0)], 1),
+            ("8", "+", &[("#[cfg(test)]", 3)], 1),
+            ("9", "+", &[("mod", 1), (" tests {", 0)], 1),
+            (
+                "10",
+                "+",
+                &[("    ", 0), ("use ", 1), ("super", 1), ("::minutes;", 0)],
+                1,
+            ),
+            ("11", "+", &[("", 0)], 1),
+            ("12", "+", &[("    #[test]", 3)], 1),
+            (
+                "13",
+                "+",
+                &[("    ", 0), ("fn ", 1), ("counts_partial_minutes() {", 0)],
+                1,
+            ),
+            (
+                "14",
+                "+",
+                &[
+                    ("        assert_eq!(minutes(", 0),
+                    ("0", 2),
+                    ("), ", 0),
+                    ("1", 2),
+                    (");", 0),
+                ],
+                1,
+            ),
+            (
+                "15",
+                "+",
+                &[
+                    ("        assert_eq!(minutes(", 0),
+                    ("220", 2),
+                    ("), ", 0),
+                    ("1", 2),
+                    (");", 0),
+                ],
+                1,
+            ),
+            (
+                "16",
+                "+",
+                &[
+                    ("        assert_eq!(minutes(", 0),
+                    ("221", 2),
+                    ("), ", 0),
+                    ("2", 2),
+                    (");", 0),
+                ],
+                1,
+            ),
+            ("17", "+", &[("    }", 0)], 1),
         ];
 
         let mut code_box = div()
-            .rounded(px(7.))
+            .rounded(px(8.))
             .border_1()
             .border_color(border_c)
             .overflow_hidden()
@@ -1215,73 +1323,87 @@ impl KWorkApp {
             .flex_col()
             .child(
                 div()
-                    .px(px(9.))
-                    .py(px(5.))
-                    .bg(if dark { rgb(0x16181e) } else { rgb(0xf1f5f9) })
+                    .h(px(30.))
+                    .px(px(10.))
+                    .bg(if dark { rgb(0x141519) } else { rgb(0xf4f4f6) })
                     .border_b_1()
                     .border_color(border_c)
                     .flex()
                     .items_center()
                     .justify_between()
                     .font_family("Fira Code")
-                    .text_size(px(10.5))
-                    .child(div().text_color(ink).child("src/reading_time.rs"))
+                    .text_size(px(11.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(p_icon(ProIcon::PageDoc, 13., muted))
+                            .child(div().text_color(ink).child("src/reading_time.rs")),
+                    )
                     .child(
                         div()
                             .flex()
                             .items_center()
                             .gap(px(5.))
-                            .child(div().text_color(rgb(0x22c55e)).child("+13"))
-                            .child(div().text_color(rgb(0xef4444)).child("-1")),
+                            .child(div().text_color(rgb(0x4ade80)).child("+13"))
+                            .child(div().text_color(rgb(0xf87171)).child("-1")),
                     ),
             );
 
-        for (ln, sign, code, kind) in diff_lines {
+        for (ln, sign, spans, kind) in diff_lines {
             let row_bg = if kind < 0 {
-                if dark {
-                    rgba(0xef444424)
-                } else {
-                    rgba(0xef44441c)
-                }
+                if dark { rgb(0x2b1518) } else { rgb(0xfee2e2) }
             } else if dark {
-                rgba(0x22c55e1e)
+                rgb(0x102417)
             } else {
-                rgba(0x22c55e18)
+                rgb(0xdcfce7)
             };
             let sign_c = if kind < 0 {
-                rgb(0xef4444)
+                rgb(0xf87171)
             } else {
-                rgb(0x22c55e)
+                rgb(0x4ade80)
             };
+            let mut tok_row = div().flex().items_center();
+            for (txt, tag) in spans {
+                let c = match *tag {
+                    1 => kw_c,
+                    2 => num_c,
+                    3 => attr_c,
+                    _ => ink,
+                };
+                tok_row = tok_row.child(div().text_color(c).child(*txt));
+            }
             code_box = code_box.child(
                 div()
-                    .px(px(8.))
+                    .px(px(10.))
                     .py(px(1.5))
                     .bg(row_bg)
                     .flex()
                     .items_center()
                     .font_family("Fira Code")
-                    .text_size(px(10.))
-                    .child(div().w(px(20.)).flex_none().text_color(muted).child(ln))
-                    .child(div().w(px(12.)).flex_none().text_color(sign_c).child(sign))
-                    .child(div().text_color(ink).child(code)),
+                    .text_size(px(11.))
+                    .line_height(px(17.))
+                    .child(div().w(px(22.)).flex_none().text_color(muted).child(ln))
+                    .child(div().w(px(14.)).flex_none().text_color(sign_c).child(sign))
+                    .child(tok_row),
             );
         }
 
         let sub_content: AnyElement = match self.diff_sub {
             DiffSubTab::Changes => div()
-                .p(px(8.))
-                .rounded(px(9.))
+                .rounded(px(10.))
                 .bg(card_bg)
                 .border_1()
                 .border_color(border_c)
                 .flex()
                 .flex_col()
-                .gap(px(8.))
                 .child(
                     div()
-                        .id("kw-diff-file-hdr")
+                        .id("kw-diff-hdr")
                         .cursor_pointer()
+                        .h(px(36.))
+                        .px(px(10.))
                         .flex()
                         .items_center()
                         .justify_between()
@@ -1293,21 +1415,28 @@ impl KWorkApp {
                             div()
                                 .flex()
                                 .items_center()
-                                .gap(px(6.))
-                                .text_size(px(11.))
+                                .gap(px(7.))
+                                .text_size(px(12.))
+                                .child(p_icon(
+                                    if self.diff_collapsed {
+                                        ProIcon::ChevronRight
+                                    } else {
+                                        ProIcon::ChevronDown
+                                    },
+                                    12.,
+                                    muted,
+                                ))
                                 .child(
                                     div()
+                                        .size(px(15.))
+                                        .rounded(px(3.5))
+                                        .border_1()
+                                        .border_color(rgb(0xf59e0b))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
                                         .font_family("Fira Code")
-                                        .text_color(muted)
-                                        .child(if self.diff_collapsed { ">" } else { "v" }),
-                                )
-                                .child(
-                                    div()
-                                        .px(px(4.))
-                                        .rounded(px(3.))
-                                        .bg(rgba(0xf59e0b26))
-                                        .font_family("Fira Code")
-                                        .text_size(px(9.5))
+                                        .text_size(px(10.))
                                         .text_color(rgb(0xf59e0b))
                                         .child("~"),
                                 )
@@ -1323,26 +1452,30 @@ impl KWorkApp {
                             div()
                                 .flex()
                                 .items_center()
-                                .gap(px(5.))
+                                .gap(px(6.))
                                 .font_family("Fira Code")
-                                .text_size(px(10.))
-                                .child(div().text_color(rgb(0x22c55e)).child("+13"))
-                                .child(div().text_color(rgb(0xef4444)).child("-1")),
+                                .text_size(px(11.))
+                                .child(div().text_color(rgb(0x4ade80)).child("+13"))
+                                .child(div().text_color(rgb(0xf87171)).child("-1"))
+                                .child(p_icon(ProIcon::ExternalArrow, 12., muted))
+                                .child(p_icon(ProIcon::Plus, 12., muted)),
                         ),
                 )
-                .when(!self.diff_collapsed, |d| d.child(code_box))
+                .when(!self.diff_collapsed, |d| {
+                    d.child(div().px(px(8.)).pb(px(8.)).child(code_box))
+                })
                 .into_any_element(),
             DiffSubTab::History => div()
-                .p(px(10.))
-                .rounded(px(9.))
+                .p(px(12.))
+                .rounded(px(10.))
                 .bg(card_bg)
                 .border_1()
                 .border_color(border_c)
                 .flex()
                 .flex_col()
-                .gap(px(7.))
+                .gap(px(8.))
                 .font_family("Fira Code")
-                .text_size(px(10.5))
+                .text_size(px(11.))
                 .child(
                     div()
                         .text_color(ink)
@@ -1360,47 +1493,47 @@ impl KWorkApp {
                 )
                 .into_any_element(),
             DiffSubTab::PullRequest => div()
-                .p(px(10.))
-                .rounded(px(9.))
+                .p(px(12.))
+                .rounded(px(10.))
                 .bg(card_bg)
                 .border_1()
                 .border_color(border_c)
                 .flex()
                 .flex_col()
                 .gap(px(6.))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(ink)
                         .child("PR #48 · Round reading time up to 1 min"),
                 )
-                .child(div().text_color(rgb(0x22c55e)).child(tr(
+                .child(div().text_color(rgb(0x4ade80)).child(tr(
                     zh,
-                    "✓ CI 2/2 通过 · 可直接合并到 main",
-                    "✓ CI 2/2 green · Ready to merge into main",
+                    "✓ CI 2/2 通过 · 可合并至 main",
+                    "✓ CI 2/2 green · Ready to merge",
                 )))
                 .into_any_element(),
             DiffSubTab::Issues => div()
-                .p(px(10.))
-                .rounded(px(9.))
+                .p(px(12.))
+                .rounded(px(10.))
                 .bg(card_bg)
                 .border_1()
                 .border_color(border_c)
                 .flex()
                 .flex_col()
                 .gap(px(6.))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .child(
                     div()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(ink)
                         .child("#19 Short field notes display 0 min read"),
                 )
-                .child(div().text_color(sub).child(tr(
+                .child(div().text_color(muted).child(tr(
                     zh,
-                    "关联当前分支修复，合并后自动关闭。",
-                    "Linked to current diff; closes automatically on merge.",
+                    "关联当前补丁，合并后自动关闭。",
+                    "Closes automatically when PR #48 merges.",
                 )))
                 .into_any_element(),
         };
@@ -1408,108 +1541,132 @@ impl KWorkApp {
         div()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            // Changes / History / PR / Issues + main branch row
+            .gap(px(10.))
+            // Capsule tabs + `GitBranch main ChevronDown` (1:1 `kwrok-workbench.png`!)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .justify_between()
+                    .gap(px(10.))
                     .child(
                         div()
-                            .p(px(2.))
-                            .rounded(px(7.))
+                            .p(px(3.))
+                            .rounded(px(8.))
                             .bg(capsule_bg)
                             .flex()
                             .items_center()
                             .gap(px(2.))
-                            .child(sub_btn("kw-dsub-chg", DiffSubTab::Changes, "Changes 1"))
-                            .child(sub_btn("kw-dsub-his", DiffSubTab::History, "History"))
+                            .child(sub_btn(
+                                "kw-dsub-chg",
+                                DiffSubTab::Changes,
+                                tr(zh, "更改 1", "Changes 1"),
+                            ))
+                            .child(sub_btn(
+                                "kw-dsub-his",
+                                DiffSubTab::History,
+                                tr(zh, "历史", "History"),
+                            ))
                             .child(sub_btn("kw-dsub-pr", DiffSubTab::PullRequest, "PR"))
-                            .child(sub_btn("kw-dsub-iss", DiffSubTab::Issues, "Issues")),
+                            .child(sub_btn(
+                                "kw-dsub-iss",
+                                DiffSubTab::Issues,
+                                tr(zh, "议题", "Issues"),
+                            )),
                     )
-                    .child(
-                        div()
-                            .font_family("Fira Code")
-                            .text_size(px(10.5))
-                            .text_color(sub)
-                            .child("main v"),
-                    ),
-            )
-            // Stage & Draft review toolbar (exact kwrok-workbench.png!)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
                     .child(
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(8.))
-                            .child(
-                                div()
-                                    .id("kw-stage-btn")
-                                    .cursor_pointer()
-                                    .px(px(7.))
-                                    .py(px(2.))
-                                    .rounded(px(5.))
-                                    .border_1()
-                                    .border_color(if self.hunk_staged {
-                                        rgb(0x22c55e)
-                                    } else {
-                                        border_c
-                                    })
-                                    .text_size(px(10.5))
-                                    .text_color(if self.hunk_staged {
-                                        rgb(0x22c55e)
-                                    } else {
-                                        sub
-                                    })
-                                    .on_click(cx.listener(|v, _, _, cx| {
-                                        v.hunk_staged = !v.hunk_staged;
-                                        cx.notify();
-                                    }))
-                                    .child(if self.hunk_staged {
-                                        tr(zh, "✓ 已暂存", "✓ Staged")
-                                    } else {
-                                        tr(zh, "✓ 暂存补丁", "✓ Stage")
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .id("kw-draft-review")
-                                    .cursor_pointer()
-                                    .px(px(8.))
-                                    .py(px(2.))
-                                    .rounded(px(5.))
-                                    .bg(if dark { rgb(0x1b1d24) } else { rgb(0xe2e8f0) })
-                                    .text_size(px(10.5))
-                                    .text_color(ink)
-                                    .on_click(cx.listener(move |v, _, _, cx| {
-                                        v.draft_override = Some(
-                                            tr(
-                                                zh,
-                                                "请审查 src/reading_time.rs (+13 -1) 的边界测试与整数取整逻辑。",
-                                                "Draft a concise code review for src/reading_time.rs (+13 -1).",
-                                            )
-                                            .into(),
-                                        );
-                                        cx.notify();
-                                    }))
-                                    .child(tr(zh, "Draft review · 起草审查", "Draft review")),
-                            ),
+                            .gap(px(5.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(sub)
+                            .child(p_icon(ProIcon::GitBranch, 13., sub))
+                            .child("main")
+                            .child(p_icon(ProIcon::ChevronDown, 11., muted)),
+                    ),
+            )
+            // Borderless ghost action row (`Refresh`, `MoreHorizontal`, `Check`, `Draft review` — 1:1 `kwrok-workbench.png`!)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .px(px(2.))
+                    .child(
+                        div()
+                            .id("kw-act-refresh")
+                            .cursor_pointer()
+                            .p(px(4.))
+                            .rounded(px(5.))
+                            .hover(move |s| s.bg(hover_bg))
+                            .on_click(cx.listener(|_, _, _, cx| cx.notify()))
+                            .child(p_icon(ProIcon::Refresh, 14., sub)),
+                    )
+                    .child(p_icon(ProIcon::MoreHorizontal, 14., sub))
+                    .child(
+                        div()
+                            .id("kw-act-stage")
+                            .cursor_pointer()
+                            .p(px(4.))
+                            .rounded(px(5.))
+                            .hover(move |s| s.bg(hover_bg))
+                            .on_click(cx.listener(|v, _, _, cx| {
+                                v.hunk_staged = !v.hunk_staged;
+                                cx.notify();
+                            }))
+                            .child(p_icon(
+                                ProIcon::Check,
+                                14.,
+                                if self.hunk_staged {
+                                    rgb(0x4ade80)
+                                } else {
+                                    sub
+                                },
+                            )),
+                    )
+                    .child(
+                        div()
+                            .id("kw-act-draft-review")
+                            .cursor_pointer()
+                            .px(px(6.))
+                            .py(px(3.))
+                            .rounded(px(5.))
+                            .hover(move |s| s.bg(hover_bg))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(if self.hunk_staged {
+                                rgb(0x4ade80)
+                            } else {
+                                ink
+                            })
+                            .on_click(cx.listener(move |v, _, win, cx| {
+                                v.composer_editor.update(cx, |e, cx| {
+                                    e.set_value(
+                                        tr(
+                                            zh,
+                                            "请审查 src/reading_time.rs (+13 -1) 的边界测试与取整逻辑",
+                                            "Draft a code review for src/reading_time.rs (+13 -1)",
+                                        ),
+                                        win,
+                                        cx,
+                                    );
+                                    e.focus(win, cx);
+                                });
+                                cx.notify();
+                            }))
+                            .child(tr(zh, "起草审查", "Draft review")),
                     ),
             )
             .child(sub_content)
     }
 
     fn render_office_pane(&self, zh: bool, dark: bool, cx: &mut Context<Self>) -> impl IntoElement {
-        let card_bg = if dark { rgb(0x111318) } else { rgb(0xffffff) };
-        let border_c = if dark { rgb(0x23262f) } else { rgb(0xdbe2ea) };
-        let hdr_bg = if dark { rgb(0x181b22) } else { rgb(0xf1f5f9) };
-        let ink = if dark { rgb(0xf4f4f6) } else { rgb(0x0f172a) };
-        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x475569) };
+        let card_bg = if dark { rgb(0x101115) } else { rgb(0xffffff) };
+        let hdr_bg = if dark { rgb(0x17181e) } else { rgb(0xf4f4f6) };
+        let border_c = if dark { rgb(0x23242b) } else { rgb(0xe2e4e9) };
+        let ink = if dark { rgb(0xf4f4f5) } else { rgb(0x18181b) };
+        let sub = if dark { rgb(0xa1a1aa) } else { rgb(0x52525b) };
 
         let row_num = self.selected_row + 2;
         let formula = if self.sheet_ai_applied {
@@ -1519,7 +1676,7 @@ impl KWorkApp {
         };
 
         let mut grid = div()
-            .rounded(px(7.))
+            .rounded(px(8.))
             .border_1()
             .border_color(border_c)
             .overflow_hidden()
@@ -1527,24 +1684,23 @@ impl KWorkApp {
             .flex_col()
             .child(
                 div()
-                    .px(px(8.))
-                    .py(px(5.))
+                    .px(px(10.))
+                    .py(px(6.))
                     .bg(hdr_bg)
                     .border_b_1()
                     .border_color(border_c)
                     .flex()
                     .items_center()
-                    .font_family("Fira Code")
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(sub)
-                    .child(div().w(px(48.)).child("A · ID"))
+                    .child(div().w(px(52.)).font_family("Fira Code").child("A · ID"))
                     .child(
                         div()
                             .flex_1()
                             .child(tr(zh, "B · 现场笔记", "B · Field Note")),
                     )
-                    .child(div().w(px(52.)).child("C · Words"))
-                    .child(div().w(px(56.)).child("D · Min")),
+                    .child(div().w(px(58.)).font_family("Fira Code").child("C · Words"))
+                    .child(div().w(px(58.)).font_family("Fira Code").child("D · Min")),
             );
 
         for (idx, r) in SHEET_ROWS.iter().enumerate() {
@@ -1558,8 +1714,8 @@ impl KWorkApp {
                 div()
                     .id(("kw-sheet-row", idx))
                     .cursor_pointer()
-                    .px(px(8.))
-                    .py(px(5.))
+                    .px(px(10.))
+                    .py(px(6.))
                     .bg(if sel {
                         if dark { rgb(0x1c2538) } else { rgb(0xdbeafe) }
                     } else {
@@ -1569,16 +1725,16 @@ impl KWorkApp {
                     .border_color(border_c)
                     .flex()
                     .items_center()
-                    .text_size(px(10.5))
+                    .text_size(px(11.5))
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.selected_row = idx;
                         cx.notify();
                     }))
                     .child(
                         div()
-                            .w(px(48.))
+                            .w(px(52.))
                             .font_family("Fira Code")
-                            .text_size(px(10.))
+                            .text_size(px(10.5))
                             .text_color(sub)
                             .child(r.id),
                     )
@@ -1590,20 +1746,20 @@ impl KWorkApp {
                     )
                     .child(
                         div()
-                            .w(px(52.))
+                            .w(px(58.))
                             .font_family("Fira Code")
                             .text_color(sub)
                             .child(format!("{}", r.words)),
                     )
                     .child(
                         div()
-                            .w(px(56.))
+                            .w(px(58.))
                             .font_family("Fira Code")
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(if mins == 0 {
-                                rgb(0xef4444)
+                                rgb(0xf87171)
                             } else {
-                                rgb(0x22c55e)
+                                rgb(0x4ade80)
                             })
                             .child(format!("{mins} min")),
                     ),
@@ -1613,7 +1769,7 @@ impl KWorkApp {
         div()
             .flex()
             .flex_col()
-            .gap(px(8.))
+            .gap(px(10.))
             .child(
                 div()
                     .flex()
@@ -1621,134 +1777,50 @@ impl KWorkApp {
                     .justify_between()
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(ink)
-                            .child(tr(
-                                zh,
-                                "Kantor Office · Notes.xlsx",
-                                "Kantor Office · Notes.xlsx",
-                            )),
+                            .child(sheet_icon(14., rgb(0x22c55e)))
+                            .child("Notes.xlsx"),
                     )
                     .child(
                         div()
-                            .id("kw-sheet-toggle-ai")
+                            .id("kw-sheet-toggle")
                             .cursor_pointer()
                             .px(px(8.))
-                            .py(px(2.))
-                            .rounded(px(5.))
-                            .bg(rgb(0x2f5bea))
-                            .text_size(px(10.))
+                            .py(px(3.))
+                            .rounded(px(6.))
+                            .bg(rgb(0x3b5bdb))
+                            .text_size(px(11.))
                             .text_color(rgb(0xffffff))
                             .on_click(cx.listener(|v, _, _, cx| {
                                 v.sheet_ai_applied = !v.sheet_ai_applied;
                                 cx.notify();
                             }))
                             .child(if self.sheet_ai_applied {
-                                tr(zh, "对比旧公式", "Compare old formula")
+                                tr(zh, "对比旧公式", "Compare old")
                             } else {
-                                tr(zh, "应用 AI 取整公式", "Apply AI formula")
+                                tr(zh, "应用新公式", "Apply fix")
                             }),
                     ),
             )
             .child(
                 div()
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(6.))
+                    .px(px(10.))
+                    .py(px(6.))
+                    .rounded(px(7.))
                     .bg(hdr_bg)
                     .border_1()
                     .border_color(border_c)
                     .font_family("Fira Code")
-                    .text_size(px(10.))
+                    .text_size(px(11.))
                     .text_color(ink)
                     .child(format!("D{row_num}  fx  {formula}")),
             )
             .child(grid)
-    }
-
-    fn render_terminal_pane(
-        &self,
-        zh: bool,
-        dark: bool,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let bg = if dark { rgb(0x090a0d) } else { rgb(0x0f172a) };
-        let border_c = if dark { rgb(0x23262f) } else { rgb(0x334155) };
-
-        let mut log_col = div()
-            .p(px(10.))
-            .rounded(px(8.))
-            .bg(bg)
-            .border_1()
-            .border_color(border_c)
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .font_family("Fira Code")
-            .text_size(px(10.));
-
-        for line in &self.term_logs {
-            let color = if line.starts_with('$') {
-                rgb(0x93c5fd)
-            } else if line.contains("ok") {
-                rgb(0x4ade80)
-            } else {
-                rgb(0xe2e8f0)
-            };
-            log_col = log_col.child(div().text_color(color).child(line.clone()));
-        }
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .id("kw-term-run-test")
-                            .cursor_pointer()
-                            .px(px(8.))
-                            .py(px(3.))
-                            .rounded(px(5.))
-                            .bg(rgb(0x2f5bea))
-                            .font_family("Fira Code")
-                            .text_size(px(10.))
-                            .text_color(rgb(0xffffff))
-                            .on_click(cx.listener(|v, _, _, cx| {
-                                v.term_logs.push("$ cargo test --quiet".into());
-                                v.term_logs
-                                    .push("test result: ok. 14 passed; 0 failed (0.16s)".into());
-                                cx.notify();
-                            }))
-                            .child(tr(zh, "运行 cargo test", "Run cargo test")),
-                    )
-                    .child(
-                        div()
-                            .id("kw-term-git-stat")
-                            .cursor_pointer()
-                            .px(px(8.))
-                            .py(px(3.))
-                            .rounded(px(5.))
-                            .border_1()
-                            .border_color(border_c)
-                            .font_family("Fira Code")
-                            .text_size(px(10.))
-                            .text_color(rgb(0x94a3b8))
-                            .on_click(cx.listener(|v, _, _, cx| {
-                                v.term_logs.push("$ git status -sb".into());
-                                v.term_logs
-                                    .push("## main...origin/main · M src/reading_time.rs".into());
-                                cx.notify();
-                            }))
-                            .child("git status"),
-                    ),
-            )
-            .child(log_col)
     }
 }
 
@@ -1756,7 +1828,7 @@ impl Render for KWorkApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let zh = is_zh(cx);
         let dark = is_dark(cx);
-        let border_c = if dark { rgb(0x24252a) } else { rgb(0xd8dee9) };
+        let border_c = if dark { rgb(0x222328) } else { rgb(0xe4e4e7) };
 
         div()
             .size_full()
@@ -1765,7 +1837,9 @@ impl Render for KWorkApp {
             .border_color(border_c)
             .overflow_hidden()
             .flex()
-            .child(self.render_sidebar(zh, dark, cx))
+            .when(self.sidebar_open, |d| {
+                d.child(self.render_sidebar(zh, dark, cx))
+            })
             .child(self.render_chat_stage(zh, dark, cx))
             .when(self.right_open, |d| {
                 d.child(self.render_right_inspector(zh, dark, cx))
