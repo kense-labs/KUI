@@ -8,8 +8,7 @@ use std::{
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{
     CanvasRenderingContext2d, Document, Element, HtmlCanvasElement, HtmlElement, HtmlImageElement,
-    HtmlInputElement, IntersectionObserver, IntersectionObserverEntry, MediaQueryList,
-    PointerEvent, Window,
+    IntersectionObserver, IntersectionObserverEntry, MediaQueryList, PointerEvent, Window,
 };
 
 struct Ribbon {
@@ -88,13 +87,9 @@ struct Motion {
     page: Document,
     cover: HtmlElement,
     media: MediaQueryList,
-    transport: HtmlElement,
     tickets: Vec<(HtmlElement, f64)>,
-    radios: [HtmlInputElement; 2],
     plate: HtmlElement,
-    thumb: HtmlElement,
     ribbon: Ribbon,
-    playing: bool,
     hover: bool,
     visible: bool,
     destination: f64,
@@ -130,11 +125,6 @@ impl Motion {
         }
         let web = (1.0 - (self.position * PI).cos()) / 2.0;
         css(
-            &self.thumb,
-            "transform",
-            &format!("translateX({:.3}%)", web * 100.0),
-        );
-        css(
             &self.plate,
             "transform",
             &format!(
@@ -149,28 +139,17 @@ impl Motion {
     fn tick(&mut self, now: f64) -> bool {
         let reduced = self.media.matches();
         let active = !reduced && self.visible && !self.page.hidden();
-        flag(&self.cover, "data-paused", !self.playing || reduced);
-        let label = if self.playing {
-            "data-pause"
-        } else {
-            "data-play"
-        };
-        if let Some(s) = self.transport.get_attribute(label)
-            && self.transport.get_attribute("aria-label").as_deref() != Some(&s)
-        {
-            let _ = self.transport.set_attribute("aria-label", &s);
-        }
-        if active && self.playing && !self.hover {
+        flag(&self.cover, "data-paused", reduced);
+        if active && !self.hover {
             let next = self.next_change.get_or_insert(now + 3250.0);
             if now >= *next {
                 self.destination += 1.0;
-                self.radios[self.destination.rem_euclid(2.0) as usize].set_checked(true);
                 *next = now + 3250.0;
             }
         } else {
             self.next_change = None;
         }
-        if active && self.playing {
+        if active {
             self.ribbon.paint(now);
         } else {
             self.ribbon.previous = None;
@@ -195,7 +174,7 @@ impl Motion {
             }
             self.draw();
         }
-        let animating = active && (self.playing || self.position != self.destination);
+        let animating = active || self.position != self.destination;
         self.previous = animating.then_some(now);
         animating
     }
@@ -225,27 +204,18 @@ pub(super) fn init(
             Some((el, slot))
         })
         .collect();
-    let radios: [HtmlInputElement; 2] = [
-        element(&cover, "#cover-desktop")?,
-        element(&cover, "#cover-web")?,
-    ];
-    let transport: HtmlElement = element(&cover, ".transport")?;
-    let position = f64::from(u8::from(radios[1].checked()));
+    let reel: Element = element(&cover, ".reel")?;
     let state = Rc::new(RefCell::new(Motion {
         page: page.clone(),
         cover: cover.clone(),
         media: reduced.clone(),
-        transport: transport.clone(),
         tickets,
-        radios: radios.clone(),
         plate: element(&cover, ".plate")?,
-        thumb: element(&cover, ".mode-thumb")?,
         ribbon,
-        playing: true,
         hover: false,
         visible: true,
-        destination: position,
-        position,
+        destination: 0.0,
+        position: 0.0,
         velocity: 0.0,
         previous: None,
         next_change: None,
@@ -255,54 +225,24 @@ pub(super) fn init(
         let state = state.clone();
         move |now| state.borrow_mut().tick(now)
     });
-    for (i, radio) in radios.iter().enumerate() {
-        let (state, frame) = (state.clone(), frame.clone());
-        listen(radio, "change", move |_| {
-            let mut s = state.borrow_mut();
-            let i = i as f64;
-            let left = i + 2.0 * ((s.position - i) / 2.0).floor();
-            let distance = s.position - left;
-            s.destination = if distance < 1.0 || (distance == 1.0 && i == 0.0) {
-                left
-            } else {
-                left + 2.0
-            };
-            s.playing = false;
-            frame.request();
-        })?;
-    }
-    listen(&transport, "click", {
+    listen(&reel, "click", {
         let (s, f) = (state.clone(), frame.clone());
         move |_| {
             let mut m = s.borrow_mut();
-            m.playing = !m.playing;
+            m.destination += 1.0;
+            m.next_change = None;
             f.request();
         }
     })?;
-    for selector in [".reel", ".modes"] {
-        let el: Element = element(&cover, selector)?;
-        for (event, hover) in [("pointerenter", true), ("pointerleave", false)] {
-            let (s, f) = (state.clone(), frame.clone());
-            listen(&el, event, move |_| {
-                let mut m = s.borrow_mut();
-                m.hover = hover;
-                m.next_change = None;
-                f.request();
-            })?;
-        }
+    for (event, hover) in [("pointerenter", true), ("pointerleave", false)] {
+        let (s, f) = (state.clone(), frame.clone());
+        listen(&reel, event, move |_| {
+            let mut m = s.borrow_mut();
+            m.hover = hover;
+            m.next_change = None;
+            f.request();
+        })?;
     }
-    listen(root, "focusin", {
-        let (state, frame) = (state.clone(), frame.clone());
-        move |event| {
-            if let Some(el) = event.target().and_then(|t| t.dyn_into::<Element>().ok())
-                && !el.class_list().contains("transport")
-                && el.closest(".cover,.guide").ok().flatten().is_some()
-            {
-                state.borrow_mut().playing = false;
-                frame.request();
-            }
-        }
-    })?;
     if window
         .match_media("(hover: hover) and (pointer: fine)")?
         .is_some_and(|m| m.matches())

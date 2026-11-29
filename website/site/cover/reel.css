@@ -102,12 +102,4 @@
     cursor: pointer;
     border-radius: 999px;
   }
-  .web-face { display: none; }
-  .cover:has(input[value="web"]:checked) .web-face { display: block; }
-  .cover:has(input[value="web"]:checked) .native-face { display: none; }
-  /* The native radio controls also work before JS loads or with scripts disabled. */
-  .cover:has(input[value="web"]:checked):not([data-ready]) .ticket[data-slot="0"] { transform: translateY(-105%) scale(0.89); opacity: 0.18; }
-  .cover:has(input[value="web"]:checked):not([data-ready]) .ticket[data-slot="1"] { transform: none; opacity: 1; }
-  .cover:has(input[value="web"]:checked):not([data-ready]) .ticket[data-slot="2"] { transform: translateY(105%) scale(0.89); opacity: 0.18; }
-  .cover:has(input[value="web"]:checked):not([data-ready]) .ticket[data-slot="-1"] { opacity: 0; }
 }

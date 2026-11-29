@@ -173,7 +173,7 @@ fn reel(en: bool) -> String {
         format!(r#"<span class="ticket {mode}" data-slot="{slot}"><span class="tile"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{glyph}</svg></span><span>{face}</span></span>"#)
     }).collect();
     format!(
-        r#"<span class="reel" aria-hidden="true"><span class="aperture">{tickets}</span><label for="cover-web" class="hit native-face"></label><label for="cover-desktop" class="hit web-face"></label></span>"#
+        r#"<span class="reel" aria-hidden="true"><span class="aperture">{tickets}</span><span class="hit"></span></span>"#
     )
 }
 
@@ -327,14 +327,6 @@ pub fn page(en: bool, revision: &str) -> String {
           <div class="print {kind}" aria-hidden="true">{svg}</div><div class="caption"><span class="serial">0{} / {category}</span>
           <a class="sample-name" href="{base}/kui/components/{id}/">{} {arrow}</a>{copy}</div></article>"#,n+1,name[i])
     }).collect();
-    let pause = label(en, "暂停封面动效", "Pause cover motion");
-    let play = label(en, "播放封面动效", "Play cover motion");
-    let transport = button(
-        &format!(
-            r#"class="transport" aria-label="{pause}" data-pause="{pause}" data-play="{play}""#
-        ),
-        r#"<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path class="pause-mark" d="M4 3h3v10H4zm5 0h3v10H9z"/><path class="play-mark" d="M4.5 2.8 13 8l-8.5 5.2z"/></svg>"#,
-    );
     let live_url = format!(
         "/stories/v/{}/?story=mission-control&amp;lang={locale}",
         esc(revision)
@@ -369,7 +361,6 @@ pub fn page(en: bool, revision: &str) -> String {
         arrow = arrow,
         cards = cards,
         guide = guide(en, base, count),
-        transport = transport,
         showcase_tabs = showcase_tabs,
         live_url = live_url,
         live_locale = locale,
@@ -411,8 +402,6 @@ pub fn page(en: bool, revision: &str) -> String {
             true
         ),
         hero_command = command_button(en, true),
-        platform_label = label(en, "封面演示平台", "Cover illustration platform"),
-        desktop = label(en, "桌面", "Desktop"),
         selected = label(en, "组件选集", "Selected components"),
         all_hint = label(en, "查看组件库", "Open the library"),
         view_all = if en {
