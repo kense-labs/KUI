@@ -77,7 +77,7 @@ pub fn detail_paths(kind: &str) -> &'static str {
         }
         "klang" => {
             // Sculpted Architectural Obsidian-Black K Monolith + Folded Graphite Compiler Wings & Core Crystal
-            r##"<g stroke="#F4F4F5" stroke-width="2.2" stroke-linejoin="round" stroke-opacity="0.72" fill="#09090B"><path d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v40a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3Z"/><path d="M23 29.5 40.5 9H52.5L33.7 31.3 53.5 55H40.5L23 34Z"/></g><path fill="#18181B" d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v40a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3Z"/><path fill="#3F3F46" d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v8H11Z"/><path fill="#34343C" d="M23 29.5 40.5 9H52.5L33.5 31.5H23Z"/><path fill="#09090B" d="M32.5 29.5 53.5 55H40.5L23 34V29.5Z"/><path fill="#000000" d="m32.5 29.5 6.8 8.2-9.5 1.8L23 34Z"/><path fill="#FFFFFF" d="m27.5 27.2 4.8 4.8-4.8 4.8-4.8-4.8Z"/>"##
+            r##"<path fill="var(--klang-stem, #18181B)" d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v40a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3Z"/><path fill="var(--klang-cap, #52525B)" d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v8H11Z"/><path fill="var(--klang-wing-top, #3F3F46)" d="M23 29.5 40.5 9H52.5L33.5 31.5H23Z"/><path fill="var(--klang-wing-bot, #09090B)" d="M32.5 29.5 53.5 55H40.5L23 34V29.5Z"/><path fill="var(--klang-fold, #000000)" d="m32.5 29.5 6.8 8.2-9.5 1.8L23 34Z"/><path fill="var(--klang-spark, #FFFFFF)" d="m27.5 27.2 4.8 4.8-4.8 4.8-4.8-4.8Z"/>"##
         }
         "krun" => {
             // Supersonic Triple-Delta Coral/Vermilion Launch Wing

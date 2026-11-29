@@ -1648,7 +1648,7 @@ fn build_klang_scene(gl: &GL) -> Result<SceneMeshes> {
     sym.with_xform(
         Mat4::translate(0.06, 0.105, 0.0).mul(Mat4::rot_z(0.76)),
         |m| {
-            m.decal(0.0, 0.0, 0.0, 0.32, 0.105, 0.03, SILVER, MAT_DISPLAY);
+            m.decal(0.0, 0.0, 0.0, 0.32, 0.105, 0.03, SILVER_DEEP, MAT_DISPLAY);
         },
     );
     sym.with_xform(

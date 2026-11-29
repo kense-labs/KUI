@@ -45,6 +45,12 @@ html[data-theme="light"],
   --mono: "Fira Code Variable", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --logo-light: block;
   --logo-dark: none;
+  --klang-stem: #18181b;
+  --klang-cap: #52525b;
+  --klang-wing-top: #3f3f46;
+  --klang-wing-bot: #09090b;
+  --klang-fold: #000000;
+  --klang-spark: #ffffff;
   color-scheme: light;
 }
 
@@ -63,6 +69,12 @@ html[data-theme="dark"],
   --accent: var(--accent-dark, #ffffff);
   --accent-text: var(--accent-text-dark, var(--accent));
   --accent-ink: var(--ink-dark, var(--custom-ink, #000000));
+  --klang-stem: #52525b;
+  --klang-cap: #a1a1aa;
+  --klang-wing-top: #71717a;
+  --klang-wing-bot: #3f3f46;
+  --klang-fold: #18181b;
+  --klang-spark: #ffffff;
   --accent-subtle: color-mix(in srgb, var(--accent) var(--accent-wash, 0%), #262626);
   --danger: #f97066;
   --focus: var(--accent-text);
