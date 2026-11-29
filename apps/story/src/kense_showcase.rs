@@ -5,6 +5,7 @@ mod klang;
 mod kstack;
 mod kstudio;
 mod kwork;
+mod motion;
 
 use gpui::{prelude::*, *};
 use kui::{
@@ -303,5 +304,63 @@ mod tests {
         window.update(|_, cx| {
             assert!(!view.read(cx).inject_e0312);
         });
+    }
+
+    #[test]
+    fn showcase_motion_springs_and_streams_animate_smoothly_and_settle_to_zero_idle_frames() {
+        use std::time::Duration;
+
+        let mut app = TestAppContext::single();
+        app.update(|cx| {
+            kui::init(cx);
+            crate::ensure_story_fonts(cx);
+            cx.set_global(UiLanguage::Chinese);
+        });
+        let (view, window) = app.add_window_view(kwork::KWorkApp::new);
+        window.simulate_resize(size(px(1108.), px(628.)));
+        window.run_until_parked();
+
+        // 1. At rest, zero animation frame callbacks are scheduled (zero idle CPU burn).
+        let idle_cbs = window.update(|w, cx| w.simulate_next_frame(cx));
+        assert_eq!(idle_cbs, 0, "KWork should schedule 0 idle frames at rest");
+
+        // 2. Click send -> triggers 60fps thinking spinner + token streaming + arrival spring!
+        let send = window.debug_bounds("kw-send-btn").expect("kw-send-btn");
+        window.simulate_click(send.center(), Modifiers::default());
+        window.run_until_parked();
+
+        window.executor().advance_clock(Duration::from_millis(80));
+        let active_cbs = window.update(|w, cx| {
+            let n = w.simulate_next_frame(cx);
+            w.refresh();
+            n
+        });
+        window.run_until_parked();
+        assert!(
+            active_cbs > 0,
+            "Sending a message must schedule live streaming/spring frames"
+        );
+
+        // 3. Toggle right dock closed -> smoothly animates width spring, then settles cleanly to 0 frames!
+        window.update(|_, cx| {
+            view.update(cx, |v, cx| {
+                v.right_open = false;
+                cx.notify();
+            });
+        });
+        window.run_until_parked();
+        for _ in 0..30 {
+            window.executor().advance_clock(Duration::from_millis(120));
+            window.update(|w, cx| {
+                w.simulate_next_frame(cx);
+                w.refresh();
+            });
+            window.run_until_parked();
+        }
+        let settled_cbs = window.update(|w, cx| w.simulate_next_frame(cx));
+        assert_eq!(
+            settled_cbs, 0,
+            "All springs, streams, and toasts must settle back to 0 idle frames"
+        );
     }
 }
