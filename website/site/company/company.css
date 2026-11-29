@@ -604,9 +604,9 @@ html[lang^="en"] .kense-home {
     [data-hint-domain="klang"],
     [data-pop-domain="klang"]
   ) {
-  --domain-bg: #fdeef2;
-  --domain-ink: #6b1028;
-  --domain-rim: #e11d48;
+  --domain-bg: #f1f1f3;
+  --domain-ink: #111113;
+  --domain-rim: #27272a;
 }
 
 :is([data-pop-domain="krun"]) {
@@ -707,9 +707,9 @@ html[data-theme="dark"]
     [data-hint-domain="klang"],
     [data-pop-domain="klang"]
   ) {
-  --domain-bg: #2c151f;
-  --domain-ink: #fda4af;
-  --domain-rim: #fb7185;
+  --domain-bg: #1f2024;
+  --domain-ink: #f4f4f5;
+  --domain-rim: #a1a1aa;
 }
 
 html[data-theme="dark"] :is([data-pop-domain="krun"]) {

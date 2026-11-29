@@ -172,8 +172,6 @@ const CORAL: Rgb = hex(0xF87171);
 const TEAL: Rgb = hex(0x14B8A6);
 const VIOLET: Rgb = hex(0x7C3AED);
 const SLATE: Rgb = hex(0x64748B);
-const RUBY: Rgb = hex(0xE11D48);
-const ROSE_SOFT: Rgb = hex(0xFDA4AF);
 
 #[derive(Clone, Copy)]
 struct Mat4([f32; 16]);
@@ -1585,7 +1583,7 @@ fn build_klang_scene(gl: &GL) -> Result<SceneMeshes> {
     slate.decal(0.26, 0.06, 0.134, 2.66, 1.52, 0.10, PORCELAIN, MAT_DISPLAY);
     // Top compiler bar + .k badge + checkfree pill
     slate.decal(0.26, 0.62, 0.138, 2.42, 0.22, 0.06, PAPER, MAT_DISPLAY);
-    slate.decal(-0.78, 0.62, 0.142, 0.09, 0.09, 0.045, RUBY, MAT_DISPLAY);
+    slate.decal(-0.78, 0.62, 0.142, 0.09, 0.09, 0.045, OBSIDIAN, MAT_DISPLAY);
     slate.decal(-0.30, 0.62, 0.142, 0.66, 0.06, 0.03, UI_INK, MAT_DISPLAY);
     slate.decal(1.18, 0.62, 0.142, 0.42, 0.12, 0.06, MINT, MAT_DISPLAY);
 
@@ -1642,7 +1640,7 @@ fn build_klang_scene(gl: &GL) -> Result<SceneMeshes> {
         -1.46, -0.20, 0.18, 1.06, 1.06, 0.20, 0.20, 0.035, SILVER, MAT_ALLOY,
     );
     core_tile.bevel_box(
-        -1.46, -0.20, 0.28, 0.92, 0.92, 0.20, 0.18, 0.035, RUBY, MAT_ENAMEL,
+        -1.46, -0.20, 0.28, 0.92, 0.92, 0.20, 0.18, 0.035, OBSIDIAN, MAT_ENAMEL,
     );
 
     let mut sym = MeshBuilder::new();
@@ -1650,7 +1648,7 @@ fn build_klang_scene(gl: &GL) -> Result<SceneMeshes> {
     sym.with_xform(
         Mat4::translate(0.06, 0.105, 0.0).mul(Mat4::rot_z(0.76)),
         |m| {
-            m.decal(0.0, 0.0, 0.0, 0.32, 0.105, 0.03, ROSE_SOFT, MAT_DISPLAY);
+            m.decal(0.0, 0.0, 0.0, 0.32, 0.105, 0.03, SILVER, MAT_DISPLAY);
         },
     );
     sym.with_xform(

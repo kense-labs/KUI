@@ -76,7 +76,7 @@ pub fn solid_fallback(kind: &str) -> &'static str {
   <rect x="238" y="80" width="94" height="36" rx="8" fill="var(--surface-muted)" stroke="var(--border)" stroke-width="1"/>
   <rect x="238" y="124" width="94" height="36" rx="8" fill="var(--surface-muted)" stroke="var(--border)" stroke-width="1"/>
   <rect x="238" y="168" width="94" height="36" rx="8" fill="var(--surface-muted)" stroke="var(--border)" stroke-width="1"/>
-  <rect x="58" y="136" width="84" height="84" rx="16" fill="#E11D48" opacity="0.9"/>
+  <rect x="58" y="136" width="84" height="84" rx="16" fill="#18181B" stroke="#71717A" stroke-opacity="0.45" stroke-width="1.2"/>
 </svg>"##
         }
         _ => {
