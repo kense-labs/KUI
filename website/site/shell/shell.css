@@ -1012,6 +1012,16 @@ html[data-theme="dark"] .kense-mega-panel {
   background: var(--surface-muted);
   opacity: 1;
 }
+.topbar .cta.cta-solid {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+.topbar .cta.cta-solid:hover {
+  background: color-mix(in srgb, var(--ink) 86%, var(--bg));
+  border-color: color-mix(in srgb, var(--ink) 86%, var(--bg));
+  opacity: 1;
+}
 
 @media (max-width: 720px) {
   .topbar .inner {

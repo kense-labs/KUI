@@ -5,7 +5,7 @@ mod dock;
 mod dots;
 mod floor;
 mod fusion;
-mod guide;
+pub(crate) mod guide;
 mod heat_flow;
 mod intro;
 mod nav;

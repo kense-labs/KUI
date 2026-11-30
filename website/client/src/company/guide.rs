@@ -859,7 +859,7 @@ fn ptr_point(e: &PointerEvent) -> Point {
     }
 }
 
-pub(super) fn init(
+pub(crate) fn init(
     window: &Window,
     page: &Document,
     root: &Element,
@@ -900,6 +900,13 @@ pub(super) fn init(
             anchors.push(el);
         }
     }
+    if let Ok(extra) = root.query_selector_all("[data-guide-anchor] h2") {
+        for i in 0..extra.length() {
+            if let Some(el) = extra.item(i).and_then(|n| n.dyn_into::<HtmlElement>().ok()) {
+                anchors.push(el);
+            }
+        }
+    }
 
     let mut state = KenseGuide {
         window: window.clone(),
@@ -919,7 +926,7 @@ pub(super) fn init(
         trail_dirty: false,
         home_dock,
         family_berths,
-        gpui_slot: root.query_selector(".kense-exp-stage")?,
+        gpui_slot: root.query_selector(".kense-exp-stage, [data-kwork-live-stage]")?,
         anchors,
         header: page.query_selector("header.topbar")?,
         target: None,

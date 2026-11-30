@@ -4,6 +4,7 @@ mod company;
 mod controls;
 mod cover;
 mod docs;
+mod kwork;
 mod shell;
 #[path = "../../syntax.rs"]
 mod syntax;
@@ -105,6 +106,7 @@ fn main() -> Result<()> {
         docs::CSS,
         cover::CSS,
         company::CSS,
+        kwork::CSS,
     ]
     .join("\n");
     let css_file = format!(
@@ -162,38 +164,39 @@ fn main() -> Result<()> {
             r#"{includes}<link rel="modulepreload" href="/stories/v/{rev}/preview.js"><link rel="modulepreload" href="/stories/v/{rev}/pkg/kui_web.js"><link rel="prefetch" href="/stories/v/{rev}/pkg/kui_web_bg.wasm">"#
         );
         let base = if en { out.join("en") } else { out.clone() };
-        let write = |path: &str, body: String, title: &str, description: &str, company: bool| {
-            let origin = if en {
-                "https://kense-labs.github.io/en/"
-            } else {
-                "https://kense-labs.github.io/"
+        let write =
+            |path: &str, body: String, title: &str, description: &str, kind: shell::SiteKind| {
+                let origin = if en {
+                    "https://kense-labs.github.io/en/"
+                } else {
+                    "https://kense-labs.github.io/"
+                };
+                let canonical = if path.is_empty() {
+                    origin.to_string()
+                } else {
+                    format!("{origin}{path}/")
+                };
+                let page_includes = if path.is_empty() || path == "kwork" {
+                    &company_includes
+                } else if path == "kui" {
+                    &cover_includes
+                } else if path.starts_with("kui/components/") {
+                    &docs_includes
+                } else if path.starts_with("kui/") {
+                    &warm_includes
+                } else {
+                    &includes
+                };
+                put(
+                    base.join(path).join("index.html"),
+                    page(
+                        shell::wrap(&body, title, description, &canonical, en, kind),
+                        en,
+                        stamp,
+                        page_includes,
+                    ),
+                )
             };
-            let canonical = if path.is_empty() {
-                origin.to_string()
-            } else {
-                format!("{origin}{path}/")
-            };
-            let page_includes = if path.is_empty() {
-                &company_includes
-            } else if path == "kui" {
-                &cover_includes
-            } else if path.starts_with("kui/components/") {
-                &docs_includes
-            } else if path.starts_with("kui/") {
-                &warm_includes
-            } else {
-                &includes
-            };
-            put(
-                base.join(path).join("index.html"),
-                page(
-                    shell::wrap(&body, title, description, &canonical, en, company),
-                    en,
-                    stamp,
-                    page_includes,
-                ),
-            )
-        };
         write(
             "",
             company::page(en, &kense_base),
@@ -203,7 +206,7 @@ fn main() -> Result<()> {
             } else {
                 "Kense 开发 K 语言、KStack、KStudio、KWork 与 KUI：涵盖内存安全系统编程、异构 GPU 调度、多机远程开发、桌面 Agent 工作台与跨端 GPUI 组件库。"
             },
-            true,
+            shell::SiteKind::Company,
         )?;
         write(
             "docs",
@@ -218,7 +221,37 @@ fn main() -> Result<()> {
             } else {
                 "Kense 产品文档中心：K 语言、KStack、KStudio、KWork、KUI 功能说明，以及 KBox 与 KSandbox 运行时中间件介绍。"
             },
-            true,
+            shell::SiteKind::Company,
+        )?;
+        write(
+            "kwork",
+            kwork::page(en, &kense_base),
+            if en {
+                "KWork — The native desktop for coding agents"
+            } else {
+                "KWork — 面向编程智能体的原生桌面工作台"
+            },
+            if en {
+                "KWork is a native Rust + GPUI desktop workbench for coding agents with BYO CLI subscriptions, side-by-side Git diffs, offline Whisper voice dictation, and embedded Office editors."
+            } else {
+                "KWork 是基于 Rust、GPUI 与 KUI 构建的原生编程智能体桌面工作台，支持复用现有订阅、同屏 Git Diff 审查、离线 Whisper 语音听写与内嵌原生 Office 套件。"
+            },
+            shell::SiteKind::Kwork,
+        )?;
+        write(
+            "kwork/download",
+            kwork::download_page(en),
+            if en {
+                "Download KWork · macOS, Windows, Linux & CLI"
+            } else {
+                "下载 KWork · macOS、Windows、Linux 与命令行"
+            },
+            if en {
+                "Download KWork native Rust + GPUI desktop installers for macOS, Windows, and Linux, or install the Kar CLI via Cargo."
+            } else {
+                "下载适用于 macOS、Windows 与 Linux 的 KWork 原生桌面安装包，或通过 Cargo 安装 Kar 命令行工具。"
+            },
+            shell::SiteKind::Kwork,
         )?;
         write(
             "kui",
@@ -229,7 +262,7 @@ fn main() -> Result<()> {
             } else {
                 "用 KUI 的 Rust 和 GPUI 组件构建桌面和 Web 界面。"
             },
-            false,
+            shell::SiteKind::Kui,
         )?;
         for (route, section) in [
             ("kui/library", "library"),
@@ -242,7 +275,7 @@ fn main() -> Result<()> {
                 docs::page(section, en, rev),
                 docs::title(section, en),
                 docs::description(section, en),
-                false,
+                shell::SiteKind::Kui,
             )?;
         }
         for id in &ids {
@@ -251,7 +284,7 @@ fn main() -> Result<()> {
                 docs::page(id, en, rev),
                 docs::title(id, en),
                 docs::description(id, en),
-                false,
+                shell::SiteKind::Kui,
             )?;
         }
         let prefix = if en { "/en" } else { "" };

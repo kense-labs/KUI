@@ -2,6 +2,7 @@
 mod company;
 mod cover;
 mod docs;
+mod kwork;
 mod navigation;
 mod shell;
 #[path = "../../syntax.rs"]
@@ -207,6 +208,7 @@ pub fn start() -> Result<(), JsValue> {
     docs::init()?;
     cover::init()?;
     company::init()?;
+    kwork::init()?;
     if let Some(el) = document()
         .document_element()
         .and_then(|e| e.dyn_into::<HtmlElement>().ok())

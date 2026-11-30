@@ -1,7 +1,7 @@
 //! Bilingual Kense homepage and product documentation hub.
 
 #[path = "../company/svg.rs"]
-mod svg;
+pub(crate) mod svg;
 
 use crate::{controls::button, esc};
 
@@ -82,13 +82,13 @@ fn copy_cmd_button(
 }
 
 /// Interactive floating preview popover shown when hovering/focusing any `[data-product-badge]`.
-fn product_popover(en: bool) -> String {
+pub(crate) fn product_popover(en: bool) -> String {
     let prefix = path(en);
     let count = component_count();
     let kui_href = format!("{prefix}/kui/");
     let kstack_href = format!("{prefix}/docs/#kstack");
     let kstudio_href = format!("{prefix}/docs/#kstudio");
-    let kwork_href = format!("{prefix}/docs/#kwork");
+    let kwork_href = format!("{prefix}/kwork/");
     let mw_href = format!("{prefix}/docs/#middleware");
 
     let kui_summary = if en {
@@ -173,24 +173,27 @@ fn product_popover(en: bool) -> String {
             name: "KWork",
             stack: tr(
                 en,
-                "Rust · KUI · GPUI · 桌面端",
-                "Rust · KUI · GPUI · Desktop",
+                "Rust · KUI · GPUI · 原生桌面",
+                "Rust · KUI · GPUI · Native Desktop",
             ),
             summary: tr(
                 en,
-                "日常跑任务用的桌面 Agent 工作台。按项目目录整理对话与本地历史，随时切换模型与推理档位，查看每一步工具调用并支持定时运行。",
-                "Desktop client for daily agent sessions, with workspace history, model switching, single-use tool approvals, and scheduled runs.",
+                "面向编程智能体的原生桌面工作台。直接复用 Claude Code、Codex、Antigravity 与 OpenCode 订阅，集同屏 Git Diff、离线 Whisper 语音与原生 Office 套件于一体。",
+                "Native desktop workbench for coding agents. Reuses Claude Code, Codex, Antigravity, and OpenCode logins with side-by-side Git diffs, offline Whisper dictation, and embedded Office.",
             ),
             metrics: [
-                tr(en, "工作区归档", "Workspaces"),
-                tr(en, "单次权限确认", "Tool approvals"),
-                tr(en, "定时自动投递", "Scheduled runs"),
+                tr(en, "自带现有订阅", "BYO subscriptions"),
+                tr(en, "同屏 Git Diff", "Side-by-side diffs"),
+                tr(en, "离线语音 + Office", "Offline voice + Office"),
             ],
-            cmd: None,
+            cmd: Some((
+                "cargo install --locked --git https://github.com/kense-labs/Kar.git --bin kar",
+                "cargo install … --bin kar",
+            )),
             note: tr(en, "核心产品 · 桌面工作台", "Core product · Desktop client"),
             href: &kwork_href,
             external: false,
-            cta: tr(en, "查看 KWork 介绍", "About KWork"),
+            cta: tr(en, "进入 KWork 官网", "Open KWork"),
         },
         Spec {
             id: "kui",
@@ -432,14 +435,14 @@ fn hero_solution_belt(en: bool, prefix: &str) -> String {
         ),
         (
             "kwork",
-            format!("{prefix}/#products-kwork"),
+            format!("{prefix}/kwork/"),
             false,
             tr(en, "KWork 桌面工作台", "KWork Desktop"),
             "KWork",
             tr(
                 en,
-                "按工作区整理会话、单次工具确认与定时自动投递",
-                "Daily desktop agent client with tool approvals & schedules",
+                "面向编程智能体的原生桌面工作台，支持离线语音、Git Diff 与原生 Office",
+                "Native desktop for coding agents with Git diffs, offline voice & Office",
             ),
         ),
         (
@@ -644,7 +647,7 @@ fn docs_product_strip(en: bool, prefix: &str) -> String {
     let items = [
         ("kstack", "KStack", format!("{prefix}/docs/#kstack")),
         ("kstudio", "KStudio", format!("{prefix}/docs/#kstudio")),
-        ("kwork", "KWork", format!("{prefix}/docs/#kwork")),
+        ("kwork", "KWork", format!("{prefix}/kwork/")),
         ("kui", "KUI", format!("{prefix}/kui/")),
         (
             "klang",
@@ -788,7 +791,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           <p>{p_kwork}</p>
           <p class="kense-family-detail">{d_kwork}</p>
           <div class="kense-family-links">
-            <a class="kense-pill kense-pill--outline" href="{prefix}/docs/#kwork" data-product-badge="kwork" data-kense-hint="{hint_kwork}">{act_kwork}</a>
+            <a class="kense-pill kense-pill--outline" href="{prefix}/kwork/" data-product-badge="kwork" data-kense-hint="{hint_kwork}">{act_kwork}</a>
+            <a class="kense-inline-link" href="{prefix}/kwork/download/" data-kense-hint="{hint_kwork_dl}">{act_kwork_dl}</a>
             <a class="kense-inline-link" href="{prefix}/#experience-interface" data-kense-hint="{hint_kwork_demo}">{act_kwork_demo}</a>
           </div>
         </div>
@@ -916,13 +920,19 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "任务执行过程中的每一次工具调用与返回结果都一目了然，涉及写入或执行命令时弹出单次确认；周期性的巡检、整理与构建可以直接设为定时任务，跑完自动投递回会话。",
             "Inspect every tool call and output in real time, approve sensitive actions one by one, and turn recurring checks or builds into scheduled tasks delivered straight back to your workspace."
         ),
-        act_kwork = svg::action_content(tr(en, "了解 KWork", "About KWork")),
+        act_kwork = svg::action_content(tr(en, "进入 KWork 官网", "Explore KWork")),
         hint_kwork = tr(
             en,
-            "KWork：工作区会话归档、单次授权确认与定时任务",
-            "KWork: workspace sessions, tool approvals & schedules"
+            "打开 KWork 官网：下载客户端、体验多智能体与原生 Office",
+            "Open KWork site: download app, multi-agent harness & Office"
         ),
-        act_kwork_demo = tr(en, "体验授权交互", "Try approval flow"),
+        act_kwork_dl = tr(en, "下载客户端", "Download app"),
+        hint_kwork_dl = tr(
+            en,
+            "前往 KWork 下载页获取 macOS、Windows 与 Linux 安装包",
+            "Download KWork for macOS, Windows, and Linux"
+        ),
+        act_kwork_demo = tr(en, "体验工作台", "Try workbench"),
         hint_kwork_demo = tr(
             en,
             "在下方 GPUI 面板中体验工具单次确认流程",
@@ -1075,7 +1085,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
               <h3>{ui_h}</h3>
               <p>{ui_p}</p>
             </div>
-            <a class="kense-pill kense-pill--solid" href="{prefix}/kui/" data-product-badge="kui" data-kense-hint="{ui_hint}">{ui_cta}</a>
+            <a class="kense-pill kense-pill--solid" href="{prefix}/kwork/" data-product-badge="kwork" data-kense-hint="{ui_hint}">{ui_cta}</a>
           </div>
           <ul class="kense-exp-points">
             <li><p>{ui_b1}</p></li>
@@ -1250,12 +1260,12 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "界面全部由 KUI 组件渲染，同一套源码同时编译桌面端与 WebAssembly",
             "Every control is built with KUI and compiles from one source to desktop and WebAssembly"
         ),
-        ui_cta = svg::action_content(tr(en, "打开 KUI 组件画廊", "Explore KUI gallery")),
-        ui_hint = if en {
-            format!("Try all {count} KUI controls in the browser")
-        } else {
-            format!("在浏览器内交互体验全部 {count} 个 KUI 组件")
-        },
+        ui_cta = svg::action_content(tr(en, "进入 KWork 官网", "Open KWork site")),
+        ui_hint = tr(
+            en,
+            "打开 KWork 官网并下载原生桌面客户端",
+            "Open the KWork official site and download the desktop app"
+        ),
         kl_h = tr(
             en,
             "编译期查清引用生命周期，一套检查器输出本机与 WASI",
@@ -1575,7 +1585,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     let kui_dir_href = format!("{prefix}/kui/");
     let kstack_dir_href = format!("{prefix}/docs/#kstack");
     let kstudio_dir_href = format!("{prefix}/docs/#kstudio");
-    let kwork_dir_href = format!("{prefix}/docs/#kwork");
+    let kwork_dir_href = format!("{prefix}/kwork/");
     let mw_dir_href = format!("{prefix}/docs/#middleware");
 
     let directory_items = [
@@ -1747,7 +1757,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           {art_rt}
           <div class="kense-access-actions">
             <a class="kense-pill kense-pill--solid" href="{prefix}/docs/#kstudio" data-product-badge="kstudio">{a2_primary}</a>
-            <a class="kense-inline-link" href="{prefix}/docs/#kwork" data-product-badge="kwork">KWork</a>
+            <a class="kense-inline-link" href="{prefix}/kwork/" data-product-badge="kwork">KWork</a>
           </div>
         </div>
       </article>
@@ -1886,19 +1896,19 @@ pub fn docs_hub(en: bool) -> String {
         (
             "kwork",
             "kwork",
-            format!("{prefix}/#products-kwork"),
+            format!("{prefix}/kwork/"),
             "KWork",
             tr(
                 en,
-                "Rust · KUI · GPUI · 桌面端",
-                "Rust · KUI · GPUI · Desktop",
+                "Rust · KUI · GPUI · 原生桌面",
+                "Rust · KUI · GPUI · Native Desktop",
             ),
             tr(
                 en,
-                "日常跑任务与写代码的桌面 Agent 工作台。按本地目录组织工作区与历史归档，可接入 DeepSeek、OpenAI、OpenRouter 或本地模型服务并随时切换推理强度；实时展示工具调用入参、支持敏感操作单次确认，并可将常用流程设为定时自动运行。",
-                "Desktop agent client built with KUI and GPUI for daily project work. Organizes local workspace history, connects DeepSeek, OpenAI, OpenRouter, or custom endpoints, previews tool calls for single-use approval, and runs scheduled tasks.",
+                "面向编程智能体的原生桌面工作台。直接复用本机 Claude Code、Codex、Antigravity 与 OpenCode 登录态，集同屏 Git Diff 审查、独立 Git Worktree、内置 Whisper 离线语音听写与原生 Kantor Office 套件于一体。",
+                "Native desktop workbench for coding agents built with KUI and GPUI. Reuses local Claude Code, Codex, Antigravity, and OpenCode subscriptions with side-by-side Git diffs, Git worktrees, offline Whisper dictation, and embedded Kantor Office.",
             ),
-            tr(en, "查看 KWork 工作台演示", "View KWork showcase"),
+            tr(en, "进入 KWork 官网与下载页", "Open KWork site & downloads"),
         ),
         (
             "kui",

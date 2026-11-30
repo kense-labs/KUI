@@ -1,0 +1,1596 @@
+/* KWork official product & download pages — Kense / KUI Studio Edition. */
+
+.kwork-page {
+  --kense-inset: clamp(20px, 5vw, 72px);
+  --plinth-bg: #f6f6f5;
+  --plinth-hover: #f0f0ee;
+  --kwork-card-bg: #ffffff;
+  --kwork-card-border: rgb(0 0 0 / 0.085);
+  --kwork-amber: #b45309;
+  --kwork-amber-soft: rgb(217 119 6 / 0.11);
+  flex: 1;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .kwork-page,
+[data-kui-surface="dark"] .kwork-page {
+  --plinth-bg: #131519;
+  --plinth-hover: #181b20;
+  --kwork-card-bg: #0e1013;
+  --kwork-card-border: rgb(255 255 255 / 0.09);
+  --kwork-amber: #fbbf24;
+  --kwork-amber-soft: rgb(251 191 36 / 0.14);
+}
+
+.kwork-page[data-reveal-ready] .kense-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+}
+
+.kwork-page[data-reveal-ready] .kense-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kwork-page[data-reveal-ready] .kense-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Hero + Flowing Warm-Platinum KUI Light-Ribbon + Peripheral Agent Marks */
+.kwork-hero {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(56px, 7vw, 96px) 0 clamp(44px, 5vw, 68px);
+  overflow: hidden;
+}
+
+.kwork-optics {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: translate3d(var(--hero-px, 0px), var(--hero-py, 0px), 0);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kwork-grid-mask {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 68% 58% at 50% 38%, #000 18%, transparent 76%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 58% at 50% 38%, #000 18%, transparent 76%);
+}
+
+.kwork-light-field {
+  position: absolute;
+  inset: -10% max(4%, calc((100% - 1280px) / 2)) 4%;
+  pointer-events: none;
+  opacity: 0.48;
+  filter: hue-rotate(156deg) saturate(0.88);
+}
+
+html[data-theme="dark"] .kwork-light-field,
+[data-kui-surface="dark"] .kwork-light-field {
+  opacity: 0.3;
+  filter: hue-rotate(162deg) saturate(0.95) brightness(1.06);
+}
+
+.kwork-light-field img,
+.kwork-light-field canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kwork-light-field:has(canvas:not([hidden])) img {
+  visibility: hidden;
+}
+
+.kwork-float-field {
+  position: absolute;
+  inset: 0;
+  max-width: 1360px;
+  margin-inline: auto;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.kwork-float-mark {
+  position: absolute;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--kwork-card-border);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  color: var(--ink);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.14);
+  animation: kwork-float 6.8s ease-in-out var(--float-delay, 0ms) infinite;
+}
+
+html[data-theme="dark"] .kwork-float-mark,
+[data-kui-surface="dark"] .kwork-float-mark {
+  background: rgb(22 25 30 / 0.78);
+  box-shadow: 0 14px 32px -12px rgb(0 0 0 / 0.62);
+}
+
+.kwork-float-mark--tl-1 { top: 14%; left: clamp(24px, 5vw, 76px); }
+.kwork-float-mark--tl-2 { top: 38%; left: clamp(56px, 8.5vw, 132px); }
+.kwork-float-mark--bl-1 { top: 63%; left: clamp(28px, 5.5vw, 84px); }
+.kwork-float-mark--bl-2 { top: 82%; left: clamp(82px, 11vw, 168px); }
+.kwork-float-mark--tr-1 { top: 15%; right: clamp(24px, 5vw, 76px); }
+.kwork-float-mark--tr-2 { top: 40%; right: clamp(56px, 8.5vw, 132px); }
+.kwork-float-mark--br-1 { top: 64%; right: clamp(28px, 5.5vw, 84px); }
+.kwork-float-mark--br-2 { top: 82%; right: clamp(82px, 11vw, 168px); }
+
+@keyframes kwork-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+@media (max-width: 1120px) {
+  .kwork-float-field {
+    display: none;
+  }
+}
+
+.kwork-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.kwork-hero-top-row {
+  margin-bottom: 22px;
+}
+
+.kwork-release-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--kwork-card-border);
+  background: color-mix(in srgb, var(--surface) 88%, var(--plinth-bg));
+  color: var(--text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s var(--ease-standard);
+}
+
+.kwork-release-pill strong {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.kwork-release-pill:hover {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  color: var(--ink);
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.kwork-release-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d97706;
+  box-shadow: 0 0 0 3px rgb(217 119 6 / 0.18);
+}
+
+html[data-theme="dark"] .kwork-release-dot {
+  background: #fbbf24;
+  box-shadow: 0 0 0 3px rgb(251 191 36 / 0.2);
+}
+
+.kwork-release-sep,
+.kwork-release-ext {
+  opacity: 0.55;
+}
+
+.kwork-hero-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06em;
+  margin: 0;
+  max-width: 920px;
+  font-size: clamp(2.35rem, 5.1vw, 4.15rem);
+  font-weight: 650;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+.kwork-hero-lead {
+  margin: 22px 0 0;
+  max-width: 720px;
+  color: var(--text-secondary);
+  font-size: clamp(1rem, 1.35vw, 1.14rem);
+  line-height: 1.68;
+}
+
+/* Unmistakable Primary Download Cluster */
+.kwork-cta-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-top: 32px;
+  width: 100%;
+}
+
+.kwork-cta-buttons {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.kwork-cta-buttons--center {
+  justify-content: center;
+}
+
+.kwork-guide-home {
+  width: 56px;
+  height: 36px;
+  margin-left: 4px;
+}
+
+@media (max-width: 760px) {
+  .kwork-guide-home {
+    display: none;
+  }
+}
+
+.kwork-download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 13px;
+  min-height: 56px;
+  padding: 0 20px 0 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  text-decoration: none;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 14px 32px -10px rgb(0 0 0 / 0.28);
+}
+
+html[data-theme="dark"] .kwork-download-btn,
+[data-kui-surface="dark"] .kwork-download-btn {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.45),
+    0 16px 38px -10px rgb(0 0 0 / 0.72);
+}
+
+.kwork-download-btn:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ink) 88%, var(--bg));
+  border-color: color-mix(in srgb, var(--ink) 88%, var(--bg));
+  transform: translateY(-1.5px);
+}
+
+.kwork-dl-os-icons {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  flex: none;
+}
+
+.kwork-dl-os[hidden] {
+  display: none !important;
+}
+
+.kwork-dl-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.kwork-dl-label {
+  font-size: 0.98rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.kwork-dl-meta {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  opacity: 0.74;
+}
+
+.kwork-dl-tray {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  place-items: center;
+  border-radius: calc(var(--radius) - 2px);
+  background: color-mix(in srgb, var(--bg) 14%, transparent);
+  transition: transform 0.2s var(--ease-standard);
+}
+
+.kwork-download-btn:hover .kwork-dl-tray {
+  transform: translateY(1.5px);
+}
+
+.kwork-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 22px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  color: var(--ink);
+  font-size: 0.94rem;
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.kwork-secondary-btn:hover {
+  opacity: 1;
+  background: var(--plinth-bg);
+  border-color: var(--ink);
+}
+
+.kwork-platform-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin-top: 2px;
+}
+
+.kwork-platform-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.kwork-plat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.79rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.kwork-plat-chip small {
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.kwork-plat-chip--muted {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.kwork-plat-chip:hover {
+  opacity: 1;
+  background: var(--plinth-bg);
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+.kwork-cli-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.kwork-cli-pill code {
+  font-size: 0.74rem;
+}
+
+.kwork-cli-pill:hover {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  color: var(--ink);
+}
+
+/* Shared Section Spacing & Headers */
+.kwork-section {
+  padding: clamp(68px, 8vw, 112px) 0;
+}
+
+.kwork-section--tight {
+  padding-top: 8px;
+}
+
+.kwork-eyebrow {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+
+.kwork-section-head {
+  max-width: 760px;
+  margin: 0 0 clamp(32px, 4vw, 48px);
+}
+
+.kwork-section-head h2 {
+  margin: 0;
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  font-weight: 630;
+  line-height: 1.18;
+  letter-spacing: -0.032em;
+}
+
+.kwork-section-head > p:last-child {
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.68;
+}
+
+/* Section 2: Live GPUI Workbench Card */
+.kwork-live-card {
+  border-radius: 16px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  overflow: hidden;
+  box-shadow: 0 22px 56px -22px rgb(0 0 0 / 0.18);
+}
+
+html[data-theme="dark"] .kwork-live-card {
+  box-shadow: 0 28px 68px -24px rgb(0 0 0 / 0.68);
+}
+
+.kwork-live-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+}
+
+.kwork-window-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kwork-window-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.kwork-live-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-right: auto;
+}
+
+.kwork-live-kicker {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.kwork-live-sub {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.kwork-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--plinth-bg);
+  border: 1px solid var(--kwork-card-border);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.kwork-live-badge i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+}
+
+.kwork-live-slot {
+  padding: clamp(10px, 1.2vw, 14px);
+}
+
+.kwork-gpui-shell {
+  border-radius: 10px;
+}
+
+.kwork-live-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--kwork-card-border);
+  border-top: 1px solid var(--kwork-card-border);
+}
+
+.kwork-pillar {
+  padding: 20px 22px;
+  background: var(--kwork-card-bg);
+}
+
+.kwork-pillar strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 620;
+  color: var(--ink);
+}
+
+.kwork-pillar p {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.58;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 860px) {
+  .kwork-live-pillars {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Section 3: Multi-Agent Harnesses Grid */
+.kwork-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kwork-agent-card {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.2s var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .kwork-agent-card:hover {
+    background: var(--plinth-hover);
+    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+.kwork-agent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.kwork-agent-mark {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  color: var(--ink);
+}
+
+.kwork-agent-role {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.kwork-agent-card h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 620;
+}
+
+.kwork-agent-cmd {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.kwork-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hairline);
+}
+
+.kwork-proof-item h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 620;
+}
+
+.kwork-proof-item p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.62;
+}
+
+@media (max-width: 980px) {
+  .kwork-agent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kwork-proof-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 520px) {
+  .kwork-agent-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Section 4: Side-by-Side Git Diff & Worktrees */
+.kwork-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  gap: clamp(28px, 4.5vw, 56px);
+  align-items: center;
+}
+
+@media (max-width: 940px) {
+  .kwork-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-diff-card {
+  border-radius: 12px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  overflow: hidden;
+  box-shadow: 0 18px 42px -20px rgb(0 0 0 / 0.16);
+}
+
+html[data-theme="dark"] .kwork-diff-card {
+  box-shadow: 0 22px 48px -20px rgb(0 0 0 / 0.65);
+}
+
+.kwork-diff-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-diff-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+}
+
+.kwork-diff-branch strong {
+  font-family: var(--mono);
+  font-size: 0.79rem;
+}
+
+.kwork-diff-branch > span:last-child {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.kwork-diff-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+
+.kwork-diff-stats .add { color: #15803d; font-weight: 600; }
+.kwork-diff-stats .del { color: #b91c1c; font-weight: 600; }
+html[data-theme="dark"] .kwork-diff-stats .add { color: #4ade80; }
+html[data-theme="dark"] .kwork-diff-stats .del { color: #f87171; }
+
+.kwork-diff-draft {
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  font-family: var(--font);
+  font-size: 0.74rem;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.kwork-diff-plan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--kwork-card-border);
+  background: var(--kwork-amber-soft);
+  font-size: 0.8rem;
+}
+
+.kwork-plan-tag {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--kwork-card-bg);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--kwork-amber);
+}
+
+.kwork-plan-text {
+  flex: 1 1 180px;
+  color: var(--ink);
+  font-size: 0.79rem;
+}
+
+.kwork-plan-cta {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.kwork-diff-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.kwork-diff-file small {
+  color: var(--muted);
+  font-size: 0.71rem;
+}
+
+.kwork-diff-code {
+  margin: 0;
+  padding: 14px 0;
+  overflow-x: auto;
+  font-size: 0.79rem;
+  line-height: 1.7;
+}
+
+.kwork-diff-code code {
+  display: block;
+  min-width: max-content;
+}
+
+.kwork-diff-code .ln {
+  display: inline-block;
+  width: 34px;
+  padding-left: 12px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.kwork-diff-code .del-line {
+  display: block;
+  padding-right: 16px;
+  background: rgb(239 68 68 / 0.11);
+  color: #991b1b;
+}
+
+.kwork-diff-code .add-line {
+  display: block;
+  padding-right: 16px;
+  background: rgb(34 197 94 / 0.12);
+  color: #166534;
+}
+
+html[data-theme="dark"] .kwork-diff-code .del-line {
+  background: rgb(239 68 68 / 0.16);
+  color: #fca5a5;
+}
+
+html[data-theme="dark"] .kwork-diff-code .add-line {
+  background: rgb(34 197 94 / 0.15);
+  color: #86efac;
+}
+
+.kwork-split-copy h2 {
+  margin: 0;
+  font-size: clamp(1.65rem, 2.7vw, 2.2rem);
+  font-weight: 630;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.kwork-split-lead {
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.96rem;
+  line-height: 1.66;
+}
+
+.kwork-feature-list {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.kwork-feature-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.9rem;
+  line-height: 1.58;
+  color: var(--text-secondary);
+}
+
+.kwork-feature-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.kwork-feature-list strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Section 5: Native Office Suite & Offline Whisper */
+.kwork-office-showcase {
+  border-radius: 14px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  overflow: hidden;
+}
+
+.kwork-office-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+}
+
+.kwork-office-tabs {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-office-indicator {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  z-index: 0;
+  width: var(--office-w, 0px);
+  height: calc(100% - 6px);
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--ink);
+  opacity: 0;
+  transform: translate3d(var(--office-x, 3px), 0, 0);
+  pointer-events: none;
+}
+
+.kwork-office-tabs[data-indicator-ready] .kwork-office-indicator {
+  opacity: 1;
+}
+
+.kwork-office-tabs[data-indicator-animate] .kwork-office-indicator {
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kwork-office-tab {
+  position: relative;
+  z-index: 1;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font: 550 0.8125rem/1 var(--font);
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.kwork-office-tab.is-active {
+  color: var(--bg);
+}
+
+.kwork-office-tabs:not([data-indicator-ready]) .kwork-office-tab.is-active {
+  background: var(--ink);
+}
+
+.kwork-office-meta {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.kwork-office-stage {
+  padding: clamp(16px, 2.4vw, 28px);
+}
+
+.kwork-office-panel[hidden] {
+  display: none !important;
+}
+
+.kwork-office-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+  gap: 24px;
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .kwork-office-panel {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-office-shot {
+  border-radius: 10px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  overflow: hidden;
+  box-shadow: 0 14px 36px -18px rgb(0 0 0 / 0.22);
+}
+
+.kwork-office-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.kwork-office-shot .light {
+  display: var(--logo-light);
+}
+
+.kwork-office-shot .dark {
+  display: var(--logo-dark);
+}
+
+.kwork-office-caption strong {
+  display: block;
+  font-size: 1.08rem;
+  font-weight: 630;
+}
+
+.kwork-office-caption p {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.66;
+}
+
+.kwork-companion-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+@media (max-width: 760px) {
+  .kwork-companion-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-companion-card {
+  padding: 24px 26px;
+  border-radius: 12px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-companion-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 14px;
+  place-items: center;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  color: var(--ink);
+}
+
+.kwork-companion-card h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 620;
+}
+
+.kwork-companion-card p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.89rem;
+  line-height: 1.64;
+}
+
+/* Section 6: Open Source & Build Terminal */
+.kwork-oss-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: clamp(28px, 4vw, 52px);
+  align-items: center;
+}
+
+@media (max-width: 920px) {
+  .kwork-oss-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-oss-copy h2 {
+  margin: 0;
+  font-size: clamp(1.65rem, 2.7vw, 2.2rem);
+  font-weight: 630;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.kwork-oss-copy p {
+  margin: 14px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.96rem;
+  line-height: 1.66;
+}
+
+.kwork-oss-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.kwork-terminal-card {
+  border-radius: 12px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: #0d0f12;
+  color: #f4f4f5;
+  overflow: hidden;
+  box-shadow: 0 20px 44px -20px rgb(0 0 0 / 0.36);
+}
+
+.kwork-terminal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  background: #14171c;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: #a1a1aa;
+}
+
+.kwork-terminal-head .kwork-window-dots i {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.kwork-terminal-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(255 255 255 / 0.06);
+  color: #e4e4e7;
+  font: 500 0.73rem/1 var(--font);
+  cursor: pointer;
+}
+
+.kwork-terminal-copy:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.kwork-terminal-body {
+  margin: 0;
+  padding: 18px 20px;
+  overflow-x: auto;
+  font-size: 0.8rem;
+  line-height: 1.75;
+  color: #e4e4e7;
+}
+
+.kwork-terminal-body .prompt {
+  color: #fbbf24;
+  user-select: none;
+}
+
+.kwork-terminal-body .comment {
+  color: #71717a;
+}
+
+/* Section 7: Bottom Conversion Plinth */
+.kwork-closing {
+  padding-top: 24px;
+}
+
+.kwork-closing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: clamp(44px, 6vw, 72px) clamp(24px, 4vw, 48px);
+  border-radius: 18px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-closing-emblem {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 18px;
+  place-items: center;
+  border-radius: 16px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.16);
+}
+
+.kwork-closing-card h2 {
+  margin: 0;
+  max-width: 680px;
+  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-weight: 640;
+  line-height: 1.18;
+  letter-spacing: -0.032em;
+}
+
+.kwork-closing-card > p {
+  margin: 12px 0 28px;
+  max-width: 560px;
+  color: var(--text-secondary);
+  font-size: 0.98rem;
+  line-height: 1.64;
+}
+
+.kwork-closing-meta {
+  margin: 20px 0 0 !important;
+  font-family: var(--mono);
+  font-size: 0.75rem !important;
+  color: var(--muted) !important;
+}
+
+/* Dedicated All-Platforms Download Page (`/kwork/download/`) */
+.kwork-dl-hero {
+  padding: clamp(40px, 5vw, 64px) 0 28px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.kwork-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.kwork-back-link:hover {
+  color: var(--ink);
+  opacity: 1;
+}
+
+.kwork-dl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+}
+
+.kwork-dl-head h1 {
+  margin: 0;
+  font-size: clamp(2rem, 3.8vw, 2.85rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.kwork-dl-lead {
+  margin: 10px 0 0;
+  max-width: 620px;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.62;
+}
+
+.kwork-dl-release-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 14px 18px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-dl-release-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.kwork-dl-release-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.kwork-dl-release-tag code {
+  font-size: 0.86rem;
+}
+
+.kwork-dl-release-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.73rem;
+  color: var(--muted);
+}
+
+.kwork-dl-section {
+  padding: clamp(36px, 5vw, 56px) 0 clamp(72px, 8vw, 108px);
+}
+
+.kwork-dl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 980px) {
+  .kwork-dl-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-os-card {
+  display: flex;
+  flex-direction: column;
+  padding: 26px;
+  border-radius: 12px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  transition: border-color 0.2s ease;
+}
+
+.kwork-os-card[data-recommended="true"] {
+  border-color: var(--ink);
+  background: var(--kwork-card-bg);
+  box-shadow: 0 16px 38px -20px rgb(0 0 0 / 0.16);
+}
+
+.kwork-os-card-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.kwork-os-glyph {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  color: var(--ink);
+}
+
+.kwork-os-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.kwork-os-titles h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 640;
+}
+
+.kwork-os-titles span {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+
+.kwork-os-rec-badge {
+  display: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.69rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.kwork-os-card[data-recommended="true"] .kwork-os-rec-badge {
+  display: inline-flex;
+}
+
+.kwork-os-desc {
+  margin: 16px 0 20px;
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.62;
+}
+
+.kwork-os-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kwork-os-primary-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.kwork-os-primary-btn:hover {
+  opacity: 0.9;
+}
+
+.kwork-os-primary-btn small {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  opacity: 0.76;
+}
+
+.kwork-os-sub-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.kwork-os-sub-link:hover {
+  opacity: 1;
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+
+.kwork-os-foot {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kwork-os-foot-label {
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.kwork-inline-cmd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  color: var(--ink);
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kwork-inline-cmd code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+}
+
+.kwork-inline-cmd:hover {
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.kwork-dl-cli-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+@media (max-width: 820px) {
+  .kwork-dl-cli-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-cli-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 26px;
+  border-radius: 12px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-cli-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.kwork-cli-card-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 630;
+}
+
+.kwork-cli-card-head p {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.58;
+}
+
+.kwork-cli-card-head [data-kwork-sha256] {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  word-break: break-all;
+  color: var(--ink);
+}

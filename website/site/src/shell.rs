@@ -1,4 +1,4 @@
-//! Bilingual Kense and KUI site navigation and appearance controls.
+//! Bilingual Kense, KUI, and KWork site navigation and appearance controls.
 
 use crate::controls::{button, text};
 use crate::esc;
@@ -8,6 +8,13 @@ use std::fmt::Write as _;
 mod palette;
 
 pub const CSS: &str = include_str!("../shell/shell.css");
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SiteKind {
+    Company,
+    Kui,
+    Kwork,
+}
 
 fn tr(en: bool, english: &'static str, chinese: &'static str) -> &'static str {
     if en { english } else { chinese }
@@ -32,6 +39,7 @@ fn icon(name: &str, size: u8) -> String {
         "check" => r#"<path d="M5 12.5 9.5 17 19 7.5"/>"#,
         "back" => r#"<path d="M5 12h14M13 5l7 7-7 7"/>"#,
         "up" => r#"<path d="M12 19V5M5 12l7-7 7 7"/>"#,
+        "download" => r#"<path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19h16"/>"#,
         "github" => {
             r#"<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.2c3.2-.4 6.5-1.6 6.5-7a5.4 5.4 0 0 0-1.5-3.8 5 5 0 0 0-.1-3.8s-1.2-.4-4 1.5a13.4 13.4 0 0 0-7 0C4.3-.2 3.1.2 3.1.2a5 5 0 0 0-.1 3.8A5.4 5.4 0 0 0 1.5 8c0 5.4 3.3 6.6 6.5 7a4.8 4.8 0 0 0-1 3.2v4"/><path d="M9 18c-4.5 1.5-4.5-2.1-6-2.5"/>"#
         }
@@ -216,7 +224,11 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
         <div class="kense-mega-sub">
           <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/docs/#kstudio" data-mega-entry><span class="kense-mega-title">{s_kstudio_doc}</span></a>
         </div>
-        <a class="kense-mega-item" href="{prefix}/#products-kwork" data-mega-entry>{l_kwork}<div class="kense-mega-copy"><span class="kense-mega-title">KWork</span><span class="kense-mega-desc">{d_kwork}</span></div></a>
+        <a class="kense-mega-item kense-mega-item--has-sub" href="{prefix}/kwork/" data-mega-entry>{l_kwork}<div class="kense-mega-copy"><span class="kense-mega-title">KWork</span><span class="kense-mega-desc">{d_kwork}</span></div></a>
+        <div class="kense-mega-sub">
+          <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/kwork/download/" data-mega-entry><span class="kense-mega-title">{s_kwork_dl}</span></a>
+          <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/kwork/#live" data-mega-entry><span class="kense-mega-title">{s_kwork_demo}</span></a>
+        </div>
       </div>
       <p class="kense-mega-label">{c2_lbl}</p>
     </div>
@@ -305,9 +317,15 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
         l_kwork = mega_logo("kwork"),
         d_kwork = tr(
             en,
-            "Desktop client for daily agent sessions, tools & schedules",
-            "日常跑任务的桌面 Agent 客户端，支持多模型切换与定时执行"
+            "Native Rust + GPUI desktop for coding agents, Git diffs & Office",
+            "面向编程智能体的原生桌面工作台，集成 Git Diff、离线语音与 Office"
         ),
+        s_kwork_dl = tr(
+            en,
+            "Download for macOS, Windows & Linux",
+            "下载 macOS / Windows / Linux 客户端"
+        ),
+        s_kwork_demo = tr(en, "Try live GPUI workbench", "在线体验实时 GPUI 工作台"),
         c2_lbl = tr(en, "Machines & Desktop", "机器与工作台"),
         l_kui = mega_logo("kui"),
         s_ai = tr(en, "CLI & coding-agent guide", "kui CLI 与编程 Agent 接入"),
@@ -375,7 +393,7 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
     )
 }
 
-fn header(en: bool, company: bool, landing: bool) -> String {
+fn header(en: bool, kind: SiteKind, landing: bool) -> String {
     let prefix = path(en);
     let agent_prompt = "Read https://kense-labs.github.io/llms.txt to inspect KUI (Rust + GPUI desktop and WebAssembly components) and integrate the required controls into this project.";
     let agent_hint = tr(
@@ -430,97 +448,158 @@ fn header(en: bool, company: bool, landing: bool) -> String {
     );
     let menus = company_mega_menus(en, prefix);
 
-    if company {
-        let agent_badge = button(
-            &format!(
-                r#"class="kense-agent-badge" data-agent-friendly data-copy="{agent_prompt}" data-kind="prompt" data-spring-copy data-kense-hint="{agent_hint}" aria-label="{agent_hint}""#
-            ),
-            r#"<span class="kense-agent-sheen" aria-hidden="true"></span><svg class="kense-agent-spark" width="12" height="12" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 1.5 10.9 6.6 16.5 9l-5.6 2.4L9 16.5 7.1 11.4 1.5 9l5.6-2.4L9 1.5Z" fill="currentColor"/></svg><span class="kense-agent-label">AGENT</span>"#,
-        );
-        return format!(
-            r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar company" data-kense-topbar><div class="inner"><div class="company-brand-group"><a class="brand" href="{prefix}/" aria-label="Kense">{}<span class="wordmark">Kense</span></a>{agent_badge}</div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link company-nav-extra" href="{prefix}/#experience" data-kense-hint="{wb_hint}">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/#architecture" data-kense-hint="{arch_hint}">{}</a><a class="company-nav-link" href="{prefix}/docs/">{}</a>{menus}</nav><div class="actions">{}<a class="cta" href="https://github.com/kense-labs" target="_blank" rel="noreferrer" aria-label="GitHub" data-kense-hint="{gh_hint}">{}<span>GitHub</span></a></div></div></header>"#,
-            mark(),
-            tr(en, "Primary navigation", "主导航"),
-            tr(en, "Live Demo", "体验"),
-            tr(en, "Architecture", "架构"),
-            tr(en, "Docs", "文档"),
-            toolbar(en),
-            icon("github", 15),
-        );
+    match kind {
+        SiteKind::Company => {
+            let agent_badge = button(
+                &format!(
+                    r#"class="kense-agent-badge" data-agent-friendly data-copy="{agent_prompt}" data-kind="prompt" data-spring-copy data-kense-hint="{agent_hint}" aria-label="{agent_hint}""#
+                ),
+                r#"<span class="kense-agent-sheen" aria-hidden="true"></span><svg class="kense-agent-spark" width="12" height="12" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 1.5 10.9 6.6 16.5 9l-5.6 2.4L9 16.5 7.1 11.4 1.5 9l5.6-2.4L9 1.5Z" fill="currentColor"/></svg><span class="kense-agent-label">AGENT</span>"#,
+            );
+            format!(
+                r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar company" data-kense-topbar><div class="inner"><div class="company-brand-group"><a class="brand" href="{prefix}/" aria-label="Kense">{}<span class="wordmark">Kense</span></a>{agent_badge}</div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link company-nav-extra" href="{prefix}/#experience" data-kense-hint="{wb_hint}">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/#architecture" data-kense-hint="{arch_hint}">{}</a><a class="company-nav-link" href="{prefix}/docs/">{}</a>{menus}</nav><div class="actions">{}<a class="cta" href="https://github.com/kense-labs" target="_blank" rel="noreferrer" aria-label="GitHub" data-kense-hint="{gh_hint}">{}<span>GitHub</span></a></div></div></header>"#,
+                mark(),
+                tr(en, "Primary navigation", "主导航"),
+                tr(en, "Live Demo", "体验"),
+                tr(en, "Architecture", "架构"),
+                tr(en, "Docs", "文档"),
+                toolbar(en),
+                icon("github", 15),
+            )
+        }
+        SiteKind::Kwork => {
+            let home_href = format!("{prefix}/");
+            let home_label = tr(en, "Kense home", "返回 Kense 首页");
+            let kwork_href = format!("{prefix}/kwork/");
+            let kwork_label = tr(en, "KWork home", "返回 KWork 首页");
+            let dl_href = format!("{prefix}/kwork/download/");
+            let dl_text = tr(en, "Download", "下载");
+            let dl_hint = tr(
+                en,
+                "Download KWork for macOS, Windows, Linux, or CLI",
+                "下载 KWork 桌面客户端与命令行工具",
+            );
+            let kwork_gh = "https://github.com/kense-labs/kwork";
+            let kwork_gh_hint = tr(
+                en,
+                "Inspect kense-labs/kwork Rust + GPUI source on GitHub",
+                "查看 kense-labs/kwork 开源仓库",
+            );
+            format!(
+                r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar product landing" data-kense-topbar><div class="inner"><div class="company-brand-group"><div class="brand-split"><a class="brand" href="{home_href}" aria-label="{home_label}" title="{home_label}">{}</a><a class="brand-product wordmark" href="{kwork_href}" aria-label="{kwork_label}" title="{kwork_label}">KWork</a></div></div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#live">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#harnesses">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#office">{}</a><a class="company-nav-link" data-nav="download" href="{dl_href}">{dl_text}</a>{menus}</nav><div class="actions">{}<a class="cta cta-solid" href="{dl_href}" aria-label="{dl_text}" data-kense-hint="{dl_hint}">{}<span>{dl_text}</span></a><a class="cta" href="{kwork_gh}" target="_blank" rel="noreferrer" aria-label="GitHub" data-kense-hint="{kwork_gh_hint}">{}<span>GitHub</span></a></div></div></header>"#,
+                mark(),
+                tr(en, "Primary navigation", "主导航"),
+                tr(en, "Workbench", "工作台"),
+                tr(en, "Agents", "智能体"),
+                tr(en, "Office & Voice", "办公与语音"),
+                toolbar(en),
+                icon("download", 14),
+                icon("github", 15),
+            )
+        }
+        SiteKind::Kui => {
+            let class = if landing {
+                "product landing"
+            } else {
+                "product"
+            };
+            let home_href = format!("{prefix}/");
+            let home_label = tr(en, "Kense home", "返回 Kense 首页");
+            let kui_href = format!("{prefix}/kui/");
+            let kui_label = tr(en, "KUI home", "返回 KUI 首页");
+            let github = "https://github.com/kense-labs/KUI";
+            format!(
+                r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar {class}" data-kense-topbar><div class="inner"><div class="company-brand-group"><div class="brand-split"><a class="brand" href="{home_href}" aria-label="{home_label}" title="{home_label}">{}</a><a class="brand-product wordmark" href="{kui_href}" aria-label="{kui_label}" title="{kui_label}">KUI</a></div></div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link" data-nav="library" href="{prefix}/kui/library/">{}</a><a class="company-nav-link" data-nav="components" href="{prefix}/kui/components/button/">{}</a><a class="company-nav-link" data-nav="docs" href="{prefix}/kui/docs/">{}</a><a class="company-nav-link" href="{prefix}/kui/ai/">{}</a>{menus}</nav><div class="actions">{}<a class="cta" href="{github}" target="_blank" rel="noreferrer" aria-label="GitHub">{}<span>GitHub</span></a></div></div></header>"#,
+                mark(),
+                tr(en, "Primary navigation", "主导航"),
+                tr(en, "Library", "组件总览"),
+                tr(en, "Components", "组件"),
+                tr(en, "Docs", "文档"),
+                tr(en, "AI guide", "AI 接入"),
+                toolbar(en),
+                icon("github", 15)
+            )
+        }
     }
-
-    let class = if landing {
-        "product landing"
-    } else {
-        "product"
-    };
-    let home_href = format!("{prefix}/");
-    let home_label = tr(en, "Kense home", "返回 Kense 首页");
-    let kui_href = format!("{prefix}/kui/");
-    let kui_label = tr(en, "KUI home", "返回 KUI 首页");
-    let github = "https://github.com/kense-labs/KUI";
-    format!(
-        r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar {class}" data-kense-topbar><div class="inner"><div class="company-brand-group"><div class="brand-split"><a class="brand" href="{home_href}" aria-label="{home_label}" title="{home_label}">{}</a><a class="brand-product wordmark" href="{kui_href}" aria-label="{kui_label}" title="{kui_label}">KUI</a></div></div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link" data-nav="library" href="{prefix}/kui/library/">{}</a><a class="company-nav-link" data-nav="components" href="{prefix}/kui/components/button/">{}</a><a class="company-nav-link" data-nav="docs" href="{prefix}/kui/docs/">{}</a><a class="company-nav-link" href="{prefix}/kui/ai/">{}</a>{menus}</nav><div class="actions">{}<a class="cta" href="{github}" target="_blank" rel="noreferrer" aria-label="GitHub">{}<span>GitHub</span></a></div></div></header>"#,
-        mark(),
-        tr(en, "Primary navigation", "主导航"),
-        tr(en, "Library", "组件总览"),
-        tr(en, "Components", "组件"),
-        tr(en, "Docs", "文档"),
-        tr(en, "AI guide", "AI 接入"),
-        toolbar(en),
-        icon("github", 15)
-    )
 }
 
-fn footer(en: bool, company: bool) -> String {
+fn footer(en: bool, kind: SiteKind) -> String {
     let prefix = path(en);
-    if company {
-        let count = kui_catalog::items()
-            .filter(|(id, _, _)| *id != "kui-foundation")
-            .count();
-        let components = if en {
-            format!("{count} Components")
-        } else {
-            format!("{count} 个组件画廊")
-        };
-        let klang_site = if en {
-            "https://kense-labs.github.io/klang/"
-        } else {
-            "https://kense-labs.github.io/klang/README.zh-CN.html"
-        };
-        let klang_tutorial = if en {
-            "https://kense-labs.github.io/klang/docs/tutorial.html"
-        } else {
-            "https://kense-labs.github.io/klang/docs/zh/tutorial.html"
-        };
-        return format!(
-            r#"<footer class="footer-company-shell"><div class="footer-closing-card"><div class="footer-company-grid"><div class="footer-company-brand"><a class="footer-company-lockup" href="{prefix}/">{mark}<span>Kense</span></a><p class="footer-company-tagline">{tagline}</p></div><div class="footer-company-col"><h2>{c1}</h2><ul><li><a href="{prefix}/#products-kstack">KStack</a></li><li><a href="{prefix}/#products-kstudio">KStudio</a></li><li><a href="{prefix}/#products-kwork">KWork</a></li><li><a href="{prefix}/kui/">KUI</a></li><li><a href="{klang_site}">{klang_name}</a></li></ul></div><div class="footer-company-col"><h2>{c2}</h2><ul><li><a href="{prefix}/kui/components/button/">{components}</a></li><li><a href="{prefix}/kui/docs/installation/">{install}</a></li><li><a href="{prefix}/kui/ai/">{ai}</a></li><li><a href="/llms.txt">llms.txt</a></li></ul></div><div class="footer-company-col"><h2>{c3}</h2><ul><li><a href="{prefix}/docs/">{docs}</a></li><li><a href="{klang_tutorial}">{klang_docs}</a></li><li><a href="{prefix}/docs/#middleware">KBox &amp; KSandbox</a></li><li><a href="https://kense-labs.github.io/krun/">{krun}</a></li></ul></div></div><div class="footer-company-legal"><span>© Kense</span><a href="{prefix}/docs/">{docs}</a></div></div></footer>"#,
-            mark = mark(),
-            tagline = tr(
-                en,
-                "Systems programming language, GPU scheduling, multi-machine development, desktop agents, and cross-platform UI.",
-                "做系统编程语言、算力调度、多机连接、桌面 Agent 与跨端 UI 软件。"
-            ),
-            c1 = tr(en, "Core Products", "核心产品"),
-            c2 = tr(en, "KUI & Tooling", "界面与工具"),
-            c3 = tr(en, "Docs & Middleware", "文档与中间件"),
-            docs = tr(en, "Documentation", "产品文档中心"),
-            klang_name = tr(en, "K Language", "K 语言"),
-            klang_docs = tr(en, "K Language Docs", "K 语言技术文档"),
-            install = tr(en, "KUI Installation", "KUI 安装指南"),
-            components = components,
-            ai = tr(en, "Coding-Agent Guide", "Agent 接入说明"),
-            krun = tr(en, "KRun Local Bridge", "KRun 宿主桥接说明"),
-        );
+    match kind {
+        SiteKind::Company => {
+            let count = kui_catalog::items()
+                .filter(|(id, _, _)| *id != "kui-foundation")
+                .count();
+            let components = if en {
+                format!("{count} Components")
+            } else {
+                format!("{count} 个组件画廊")
+            };
+            let klang_site = if en {
+                "https://kense-labs.github.io/klang/"
+            } else {
+                "https://kense-labs.github.io/klang/README.zh-CN.html"
+            };
+            let klang_tutorial = if en {
+                "https://kense-labs.github.io/klang/docs/tutorial.html"
+            } else {
+                "https://kense-labs.github.io/klang/docs/zh/tutorial.html"
+            };
+            format!(
+                r#"<footer class="footer-company-shell"><div class="footer-closing-card"><div class="footer-company-grid"><div class="footer-company-brand"><a class="footer-company-lockup" href="{prefix}/">{mark}<span>Kense</span></a><p class="footer-company-tagline">{tagline}</p></div><div class="footer-company-col"><h2>{c1}</h2><ul><li><a href="{prefix}/#products-kstack">KStack</a></li><li><a href="{prefix}/#products-kstudio">KStudio</a></li><li><a href="{prefix}/kwork/">KWork</a></li><li><a href="{prefix}/kui/">KUI</a></li><li><a href="{klang_site}">{klang_name}</a></li></ul></div><div class="footer-company-col"><h2>{c2}</h2><ul><li><a href="{prefix}/kui/components/button/">{components}</a></li><li><a href="{prefix}/kui/docs/installation/">{install}</a></li><li><a href="{prefix}/kui/ai/">{ai}</a></li><li><a href="/llms.txt">llms.txt</a></li></ul></div><div class="footer-company-col"><h2>{c3}</h2><ul><li><a href="{prefix}/docs/">{docs}</a></li><li><a href="{klang_tutorial}">{klang_docs}</a></li><li><a href="{prefix}/docs/#middleware">KBox &amp; KSandbox</a></li><li><a href="https://kense-labs.github.io/krun/">{krun}</a></li></ul></div></div><div class="footer-company-legal"><span>© Kense</span><a href="{prefix}/docs/">{docs}</a></div></div></footer>"#,
+                mark = mark(),
+                tagline = tr(
+                    en,
+                    "Systems programming language, GPU scheduling, multi-machine development, desktop agents, and cross-platform UI.",
+                    "做系统编程语言、算力调度、多机连接、桌面 Agent 与跨端 UI 软件。"
+                ),
+                c1 = tr(en, "Core Products", "核心产品"),
+                c2 = tr(en, "KUI & Tooling", "界面与工具"),
+                c3 = tr(en, "Docs & Middleware", "文档与中间件"),
+                docs = tr(en, "Documentation", "产品文档中心"),
+                klang_name = tr(en, "K Language", "K 语言"),
+                klang_docs = tr(en, "K Language Docs", "K 语言技术文档"),
+                install = tr(en, "KUI Installation", "KUI 安装指南"),
+                components = components,
+                ai = tr(en, "Coding-Agent Guide", "Agent 接入说明"),
+                krun = tr(en, "KRun Local Bridge", "KRun 宿主桥接说明"),
+            )
+        }
+        SiteKind::Kwork => {
+            let klang_site = if en {
+                "https://kense-labs.github.io/klang/"
+            } else {
+                "https://kense-labs.github.io/klang/README.zh-CN.html"
+            };
+            format!(
+                r#"<footer class="footer-company-shell"><div class="footer-closing-card"><div class="footer-company-grid"><div class="footer-company-brand"><a class="footer-company-lockup" href="{prefix}/kwork/">{mark}<span>KWork</span></a><p class="footer-company-tagline">{tagline}</p></div><div class="footer-company-col"><h2>KWork</h2><ul><li><a href="{prefix}/kwork/download/">{dl}</a></li><li><a href="{prefix}/kwork/#live">{wb}</a></li><li><a href="{prefix}/kwork/#harnesses">{ag}</a></li><li><a href="https://github.com/kense-labs/kwork/releases" target="_blank" rel="noreferrer">{rel}</a></li></ul></div><div class="footer-company-col"><h2>{src_head}</h2><ul><li><a href="https://github.com/kense-labs/kwork" target="_blank" rel="noreferrer">kense-labs/kwork</a></li><li><a href="https://github.com/kense-labs/Kar" target="_blank" rel="noreferrer">kense-labs/Kar</a></li><li><a href="{prefix}/kui/">KUI (GPUI)</a></li><li><a href="/assets/kwork/LICENSE-ACP">{art_lic}</a></li></ul></div><div class="footer-company-col"><h2>Kense</h2><ul><li><a href="{prefix}/">{kense_home}</a></li><li><a href="{prefix}/#products-kstack">KStack</a></li><li><a href="{prefix}/#products-kstudio">KStudio</a></li><li><a href="{klang_site}">{klang_name}</a></li></ul></div></div><div class="footer-company-legal"><span>© Kense · MIT (KWork &amp; Kar) / AGPL-3.0 (Kantor Office)</span><a href="{prefix}/">{kense_home}</a></div></div></footer>"#,
+                mark = mark(),
+                tagline = tr(
+                    en,
+                    "Native Rust + GPUI desktop workbench for coding agents, unified Git diffs, offline Whisper dictation, and embedded Office.",
+                    "基于 Rust、GPUI 与 KUI 构建的原生编程智能体工作台，集同屏 Git Diff、离线语音听写与原生 Office 套件于一体。"
+                ),
+                dl = tr(en, "Download App", "下载客户端"),
+                wb = tr(en, "Live GPUI Workbench", "实时 GPUI 工作台"),
+                ag = tr(en, "Supported Agents", "支持的编程智能体"),
+                rel = tr(en, "GitHub Releases", "版本发布记录"),
+                src_head = tr(en, "Open Source", "开源仓库"),
+                art_lic = tr(en, "Agent Icon Notices", "智能体图标声明"),
+                kense_home = tr(en, "Kense Home", "Kense 官网首页"),
+                klang_name = tr(en, "K Language", "K 语言"),
+            )
+        }
+        SiteKind::Kui => {
+            let brand = format!("{}<span>KUI</span>", mark());
+            let links = format!(
+                r#"<a href="/llms.txt">llms.txt</a> · <a href="{prefix}/kui/docs/">{}</a>"#,
+                tr(en, "Docs", "文档")
+            );
+            format!(
+                r#"<footer class="footer"><div class="inner"><div class="mark">{brand}</div><p class="muted">MIT · {links}</p></div></footer>"#
+            )
+        }
     }
-    let brand = format!("{}<span>KUI</span>", mark());
-    let links = format!(
-        r#"<a href="/llms.txt">llms.txt</a> · <a href="{prefix}/kui/docs/">{}</a>"#,
-        tr(en, "Docs", "文档")
-    );
-    format!(
-        r#"<footer class="footer"><div class="inner"><div class="mark">{brand}</div><p class="muted">MIT · {links}</p></div></footer>"#
-    )
 }
 
 fn palette_css() -> String {
@@ -541,21 +620,23 @@ pub fn wrap(
     description: &str,
     canonical: &str,
     en: bool,
-    company: bool,
+    kind: SiteKind,
 ) -> String {
-    let landing = !company && title == "KUI";
+    let kui_landing = kind == SiteKind::Kui && title == "KUI";
+    let landing = kui_landing || kind == SiteKind::Kwork;
     let description = esc(description);
     let canonical = esc(canonical);
-    let title = if company || landing {
+    let title = if kind != SiteKind::Kui || kui_landing {
         esc(title)
     } else {
         format!("{} · KUI", esc(title))
     };
-    let content = if landing {
+    let content = if kui_landing {
         format!(r#"<main class="product-landing">{body}</main>"#)
     } else {
         body.to_owned()
     };
+    let show_footer = kind != SiteKind::Kui || kui_landing;
     let label = tr(en, "Back to top", "回到顶部");
     format!(
         r##"<!doctype html><html lang="{}" data-theme="light" data-accent="neutral"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><meta name="description" content="{description}"><link rel="canonical" href="{canonical}"><meta name="theme-color" content="#ffffff"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="/assets/icon.png"><link rel="llms" href="/llms.txt"><style>{}</style><script>{}</script><!--site-assets--></head><body><div class="site-shell"><a class="skip-nav" href="#site-content">{}</a>{}<div id="site-content" tabindex="-1"></div>{content}{}</div>{}</body></html>"##,
@@ -563,9 +644,9 @@ pub fn wrap(
         palette_css(),
         include_str!("../shell/appearance.js"),
         tr(en, "Skip to content", "跳到正文"),
-        header(en, company, landing),
-        if landing || company {
-            footer(en, company)
+        header(en, kind, landing),
+        if show_footer {
+            footer(en, kind)
         } else {
             String::new()
         },

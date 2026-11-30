@@ -218,6 +218,7 @@
   html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="agent-tree"] .live-poster {background-image:url("/assets/previews/cover-agent-tree-en-light.jpg");}
   html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="agent-tree"] .live-poster {background-image:url("/assets/previews/cover-agent-tree-en-dark.jpg");}
   .live-frame[data-gpui-painted] .live-poster {opacity:0;visibility:hidden;}
+  .live-frame:not([data-gpui-painted]) > iframe {opacity:0.001;}
   @media (prefers-reduced-motion:reduce) {.live-poster {transition:none;}}
   .live-frame iframe {
     position:relative;z-index:1;display:block;width:100%;height:688px;border:0;border-radius:0;

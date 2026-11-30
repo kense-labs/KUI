@@ -1757,6 +1757,10 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
   }
 }
 
+.kense-gpui-shell:not([data-gpui-painted]) > .kense-gpui-frame {
+  opacity: 0.001;
+}
+
 .kense-gpui-frame {
   position: relative;
   z-index: 1;
