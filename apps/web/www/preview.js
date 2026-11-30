@@ -1,12 +1,17 @@
 const wasmUrl = new URL("./pkg/kui_web_bg.wasm", import.meta.url);
-const canStreamGzip = typeof DecompressionStream === "function";
+// HTTPS CDNs (GitHub Pages / Fastly) serve `.wasm` with native HTTP gzip + V8 WASM code caching;
+// loopback (`localhost` / `127.0.0.1`) streams directly at memory speed without JS gunzip overhead.
+const preferNativeStream = location.protocol === "https:"
+  || location.hostname === "localhost"
+  || location.hostname === "127.0.0.1";
+const canStreamGzip = !preferNativeStream && typeof DecompressionStream === "function";
 async function fetchCompressedWasm() {
   const response = await fetch(new URL("./pkg/kui_web_bg.wasm.gz", import.meta.url));
   if (!response.ok || !response.body) throw new Error("Compressed preview unavailable");
   const body = response.body.pipeThrough(new DecompressionStream("gzip"));
   return new Response(body, { headers: { "Content-Type": "application/wasm" } });
 }
-// Overlap fetching and decoding with loading the generated bindings.
+// Overlap fetching, native HTTP decompression, and V8 Liftoff compilation with bindings import.
 const wasmDownload = canStreamGzip ? fetchCompressedWasm() : fetch(wasmUrl);
 wasmDownload.catch(() => {}); // The startup handler below reports the failure.
 let start, show_story, install_input_font, request_snapshot, set_preferences, set_icon_intent, set_accent, set_holo_preferences, photo_pinch;
@@ -446,6 +451,18 @@ function preferences(nextDark, nextReduced, waitForPaint = true) {
   return new Promise(resolve => waiters.add(resolve));
 }
 
+function revealHostFrame() {
+  const hostHidden = (frame?.ownerDocument ?? document).hidden;
+  if (!frame || !paintedStory || hostHidden) return;
+  nativeRequestAnimationFrame(() => {
+    nativeRequestAnimationFrame(() => {
+      if (frame && paintedStory && !(frame.ownerDocument ?? document).hidden) {
+        frame.parentElement?.setAttribute("data-gpui-painted", "");
+      }
+    });
+  });
+}
+
 // GPUI calls this during prepaint. When the preview height changes, defer the
 // iframe style mutation to a macrotask after presentation so WebKit never has
 // its active GPU surface invalidated mid-frame.
@@ -484,6 +501,7 @@ window.kuiFramePainted = (height, renderedDark) => {
     if (frame) {
       frame.dataset.renderedTheme = renderedDark ? "dark" : "light";
       frame.dataset.renderedStory = story?.story ?? "";
+      revealHostFrame();
     }
     finishWaiters();
   });
@@ -515,7 +533,7 @@ motion.addEventListener("change", () => preferences(dark, motion.matches));
 window.addEventListener("pagehide", () => { if (orientationActive) stopHoloOrientation(); window.kuiArticleModal(false); editorScroll = []; horizontalScroll = []; preparePicture(false); finishWaiters(); }, { once: true });
 setPageColor();
 show(selected.story, selected.lang);
-status.textContent = selected.lang === "zh" ? "正在加载预览…" : "Loading preview…";
+status.textContent = "";
 
 try {
   let init;
@@ -569,7 +587,10 @@ function flushPausedFrames() {
 }
 function syncPreviewActivity() {
   const active = !document.hidden && self.kuiStoryInViewport !== false && self.kuiStoryPageActive !== false;
-  if (active) flushPausedFrames();
+  if (active) {
+    flushPausedFrames();
+    revealHostFrame();
+  }
   if (active === lastActivity || !running) return;
   lastActivity = active;
   request_snapshot();

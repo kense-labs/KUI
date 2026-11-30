@@ -19,6 +19,8 @@ default = ["test-support"]
 test-support = ["kui/test-support", "gpui/test-support"]
 # Desktop window host (macOS / Windows / Linux).
 native = ["kui/native", "dep:gpui_platform", "gpui_platform/font-kit"]
+# Slim bundle containing only the 4 Kense homepage product workbenches.
+showcase-only = []
 
 [dependencies]
 chrono = "0.4"

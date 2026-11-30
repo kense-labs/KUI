@@ -4,15 +4,14 @@ mod guide;
 mod intro;
 mod motion;
 
-use js_sys::{Array, Function, Reflect};
+use js_sys::{Function, Reflect};
 use std::{
     cell::Cell,
     rc::{Rc, Weak},
 };
 use wasm_bindgen::{JsCast, JsValue, closure::Closure};
 use web_sys::{
-    Document, Element, Event, EventTarget, HtmlElement, HtmlIFrameElement, IntersectionObserver,
-    IntersectionObserverEntry, ResizeObserver, Window,
+    Document, Element, Event, EventTarget, HtmlElement, HtmlIFrameElement, ResizeObserver, Window,
 };
 
 pub(crate) type Result<T = ()> = std::result::Result<T, JsValue>;
@@ -188,7 +187,8 @@ pub fn init() -> Result {
         boot_motion();
     }
 
-    // Defer 56 MB GPUI WASM iframe boot until intro finishes AND `.live-showcase` nears the viewport.
+    // Pre-warm GPUI WASM showcase in the background so it is already live before scrolling;
+    // boot synchronously at 0ms if `.live-showcase` is already near the viewport.
     if let Some(shell) = root
         .query_selector(".live-showcase")
         .ok()
@@ -201,81 +201,56 @@ pub fn init() -> Result {
         && let Ok(Some(frame_el)) = root.query_selector("[data-cover-live-frame]")
         && let Ok(iframe) = frame_el.dyn_into::<HtmlIFrameElement>()
     {
-        let near_view = Rc::new(Cell::new(false));
-        let intro_done = Rc::new(Cell::new(!intro_playing));
-
-        let maybe_boot = {
-            let near_view = near_view.clone();
-            let intro_done = intro_done.clone();
+        listen(&iframe, "load", {
             let iframe = iframe.clone();
-            move || {
-                if near_view.get() && intro_done.get() {
-                    ensure_cover_frame_booted(&iframe);
-                }
-            }
-        };
-
-        let io_cb = Closure::<dyn FnMut(Array, IntersectionObserver)>::new({
-            let near_view = near_view.clone();
-            let maybe_boot = maybe_boot.clone();
-            let iframe_check = iframe.clone();
-            move |entries: Array, observer: IntersectionObserver| {
-                for item in entries.iter() {
-                    if let Ok(entry) = item.dyn_into::<IntersectionObserverEntry>()
-                        && entry.is_intersecting()
-                    {
-                        near_view.set(true);
-                        maybe_boot();
-                        if iframe_check.has_attribute("src") {
-                            observer.disconnect();
-                        }
-                    }
-                }
-            }
-        });
-        if let Ok(io) = IntersectionObserver::new(io_cb.as_ref().unchecked_ref()) {
-            io.observe(&shell);
-            std::mem::forget(io);
-            io_cb.forget();
-        }
-
-        let check_bounds = {
-            let win = window.clone();
-            let shell = shell.clone();
-            let near_view = near_view.clone();
-            let maybe_boot = maybe_boot.clone();
-            let iframe_check = iframe.clone();
-            move || {
-                if iframe_check.has_attribute("src") {
+            move |_| {
+                let Some(story) = iframe.get_attribute("data-story") else {
                     return;
-                }
-                let vh = win
-                    .inner_height()
-                    .ok()
-                    .and_then(|v| v.as_f64())
-                    .unwrap_or(900.0);
-                let r = shell.get_bounding_client_rect();
-                if r.top() < vh + 360.0 && r.bottom() > -360.0 {
-                    near_view.set(true);
-                    maybe_boot();
+                };
+                let lang = iframe
+                    .get_attribute("data-lang")
+                    .unwrap_or_else(|| "zh".into());
+                if let Some(win) = iframe.content_window()
+                    && let Ok(rt) = Reflect::get(&win, &"kuiPreview".into())
+                    && !rt.is_undefined()
+                    && !rt.is_null()
+                    && let Ok(show) = Reflect::get(&rt, &"show".into())
+                    && let Ok(func) = show.dyn_into::<Function>()
+                {
+                    let _ = func.call2(&rt, &story.into(), &lang.into());
                 }
             }
-        };
-        check_bounds();
-        listen(&window, "scroll", {
-            let check_bounds = check_bounds.clone();
-            move |_| check_bounds()
         })?;
 
-        if intro_playing {
-            let intro_done = intro_done.clone();
-            let check_bounds = check_bounds.clone();
-            let maybe_boot = maybe_boot.clone();
-            listen(&document, "kui:intro-done", move |_| {
-                intro_done.set(true);
-                check_bounds();
-                maybe_boot();
+        let vh = window
+            .inner_height()
+            .ok()
+            .and_then(|v| v.as_f64())
+            .unwrap_or(900.0);
+        let r = shell.get_bounding_client_rect();
+        if r.top() < vh * 1.5 && r.bottom() > -400.0 {
+            ensure_cover_frame_booted(&iframe);
+        } else {
+            let warm_cb = Closure::<dyn FnMut()>::new({
+                let iframe = iframe.clone();
+                move || ensure_cover_frame_booted(&iframe)
+            });
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+                warm_cb.as_ref().unchecked_ref(),
+                if intro_playing { 420 } else { 80 },
+            );
+            warm_cb.forget();
+
+            listen(&window, "scroll", {
+                let iframe = iframe.clone();
+                move |_| ensure_cover_frame_booted(&iframe)
             })?;
+            if intro_playing {
+                let iframe = iframe.clone();
+                listen(&document, "kui:intro-done", move |_| {
+                    ensure_cover_frame_booted(&iframe);
+                })?;
+            }
         }
     }
 
@@ -313,6 +288,9 @@ pub fn init() -> Result {
                         let _ = el.set_attribute("href", &href);
                     }
                 }
+            }
+            if let Ok(Some(shell)) = root_clone.query_selector("[data-cover-live-shell]") {
+                let _ = shell.set_attribute("data-active-story", &story);
             }
             if let Ok(Some(frame)) = root_clone.query_selector("[data-cover-live-frame]")
                 && let Ok(iframe) = frame.dyn_into::<HtmlIFrameElement>()

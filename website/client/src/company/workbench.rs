@@ -2,10 +2,7 @@
 
 use crate::cover::{Frame, Result, css, flag, listen};
 use js_sys::{Array, Function, Reflect};
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-};
+use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
 use web_sys::{
     Document, Element, HtmlElement, HtmlIFrameElement, IntersectionObserver,
@@ -118,12 +115,16 @@ fn activate_tab(window: &Window, root: &Element, key: &str, focus_tab: bool) {
         }
     }
 
-    if let Some(story_id) = story
-        && let Ok(Some(el)) = root.query_selector("[data-kense-gpui-frame]")
-        && el.namespace_uri().as_deref() == Some("http://www.w3.org/1999/xhtml")
-    {
-        let frame: HtmlIFrameElement = el.unchecked_into();
-        switch_gpui_story(window, &frame, &story_id, true);
+    if let Some(story_id) = story {
+        if let Ok(Some(slot)) = root.query_selector("[data-kense-gpui-slot]") {
+            let _ = slot.set_attribute("data-active-story", &story_id);
+        }
+        if let Ok(Some(el)) = root.query_selector("[data-kense-gpui-frame]")
+            && el.namespace_uri().as_deref() == Some("http://www.w3.org/1999/xhtml")
+        {
+            let frame: HtmlIFrameElement = el.unchecked_into();
+            switch_gpui_story(window, &frame, &story_id, true);
+        }
     }
 }
 
@@ -421,7 +422,10 @@ pub(super) fn init(
         }
     })?;
 
-    // Defer GPUI WASM iframe boot until intro finishes AND `#experience` nears the viewport.
+    sync_hash_tab(window, root);
+
+    // Pre-warm the slim GPUI WASM workbench in the background so it is already live before scrolling;
+    // boot synchronously at 0ms if `#experience` is already near the viewport or hash-targeted.
     if let Ok(Some(el)) = root.query_selector("[data-kense-gpui-frame]")
         && el.namespace_uri().as_deref() == Some("http://www.w3.org/1999/xhtml")
     {
@@ -436,89 +440,50 @@ pub(super) fn init(
             }
         })?;
 
-        if let Some(slot) = root
+        let hash_targeted = window
+            .location()
+            .hash()
+            .unwrap_or_default()
+            .starts_with("#experience");
+        let slot = root
             .query_selector("#experience")
             .ok()
             .flatten()
-            .or_else(|| root.query_selector("[data-kense-gpui-slot]").ok().flatten())
-        {
-            let near_view = Rc::new(Cell::new(false));
+            .or_else(|| root.query_selector("[data-kense-gpui-slot]").ok().flatten());
+        let near_now = slot.as_ref().is_some_and(|s| {
+            let vh = window
+                .inner_height()
+                .ok()
+                .and_then(|v| v.as_f64())
+                .unwrap_or(900.0);
+            let r = s.get_bounding_client_rect();
+            r.top() < vh * 1.5 && r.bottom() > -400.0
+        });
+
+        if hash_targeted || near_now {
+            ensure_gpui_booted(&frame);
+        } else {
             let intro_active = document
                 .body()
                 .is_some_and(|b| b.has_attribute("data-kense-intro-active"));
-            let intro_done = Rc::new(Cell::new(!intro_active));
-
-            let maybe_boot = {
-                let near_view = near_view.clone();
-                let intro_done = intro_done.clone();
+            let warm_cb = Closure::<dyn FnMut()>::new({
                 let frame = frame.clone();
-                move || {
-                    if near_view.get() && intro_done.get() {
-                        ensure_gpui_booted(&frame);
-                    }
-                }
-            };
-
-            let io_cb = Closure::<dyn FnMut(Array, IntersectionObserver)>::new({
-                let near_view = near_view.clone();
-                let maybe_boot = maybe_boot.clone();
-                let frame_check = frame.clone();
-                move |entries: Array, observer: IntersectionObserver| {
-                    for item in entries.iter() {
-                        if let Ok(entry) = item.dyn_into::<IntersectionObserverEntry>()
-                            && entry.is_intersecting()
-                        {
-                            near_view.set(true);
-                            maybe_boot();
-                            if frame_check.has_attribute("src") {
-                                observer.disconnect();
-                            }
-                        }
-                    }
-                }
+                move || ensure_gpui_booted(&frame)
             });
-            if let Ok(io) = IntersectionObserver::new(io_cb.as_ref().unchecked_ref()) {
-                io.observe(&slot);
-                std::mem::forget(io);
-                io_cb.forget();
-            }
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+                warm_cb.as_ref().unchecked_ref(),
+                if intro_active { 420 } else { 80 },
+            );
+            warm_cb.forget();
 
-            let check_bounds = {
-                let win = window.clone();
-                let slot = slot.clone();
-                let near_view = near_view.clone();
-                let maybe_boot = maybe_boot.clone();
-                let frame_check = frame.clone();
-                move || {
-                    if frame_check.has_attribute("src") {
-                        return;
-                    }
-                    let vh = win
-                        .inner_height()
-                        .ok()
-                        .and_then(|v| v.as_f64())
-                        .unwrap_or(900.0);
-                    let r = slot.get_bounding_client_rect();
-                    if r.top() < vh + 360.0 && r.bottom() > -360.0 {
-                        near_view.set(true);
-                        maybe_boot();
-                    }
-                }
-            };
-            check_bounds();
             listen(window, "scroll", {
-                let check_bounds = check_bounds.clone();
-                move |_| check_bounds()
+                let frame = frame.clone();
+                move |_| ensure_gpui_booted(&frame)
             })?;
-
             if intro_active {
-                let intro_done = intro_done.clone();
-                let check_bounds = check_bounds.clone();
-                let maybe_boot = maybe_boot.clone();
+                let frame = frame.clone();
                 listen(document, "kense:intro-done", move |_| {
-                    intro_done.set(true);
-                    check_bounds();
-                    maybe_boot();
+                    ensure_gpui_booted(&frame);
                 })?;
             }
         }
@@ -586,7 +551,6 @@ pub(super) fn init(
         let root = root.clone();
         move |_| sync_hash_tab(&win, &root)
     })?;
-    sync_hash_tab(window, root);
     sync_tab_indicator(root);
 
     if let Ok(Some(bar)) = root.query_selector("[data-kense-tabs]") {

@@ -9,6 +9,7 @@
 mod web {
     use gpui::prelude::*;
     use gpui::{App, Bounds, WindowBounds, WindowHandle, WindowOptions, px, size};
+    #[cfg(not(feature = "showcase-only"))]
     use kui::components::{
         card_to_article::ArticlePreviewHost, photo_grid::PhotoGridScrollRegion,
         theme_switch::Transition, ticket_tear::TicketTearPlatform,
@@ -16,10 +17,12 @@ mod web {
     use kui::foundation::init;
     use kui::foundation::{AccentPalette, Theme, ThemeMode};
     use kui::primitives::control::{UiDirection, UiLanguage};
+    #[cfg(not(feature = "showcase-only"))]
     use kui_story::{
         ControlCenterPreviewHost, HoloPreviewHost, HoloPreviewPreferences, OrbitPhotoHost,
-        StoryBridge, StoryHost, ThemeBridge,
+        ThemeBridge,
     };
+    use kui_story::{StoryBridge, StoryHost};
     use std::cell::{Cell, RefCell};
     use wasm_bindgen::prelude::wasm_bindgen;
     struct Preview {
@@ -158,6 +161,9 @@ mod web {
 
     #[wasm_bindgen]
     pub fn set_holo_preferences(x: f32, y: f32, active: bool, reduced_transparency: bool) {
+        #[cfg(feature = "showcase-only")]
+        let _ = (x, y, active, reduced_transparency);
+        #[cfg(not(feature = "showcase-only"))]
         PREVIEW.with_borrow(|preview| {
             if let Some(preview) = preview {
                 preview.app.update(|cx| {
@@ -254,6 +260,7 @@ mod web {
         }
 
     ")]
+    #[cfg_attr(feature = "showcase-only", allow(dead_code))]
     extern "C" {
         #[wasm_bindgen(js_name=compactHost)]
         fn compact_host() -> bool;
@@ -333,71 +340,77 @@ mod web {
             } else {
                 UiDirection::Ltr
             });
-            cx.set_global(kui::components::data_grid::CsvDownload(download_csv));
-            cx.set_global(HoloPreviewHost(request_holo_orientation));
-            cx.set_global(PhotoGridScrollRegion(|b, up, down, viewer| {
-                photo_region(
-                    b.left().into(),
-                    b.top().into(),
-                    b.size.width.into(),
-                    b.size.height.into(),
-                    up,
-                    down,
-                    viewer,
-                );
-            }));
-            cx.set_global(HoloPreviewPreferences {
-                tilt: None,
-                reduced_transparency: reduced_transparency(),
-            });
-            cx.set_global(OrbitPhotoHost {
-                download: download_orbit_photo,
-                gesture_region: |b| {
-                    orbit_touch_region(
+            #[cfg(not(feature = "showcase-only"))]
+            {
+                cx.set_global(kui::components::data_grid::CsvDownload(download_csv));
+                cx.set_global(HoloPreviewHost(request_holo_orientation));
+                cx.set_global(PhotoGridScrollRegion(|b, up, down, viewer| {
+                    photo_region(
                         b.left().into(),
                         b.top().into(),
                         b.size.width.into(),
                         b.size.height.into(),
-                    )
-                },
-            });
-            cx.set_global(TicketTearPlatform {
-                touch_region: |b| {
-                    ticket_touch_region(
-                        b.left().into(),
-                        b.top().into(),
-                        b.size.width.into(),
-                        b.size.height.into(),
-                    )
-                },
-                pulse: ticket_pulse,
-            });
-            if embedded {
-                cx.set_global(ArticlePreviewHost {
-                    visible_y: || match article_viewport().as_slice() {
-                        [top, bottom] if bottom - top >= 100. => Some((px(*top), px(*bottom))),
-                        _ => None,
-                    },
-                    modal: article_modal,
-                    scroll_region: |b| {
-                        editor_region(
+                        up,
+                        down,
+                        viewer,
+                    );
+                }));
+                cx.set_global(HoloPreviewPreferences {
+                    tilt: None,
+                    reduced_transparency: reduced_transparency(),
+                });
+                cx.set_global(OrbitPhotoHost {
+                    download: download_orbit_photo,
+                    gesture_region: |b| {
+                        orbit_touch_region(
                             b.left().into(),
                             b.top().into(),
                             b.size.width.into(),
                             b.size.height.into(),
-                            true,
-                            true,
                         )
                     },
                 });
-                cx.set_global(ControlCenterPreviewHost(|b| {
-                    control_dial_region(
-                        b.left().into(),
-                        b.top().into(),
-                        b.size.width.into(),
-                        b.size.height.into(),
-                    );
-                }));
+                cx.set_global(TicketTearPlatform {
+                    touch_region: |b| {
+                        ticket_touch_region(
+                            b.left().into(),
+                            b.top().into(),
+                            b.size.width.into(),
+                            b.size.height.into(),
+                        )
+                    },
+                    pulse: ticket_pulse,
+                });
+            }
+            if embedded {
+                #[cfg(not(feature = "showcase-only"))]
+                {
+                    cx.set_global(ArticlePreviewHost {
+                        visible_y: || match article_viewport().as_slice() {
+                            [top, bottom] if bottom - top >= 100. => Some((px(*top), px(*bottom))),
+                            _ => None,
+                        },
+                        modal: article_modal,
+                        scroll_region: |b| {
+                            editor_region(
+                                b.left().into(),
+                                b.top().into(),
+                                b.size.width.into(),
+                                b.size.height.into(),
+                                true,
+                                true,
+                            )
+                        },
+                    });
+                    cx.set_global(ControlCenterPreviewHost(|b| {
+                        control_dial_region(
+                            b.left().into(),
+                            b.top().into(),
+                            b.size.width.into(),
+                            b.size.height.into(),
+                        );
+                    }));
+                }
                 cx.set_global(kui::primitives::editor::EditorScrollRegion(
                     |b, up, down| {
                         editor_region(
@@ -432,40 +445,43 @@ mod web {
                         )
                     },
                 ));
-                cx.set_global(kui_story::AccountHost {
-                    compact: || compact_host(),
-                    current: || {
-                        use kui::components::user_menu::Appearance::*;
-                        match stored_appearance() {
-                            0 => Light,
-                            1 => Dark,
-                            _ => System,
-                        }
-                    },
-                    preference: |mode| {
-                        use kui::components::user_menu::Appearance::*;
-                        account_appearance(match mode {
-                            Light => "light",
-                            Dark => "dark",
-                            System => "system",
-                        })
-                    },
-                });
-                cx.set_global(ThemeBridge(|r| {
-                    button_theme(
-                        r.next == ThemeMode::Dark,
-                        match r.mode {
-                            Transition::Reveal => "reveal",
-                            Transition::Eclipse => "eclipse",
-                            Transition::Split => "split",
-                            Transition::Rise => "rise",
+                #[cfg(not(feature = "showcase-only"))]
+                {
+                    cx.set_global(kui_story::AccountHost {
+                        compact: || compact_host(),
+                        current: || {
+                            use kui::components::user_menu::Appearance::*;
+                            match stored_appearance() {
+                                0 => Light,
+                                1 => Dark,
+                                _ => System,
+                            }
                         },
-                        r.trigger.origin.x.into(),
-                        r.trigger.origin.y.into(),
-                        r.trigger.size.width.into(),
-                        r.trigger.size.height.into(),
-                    )
-                }));
+                        preference: |mode| {
+                            use kui::components::user_menu::Appearance::*;
+                            account_appearance(match mode {
+                                Light => "light",
+                                Dark => "dark",
+                                System => "system",
+                            })
+                        },
+                    });
+                    cx.set_global(ThemeBridge(|r| {
+                        button_theme(
+                            r.next == ThemeMode::Dark,
+                            match r.mode {
+                                Transition::Reveal => "reveal",
+                                Transition::Eclipse => "eclipse",
+                                Transition::Split => "split",
+                                Transition::Rise => "rise",
+                            },
+                            r.trigger.origin.x.into(),
+                            r.trigger.origin.y.into(),
+                            r.trigger.size.width.into(),
+                            r.trigger.size.height.into(),
+                        )
+                    }));
+                }
                 cx.set_global(StoryBridge {
                     visible: preview_visible,
                     min_height: preview_min_height,
@@ -517,5 +533,6 @@ mod web {
 #[cfg(not(target_family = "wasm"))]
 /// Host-target placeholder. Build with `--target wasm32-unknown-unknown`.
 pub fn wasm_only() {
+    #[cfg(not(feature = "showcase-only"))]
     let _ = kui_story::ButtonGallery::new();
 }

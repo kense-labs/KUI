@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the KUI Button gallery for wasm32-unknown-unknown and bind JS glue.
+# Build the KUI gallery and slim Kense showcase WASM hosts and bind JS glue.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -11,13 +11,28 @@ if ! command -v wasm-bindgen >/dev/null 2>&1 || [[ "$(wasm-bindgen --version)" !
   cargo install wasm-bindgen-cli --locked --version "=$BINDGEN_VERSION"
 fi
 
-cargo build -p kui-web --target wasm32-unknown-unknown --release
+TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
+
+# 1. Slim Kense homepage runtime (4 product workbenches only, ~90% smaller than full catalog).
+cargo build -p kui-web --target wasm32-unknown-unknown --profile wasm-release --features showcase-only
+KENSE_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/kui-kense-pkg.XXXXXXXX")"
+trap 'rm -rf "$KENSE_STAGE"' EXIT
+wasm-bindgen \
+  --target web --no-typescript \
+  --out-dir "$KENSE_STAGE" \
+  "$TARGET_DIR/wasm32-unknown-unknown/wasm-release/kui_web.wasm"
+python3 "$ROOT/scripts/strip-wasm-names.py" "$KENSE_STAGE/kui_web_bg.wasm"
+python3 "$ROOT/scripts/package-web-preview.py" --kense "$KENSE_STAGE"
+
+# 2. Full 396-component KUI gallery runtime (reuses compiled dependencies from wasm-release).
+cargo build -p kui-web --target wasm32-unknown-unknown --profile wasm-release
 OUT="$ROOT/apps/web/www/pkg"
+rm -rf "$OUT"
 mkdir -p "$OUT"
 wasm-bindgen \
   --target web --no-typescript \
   --out-dir "$OUT" \
-  "${CARGO_TARGET_DIR:-$ROOT/target}/wasm32-unknown-unknown/release/kui_web.wasm"
+  "$TARGET_DIR/wasm32-unknown-unknown/wasm-release/kui_web.wasm"
 
 python3 "$ROOT/scripts/strip-wasm-names.py" "$OUT/kui_web_bg.wasm"
 python3 "$ROOT/scripts/package-web-preview.py"

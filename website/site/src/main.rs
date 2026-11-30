@@ -73,6 +73,19 @@ fn main() -> Result<()> {
     {
         bail!("missing GPUI preview")
     }
+    let kense_rev = fs::read_to_string(public.join("stories/kense-revision.txt"))
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|r| {
+            !r.is_empty()
+                && public
+                    .join(format!("stories/kense/{r}/pkg/kui_web_bg.wasm"))
+                    .is_file()
+        });
+    let kense_base = match &kense_rev {
+        Some(kr) => format!("/stories/kense/{kr}"),
+        None => format!("/stories/v/{rev}"),
+    };
     tree(&public, &out)?;
     let assets = out.join("assets");
     let mut hash = Sha256::new();
@@ -137,7 +150,16 @@ fn main() -> Result<()> {
             serde_json::to_vec(&bundle)?,
         )?;
         let docs_includes = format!(
-            r#"{includes}<link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href="/assets/pages/{stamp}/{lang}.json">"#
+            r#"{includes}<link rel="modulepreload" href="/stories/v/{rev}/preview.js"><link rel="modulepreload" href="/stories/v/{rev}/pkg/kui_web.js"><link rel="preload" as="fetch" crossorigin="anonymous" href="/assets/pages/{stamp}/{lang}.json">"#
+        );
+        let company_includes = format!(
+            r#"{includes}<link rel="modulepreload" href="{kense_base}/preview.js"><link rel="modulepreload" href="{kense_base}/pkg/kui_web.js">"#
+        );
+        let cover_includes = format!(
+            r#"{includes}<link rel="modulepreload" href="/stories/v/{rev}/preview.js"><link rel="modulepreload" href="/stories/v/{rev}/pkg/kui_web.js">"#
+        );
+        let warm_includes = format!(
+            r#"{includes}<link rel="modulepreload" href="/stories/v/{rev}/preview.js"><link rel="modulepreload" href="/stories/v/{rev}/pkg/kui_web.js"><link rel="prefetch" href="/stories/v/{rev}/pkg/kui_web_bg.wasm">"#
         );
         let base = if en { out.join("en") } else { out.clone() };
         let write = |path: &str, body: String, title: &str, description: &str, company: bool| {
@@ -151,23 +173,30 @@ fn main() -> Result<()> {
             } else {
                 format!("{origin}{path}/")
             };
+            let page_includes = if path.is_empty() {
+                &company_includes
+            } else if path == "kui" {
+                &cover_includes
+            } else if path.starts_with("kui/components/") {
+                &docs_includes
+            } else if path.starts_with("kui/") {
+                &warm_includes
+            } else {
+                &includes
+            };
             put(
                 base.join(path).join("index.html"),
                 page(
                     shell::wrap(&body, title, description, &canonical, en, company),
                     en,
                     stamp,
-                    if path.starts_with("kui/components/") {
-                        &docs_includes
-                    } else {
-                        &includes
-                    },
+                    page_includes,
                 ),
             )
         };
         write(
             "",
-            company::page(en, rev),
+            company::page(en, &kense_base),
             "Kense",
             if en {
                 "Kense builds K, KStack, KStudio, KWork, and KUI: a memory-safe systems language, heterogeneous GPU scheduling, multi-machine development, desktop agents, and cross-platform GPUI interfaces."

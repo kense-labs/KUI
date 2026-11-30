@@ -667,14 +667,11 @@ fn docs_product_strip(en: bool, prefix: &str) -> String {
 }
 
 /// Renders the complete Kense flagship homepage (`/` and `/en/`).
-pub fn page(en: bool, rev: &str) -> String {
+pub fn page(en: bool, gpui_base: &str) -> String {
     let prefix = path(en);
     let count = component_count();
     let locale = if en { "en" } else { "zh" };
-    let gpui_src = format!(
-        "/stories/v/{}/?story=kense-gateway&amp;lang={locale}",
-        esc(rev)
-    );
+    let gpui_src = format!("{}/?story=kense-gateway&amp;lang={locale}", esc(gpui_base));
     let kui_cmd = "cargo add kense-kui --rename kui --no-default-features";
 
     // Section 1: Hero + Inline 4-Product Spring Belt + Heat-Flow Shader CTA + Command Dock
@@ -1101,8 +1098,9 @@ pub fn page(en: bool, rev: &str) -> String {
           </ul>
         </div>
       </div>
-      <div class="kense-exp-media" data-kense-gpui-slot>
+      <div class="kense-exp-media" data-kense-gpui-slot data-active-story="kense-gateway" data-locale="{locale}">
         <div class="kense-gpui-shell">
+          <div class="kense-gpui-poster" aria-hidden="true"></div>
           <iframe allow="clipboard-write" class="rust-story kense-gpui-frame" data-kense-gpui-frame data-story="kense-gateway" data-story-key="kense-gateway" data-lang="{locale}" aria-label="{gpui_label}" data-src="{gpui_src}"></iframe>
         </div>
       </div>

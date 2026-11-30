@@ -187,9 +187,40 @@
     background:#0c0c0e;border-color:rgb(255 255 255 / .09);
     box-shadow:0 28px 68px -22px rgb(0 0 0 / .62);
   }
-  .live-frame {padding:0;background:transparent;}
+  .live-frame {position:relative;padding:0;background:transparent;}
+  .live-poster {
+    position:absolute;inset:0;z-index:0;pointer-events:none;
+    background-position:top center;background-repeat:no-repeat;background-size:cover;
+    transition:opacity 150ms ease-out,visibility 0s linear 150ms;
+  }
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="zh"][data-active-story="mission-control"] .live-poster {background-image:url("/assets/previews/cover-mission-control-zh-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="zh"][data-active-story="mission-control"] .live-poster {background-image:url("/assets/previews/cover-mission-control-zh-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="zh"][data-active-story="agent-graph"] .live-poster {background-image:url("/assets/previews/cover-agent-graph-zh-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="zh"][data-active-story="agent-graph"] .live-poster {background-image:url("/assets/previews/cover-agent-graph-zh-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="zh"][data-active-story="approval-card"] .live-poster {background-image:url("/assets/previews/cover-approval-card-zh-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="zh"][data-active-story="approval-card"] .live-poster {background-image:url("/assets/previews/cover-approval-card-zh-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="zh"][data-active-story="cost-waterfall"] .live-poster {background-image:url("/assets/previews/cover-cost-waterfall-zh-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="zh"][data-active-story="cost-waterfall"] .live-poster {background-image:url("/assets/previews/cover-cost-waterfall-zh-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="zh"][data-active-story="glow-keyboard"] .live-poster {background-image:url("/assets/previews/cover-glow-keyboard-zh-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="zh"][data-active-story="glow-keyboard"] .live-poster {background-image:url("/assets/previews/cover-glow-keyboard-zh-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="zh"][data-active-story="agent-tree"] .live-poster {background-image:url("/assets/previews/cover-agent-tree-zh-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="zh"][data-active-story="agent-tree"] .live-poster {background-image:url("/assets/previews/cover-agent-tree-zh-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="mission-control"] .live-poster {background-image:url("/assets/previews/cover-mission-control-en-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="mission-control"] .live-poster {background-image:url("/assets/previews/cover-mission-control-en-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="agent-graph"] .live-poster {background-image:url("/assets/previews/cover-agent-graph-en-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="agent-graph"] .live-poster {background-image:url("/assets/previews/cover-agent-graph-en-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="approval-card"] .live-poster {background-image:url("/assets/previews/cover-approval-card-en-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="approval-card"] .live-poster {background-image:url("/assets/previews/cover-approval-card-en-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="cost-waterfall"] .live-poster {background-image:url("/assets/previews/cover-cost-waterfall-en-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="cost-waterfall"] .live-poster {background-image:url("/assets/previews/cover-cost-waterfall-en-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="glow-keyboard"] .live-poster {background-image:url("/assets/previews/cover-glow-keyboard-en-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="glow-keyboard"] .live-poster {background-image:url("/assets/previews/cover-glow-keyboard-en-dark.jpg");}
+  html[data-theme="light"] & [data-cover-live-shell][data-locale="en"][data-active-story="agent-tree"] .live-poster {background-image:url("/assets/previews/cover-agent-tree-en-light.jpg");}
+  html[data-theme="dark"] & [data-cover-live-shell][data-locale="en"][data-active-story="agent-tree"] .live-poster {background-image:url("/assets/previews/cover-agent-tree-en-dark.jpg");}
+  .live-frame[data-gpui-painted] .live-poster {opacity:0;visibility:hidden;}
+  @media (prefers-reduced-motion:reduce) {.live-poster {transition:none;}}
   .live-frame iframe {
-    display:block;width:100%;height:688px;border:0;border-radius:0;
+    position:relative;z-index:1;display:block;width:100%;height:688px;border:0;border-radius:0;
     background:transparent;color-scheme:inherit;outline:none;
     transition:height 220ms var(--ease-standard);
   }

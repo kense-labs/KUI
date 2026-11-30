@@ -12,6 +12,7 @@ path = "src/lib.rs"
 
 [features]
 default = []
+showcase-only = ["kui-story/showcase-only"]
 
 [dependencies]
 kui = { workspace = true, default-features = false }
