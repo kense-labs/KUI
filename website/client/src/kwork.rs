@@ -1,6 +1,6 @@
 //! Browser interactions for the KWork official product & download pages:
-//! OS auto-detection, live GitHub Release asset hydration, WebGL shaders,
-//! spring capability reel, 4-stage workflow theater, GPUI workbench, and Kantor Office.
+//! live GitHub Release asset hydration, WebGL shaders, spring capability reel,
+//! 4-stage workflow theater, GPUI workbench, and Kantor Office.
 
 mod fx;
 
@@ -44,64 +44,12 @@ struct GhAsset {
     digest: Option<String>,
 }
 
-fn detect_os(window: &Window) -> &'static str {
-    let ua = window
-        .navigator()
-        .user_agent()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    if ua.contains("win") {
-        "windows"
-    } else if ua.contains("linux") && !ua.contains("android") {
-        "linux"
-    } else {
-        "macos"
-    }
-}
-
-fn sync_primary_os_buttons(root: &Element, os: &str) {
-    let _ = root.set_attribute("data-detected-os", os);
-    if let Ok(cards) = root.query_selector_all("[data-kwork-os-card]") {
-        for i in 0..cards.length() {
-            if let Some(card) = cards.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
-                let rec = card.get_attribute("data-kwork-os-card").as_deref() == Some(os);
-                let _ = card.set_attribute("data-recommended", if rec { "true" } else { "false" });
-            }
-        }
-    }
-
-    let Ok(btns) = root.query_selector_all("[data-kwork-os-primary]") else {
-        return;
-    };
-    for i in 0..btns.length() {
-        let Some(btn) = btns.item(i).and_then(|n| n.dyn_into::<Element>().ok()) else {
-            continue;
-        };
-        if let Some(href) = btn.get_attribute(&format!("data-href-{os}")) {
-            let _ = btn.set_attribute("href", &href);
-        }
-        if let Some(lbl) = btn.get_attribute(&format!("data-label-{os}"))
-            && let Ok(Some(el)) = btn.query_selector("[data-kwork-os-label]")
-        {
-            el.set_text_content(Some(&lbl));
-        }
-        if let Ok(icons) = btn.query_selector_all("[data-os-icon]") {
-            for j in 0..icons.length() {
-                if let Some(ico) = icons.item(j).and_then(|n| n.dyn_into::<HtmlElement>().ok()) {
-                    let active = ico.get_attribute("data-os-icon").as_deref() == Some(os);
-                    ico.set_hidden(!active);
-                }
-            }
-        }
-    }
-}
-
 fn clean_version_number(tag: &str) -> &str {
     let trimmed = tag.strip_prefix('v').unwrap_or(tag);
     trimmed.split('-').next().unwrap_or(trimmed)
 }
 
-fn apply_releases_json(root: &Element, os: &str, raw: &str) {
+fn apply_releases_json(root: &Element, raw: &str) {
     let Ok(releases) = serde_json::from_str::<Vec<GhRelease>>(raw) else {
         return;
     };
@@ -129,8 +77,6 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
 
     let mut mac_arm64: Option<(&str, Option<&str>)> = None;
     let mut mac_x64: Option<&str> = None;
-    let mut win_x64: Option<&str> = None;
-    let mut linux_pkg: Option<&str> = None;
     let mut sha256_url: Option<&str> = None;
 
     for (idx, rel) in non_draft.iter().enumerate() {
@@ -153,10 +99,6 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
                 } else {
                     mac_arm64.get_or_insert((url, sha_hex));
                 }
-            } else if lower.ends_with(".exe") || lower.ends_with(".msi") {
-                win_x64.get_or_insert(url);
-            } else if lower.ends_with(".appimage") || lower.ends_with(".deb") {
-                linux_pkg.get_or_insert(url);
             }
         }
     }
@@ -164,7 +106,6 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
     set_dl_href(root, "sha256", sha256_url.unwrap_or(&latest.html_url));
     if let Some((url, sha_hex)) = mac_arm64 {
         set_dl_href(root, "macos-arm64", url);
-        update_primary_attr(root, "data-href-macos", url);
         if let Some(hex) = sha_hex
             && let Ok(nodes) = root.query_selector_all("[data-kwork-sha256]")
         {
@@ -178,16 +119,6 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
     if let Some(url) = mac_x64 {
         set_dl_href(root, "macos-x64", url);
     }
-    if let Some(url) = win_x64 {
-        set_dl_href(root, "windows-x64", url);
-        update_primary_attr(root, "data-href-windows", url);
-    }
-    if let Some(url) = linux_pkg {
-        set_dl_href(root, "linux", url);
-        update_primary_attr(root, "data-href-linux", url);
-    }
-
-    sync_primary_os_buttons(root, os);
 }
 
 fn set_dl_href(root: &Element, kind: &str, url: &str) {
@@ -200,24 +131,14 @@ fn set_dl_href(root: &Element, kind: &str, url: &str) {
     }
 }
 
-fn update_primary_attr(root: &Element, attr_name: &str, val: &str) {
-    if let Ok(btns) = root.query_selector_all("[data-kwork-os-primary]") {
-        for i in 0..btns.length() {
-            if let Some(btn) = btns.item(i).and_then(|n| n.dyn_into::<Element>().ok()) {
-                let _ = btn.set_attribute(attr_name, val);
-            }
-        }
-    }
-}
-
-fn hydrate_releases(window: &Window, root: &Element, os: &'static str) {
+fn hydrate_releases(window: &Window, root: &Element) {
     let now = Date::now();
     if let Ok(Some(storage)) = window.session_storage()
         && let Ok(Some(cached_str)) = storage.get_item(CACHE_KEY)
         && let Ok(cached) = serde_json::from_str::<CachedPayload>(&cached_str)
         && (now - cached.at_ms) < CACHE_TTL_MS
     {
-        apply_releases_json(root, os, &cached.raw);
+        apply_releases_json(root, &cached.raw);
         return;
     }
 
@@ -252,7 +173,7 @@ fn hydrate_releases(window: &Window, root: &Element, os: &'static str) {
             let _ = storage.set_item(CACHE_KEY, &serialized);
         }
         if root.is_connected() {
-            apply_releases_json(&root, os, &raw);
+            apply_releases_json(&root, &raw);
         }
     });
 }
@@ -667,9 +588,7 @@ pub fn init() -> Result {
         .match_media("(prefers-reduced-motion: reduce)")?
         .ok_or("matchMedia")?;
 
-    let os = detect_os(&window);
-    sync_primary_os_buttons(&root, os);
-    hydrate_releases(&window, &root, os);
+    hydrate_releases(&window, &root);
 
     bind_scroll_reveal(&window, &root, &reduced)?;
     bind_copy_springs(&window, &root, &reduced)?;

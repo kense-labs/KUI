@@ -929,8 +929,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         act_kwork_dl = tr(en, "下载客户端", "Download app"),
         hint_kwork_dl = tr(
             en,
-            "前往 KWork 下载页获取 macOS、Windows 与 Linux 安装包",
-            "Download KWork for macOS, Windows, and Linux"
+            "前往 KWork 下载页获取 macOS 安装包与 Kar CLI（Windows / Linux 开发中）",
+            "Download KWork for macOS & Kar CLI (Windows & Linux in development)"
         ),
         act_kwork_demo = tr(en, "体验工作台", "Try workbench"),
         hint_kwork_demo = tr(

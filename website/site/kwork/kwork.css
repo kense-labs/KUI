@@ -260,10 +260,6 @@ html[data-theme="dark"] .kwork-download-btn {
   flex: none;
 }
 
-.kwork-dl-os[hidden] {
-  display: none !important;
-}
-
 .kwork-dl-label {
   font-size: 0.9375rem;
   font-weight: 600;
@@ -1828,11 +1824,18 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
   margin-top: 2px;
   font-size: 0.77rem;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kwork-os-card[data-status="dev"] .kwork-os-glyph {
+  opacity: 0.7;
 }
 
 .kwork-os-rec-badge {
   display: none;
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--ink);
   color: var(--bg);
@@ -1843,6 +1846,29 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
 
 .kwork-os-card[data-recommended="true"] .kwork-os-rec-badge {
   display: inline-flex;
+}
+
+.kwork-os-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--kwork-line-strong);
+  background: var(--kwork-surface-elevated);
+  color: var(--text-secondary);
+  font-size: 0.69rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.kwork-os-status-badge::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.55;
 }
 
 .kwork-os-desc {
@@ -1876,6 +1902,23 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
 }
 
 .kwork-os-primary-btn:hover { opacity: 0.9; }
+
+.kwork-os-soon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--kwork-line-strong);
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 550;
+  cursor: default;
+  user-select: none;
+}
 
 .kwork-os-sub-link {
   display: flex;

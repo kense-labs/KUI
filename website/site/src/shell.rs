@@ -322,8 +322,8 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
         ),
         s_kwork_dl = tr(
             en,
-            "Download for macOS, Windows & Linux",
-            "下载 macOS / Windows / Linux 客户端"
+            "Download for macOS & Kar CLI",
+            "下载 macOS 客户端与 Kar CLI"
         ),
         s_kwork_demo = tr(en, "Try live GPUI workbench", "在线体验实时 GPUI 工作台"),
         c2_lbl = tr(en, "Machines & Desktop", "机器与工作台"),

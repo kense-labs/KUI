@@ -242,14 +242,14 @@ fn main() -> Result<()> {
             "kwork/download",
             kwork::download_page(en),
             if en {
-                "Download KWork · macOS, Windows, Linux & CLI"
+                "Download KWork · macOS & CLI (Windows / Linux in development)"
             } else {
-                "下载 KWork · macOS、Windows、Linux 与命令行"
+                "下载 KWork · macOS 与命令行（Windows / Linux 开发中）"
             },
             if en {
-                "Download KWork native Rust + GPUI desktop installers for macOS, Windows, and Linux, or install the Kar CLI via Cargo."
+                "Download KWork native Rust + GPUI desktop installer for macOS or install the Kar CLI via Cargo. Windows and Linux desktop builds are in development."
             } else {
-                "下载适用于 macOS、Windows 与 Linux 的 KWork 原生桌面安装包，或通过 Cargo 安装 Kar 命令行工具。"
+                "下载 KWork macOS 原生桌面安装包，或通过 Cargo 安装 Kar 命令行工具；Windows 与 Linux 桌面端正在开发中。"
             },
             shell::SiteKind::Kwork,
         )?;
