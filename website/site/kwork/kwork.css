@@ -205,22 +205,23 @@ html[lang="en"] .kwork-hero-title {
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  min-height: 54px;
-  padding: 0 20px 0 22px;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
   border-radius: 10px;
   border: 1px solid rgb(255 255 255 / 0.14);
   background: #121316;
   color: #ffffff;
   text-decoration: none;
-  box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.34);
+  box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.34);
   transition: transform 0.2s var(--ease-standard), box-shadow 0.2s ease;
 }
 
 html[data-theme="dark"] .kwork-download-btn {
   background: #17191e;
   border-color: rgb(255 255 255 / 0.2);
-  box-shadow: 0 16px 36px -12px rgb(0 0 0 / 0.72);
+  box-shadow: 0 16px 34px -12px rgb(0 0 0 / 0.72);
 }
 
 .kwork-download-btn:hover {
@@ -245,7 +246,7 @@ html[data-theme="dark"] .kwork-download-btn {
 }
 
 .kwork-dl-os-icons,
-.kwork-dl-copy,
+.kwork-dl-label,
 .kwork-dl-arrow {
   position: relative;
   z-index: 1;
@@ -253,8 +254,8 @@ html[data-theme="dark"] .kwork-download-btn {
 
 .kwork-dl-os-icons {
   display: inline-grid;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   place-items: center;
   flex: none;
 }
@@ -263,41 +264,23 @@ html[data-theme="dark"] .kwork-download-btn {
   display: none !important;
 }
 
-.kwork-dl-copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  text-align: left;
-  line-height: 1.18;
-}
-
 .kwork-dl-label {
-  font-size: 0.94rem;
-  font-weight: 620;
+  font-size: 0.9375rem;
+  font-weight: 600;
   letter-spacing: -0.015em;
-}
-
-.kwork-dl-meta {
-  font-family: var(--mono);
-  font-size: 0.69rem;
-  color: rgb(255 255 255 / 0.72);
+  line-height: 1;
 }
 
 .kwork-dl-arrow {
   display: inline-grid;
-  width: 28px;
-  height: 28px;
-  margin-left: 4px;
   place-items: center;
-  border-radius: 6px;
-  background: rgb(255 255 255 / 0.11);
-  transition: transform 0.2s var(--ease-standard), background-color 0.2s ease;
+  opacity: 0.78;
+  transition: transform 0.2s var(--ease-standard), opacity 0.2s ease;
 }
 
 .kwork-download-btn:hover .kwork-dl-arrow {
   transform: translateY(1.5px);
-  background: rgb(255 255 255 / 0.18);
+  opacity: 1;
 }
 
 .kwork-secondary-btn {
@@ -305,13 +288,13 @@ html[data-theme="dark"] .kwork-download-btn {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 54px;
+  min-height: 48px;
   padding: 0 22px;
   border-radius: 10px;
   border: 1px solid var(--kwork-line-strong);
   background: transparent;
   color: var(--ink);
-  font-size: 0.92rem;
+  font-size: 0.9375rem;
   font-weight: 560;
   text-decoration: none;
   transition: background-color 0.16s ease, border-color 0.16s ease;
@@ -1645,10 +1628,11 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
 
 .kwork-closing-content > p {
   margin: 14px 0 0;
-  max-width: 520px;
+  max-width: 640px;
   color: var(--text-secondary);
   font-size: 0.96rem;
   line-height: 1.64;
+  text-wrap: balance;
 }
 
 .kwork-closing-meta {
@@ -1862,8 +1846,8 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
 }
 
 .kwork-os-desc {
-  margin: 16px 0 20px;
-  flex: 1;
+  margin: 16px 0 22px;
+  min-height: 3.35em;
   color: var(--text-secondary);
   font-size: 0.87rem;
   line-height: 1.62;
@@ -1878,6 +1862,7 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
 .kwork-os-primary-btn {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   min-height: 46px;
   padding: 0 16px;
@@ -1885,20 +1870,12 @@ html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
   border: 1px solid var(--ink);
   background: var(--ink);
   color: var(--bg);
-  font-size: 0.87rem;
+  font-size: 0.88rem;
   font-weight: 600;
   text-decoration: none;
 }
 
 .kwork-os-primary-btn:hover { opacity: 0.9; }
-
-.kwork-os-primary-btn small {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 500;
-  opacity: 0.76;
-}
 
 .kwork-os-sub-link {
   display: flex;

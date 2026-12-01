@@ -15,8 +15,6 @@ pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/
 pub const RELEASES_INDEX_URL: &str = "https://github.com/kense-labs/kwork/releases";
 pub const MAC_ARM64_URL: &str =
     "https://github.com/kense-labs/kwork/releases/download/v0.1.0/Kwork-0.1.0-macOS-arm64.dmg";
-pub const MAC_ARM64_FILE: &str = "Kwork-0.1.0-macOS-arm64.dmg";
-pub const MAC_ARM64_SIZE: &str = "132 MB · .dmg";
 pub const MAC_ARM64_SHA256: &str =
     "ab88837dca54a3dd17d70f97b43a21624a8caf39ebbb7e2ec41f7cd8648141a0";
 pub const WIN_X64_URL: &str = "https://github.com/kense-labs/kwork/releases/download/v0.1.0-windows-preview.1/KWork_0.1.0_x64-OneClick-UIFix-setup.exe";
@@ -127,30 +125,24 @@ fn primary_os_download_button(en: bool, prefix: &str, id_attr: &str) -> String {
     let lbl_mac = tr(en, "下载 macOS 客户端", "Download for macOS");
     let lbl_win = tr(en, "下载 Windows 客户端", "Download for Windows");
     let lbl_lin = tr(en, "下载 Linux 客户端", "Download for Linux");
-    let meta_mac = "Apple Silicon · 132 MB .dmg";
-    let meta_win = "Windows 10/11 · x64";
-    let meta_lin = "x86_64 & ARM64";
     format!(
-        r#"<a{id_attr} class="kwork-download-btn interactive" href="{mac_url}" data-kwork-heat data-kwork-os-primary data-kwork-dl="macos-arm64" data-href-macos="{mac_url}" data-href-windows="{win_url}" data-href-linux="{lin_url}" data-label-macos="{lbl_mac}" data-label-windows="{lbl_win}" data-label-linux="{lbl_lin}" data-meta-macos="{meta_mac}" data-meta-windows="{meta_win}" data-meta-linux="{meta_lin}">
+        r#"<a{id_attr} class="kwork-download-btn interactive" href="{mac_url}" data-kwork-heat data-kwork-os-primary data-kwork-dl="macos-arm64" data-href-macos="{mac_url}" data-href-windows="{win_url}" data-href-linux="{lin_url}" data-label-macos="{lbl_mac}" data-label-windows="{lbl_win}" data-label-linux="{lbl_lin}">
   <canvas class="kwork-heat-canvas" aria-hidden="true"></canvas>
   <span class="kwork-dl-os-icons" aria-hidden="true">
     <span class="kwork-dl-os" data-os-icon="macos">{ico_mac}</span>
     <span class="kwork-dl-os" data-os-icon="windows" hidden>{ico_win}</span>
     <span class="kwork-dl-os" data-os-icon="linux" hidden>{ico_lin}</span>
   </span>
-  <span class="kwork-dl-copy">
-    <strong class="kwork-dl-label" data-kwork-os-label>{lbl_mac}</strong>
-    <span class="kwork-dl-meta" data-kwork-os-meta>{meta_mac}</span>
-  </span>
+  <span class="kwork-dl-label" data-kwork-os-label>{lbl_mac}</span>
   <span class="kwork-dl-arrow" aria-hidden="true">{ico_dl}</span>
 </a>"#,
         mac_url = MAC_ARM64_URL,
         win_url = win_fallback,
         lin_url = linux_fallback,
-        ico_mac = os_svg("macos", 19),
-        ico_win = os_svg("windows", 17),
-        ico_lin = os_svg("linux", 18),
-        ico_dl = icon("download", 17),
+        ico_mac = os_svg("macos", 17),
+        ico_win = os_svg("windows", 15),
+        ico_lin = os_svg("linux", 16),
+        ico_dl = icon("download", 16),
     )
 }
 
@@ -497,7 +489,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
       </a>
     </div>
     <div class="kwork-hero-meta" role="group" aria-label="{plat_aria}">
-      <a href="{mac_url}" data-kwork-dl="macos-arm64">macOS .dmg</a>
+      <a href="{mac_url}" data-kwork-dl="macos-arm64">macOS</a>
       <span>·</span>
       <a href="{prefix}/kwork/download/#windows">Windows</a>
       <span>·</span>
@@ -676,8 +668,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         c2_h = tr(en, "操作系统级进程沙箱", "OS-level process sandbox"),
         c2_p = tr(
             en,
-            "默认限制敏感目录读写与高危子进程执行，需要突破边界时弹出清晰的单次审批卡片。",
-            "Confines tool subprocesses via Seatbelt, seccomp, or AppContainer with crisp single-use approval prompts."
+            "默认隔离敏感目录与高危子进程，需要突破边界时弹出清晰的单次审批。",
+            "Confines tool subprocesses via Seatbelt, seccomp, or AppContainer with single-use approvals."
         ),
         c3_h = tr(en, "移动端扫码与终端同步", "Mobile pairing & webhooks"),
         c3_p = tr(
@@ -754,8 +746,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         desc = tr(
             en,
-            "内置纯 Rust 办公引擎 Kantor 与 Office MCP，智能体与你在同一分屏内无损读写 .xlsx、.docx 与 .pptx。",
-            "Powered by the native Rust Kantor engine and Office MCP so agents edit real .xlsx, .docx, and .pptx files beside your code."
+            "内置纯 Rust 办公引擎 Kantor 与 Office MCP，同屏无损读写 .xlsx、.docx 与 .pptx。",
+            "Powered by the native Rust Kantor engine and Office MCP to edit .xlsx, .docx, and .pptx beside your code."
         ),
         tabs_aria = tr(en, "原生办公文档类型", "Native Office document types"),
         tab_sheets = button(
@@ -926,7 +918,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           </a>
         </div>
         <p class="kwork-closing-meta">
-          <span data-kwork-release-tag>{tag}</span> · <span>{dmg_file}</span> · <a href="{rel_index}" target="_blank" rel="noreferrer">GitHub Releases ↗</a>
+          <span data-kwork-release-tag>{tag}</span> · <span>macOS / Windows / Linux</span> · <a href="{rel_index}" target="_blank" rel="noreferrer">GitHub Releases ↗</a>
         </p>
       </div>
     </div>
@@ -947,7 +939,6 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         all_platforms = tr(en, "全部系统与校验值", "All platforms & SHA-256"),
         arrow = company::svg::action_content(""),
         tag = RELEASE_TAG,
-        dmg_file = MAC_ARM64_FILE,
         rel_index = RELEASES_INDEX_URL,
     );
 
@@ -1021,7 +1012,6 @@ pub fn download_page(en: bool) -> String {
           <div class="kwork-os-actions">
             <a class="kwork-os-primary-btn interactive" href="{mac_url}" data-kwork-dl="macos-arm64">
               <span>{mac_btn}</span>
-              <small data-kwork-dl-size="macos-arm64">{mac_size}</small>
               {ico_dl}
             </a>
             <a class="kwork-os-sub-link" href="{rel_index}" target="_blank" rel="noreferrer" data-kwork-dl="macos-x64">
@@ -1050,7 +1040,6 @@ pub fn download_page(en: bool) -> String {
           <div class="kwork-os-actions">
             <a class="kwork-os-primary-btn interactive" href="{win_url}" data-kwork-dl="windows-x64">
               <span>{win_btn}</span>
-              <small>.exe · x64</small>
               {ico_dl}
             </a>
             <a class="kwork-os-sub-link" href="{rel_index}" target="_blank" rel="noreferrer">
@@ -1078,7 +1067,6 @@ pub fn download_page(en: bool) -> String {
           <div class="kwork-os-actions">
             <a class="kwork-os-primary-btn interactive" href="{lin_url}" target="_blank" rel="noreferrer" data-kwork-dl="linux">
               <span>{lin_btn}</span>
-              <small>x86_64 / ARM64</small>
               {ico_dl}
             </a>
             <a class="kwork-os-sub-link" href="https://github.com/kense-labs/kwork" target="_blank" rel="noreferrer">
@@ -1126,12 +1114,11 @@ pub fn download_page(en: bool) -> String {
         rec_lbl = tr(en, "当前系统", "Your OS"),
         mac_desc = tr(
             en,
-            "原生 Metal 硬件加速 DMG 镜像，内含 Kwork.app、Aster 智能体、六列空间看板与离线多语言 Whisper Base 语音引擎。",
-            "Native Metal-accelerated disk image bundling Kwork.app, Aster, Agent Space kanban, and offline Whisper Base voice."
+            "原生 Metal 硬件加速 DMG，内置 Aster 智能体、空间看板与离线 Whisper 语音。",
+            "Native Metal DMG bundling Aster, Agent Space kanban, and offline Whisper voice."
         ),
         mac_url = MAC_ARM64_URL,
         mac_btn = tr(en, "下载 Apple Silicon 版", "Download Apple Silicon"),
-        mac_size = MAC_ARM64_SIZE,
         rel_index = RELEASES_INDEX_URL,
         mac_intel = tr(
             en,
@@ -1151,8 +1138,8 @@ pub fn download_page(en: bool) -> String {
         ),
         win_desc = tr(
             en,
-            "基于 GPUI DirectX 后端的原生 Windows 安装程序，支持本机 PowerShell / Git Worktree 与 SSH 远端接入。",
-            "Native GPUI DirectX installer for Windows 10 and 11 with local PowerShell, Git worktrees, and remote SSH workspaces."
+            "原生 DirectX 桌面安装程序，支持本机 PowerShell、Git Worktree 与 SSH 远端接入。",
+            "Native DirectX installer for Windows 10/11 with local PowerShell, Git worktrees, and SSH."
         ),
         win_url = WIN_X64_URL,
         win_btn = tr(en, "下载 Windows 安装程序", "Download Windows Setup"),
@@ -1164,8 +1151,8 @@ pub fn download_page(en: bool) -> String {
         ),
         lin_desc = tr(
             en,
-            "支持 Wayland 与 X11（Vulkan 硬件加速），glibc 2.34+ 可直接运行 AppImage 或使用 Cargo 源码编译。",
-            "Native Wayland and X11 Vulkan rendering for glibc 2.34+. Run the portable AppImage or compile with Cargo."
+            "支持 Wayland 与 X11（Vulkan 硬件加速），可直接运行 AppImage 或使用 Cargo 编译。",
+            "Native Wayland & X11 Vulkan builds for glibc 2.34+. Run AppImage or build with Cargo."
         ),
         lin_url = LINUX_RELEASE_URL,
         lin_btn = tr(en, "前往获取 Linux 构建", "Get Linux Builds"),

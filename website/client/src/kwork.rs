@@ -41,8 +41,6 @@ struct GhAsset {
     name: String,
     browser_download_url: String,
     #[serde(default)]
-    size: u64,
-    #[serde(default)]
     digest: Option<String>,
 }
 
@@ -87,11 +85,6 @@ fn sync_primary_os_buttons(root: &Element, os: &str) {
         {
             el.set_text_content(Some(&lbl));
         }
-        if let Some(meta) = btn.get_attribute(&format!("data-meta-{os}"))
-            && let Ok(Some(el)) = btn.query_selector("[data-kwork-os-meta]")
-        {
-            el.set_text_content(Some(&meta));
-        }
         if let Ok(icons) = btn.query_selector_all("[data-os-icon]") {
             for j in 0..icons.length() {
                 if let Some(ico) = icons.item(j).and_then(|n| n.dyn_into::<HtmlElement>().ok()) {
@@ -134,7 +127,7 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
     }
     set_dl_href(root, "release", &latest.html_url);
 
-    let mut mac_arm64: Option<(&str, u64, Option<&str>)> = None;
+    let mut mac_arm64: Option<(&str, Option<&str>)> = None;
     let mut mac_x64: Option<&str> = None;
     let mut win_x64: Option<&str> = None;
     let mut linux_pkg: Option<&str> = None;
@@ -155,10 +148,10 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
                 if lower.contains("x64") || lower.contains("x86_64") || lower.contains("intel") {
                     mac_x64.get_or_insert(url);
                 } else if lower.contains("universal") {
-                    mac_arm64.get_or_insert((url, asset.size, sha_hex));
+                    mac_arm64.get_or_insert((url, sha_hex));
                     mac_x64.get_or_insert(url);
                 } else {
-                    mac_arm64.get_or_insert((url, asset.size, sha_hex));
+                    mac_arm64.get_or_insert((url, sha_hex));
                 }
             } else if lower.ends_with(".exe") || lower.ends_with(".msi") {
                 win_x64.get_or_insert(url);
@@ -169,24 +162,9 @@ fn apply_releases_json(root: &Element, os: &str, raw: &str) {
     }
 
     set_dl_href(root, "sha256", sha256_url.unwrap_or(&latest.html_url));
-    if let Some((url, bytes, sha_hex)) = mac_arm64 {
+    if let Some((url, sha_hex)) = mac_arm64 {
         set_dl_href(root, "macos-arm64", url);
         update_primary_attr(root, "data-href-macos", url);
-        if bytes > 0 {
-            let mb = bytes / (1024 * 1024);
-            update_primary_attr(
-                root,
-                "data-meta-macos",
-                &format!("Apple Silicon · {mb} MB .dmg"),
-            );
-            if let Ok(nodes) = root.query_selector_all("[data-kwork-dl-size='macos-arm64']") {
-                for i in 0..nodes.length() {
-                    if let Some(el) = nodes.item(i) {
-                        el.set_text_content(Some(&format!("{mb} MB · .dmg")));
-                    }
-                }
-            }
-        }
         if let Some(hex) = sha_hex
             && let Ok(nodes) = root.query_selector_all("[data-kwork-sha256]")
         {
