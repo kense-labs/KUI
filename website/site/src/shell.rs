@@ -486,12 +486,13 @@ fn header(en: bool, kind: SiteKind, landing: bool) -> String {
                 "查看 kense-labs/kwork 开源仓库",
             );
             format!(
-                r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar product landing" data-kense-topbar><div class="inner"><div class="company-brand-group"><div class="brand-split"><a class="brand" href="{home_href}" aria-label="{home_label}" title="{home_label}">{}</a><a class="brand-product wordmark" href="{kwork_href}" aria-label="{kwork_label}" title="{kwork_label}">KWork</a></div></div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#live">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#harnesses">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#office">{}</a><a class="company-nav-link" data-nav="download" href="{dl_href}">{dl_text}</a>{menus}</nav><div class="actions">{}<a class="cta cta-solid" href="{dl_href}" aria-label="{dl_text}" data-kense-hint="{dl_hint}">{}<span>{dl_text}</span></a><a class="cta" href="{kwork_gh}" target="_blank" rel="noreferrer" aria-label="GitHub" data-kense-hint="{kwork_gh_hint}">{}<span>GitHub</span></a></div></div></header>"#,
+                r#"<div class="kense-nav-veil" data-kense-nav-veil aria-hidden="true"></div><header class="topbar product landing" data-kense-topbar><div class="inner"><div class="company-brand-group"><div class="brand-split"><a class="brand" href="{home_href}" aria-label="{home_label}" title="{home_label}">{}</a><a class="brand-product wordmark" href="{kwork_href}" aria-label="{kwork_label}" title="{kwork_label}">KWork</a></div></div><nav class="nav company-nav" data-kense-nav-cluster aria-label="{}">{prod_btn}{dev_btn}<a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#factory">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#live">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#harnesses">{}</a><a class="company-nav-link company-nav-extra" href="{prefix}/kwork/#office">{}</a><a class="company-nav-link" data-nav="download" href="{dl_href}">{dl_text}</a>{menus}</nav><div class="actions">{}<a class="cta cta-solid" href="{dl_href}" aria-label="{dl_text}" data-kense-hint="{dl_hint}">{}<span>{dl_text}</span></a><a class="cta" href="{kwork_gh}" target="_blank" rel="noreferrer" aria-label="GitHub" data-kense-hint="{kwork_gh_hint}">{}<span>GitHub</span></a></div></div></header>"#,
                 mark(),
                 tr(en, "Primary navigation", "主导航"),
+                tr(en, "Workflow", "自治流程"),
                 tr(en, "Workbench", "工作台"),
                 tr(en, "Agents", "智能体"),
-                tr(en, "Office & Voice", "办公与语音"),
+                tr(en, "Office", "办公套件"),
                 toolbar(en),
                 icon("download", 14),
                 icon("github", 15),

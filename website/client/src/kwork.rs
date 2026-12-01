@@ -1,6 +1,8 @@
 //! Browser interactions for the KWork official product & download pages:
-//! OS auto-detection, live GitHub Release asset hydration, 24-slice light-ribbon,
-//! GPUI workbench pre-warming, Kantor Office tabs, and companion physics.
+//! OS auto-detection, live GitHub Release asset hydration, WebGL shaders,
+//! spring capability reel, 4-stage workflow theater, GPUI workbench, and Kantor Office.
+
+mod fx;
 
 use crate::cover::{Frame, Result, css, flag, listen};
 use js_sys::{Array, Date, Function, Reflect};
@@ -883,6 +885,15 @@ pub fn init() -> Result {
     bind_scroll_reveal(&window, &root, &reduced)?;
     bind_copy_springs(&window, &root, &reduced)?;
     init_hero_ribbon(&window, &document, &root, &reduced)?;
+    fx::init_aurora_gl(&window, &document, &root, &reduced)?;
+    fx::init_heat_buttons(&window, &document, &root, &reduced)?;
+    fx::init_hero_reel(&window, &document, &root, &reduced)?;
+    fx::init_magnetic_floats(&window, &root, &reduced)?;
+    fx::init_factory_player(&window, &document, &root, &reduced)?;
+    fx::init_spotlights(&window, &root, &reduced)?;
+    fx::init_card_tilts(&window, &root, &reduced)?;
+    fx::init_terminal_tabs(&root)?;
+    fx::init_dot_field(&window, &document, &root, &reduced)?;
     init_gpui_workbench(&window, &document, &root)?;
     init_office_tabs(&root)?;
     crate::company::guide::init(&window, &document, &root, &reduced)?;

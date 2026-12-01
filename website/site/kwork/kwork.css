@@ -1,4 +1,10 @@
-/* KWork official product & download pages — Kense / KUI Studio Edition. */
+/* KWork flagship product & download pages — Kense Studio Motion Edition. */
+
+@property --kwork-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
 
 .kwork-page {
   --kense-inset: clamp(20px, 5vw, 72px);
@@ -6,8 +12,12 @@
   --plinth-hover: #f0f0ee;
   --kwork-card-bg: #ffffff;
   --kwork-card-border: rgb(0 0 0 / 0.085);
+  --kwork-spot-border: rgb(180 83 9 / 0.48);
+  --kwork-spot-glow: rgb(217 119 6 / 0.085);
   --kwork-amber: #b45309;
   --kwork-amber-soft: rgb(217 119 6 / 0.11);
+  --kwork-emerald: #059669;
+  --kwork-cobalt: #2563eb;
   flex: 1;
   overflow-x: clip;
   background: var(--bg);
@@ -16,20 +26,25 @@
 
 html[data-theme="dark"] .kwork-page,
 [data-kui-surface="dark"] .kwork-page {
-  --plinth-bg: #131519;
-  --plinth-hover: #181b20;
-  --kwork-card-bg: #0e1013;
+  --plinth-bg: #111317;
+  --plinth-hover: #16191f;
+  --kwork-card-bg: #0b0d10;
   --kwork-card-border: rgb(255 255 255 / 0.09);
+  --kwork-spot-border: rgb(251 191 36 / 0.62);
+  --kwork-spot-glow: rgb(251 191 36 / 0.11);
   --kwork-amber: #fbbf24;
   --kwork-amber-soft: rgb(251 191 36 / 0.14);
+  --kwork-emerald: #34d399;
+  --kwork-cobalt: #60a5fa;
 }
 
+/* Scroll Reveal Choreography */
 .kwork-page[data-reveal-ready] .kense-reveal {
   opacity: 0;
-  transform: translateY(14px);
+  transform: translateY(18px);
   transition:
-    opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
-    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
+    opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms),
+    transform 0.58s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal-delay, 0ms);
 }
 
 .kwork-page[data-reveal-ready] .kense-reveal.is-visible {
@@ -37,19 +52,46 @@ html[data-theme="dark"] .kwork-page,
   transform: translateY(0);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .kwork-page[data-reveal-ready] .kense-reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
+/* Architectural Drafting Crosshairs (`+`) */
+.kwork-crosshair {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+  z-index: 3;
 }
 
-/* Hero + Flowing Warm-Platinum KUI Light-Ribbon + Peripheral Agent Marks */
+.kwork-crosshair::before,
+.kwork-crosshair::after {
+  content: "";
+  position: absolute;
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+.kwork-crosshair::before {
+  left: 5px;
+  top: 0;
+  width: 1px;
+  height: 11px;
+}
+
+.kwork-crosshair::after {
+  left: 0;
+  top: 5px;
+  width: 11px;
+  height: 1px;
+}
+
+.kwork-crosshair--tl { top: -6px; left: -6px; }
+.kwork-crosshair--tr { top: -6px; right: -6px; }
+.kwork-crosshair--bl { bottom: -6px; left: -6px; }
+.kwork-crosshair--br { bottom: -6px; right: -6px; }
+
+/* Hero + Volumetric WebGL Horizon Shader + KUI Refraction Ribbon */
 .kwork-hero {
   position: relative;
   isolation: isolate;
-  padding: clamp(56px, 7vw, 96px) 0 clamp(44px, 5vw, 68px);
+  padding: clamp(48px, 6.2vw, 84px) 0 clamp(44px, 5vw, 72px);
   overflow: hidden;
 }
 
@@ -62,29 +104,54 @@ html[data-theme="dark"] .kwork-page,
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.kwork-aurora-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  mask-image: radial-gradient(ellipse 84% 72% at 50% 34%, #000 32%, transparent 92%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 72% at 50% 34%, #000 32%, transparent 92%);
+  transition: opacity 0.55s ease;
+}
+
+.kwork-aurora-canvas[data-aurora-ready] {
+  opacity: 0.56;
+}
+
+html[data-theme="dark"] .kwork-aurora-canvas[data-aurora-ready] {
+  opacity: 0.84;
+}
+
+.kwork-aurora-canvas--compact {
+  mask-image: radial-gradient(ellipse 90% 85% at 50% 15%, #000 20%, transparent 88%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 15%, #000 20%, transparent 88%);
+}
+
 .kwork-grid-mask {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--ink) 5%, transparent) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--ink) 5.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--ink) 5.5%, transparent) 1px, transparent 1px);
   background-size: 56px 56px;
-  mask-image: radial-gradient(ellipse 68% 58% at 50% 38%, #000 18%, transparent 76%);
-  -webkit-mask-image: radial-gradient(ellipse 68% 58% at 50% 38%, #000 18%, transparent 76%);
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 40%, #000 20%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 40%, #000 20%, transparent 78%);
 }
 
 .kwork-light-field {
   position: absolute;
   inset: -10% max(4%, calc((100% - 1280px) / 2)) 4%;
   pointer-events: none;
-  opacity: 0.48;
+  opacity: 0.42;
   filter: hue-rotate(156deg) saturate(0.88);
 }
 
 html[data-theme="dark"] .kwork-light-field,
 [data-kui-surface="dark"] .kwork-light-field {
-  opacity: 0.3;
-  filter: hue-rotate(162deg) saturate(0.95) brightness(1.06);
+  opacity: 0.26;
+  filter: hue-rotate(162deg) saturate(0.95) brightness(1.08);
 }
 
 .kwork-light-field img,
@@ -100,10 +167,11 @@ html[data-theme="dark"] .kwork-light-field,
   visibility: hidden;
 }
 
+/* Magnetic Peripheral Floating Agent Marks */
 .kwork-float-field {
   position: absolute;
   inset: 0;
-  max-width: 1360px;
+  max-width: 1380px;
   margin-inline: auto;
   pointer-events: none;
   z-index: 0;
@@ -111,41 +179,50 @@ html[data-theme="dark"] .kwork-light-field,
 
 .kwork-float-mark {
   position: absolute;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kwork-float-inner {
   display: grid;
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 13px;
   border: 1px solid var(--kwork-card-border);
   background: color-mix(in srgb, var(--surface) 84%, transparent);
   color: var(--ink);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.14);
-  animation: kwork-float 6.8s ease-in-out var(--float-delay, 0ms) infinite;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 12px 28px -12px rgb(0 0 0 / 0.15);
+  animation: kwork-float 6.6s ease-in-out var(--float-delay, 0ms) infinite;
 }
 
-html[data-theme="dark"] .kwork-float-mark,
-[data-kui-surface="dark"] .kwork-float-mark {
-  background: rgb(22 25 30 / 0.78);
-  box-shadow: 0 14px 32px -12px rgb(0 0 0 / 0.62);
+html[data-theme="dark"] .kwork-float-inner,
+[data-kui-surface="dark"] .kwork-float-inner {
+  background: rgb(18 21 26 / 0.78);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 16px 34px -12px rgb(0 0 0 / 0.68);
 }
 
-.kwork-float-mark--tl-1 { top: 14%; left: clamp(24px, 5vw, 76px); }
-.kwork-float-mark--tl-2 { top: 38%; left: clamp(56px, 8.5vw, 132px); }
-.kwork-float-mark--bl-1 { top: 63%; left: clamp(28px, 5.5vw, 84px); }
-.kwork-float-mark--bl-2 { top: 82%; left: clamp(82px, 11vw, 168px); }
-.kwork-float-mark--tr-1 { top: 15%; right: clamp(24px, 5vw, 76px); }
-.kwork-float-mark--tr-2 { top: 40%; right: clamp(56px, 8.5vw, 132px); }
-.kwork-float-mark--br-1 { top: 64%; right: clamp(28px, 5.5vw, 84px); }
-.kwork-float-mark--br-2 { top: 82%; right: clamp(82px, 11vw, 168px); }
+.kwork-float-mark--tl-1 { top: 13%; left: clamp(20px, 4.5vw, 72px); }
+.kwork-float-mark--tl-2 { top: 39%; left: clamp(48px, 7.8vw, 124px); }
+.kwork-float-mark--bl-1 { top: 65%; left: clamp(24px, 5vw, 80px); }
+.kwork-float-mark--bl-2 { top: 83%; left: clamp(78px, 10.5vw, 162px); }
+.kwork-float-mark--tr-1 { top: 14%; right: clamp(20px, 4.5vw, 72px); }
+.kwork-float-mark--tr-2 { top: 41%; right: clamp(48px, 7.8vw, 124px); }
+.kwork-float-mark--br-1 { top: 66%; right: clamp(24px, 5vw, 80px); }
+.kwork-float-mark--br-2 { top: 83%; right: clamp(78px, 10.5vw, 162px); }
 
 @keyframes kwork-float {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -6px, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
 }
 
-@media (max-width: 1120px) {
+@media (max-width: 1140px) {
   .kwork-float-field {
     display: none;
   }
@@ -154,34 +231,42 @@ html[data-theme="dark"] .kwork-float-mark,
 .kwork-hero-inner {
   position: relative;
   z-index: 1;
+}
+
+.kwork-hero-frame {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: clamp(28px, 3.6vw, 44px) clamp(16px, 3vw, 40px);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
 }
 
 .kwork-hero-top-row {
-  margin-bottom: 22px;
+  margin-bottom: 24px;
 }
 
 .kwork-release-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  min-height: 33px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--kwork-card-border);
-  background: color-mix(in srgb, var(--surface) 88%, var(--plinth-bg));
+  background: color-mix(in srgb, var(--surface) 82%, var(--plinth-bg));
   color: var(--text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
   transition:
     border-color 0.18s ease,
-    background-color 0.18s ease,
     color 0.18s ease,
     transform 0.18s var(--ease-standard);
 }
@@ -194,7 +279,7 @@ html[data-theme="dark"] .kwork-float-mark,
 }
 
 .kwork-release-pill:hover {
-  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   color: var(--ink);
   opacity: 1;
   transform: translateY(-1px);
@@ -205,12 +290,18 @@ html[data-theme="dark"] .kwork-float-mark,
   height: 7px;
   border-radius: 50%;
   background: #d97706;
-  box-shadow: 0 0 0 3px rgb(217 119 6 / 0.18);
+  box-shadow: 0 0 0 3px rgb(217 119 6 / 0.22);
+  animation: kwork-pulse 2.6s ease-in-out infinite;
 }
 
 html[data-theme="dark"] .kwork-release-dot {
   background: #fbbf24;
-  box-shadow: 0 0 0 3px rgb(251 191 36 / 0.2);
+  box-shadow: 0 0 0 3px rgb(251 191 36 / 0.24);
+}
+
+@keyframes kwork-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.76; }
 }
 
 .kwork-release-sep,
@@ -221,13 +312,126 @@ html[data-theme="dark"] .kwork-release-dot {
 .kwork-hero-title {
   display: flex;
   flex-direction: column;
-  gap: 0.06em;
+  align-items: center;
+  gap: 0.14em;
   margin: 0;
-  max-width: 920px;
-  font-size: clamp(2.35rem, 5.1vw, 4.15rem);
+  font-size: clamp(2.15rem, 4.6vw, 3.85rem);
   font-weight: 650;
-  line-height: 1.08;
+  line-height: 1.12;
   letter-spacing: -0.04em;
+  color: var(--ink);
+}
+
+html[lang="en"] .kwork-hero-title {
+  font-size: clamp(2.05rem, 3.9vw, 3.38rem);
+}
+
+.kwork-hero-line2 {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.26em;
+}
+
+/* 3D Reversible Spring Capability Reel */
+.kwork-reel {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 1.32em;
+  padding: 0 0.42em 0 0.32em;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: color-mix(in srgb, var(--surface) 86%, var(--plinth-bg));
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 8px 24px -10px rgb(0 0 0 / 0.14);
+  transition:
+    border-color 0.2s ease,
+    transform 0.18s var(--ease-standard);
+}
+
+html[data-theme="dark"] .kwork-reel {
+  background: rgb(22 25 32 / 0.88);
+  border-color: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    0 12px 28px -10px rgb(0 0 0 / 0.65);
+}
+
+.kwork-reel:hover {
+  border-color: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+.kwork-reel:active {
+  transform: scale(0.985);
+}
+
+.kwork-reel-aperture {
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  height: 100%;
+  overflow: hidden;
+  perspective: 620px;
+}
+
+.kwork-reel-ticket {
+  grid-area: 1 / 1;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24em;
+  white-space: nowrap;
+  will-change: transform, opacity;
+  transform-style: preserve-3d;
+}
+
+.kwork-reel-glyph {
+  display: inline-grid;
+  width: 0.82em;
+  height: 0.82em;
+  place-items: center;
+  border-radius: 8px;
+  flex: none;
+}
+
+.kwork-reel-ticket--amber .kwork-reel-glyph {
+  background: rgb(217 119 6 / 0.15);
+  color: #d97706;
+}
+html[data-theme="dark"] .kwork-reel-ticket--amber .kwork-reel-glyph {
+  background: rgb(251 191 36 / 0.18);
+  color: #fbbf24;
+}
+
+.kwork-reel-ticket--emerald .kwork-reel-glyph {
+  background: rgb(16 185 129 / 0.15);
+  color: #059669;
+}
+html[data-theme="dark"] .kwork-reel-ticket--emerald .kwork-reel-glyph {
+  background: rgb(52 211 153 / 0.18);
+  color: #34d399;
+}
+
+.kwork-reel-ticket--cobalt .kwork-reel-glyph {
+  background: rgb(37 99 235 / 0.14);
+  color: #2563eb;
+}
+html[data-theme="dark"] .kwork-reel-ticket--cobalt .kwork-reel-glyph {
+  background: rgb(96 165 250 / 0.18);
+  color: #60a5fa;
+}
+
+.kwork-reel-ticket--platinum .kwork-reel-glyph {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
   color: var(--ink);
 }
 
@@ -235,11 +439,11 @@ html[data-theme="dark"] .kwork-release-dot {
   margin: 22px 0 0;
   max-width: 720px;
   color: var(--text-secondary);
-  font-size: clamp(1rem, 1.35vw, 1.14rem);
+  font-size: clamp(0.98rem, 1.3vw, 1.1rem);
   line-height: 1.68;
 }
 
-/* Unmistakable Primary Download Cluster */
+/* Jewel-Crafted WebGL Heat-Flow Download CTA */
 .kwork-cta-cluster {
   display: flex;
   flex-direction: column;
@@ -275,32 +479,67 @@ html[data-theme="dark"] .kwork-release-dot {
 }
 
 .kwork-download-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: 13px;
-  min-height: 56px;
-  padding: 0 20px 0 20px;
-  border-radius: var(--radius);
-  border: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--bg);
+  min-height: 58px;
+  padding: 0 20px 0 22px;
+  border-radius: 10px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: #141519;
+  color: #ffffff;
   text-decoration: none;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    0 14px 32px -10px rgb(0 0 0 / 0.28);
+    0 16px 36px -10px rgb(0 0 0 / 0.32),
+    0 2px 6px rgb(0 0 0 / 0.14);
 }
 
 html[data-theme="dark"] .kwork-download-btn,
 [data-kui-surface="dark"] .kwork-download-btn {
+  background: #1b1e26;
+  border-color: rgb(255 255 255 / 0.22);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    0 16px 38px -10px rgb(0 0 0 / 0.72);
+    0 20px 44px -10px rgb(0 0 0 / 0.78),
+    0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.kwork-heat-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kwork-download-btn[data-heat-ready] .kwork-heat-canvas {
+  opacity: 1;
+}
+
+.kwork-dl-rim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+
+.kwork-dl-os-icons,
+.kwork-dl-copy,
+.kwork-dl-tray {
+  position: relative;
+  z-index: 2;
 }
 
 .kwork-download-btn:hover {
   opacity: 1;
-  background: color-mix(in srgb, var(--ink) 88%, var(--bg));
-  border-color: color-mix(in srgb, var(--ink) 88%, var(--bg));
   transform: translateY(-1.5px);
 }
 
@@ -310,6 +549,7 @@ html[data-theme="dark"] .kwork-download-btn,
   height: 22px;
   place-items: center;
   flex: none;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35));
 }
 
 .kwork-dl-os[hidden] {
@@ -323,6 +563,7 @@ html[data-theme="dark"] .kwork-download-btn,
   gap: 2px;
   text-align: left;
   line-height: 1.15;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.42);
 }
 
 .kwork-dl-label {
@@ -335,38 +576,44 @@ html[data-theme="dark"] .kwork-download-btn,
   font-family: var(--mono);
   font-size: 0.7rem;
   font-weight: 500;
-  opacity: 0.74;
+  color: rgb(255 255 255 / 0.82);
 }
 
 .kwork-dl-tray {
   display: inline-grid;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   margin-left: 4px;
   place-items: center;
-  border-radius: calc(var(--radius) - 2px);
-  background: color-mix(in srgb, var(--bg) 14%, transparent);
-  transition: transform 0.2s var(--ease-standard);
+  border-radius: 7px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.22s var(--ease-standard), background-color 0.2s ease;
 }
 
 .kwork-download-btn:hover .kwork-dl-tray {
   transform: translateY(1.5px);
+  background: rgb(255 255 255 / 0.2);
 }
 
 .kwork-secondary-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 56px;
+  gap: 6px;
+  min-height: 58px;
   padding: 0 22px;
-  border-radius: var(--radius);
+  border-radius: 10px;
   border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--ink);
   font-size: 0.94rem;
   font-weight: 560;
   text-decoration: none;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .kwork-secondary-btn:hover {
@@ -400,14 +647,15 @@ html[data-theme="dark"] .kwork-download-btn,
   padding: 0 11px;
   border-radius: var(--radius);
   border: 1px solid var(--kwork-card-border);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
   color: var(--ink);
   font-size: 0.79rem;
   font-weight: 500;
   text-decoration: none;
   transition:
     background-color 0.16s ease,
-    border-color 0.16s ease;
+    border-color 0.16s ease,
+    transform 0.16s var(--ease-standard);
 }
 
 .kwork-plat-chip small {
@@ -425,7 +673,8 @@ html[data-theme="dark"] .kwork-download-btn,
 .kwork-plat-chip:hover {
   opacity: 1;
   background: var(--plinth-bg);
-  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  transform: translateY(-1px);
 }
 
 .kwork-cli-pill {
@@ -450,59 +699,856 @@ html[data-theme="dark"] .kwork-download-btn,
 }
 
 .kwork-cli-pill:hover {
-  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   color: var(--ink);
 }
 
-/* Shared Section Spacing & Headers */
+/* Shared Section Spacing & Split Headers */
 .kwork-section {
-  padding: clamp(68px, 8vw, 112px) 0;
-}
-
-.kwork-section--tight {
-  padding-top: 8px;
+  padding: clamp(68px, 7.8vw, 112px) 0;
 }
 
 .kwork-eyebrow {
   margin: 0 0 12px;
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 600;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.1em;
   color: var(--muted);
 }
 
 .kwork-section-head {
-  max-width: 760px;
-  margin: 0 0 clamp(32px, 4vw, 48px);
+  max-width: 780px;
+  margin: 0 0 clamp(40px, 4.5vw, 56px);
+}
+
+.kwork-section-head--split {
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 18px 44px;
+  align-items: end;
+}
+
+@media (max-width: 880px) {
+  .kwork-section-head--split {
+    grid-template-columns: 1fr;
+  }
 }
 
 .kwork-section-head h2 {
   margin: 0;
   font-size: clamp(1.75rem, 3vw, 2.4rem);
-  font-weight: 630;
-  line-height: 1.18;
-  letter-spacing: -0.032em;
+  font-weight: 640;
+  line-height: 1.16;
+  letter-spacing: -0.033em;
 }
 
-.kwork-section-head > p:last-child {
-  margin: 14px 0 0;
+.kwork-section-head > p:last-child,
+.kwork-head-aside {
+  margin: 12px 0 0;
   color: var(--text-secondary);
-  font-size: 1rem;
-  line-height: 1.68;
+  font-size: 0.97rem;
+  line-height: 1.66;
 }
 
-/* Section 2: Live GPUI Workbench Card */
-.kwork-live-card {
-  border-radius: 16px;
+/* Section 01: Living 4-Stage Autonomous Software Factory (`#factory`) */
+.kwork-factory-section {
+  padding-top: clamp(20px, 3vw, 40px);
+}
+
+.kwork-factory-theater {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(280px, 0.39fr) minmax(0, 0.61fr);
+  border-radius: 14px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  box-shadow: 0 24px 60px -24px rgb(0 0 0 / 0.16);
+}
+
+html[data-theme="dark"] .kwork-factory-theater {
+  box-shadow: 0 30px 72px -24px rgb(0 0 0 / 0.72);
+}
+
+@media (max-width: 960px) {
+  .kwork-factory-theater {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-stage-rail {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--kwork-card-border);
+}
+
+@media (max-width: 960px) {
+  .kwork-stage-rail {
+    border-right: 0;
+    border-bottom: 1px solid var(--kwork-card-border);
+  }
+}
+
+.kwork-stage-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  padding: 20px 22px 22px;
+  border: 0;
+  border-bottom: 1px solid var(--kwork-card-border);
+  background: transparent;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.kwork-stage-btn:last-child {
+  border-bottom: 0;
+}
+
+.kwork-stage-btn:hover {
+  background: color-mix(in srgb, var(--ink) 2.8%, transparent);
+}
+
+.kwork-stage-btn.is-active {
+  background: var(--kwork-card-bg);
+  color: var(--ink);
+}
+
+.kwork-stage-btn-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kwork-stage-num {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--kwork-card-border);
+  color: var(--muted);
+}
+
+.kwork-stage-btn.is-active .kwork-stage-num {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.kwork-stage-btn strong {
+  font-size: 0.96rem;
+  font-weight: 620;
+}
+
+.kwork-stage-btn p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.54;
+  color: var(--muted);
+}
+
+.kwork-stage-btn.is-active p {
+  color: var(--text-secondary);
+}
+
+.kwork-stage-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+  overflow: hidden;
+}
+
+.kwork-stage-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ink);
+  transform-origin: left center;
+  transform: scaleX(var(--stage-p, 0));
+  opacity: 0;
+}
+
+.kwork-stage-btn.is-active .kwork-stage-bar i {
+  opacity: 1;
+}
+
+.kwork-stage-viewport {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 410px;
+  padding: clamp(20px, 2.8vw, 32px);
+  background: var(--kwork-card-bg);
+  border-top-right-radius: 13px;
+  border-bottom-right-radius: 13px;
+  overflow: hidden;
+}
+
+@media (max-width: 960px) {
+  .kwork-stage-viewport {
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 13px;
+  }
+}
+
+.kwork-stage-scene[hidden] {
+  display: none !important;
+}
+
+.kwork-stage-scene {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 18px;
+}
+
+.kwork-factory-theater[data-switched] .kwork-stage-scene {
+  animation: kwork-scene-enter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes kwork-scene-enter {
+  from { opacity: 0.32; transform: translateY(6px) scale(0.994); }
+  to { opacity: 1; transform: none; }
+}
+
+.kwork-scene-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.kwork-scene-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 25px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.kwork-scene-pill--amber {
+  border-color: rgb(217 119 6 / 0.3);
+  background: var(--kwork-amber-soft);
+  color: var(--kwork-amber);
+}
+
+.kwork-scene-pill--emerald {
+  border-color: rgb(16 185 129 / 0.3);
+  background: rgb(16 185 129 / 0.11);
+  color: var(--kwork-emerald);
+}
+
+.kwork-scene-pill--cobalt {
+  border-color: rgb(37 99 235 / 0.28);
+  background: rgb(37 99 235 / 0.1);
+  color: var(--kwork-cobalt);
+}
+
+.kwork-scene-mono {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+/* Stage 01 (`/plan` Graph & Checklist) */
+.kwork-plan-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.kwork-plan-prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-prompt-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: var(--bg);
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.kwork-stream-line {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--ink);
+}
+
+.kwork-plan-graph {
+  width: 100%;
+  height: auto;
+  max-height: 148px;
+}
+
+.kwork-wire-base {
+  stroke: color-mix(in srgb, var(--ink) 16%, transparent);
+  stroke-width: 1.4;
+}
+
+.kwork-wire-pulse {
+  stroke: var(--kwork-amber);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 0.24 0.76;
+  animation: kwork-wire-flow 2.1s linear infinite;
+}
+
+.kwork-wire-pulse--d1 { animation-delay: 0.35s; }
+.kwork-wire-pulse--d2 { animation-delay: 0.7s; }
+
+@keyframes kwork-wire-flow {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.kwork-node rect {
+  fill: var(--plinth-bg);
+  stroke: color-mix(in srgb, var(--ink) 18%, transparent);
+  stroke-width: 1.2;
+}
+
+.kwork-node--2 rect {
+  stroke: var(--kwork-amber);
+}
+
+.kwork-svg-title {
+  fill: var(--ink);
+  font: 600 11.5px var(--mono);
+}
+
+.kwork-svg-sub {
+  fill: var(--muted);
+  font: 500 10px var(--mono);
+}
+
+.kwork-plan-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kwork-step-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  font-size: 0.82rem;
+}
+
+.kwork-factory-theater[data-switched] .kwork-step-row {
+  animation: kwork-row-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kwork-step-row--1 { animation-delay: 40ms; }
+.kwork-step-row--2 { animation-delay: 100ms; }
+.kwork-step-row--3 { animation-delay: 160ms; }
+
+@keyframes kwork-row-rise {
+  from { opacity: 0.35; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+.kwork-step-check {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgb(16 185 129 / 0.16);
+  color: var(--kwork-emerald);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.kwork-step-dot {
+  width: 8px;
+  height: 8px;
+  margin-inline: 5px;
+  border-radius: 50%;
+  background: var(--kwork-amber);
+  animation: kwork-pulse 1.8s ease-in-out infinite;
+}
+
+.kwork-step-row code {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.kwork-implement-badge {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+/* Stage 02 (Parallel Subagents Fan-Out) */
+.kwork-swarm-canvas {
+  display: grid;
+  grid-template-columns: 168px 84px minmax(0, 1fr);
+  align-items: center;
+  flex: 1;
+  gap: 4px;
+}
+
+@media (max-width: 680px) {
+  .kwork-swarm-canvas {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .kwork-swarm-wires {
+    display: none;
+  }
+}
+
+.kwork-swarm-hub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-swarm-core-ring {
+  position: absolute;
+  top: 14px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 1px solid rgb(217 119 6 / 0.35);
+  animation: kwork-ring-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes kwork-ring-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.16); opacity: 0.2; }
+}
+
+.kwork-swarm-emblem {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--kwork-card-bg);
+  border: 1px solid var(--kwork-card-border);
+}
+
+.kwork-swarm-hub strong {
+  font-size: 0.84rem;
+  font-weight: 630;
+}
+
+.kwork-swarm-hub small {
+  margin-top: 4px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.kwork-swarm-wires {
+  width: 100%;
+  height: 210px;
+}
+
+.kwork-swarm-workers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kwork-worker-card {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-factory-theater[data-switched] .kwork-worker-card {
+  animation: kwork-row-rise 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kwork-worker-card--2 { animation-delay: 80ms; }
+.kwork-worker-card--3 { animation-delay: 160ms; }
+
+.kwork-worker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.83rem;
+}
+
+.kwork-worker-state {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--kwork-emerald);
+}
+
+.kwork-worker-card p {
+  margin: 5px 0 9px;
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+}
+
+.kwork-worker-meter {
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+
+.kwork-worker-meter i {
+  display: block;
+  width: var(--w-fill, 80%);
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ink), var(--kwork-amber), var(--ink));
+  background-size: 200% 100%;
+  animation: kwork-meter-shimmer 2.2s linear infinite;
+}
+
+@keyframes kwork-meter-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+/* Stage 03 (Worktree Diff & Live Test Counter) */
+.kwork-test-badge strong {
+  color: var(--kwork-emerald);
+}
+
+.kwork-live-diff-box {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  border-radius: 10px;
   border: 1px solid var(--kwork-card-border);
   background: var(--plinth-bg);
   overflow: hidden;
-  box-shadow: 0 22px 56px -22px rgb(0 0 0 / 0.18);
 }
 
-html[data-theme="dark"] .kwork-live-card {
-  box-shadow: 0 28px 68px -24px rgb(0 0 0 / 0.68);
+.kwork-live-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  font-size: 0.77rem;
+}
+
+.kwork-diff-delta {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.kwork-diff-delta .plus { color: var(--kwork-emerald); }
+.kwork-diff-delta .minus { color: #ef4444; margin-left: 4px; }
+
+.kwork-diff-stream {
+  padding: 12px 0;
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 0.77rem;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+
+.kwork-dline {
+  display: flex;
+  gap: 12px;
+  padding: 0 16px 0 12px;
+  white-space: pre;
+}
+
+.kwork-dline > span {
+  width: 22px;
+  color: var(--muted);
+  user-select: none;
+  text-align: right;
+}
+
+.kwork-dline--del {
+  background: rgb(239 68 68 / 0.13);
+  color: #dc2626;
+}
+html[data-theme="dark"] .kwork-dline--del { color: #fca5a5; }
+
+.kwork-dline--add {
+  background: rgb(16 185 129 / 0.13);
+  color: #047857;
+}
+.kwork-factory-theater[data-switched] .kwork-dline--add {
+  animation: kwork-diff-slide 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-theme="dark"] .kwork-dline--add { color: #86efac; }
+
+.kwork-dline--s1 { animation-delay: 50ms; }
+.kwork-dline--s2 { animation-delay: 110ms; }
+.kwork-dline--s3 { animation-delay: 170ms; }
+
+@keyframes kwork-diff-slide {
+  from { opacity: 0.38; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.kwork-diff-footer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  font-size: 0.79rem;
+  color: var(--text-secondary);
+}
+
+.kwork-draft-chip {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+/* Stage 04 (Offline Whisper Waveform + Gliding 6-Col Kanban) */
+.kwork-space-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+}
+
+.kwork-voice-pod {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-voice-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.81rem;
+}
+
+.kwork-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  animation: kwork-pulse 1.3s ease-in-out infinite;
+}
+
+.kwork-voice-top code {
+  margin-left: auto;
+  font-size: 0.71rem;
+  color: var(--kwork-emerald);
+}
+
+.kwork-waveform {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  height: 38px;
+  margin: 12px 0 10px;
+}
+
+.kwork-waveform i {
+  flex: none;
+  width: 3.5px;
+  height: var(--bar-h, 50%);
+  border-radius: 999px;
+  background: var(--kwork-cobalt);
+  opacity: 0.82;
+  transform-origin: center;
+  animation: kwork-wave-pulse 1.15s ease-in-out var(--bar-d, 0ms) infinite alternate;
+}
+
+@keyframes kwork-wave-pulse {
+  from { transform: scaleY(0.32); opacity: 0.38; }
+  to { transform: scaleY(1); opacity: 0.92; }
+}
+
+.kwork-voice-transcript {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--ink);
+}
+
+.kwork-kanban-mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .kwork-kanban-mini {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kwork-kb-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 9px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+}
+
+.kwork-kb-head {
+  font-family: var(--mono);
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.kwork-kb-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--kwork-card-bg);
+  font-size: 0.76rem;
+  font-weight: 560;
+}
+
+.kwork-kb-card small {
+  font-family: var(--mono);
+  font-size: 0.67rem;
+  color: var(--muted);
+}
+
+.kwork-kb-card--done {
+  border-color: rgb(16 185 129 / 0.3);
+}
+
+.kwork-kb-slot-ghost {
+  height: 36px;
+  border-radius: 7px;
+  border: 1px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.kwork-kb-card--gliding {
+  position: relative;
+  z-index: 2;
+  border-color: var(--kwork-amber);
+  box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.28);
+  animation: kwork-card-glide 3.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes kwork-card-glide {
+  0%, 18% { transform: translate3d(0, 0, 0); }
+  48%, 74% { transform: translate3d(calc(100% + 10px), -39px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+@media (max-width: 640px) {
+  .kwork-kb-card--gliding {
+    animation: none;
+  }
+}
+
+/* Section 02: Rotating Specular Conic-Beam Bezel around Live GPUI Workbench */
+.kwork-live-bezel {
+  position: relative;
+  padding: 1.5px;
+  border-radius: 17px;
+  background: var(--kwork-card-border);
+  overflow: hidden;
+  box-shadow: 0 26px 64px -24px rgb(0 0 0 / 0.2);
+}
+
+html[data-theme="dark"] .kwork-live-bezel {
+  box-shadow: 0 32px 76px -24px rgb(0 0 0 / 0.72);
+}
+
+.kwork-beam-border {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(
+    from var(--kwork-beam-angle, 0deg) at 50% 50%,
+    transparent 0deg,
+    transparent 132deg,
+    rgb(217 119 6 / 0.36) 162deg,
+    color-mix(in srgb, var(--ink) 72%, transparent) 176deg,
+    transparent 181deg,
+    transparent 312deg,
+    rgb(217 119 6 / 0.54) 342deg,
+    var(--ink) 356deg,
+    transparent 360deg
+  );
+  animation: kwork-beam-spin 10s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes kwork-beam-spin {
+  to {
+    --kwork-beam-angle: 360deg;
+  }
+}
+
+.kwork-live-card {
+  position: relative;
+  z-index: 1;
+  border-radius: 15.5px;
+  background: var(--plinth-bg);
+  overflow: hidden;
 }
 
 .kwork-live-chrome {
@@ -577,40 +1623,32 @@ html[data-theme="dark"] .kwork-live-card {
   border-radius: 10px;
 }
 
-.kwork-live-pillars {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--kwork-card-border);
-  border-top: 1px solid var(--kwork-card-border);
+/* Proximity Radial Border-Spotlight System (`[data-kwork-spot]`) */
+[data-kwork-spot] {
+  position: relative;
+  border-radius: 12px;
+  padding: 1px;
+  background: radial-gradient(
+    360px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+    var(--kwork-spot-border),
+    var(--kwork-card-border) 68%
+  );
 }
 
-.kwork-pillar {
-  padding: 20px 22px;
-  background: var(--kwork-card-bg);
+.kwork-spot-inner {
+  position: relative;
+  height: 100%;
+  border-radius: 11px;
+  background:
+    radial-gradient(
+      420px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+      var(--kwork-spot-glow),
+      transparent 65%
+    ),
+    var(--plinth-bg);
 }
 
-.kwork-pillar strong {
-  display: block;
-  font-size: 0.92rem;
-  font-weight: 620;
-  color: var(--ink);
-}
-
-.kwork-pillar p {
-  margin: 6px 0 0;
-  font-size: 0.84rem;
-  line-height: 1.58;
-  color: var(--text-secondary);
-}
-
-@media (max-width: 860px) {
-  .kwork-live-pillars {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Section 3: Multi-Agent Harnesses Grid */
+/* Section 03: Multi-Agent Harnesses Grid */
 .kwork-agent-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -618,24 +1656,19 @@ html[data-theme="dark"] .kwork-live-card {
 }
 
 .kwork-agent-card {
-  display: flex;
-  flex-direction: column;
-  padding: 20px;
-  border-radius: var(--radius);
-  border: 1px solid var(--kwork-card-border);
-  background: var(--plinth-bg);
-  transition:
-    background-color 0.18s ease,
-    border-color 0.18s ease,
-    transform 0.2s var(--ease-standard);
+  transition: transform 0.22s var(--ease-standard);
 }
 
 @media (hover: hover) {
   .kwork-agent-card:hover {
-    background: var(--plinth-hover);
-    border-color: color-mix(in srgb, var(--ink) 20%, transparent);
-    transform: translateY(-2px);
+    transform: translateY(-2.5px);
   }
+}
+
+.kwork-agent-card .kwork-spot-inner {
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
 }
 
 .kwork-agent-top {
@@ -648,13 +1681,14 @@ html[data-theme="dark"] .kwork-live-card {
 
 .kwork-agent-mark {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   place-items: center;
-  border-radius: var(--radius);
+  border-radius: 10px;
   border: 1px solid var(--kwork-card-border);
   background: var(--kwork-card-bg);
   color: var(--ink);
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 0.18);
 }
 
 .kwork-agent-role {
@@ -678,7 +1712,7 @@ html[data-theme="dark"] .kwork-live-card {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-  margin-top: 28px;
+  margin-top: 30px;
   padding-top: 28px;
   border-top: 1px solid var(--hairline);
 }
@@ -712,230 +1746,253 @@ html[data-theme="dark"] .kwork-live-card {
   }
 }
 
-/* Section 4: Side-by-Side Git Diff & Worktrees */
-.kwork-split {
+/* Section 04: 3D-Tilt Capabilities Bento Grid (`#bento`) */
+.kwork-bento-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-  gap: clamp(28px, 4.5vw, 56px);
-  align-items: center;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
 }
 
-@media (max-width: 940px) {
-  .kwork-split {
+.kwork-bento-card:nth-child(1) { grid-column: 1 / 4; }
+.kwork-bento-card:nth-child(2) { grid-column: 4 / 6; }
+.kwork-bento-card:nth-child(3) { grid-column: 1 / 3; }
+.kwork-bento-card:nth-child(4) { grid-column: 3 / 6; }
+
+@media (max-width: 920px) {
+  .kwork-bento-grid {
     grid-template-columns: 1fr;
+  }
+  .kwork-bento-card:nth-child(n) {
+    grid-column: 1 / -1;
   }
 }
 
-.kwork-diff-card {
-  border-radius: 12px;
+.kwork-bento-card,
+.kwork-bento-card[data-kwork-spot] {
+  perspective: 980px;
+  padding: 0;
+  border-radius: 16px;
+  background: transparent;
+}
+
+.kwork-bento-surface {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: clamp(24px, 2.8vw, 32px);
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(
+      460px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+      var(--kwork-spot-glow),
+      transparent 65%
+    ) padding-box,
+    linear-gradient(var(--plinth-bg), var(--plinth-bg)) padding-box,
+    radial-gradient(
+      380px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+      var(--kwork-spot-border),
+      var(--kwork-card-border) 68%
+    ) border-box;
+  transform: rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg)) translate3d(0, var(--tilt-lift, 0px), 0);
+  transform-style: preserve-3d;
+  transition: box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  .kwork-bento-card:hover .kwork-bento-surface {
+    box-shadow: 0 24px 52px -24px rgb(0 0 0 / 0.24);
+  }
+  html[data-theme="dark"] .kwork-bento-card:hover .kwork-bento-surface {
+    box-shadow: 0 28px 58px -22px rgb(0 0 0 / 0.72);
+  }
+}
+
+.kwork-bento-visual {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 108px;
+  margin-bottom: 20px;
+  padding: 16px 18px;
+  border-radius: 11px;
   border: 1px solid var(--kwork-card-border);
   background: var(--kwork-card-bg);
-  overflow: hidden;
-  box-shadow: 0 18px 42px -20px rgb(0 0 0 / 0.16);
 }
 
-html[data-theme="dark"] .kwork-diff-card {
-  box-shadow: 0 22px 48px -20px rgb(0 0 0 / 0.65);
+.kwork-gauge-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.kwork-diff-header {
+.kwork-gauge-pill {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  padding: 13px 16px;
-  border-bottom: 1px solid var(--kwork-card-border);
+  gap: 6px;
+  padding: 10px 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--kwork-card-border);
   background: var(--plinth-bg);
 }
 
-.kwork-diff-branch {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.82rem;
-}
-
-.kwork-diff-branch strong {
+.kwork-gauge-pill span {
   font-family: var(--mono);
-  font-size: 0.79rem;
-}
-
-.kwork-diff-branch > span:last-child {
+  font-size: 0.68rem;
   color: var(--muted);
-  font-size: 0.75rem;
 }
 
-.kwork-diff-stats {
-  display: inline-flex;
+.kwork-gauge-pill strong {
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  color: var(--ink);
+}
+
+.kwork-gauge-pill i {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 7px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.kwork-gauge-pill i::after {
+  content: "";
+  display: block;
+  width: var(--g-w, 85%);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--kwork-emerald);
+}
+
+.kwork-route-ticker {
+  display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--mono);
-  font-size: 0.76rem;
+  margin-top: 10px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
 }
 
-.kwork-diff-stats .add { color: #15803d; font-weight: 600; }
-.kwork-diff-stats .del { color: #b91c1c; font-weight: 600; }
-html[data-theme="dark"] .kwork-diff-stats .add { color: #4ade80; }
-html[data-theme="dark"] .kwork-diff-stats .del { color: #f87171; }
-
-.kwork-diff-draft {
-  padding: 3px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--kwork-card-border);
-  background: var(--kwork-card-bg);
-  font-family: var(--font);
-  font-size: 0.74rem;
-  font-weight: 550;
-  color: var(--ink);
+.kwork-route-ticker .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--kwork-emerald);
+  animation: kwork-pulse 1.8s ease-in-out infinite;
 }
 
-.kwork-diff-plan-bar {
+.kwork-bento-visual--sandbox svg {
+  width: 100%;
+  height: 76px;
+}
+
+.kwork-pulse-dot {
+  fill: var(--kwork-emerald);
+  animation: kwork-pulse 2s ease-in-out infinite;
+}
+
+.kwork-svg-mono {
+  fill: var(--ink);
+  font: 600 11.5px var(--mono);
+}
+
+.kwork-omni-pills {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 9px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--kwork-card-border);
-  background: var(--kwork-amber-soft);
-  font-size: 0.8rem;
+  gap: 8px;
 }
 
-.kwork-plan-tag {
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--kwork-card-bg);
+.kwork-omni-pills span {
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
   font-family: var(--mono);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--kwork-amber);
-}
-
-.kwork-plan-text {
-  flex: 1 1 180px;
+  font-size: 0.73rem;
   color: var(--ink);
-  font-size: 0.79rem;
 }
 
-.kwork-plan-cta {
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--bg);
-  font-size: 0.74rem;
-  font-weight: 600;
-}
-
-.kwork-diff-file {
+.kwork-fps-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 16px;
-  border-bottom: 1px solid var(--hairline);
-  font-family: var(--mono);
-  font-size: 0.76rem;
-  color: var(--text-secondary);
+  gap: 16px;
 }
 
-.kwork-diff-file small {
-  color: var(--muted);
-  font-size: 0.71rem;
-}
-
-.kwork-diff-code {
-  margin: 0;
-  padding: 14px 0;
-  overflow-x: auto;
-  font-size: 0.79rem;
-  line-height: 1.7;
-}
-
-.kwork-diff-code code {
+.kwork-fps-metric strong {
   display: block;
-  min-width: max-content;
-}
-
-.kwork-diff-code .ln {
-  display: inline-block;
-  width: 34px;
-  padding-left: 12px;
-  color: var(--muted);
-  user-select: none;
-}
-
-.kwork-diff-code .del-line {
-  display: block;
-  padding-right: 16px;
-  background: rgb(239 68 68 / 0.11);
-  color: #991b1b;
-}
-
-.kwork-diff-code .add-line {
-  display: block;
-  padding-right: 16px;
-  background: rgb(34 197 94 / 0.12);
-  color: #166534;
-}
-
-html[data-theme="dark"] .kwork-diff-code .del-line {
-  background: rgb(239 68 68 / 0.16);
-  color: #fca5a5;
-}
-
-html[data-theme="dark"] .kwork-diff-code .add-line {
-  background: rgb(34 197 94 / 0.15);
-  color: #86efac;
-}
-
-.kwork-split-copy h2 {
-  margin: 0;
-  font-size: clamp(1.65rem, 2.7vw, 2.2rem);
-  font-weight: 630;
-  line-height: 1.2;
+  font-size: 1.55rem;
+  font-weight: 660;
   letter-spacing: -0.03em;
+  line-height: 1;
 }
 
-.kwork-split-lead {
-  margin: 14px 0 0;
-  color: var(--text-secondary);
-  font-size: 0.96rem;
-  line-height: 1.66;
+.kwork-fps-metric strong span {
+  margin-left: 2px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
 }
 
-.kwork-feature-list {
-  margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
+.kwork-fps-metric small {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--mono);
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.kwork-fps-bars {
   display: flex;
-  flex-direction: column;
-  gap: 13px;
+  align-items: flex-end;
+  gap: 4px;
+  height: 36px;
+  flex: 1;
+  max-width: 160px;
 }
 
-.kwork-feature-list li {
-  position: relative;
-  padding-left: 16px;
-  font-size: 0.9rem;
-  line-height: 1.58;
+.kwork-fps-bars i {
+  flex: 1;
+  height: 82%;
+  border-radius: 2px;
+  background: var(--kwork-emerald);
+  opacity: 0.75;
+  animation: kwork-fps-tick 1.6s ease-in-out infinite alternate;
+}
+
+.kwork-fps-bars i:nth-child(even) {
+  animation-delay: 0.35s;
+  height: 96%;
+}
+
+@keyframes kwork-fps-tick {
+  from { transform: scaleY(0.76); opacity: 0.48; }
+  to { transform: scaleY(1); opacity: 0.92; }
+}
+
+.kwork-bento-surface h3 {
+  margin: 0;
+  font-size: 1.14rem;
+  font-weight: 630;
+  letter-spacing: -0.02em;
+}
+
+.kwork-bento-surface p {
+  margin: 8px 0 0;
   color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.64;
 }
 
-.kwork-feature-list li::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 9px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.kwork-feature-list strong {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* Section 5: Native Office Suite & Offline Whisper */
+/* Section 05: Native Office Suite (`#office`) */
 .kwork-office-showcase {
   border-radius: 14px;
   border: 1px solid var(--kwork-card-border);
@@ -1019,7 +2076,7 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 }
 
 .kwork-office-stage {
-  padding: clamp(16px, 2.4vw, 28px);
+  padding: clamp(18px, 2.5vw, 28px);
 }
 
 .kwork-office-panel[hidden] {
@@ -1029,8 +2086,12 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 .kwork-office-panel {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
-  gap: 24px;
+  gap: 28px;
   align-items: center;
+}
+
+.kwork-office-showcase:has([data-indicator-animate]) .kwork-office-panel {
+  animation: kwork-scene-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (max-width: 860px) {
@@ -1044,7 +2105,7 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   border: 1px solid var(--kwork-card-border);
   background: var(--kwork-card-bg);
   overflow: hidden;
-  box-shadow: 0 14px 36px -18px rgb(0 0 0 / 0.22);
+  box-shadow: 0 16px 38px -18px rgb(0 0 0 / 0.22);
 }
 
 .kwork-office-shot img {
@@ -1053,17 +2114,22 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   height: auto;
 }
 
-.kwork-office-shot .light {
-  display: var(--logo-light);
-}
+.kwork-office-shot .light { display: var(--logo-light); }
+.kwork-office-shot .dark { display: var(--logo-dark); }
 
-.kwork-office-shot .dark {
-  display: var(--logo-dark);
+.kwork-office-tag {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--kwork-amber);
 }
 
 .kwork-office-caption strong {
   display: block;
-  font-size: 1.08rem;
+  font-size: 1.12rem;
   font-weight: 630;
 }
 
@@ -1074,55 +2140,10 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   line-height: 1.66;
 }
 
-.kwork-companion-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 16px;
-}
-
-@media (max-width: 760px) {
-  .kwork-companion-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.kwork-companion-card {
-  padding: 24px 26px;
-  border-radius: 12px;
-  border: 1px solid var(--kwork-card-border);
-  background: var(--plinth-bg);
-}
-
-.kwork-companion-icon {
-  display: grid;
-  width: 38px;
-  height: 38px;
-  margin-bottom: 14px;
-  place-items: center;
-  border-radius: var(--radius);
-  border: 1px solid var(--kwork-card-border);
-  background: var(--kwork-card-bg);
-  color: var(--ink);
-}
-
-.kwork-companion-card h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 620;
-}
-
-.kwork-companion-card p {
-  margin: 8px 0 0;
-  color: var(--text-secondary);
-  font-size: 0.89rem;
-  line-height: 1.64;
-}
-
-/* Section 6: Open Source & Build Terminal */
+/* Section 06: Interactive Multi-Mode Terminal (`#open-source`) */
 .kwork-oss-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
   gap: clamp(28px, 4vw, 52px);
   align-items: center;
 }
@@ -1157,29 +2178,58 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 }
 
 .kwork-terminal-card {
-  border-radius: 12px;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: #0d0f12;
+  border-radius: 13px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: #0b0d10;
   color: #f4f4f5;
   overflow: hidden;
-  box-shadow: 0 20px 44px -20px rgb(0 0 0 / 0.36);
+  box-shadow: 0 24px 52px -20px rgb(0 0 0 / 0.42);
 }
 
 .kwork-terminal-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 9px 14px;
   border-bottom: 1px solid rgb(255 255 255 / 0.08);
-  background: #14171c;
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  color: #a1a1aa;
+  background: #12151b;
 }
 
 .kwork-terminal-head .kwork-window-dots i {
   background: rgb(255 255 255 / 0.22);
+}
+
+.kwork-term-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.05);
+}
+
+.kwork-term-tab {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #a1a1aa;
+  font: 500 0.73rem/1 var(--mono);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.kwork-term-tab:hover {
+  color: #f4f4f5;
+}
+
+.kwork-term-tab.is-active {
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
 }
 
 .kwork-terminal-copy {
@@ -1197,16 +2247,25 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 }
 
 .kwork-terminal-copy:hover {
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(255 255 255 / 0.13);
+}
+
+.kwork-terminal-body[hidden] {
+  display: none !important;
 }
 
 .kwork-terminal-body {
   margin: 0;
-  padding: 18px 20px;
+  min-height: 158px;
+  padding: 20px 22px;
   overflow-x: auto;
   font-size: 0.8rem;
-  line-height: 1.75;
+  line-height: 1.78;
   color: #e4e4e7;
+}
+
+.kwork-terminal-card[data-switched] .kwork-terminal-body {
+  animation: kwork-scene-enter 0.24s ease;
 }
 
 .kwork-terminal-body .prompt {
@@ -1218,45 +2277,79 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   color: #71717a;
 }
 
-/* Section 7: Bottom Conversion Plinth */
+.kwork-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 5px;
+  vertical-align: -2px;
+  background: #fbbf24;
+  animation: kwork-blink 1.05s steps(2, start) infinite;
+}
+
+@keyframes kwork-blink {
+  to { visibility: hidden; }
+}
+
+/* Section 07: Closing Monument with Interactive HiDPI Dot-Matrix Field (`#download`) */
 .kwork-closing {
   padding-top: 24px;
 }
 
 .kwork-closing-card {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(52px, 6.5vw, 84px) clamp(24px, 4vw, 48px);
+  border-radius: 18px;
+  border: 1px solid var(--kwork-card-border);
+  background: var(--plinth-bg);
+  overflow: visible;
+}
+
+.kwork-dot-field {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 17px;
+  pointer-events: none;
+  z-index: 0;
+  mask-image: radial-gradient(ellipse 46% 44% at 50% 52%, rgb(0 0 0 / 0.18) 12%, #000 74%);
+  -webkit-mask-image: radial-gradient(ellipse 46% 44% at 50% 52%, rgb(0 0 0 / 0.18) 12%, #000 74%);
+}
+
+.kwork-closing-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: clamp(44px, 6vw, 72px) clamp(24px, 4vw, 48px);
-  border-radius: 18px;
-  border: 1px solid var(--kwork-card-border);
-  background: var(--plinth-bg);
 }
 
 .kwork-closing-emblem {
   display: grid;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 18px;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 20px;
   place-items: center;
-  border-radius: 16px;
+  border-radius: 17px;
   border: 1px solid var(--kwork-card-border);
   background: var(--kwork-card-bg);
-  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.16);
+  box-shadow: 0 14px 32px -12px rgb(0 0 0 / 0.22);
 }
 
-.kwork-closing-card h2 {
+.kwork-closing-content h2 {
   margin: 0;
   max-width: 680px;
-  font-size: clamp(1.75rem, 3vw, 2.35rem);
+  font-size: clamp(1.8rem, 3.1vw, 2.45rem);
   font-weight: 640;
-  line-height: 1.18;
+  line-height: 1.16;
   letter-spacing: -0.032em;
 }
 
-.kwork-closing-card > p {
-  margin: 12px 0 28px;
+.kwork-closing-content > p {
+  margin: 14px 0 28px;
   max-width: 560px;
   color: var(--text-secondary);
   font-size: 0.98rem;
@@ -1264,7 +2357,7 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 }
 
 .kwork-closing-meta {
-  margin: 20px 0 0 !important;
+  margin: 22px 0 0 !important;
   font-family: var(--mono);
   font-size: 0.75rem !important;
   color: var(--muted) !important;
@@ -1272,8 +2365,16 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 
 /* Dedicated All-Platforms Download Page (`/kwork/download/`) */
 .kwork-dl-hero {
-  padding: clamp(40px, 5vw, 64px) 0 28px;
+  position: relative;
+  isolation: isolate;
+  padding: clamp(42px, 5vw, 68px) 0 30px;
   border-bottom: 1px solid var(--hairline);
+  overflow: hidden;
+}
+
+.kwork-dl-hero-inner {
+  position: relative;
+  z-index: 1;
 }
 
 .kwork-back-link {
@@ -1302,7 +2403,7 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 
 .kwork-dl-head h1 {
   margin: 0;
-  font-size: clamp(2rem, 3.8vw, 2.85rem);
+  font-size: clamp(2.05rem, 3.8vw, 2.9rem);
   font-weight: 650;
   letter-spacing: -0.035em;
 }
@@ -1319,11 +2420,13 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 5px;
+  gap: 6px;
   padding: 14px 18px;
-  border-radius: var(--radius);
+  border-radius: 10px;
   border: 1px solid var(--kwork-card-border);
-  background: var(--plinth-bg);
+  background: color-mix(in srgb, var(--surface) 85%, var(--plinth-bg));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .kwork-dl-release-label {
@@ -1337,14 +2440,14 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
 .kwork-dl-release-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   text-decoration: none;
   color: var(--ink);
   font-weight: 600;
 }
 
 .kwork-dl-release-tag code {
-  font-size: 0.86rem;
+  font-size: 0.88rem;
 }
 
 .kwork-dl-release-links {
@@ -1372,20 +2475,29 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   }
 }
 
-.kwork-os-card {
+.kwork-os-card[data-recommended="true"] {
+  background: radial-gradient(
+    420px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+    var(--ink),
+    color-mix(in srgb, var(--ink) 45%, var(--kwork-card-border)) 75%
+  );
+  box-shadow: 0 20px 44px -22px rgb(0 0 0 / 0.22);
+}
+
+.kwork-os-card-body {
   display: flex;
   flex-direction: column;
   padding: 26px;
-  border-radius: 12px;
-  border: 1px solid var(--kwork-card-border);
-  background: var(--plinth-bg);
-  transition: border-color 0.2s ease;
 }
 
-.kwork-os-card[data-recommended="true"] {
-  border-color: var(--ink);
-  background: var(--kwork-card-bg);
-  box-shadow: 0 16px 38px -20px rgb(0 0 0 / 0.16);
+.kwork-os-card[data-recommended="true"] .kwork-os-card-body {
+  background:
+    radial-gradient(
+      420px circle at var(--spot-x, -999px) var(--spot-y, -999px),
+      var(--kwork-spot-glow),
+      transparent 65%
+    ),
+    var(--kwork-card-bg);
 }
 
 .kwork-os-card-head {
@@ -1593,4 +2705,26 @@ html[data-theme="dark"] .kwork-diff-code .add-line {
   font-size: 0.72rem;
   word-break: break-all;
   color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kwork-page[data-reveal-ready] .kense-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .kwork-float-inner,
+  .kwork-release-dot,
+  .kwork-wire-pulse,
+  .kwork-step-dot,
+  .kwork-swarm-core-ring,
+  .kwork-worker-meter i,
+  .kwork-rec-dot,
+  .kwork-waveform i,
+  .kwork-kb-card--gliding,
+  .kwork-beam-border,
+  .kwork-fps-bars i,
+  .kwork-cursor {
+    animation: none !important;
+  }
 }
