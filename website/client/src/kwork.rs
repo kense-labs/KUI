@@ -7,17 +7,13 @@ mod fx;
 use crate::cover::{Frame, Result, css, flag, listen};
 use js_sys::{Array, Date, Function, Reflect};
 use serde::{Deserialize, Serialize};
-use std::{
-    cell::RefCell,
-    f64::consts::{PI, TAU},
-    rc::Rc,
-};
+use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::{JsCast, closure::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    CanvasRenderingContext2d, Document, Element, HtmlCanvasElement, HtmlElement, HtmlIFrameElement,
-    HtmlImageElement, IntersectionObserver, IntersectionObserverEntry, KeyboardEvent,
-    MediaQueryList, MessageEvent, PointerEvent, ResizeObserver, Response, Window,
+    Document, Element, HtmlElement, HtmlIFrameElement, IntersectionObserver,
+    IntersectionObserverEntry, KeyboardEvent, MediaQueryList, MessageEvent, ResizeObserver,
+    Response, Window,
 };
 
 const RELEASES_API: &str = "https://api.github.com/repos/kense-labs/kwork/releases?per_page=6";
@@ -281,191 +277,6 @@ fn hydrate_releases(window: &Window, root: &Element, os: &'static str) {
             apply_releases_json(&root, os, &raw);
         }
     });
-}
-
-struct Ribbon {
-    page: Document,
-    media: MediaQueryList,
-    image: HtmlImageElement,
-    canvas: HtmlCanvasElement,
-    context: Option<CanvasRenderingContext2d>,
-    visible: bool,
-    seconds: f64,
-    previous: Option<f64>,
-}
-
-impl Ribbon {
-    fn tick(&mut self, now: f64) -> bool {
-        let reduced = self.media.matches();
-        let active = !reduced && self.visible && !self.page.hidden();
-        if !active {
-            self.previous = None;
-            if reduced {
-                self.canvas.set_hidden(true);
-                self.seconds = 0.0;
-            }
-            return false;
-        }
-        let Some(ctx) = &self.context else {
-            return false;
-        };
-        if !self.image.complete() || self.image.natural_width() == 0 {
-            return true;
-        }
-        let elapsed = self.previous.map(|last| now - last);
-        if elapsed.is_some_and(|ms| ms < 31.0) {
-            return true;
-        }
-        self.previous = Some(now);
-        self.seconds += elapsed.unwrap_or_default().min(80.0) / 1000.0;
-
-        let width = f64::from(self.canvas.width());
-        let height = f64::from(self.canvas.height());
-        let source_width = f64::from(self.image.natural_width());
-        let source_height = f64::from(self.image.natural_height());
-        let phase = self.seconds * TAU / 40.0;
-        let entry = (self.seconds / 2.2).min(1.0);
-        let strength = entry * entry * (3.0 - 2.0 * entry);
-
-        let _ = ctx.reset_transform();
-        ctx.clear_rect(0.0, 0.0, width, height);
-        let mut source_left = 0.0;
-        let mut lift_left = 0.0;
-        const SLICES: u32 = 24;
-        let step = width / f64::from(SLICES);
-        for i in 1..=SLICES {
-            let u = f64::from(i) / f64::from(SLICES);
-            let envelope = strength * (PI * u).sin();
-            let swell = (TAU * u - 2.0 * phase).sin();
-            let ripple = (1.65 * TAU * u + phase + 0.7).sin();
-            let source_right = source_width * (u + 0.042 * envelope * ripple);
-            let lift_right = height * envelope * (0.061 * swell + 0.027 * ripple);
-            let thickness = 1.0 + 0.13 * envelope * (TAU * u - 2.0 * phase).cos();
-            let x = f64::from(i - 1) * step;
-            let slope = (lift_right - lift_left) / step;
-            let centre = height * (0.28 + 0.47 * (PI * u).sin());
-            let _ = ctx.set_transform(
-                1.0,
-                slope,
-                0.0,
-                thickness,
-                0.0,
-                lift_left - slope * x + centre * (1.0 - thickness),
-            );
-            let _ = ctx
-                .draw_image_with_html_image_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
-                    &self.image,
-                    source_left,
-                    0.0,
-                    source_right - source_left,
-                    source_height,
-                    x,
-                    0.0,
-                    step,
-                    height,
-                );
-            source_left = source_right;
-            lift_left = lift_right;
-        }
-        self.canvas.set_hidden(false);
-        true
-    }
-}
-
-fn init_hero_ribbon(
-    window: &Window,
-    document: &Document,
-    root: &Element,
-    reduced: &MediaQueryList,
-) -> Result {
-    let Some(hero) = root.query_selector("[data-kwork-hero]")? else {
-        return Ok(());
-    };
-    let Some(img_el) = hero.query_selector(".kwork-light-field img")? else {
-        return Ok(());
-    };
-    let Some(canvas_el) = hero.query_selector("[data-kwork-ribbon]")? else {
-        return Ok(());
-    };
-    let image: HtmlImageElement = img_el.dyn_into()?;
-    let canvas: HtmlCanvasElement = canvas_el.dyn_into()?;
-    let context = canvas.get_context("2d")?.and_then(|c| c.dyn_into().ok());
-
-    let state = Rc::new(RefCell::new(Ribbon {
-        page: document.clone(),
-        media: reduced.clone(),
-        image: image.clone(),
-        canvas,
-        context,
-        visible: true,
-        seconds: 0.0,
-        previous: None,
-    }));
-    let frame = Frame::new(window, {
-        let state = state.clone();
-        move |now| state.borrow_mut().tick(now)
-    });
-
-    listen(&image, "load", {
-        let f = frame.clone();
-        move |_| f.request()
-    })?;
-
-    for (target, ev) in [
-        (document.as_ref(), "visibilitychange"),
-        (reduced.as_ref(), "change"),
-    ] {
-        let f = frame.clone();
-        listen(target, ev, move |_| f.request())?;
-    }
-
-    let io_cb = Closure::<dyn FnMut(Array)>::new({
-        let state = state.clone();
-        let frame = frame.clone();
-        move |entries: Array| {
-            for item in entries.iter() {
-                if let Ok(entry) = item.dyn_into::<IntersectionObserverEntry>() {
-                    state.borrow_mut().visible = entry.is_intersecting();
-                    frame.request();
-                }
-            }
-        }
-    });
-    let io = IntersectionObserver::new(io_cb.as_ref().unchecked_ref())?;
-    io.observe(&hero);
-    io_cb.forget();
-
-    if let Ok(Some(optics_node)) = hero.query_selector("[data-kwork-optics]")
-        && let Ok(optics) = optics_node.dyn_into::<HtmlElement>()
-    {
-        listen(&hero, "pointermove", {
-            let hero = hero.clone();
-            let optics = optics.clone();
-            let media = reduced.clone();
-            move |ev| {
-                let Some(pe) = ev.dyn_ref::<PointerEvent>() else {
-                    return;
-                };
-                if pe.pointer_type() == "touch" || media.matches() {
-                    return;
-                }
-                let r = hero.get_bounding_client_rect();
-                if r.width() > 0.0 && r.height() > 0.0 {
-                    let px = 22.0 * ((f64::from(pe.client_x()) - r.left()) / r.width() - 0.5);
-                    let py = 14.0 * ((f64::from(pe.client_y()) - r.top()) / r.height() - 0.5);
-                    css(&optics, "--hero-px", &format!("{px:.1}px"));
-                    css(&optics, "--hero-py", &format!("{py:.1}px"));
-                }
-            }
-        })?;
-        listen(&hero, "pointerleave", move |_| {
-            css(&optics, "--hero-px", "0px");
-            css(&optics, "--hero-py", "0px");
-        })?;
-    }
-
-    frame.request();
-    Ok(())
 }
 
 fn ensure_gpui_booted(frame: &HtmlIFrameElement) {
@@ -884,11 +695,9 @@ pub fn init() -> Result {
 
     bind_scroll_reveal(&window, &root, &reduced)?;
     bind_copy_springs(&window, &root, &reduced)?;
-    init_hero_ribbon(&window, &document, &root, &reduced)?;
     fx::init_aurora_gl(&window, &document, &root, &reduced)?;
     fx::init_heat_buttons(&window, &document, &root, &reduced)?;
     fx::init_hero_reel(&window, &document, &root, &reduced)?;
-    fx::init_magnetic_floats(&window, &root, &reduced)?;
     fx::init_factory_player(&window, &document, &root, &reduced)?;
     fx::init_spotlights(&window, &root, &reduced)?;
     fx::init_card_tilts(&window, &root, &reduced)?;
@@ -896,7 +705,6 @@ pub fn init() -> Result {
     fx::init_dot_field(&window, &document, &root, &reduced)?;
     init_gpui_workbench(&window, &document, &root)?;
     init_office_tabs(&root)?;
-    crate::company::guide::init(&window, &document, &root, &reduced)?;
 
     Ok(())
 }

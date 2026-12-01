@@ -1,8 +1,7 @@
-//! Bilingual KWork flagship product site (`/kwork/`) and download hub (`/kwork/download/`).
+//! Bilingual KWork official product site (`/kwork/`) and download hub (`/kwork/download/`).
 //!
-//! Combines Kense & KUI's pure monochrome studio architecture with kinetic spring reels,
-//! WebGL volumetric light shaders, a live 4-stage autonomous software factory showcase,
-//! proximity border-spotlights, 3D perspective bento plinths, and live GPUI WebAssembly.
+//! Designed with pure Kense monochrome studio restraint: serene negative space, hairline
+//! architecture, immediate live GPUI workbench, and subtle physics-driven interactive motion.
 
 use crate::{company, controls::button, esc};
 
@@ -48,20 +47,7 @@ fn icon(name: &str, size: u8) -> String {
         }
         "check" => r#"<path d="M5 12.5 9.5 17 19 7.5"/>"#,
         "terminal" => r#"<path d="M4 17 10 11 4 5M12 19h8"/>"#,
-        "layers" => r#"<path d="m12 2 10 5-10 5L2 7l10-5Zm10 10-10 5-10-5m20 5-10 5-10-5"/>"#,
-        "box" => {
-            r#"<path d="m11 21-8-4.5v-9L11 3l8 4.5v9L11 21z"/><path d="M11 12 3 7.5M11 12l8-4.5M11 12v9"/>"#
-        }
-        "mic" => {
-            r#"<rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-4 0h8"/>"#
-        }
-        "git" => {
-            r#"<circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6m12-6a6 6 0 0 1-6 6H6"/>"#
-        }
         "shield" => r#"<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>"#,
-        "spark" => {
-            r#"<path d="M12 2.5 14.5 9.5 21.5 12l-7 2.5L12 21.5 9.5 14.5 2.5 12l7-2.5L12 2.5Z"/>"#
-        }
         "back" => r#"<path d="M19 12H5m6-7-7 7 7 7"/>"#,
         _ => r#"<path d="M5 12h14M13 5l7 7-7 7"/>"#,
     };
@@ -117,47 +103,36 @@ fn agent_svg(kind: &str, size: u8) -> String {
 fn copy_mark(glyph: &str) -> String {
     format!(
         r#"<span class="kense-copy-mark">{}{}</span>"#,
-        icon(glyph, 15),
-        icon("check", 15)
+        icon(glyph, 14),
+        icon("check", 14)
     )
 }
 
-fn copy_cmd_btn(en: bool, cmd: &str, caption: &str, hint: &str, class: &str) -> String {
+fn copy_cmd_btn(en: bool, cmd: &str, caption: &str, class: &str) -> String {
     let aria = format!("{} · {cmd}", tr(en, "复制命令", "Copy command"));
     button(
         &format!(
-            r#"class="{class}" data-copy="{}" data-kind="command" data-spring-copy data-kense-hint="{}" aria-label="{}""#,
+            r#"class="{class}" data-copy="{}" data-kind="command" data-spring-copy aria-label="{}""#,
             esc(cmd),
-            esc(hint),
             esc(&aria),
         ),
-        &format!("<code>{}</code>{}", esc(caption), copy_mark("terminal")),
+        &format!("<code>{}</code>{}", esc(caption), copy_mark("copy")),
     )
 }
 
-/// Primary OS-aware download CTA with an embedded WebGL FBM silk-caustic shader (`[data-kwork-heat]`).
+/// Primary OS-aware download CTA with monochrome anodized-platinum WebGL silk sheen (`[data-kwork-heat]`).
 fn primary_os_download_button(en: bool, prefix: &str, id_attr: &str) -> String {
     let win_fallback = format!("{prefix}/kwork/download/#windows");
     let linux_fallback = format!("{prefix}/kwork/download/#linux");
     let lbl_mac = tr(en, "下载 macOS 客户端", "Download for macOS");
     let lbl_win = tr(en, "下载 Windows 客户端", "Download for Windows");
     let lbl_lin = tr(en, "下载 Linux 客户端", "Download for Linux");
-    let meta_mac = tr(
-        en,
-        "Apple Silicon · 132 MB .dmg",
-        "Apple Silicon · 132 MB .dmg",
-    );
-    let meta_win = tr(en, "Windows 10/11 · x64", "Windows 10/11 · x64");
-    let meta_lin = tr(en, "x86_64 & ARM64", "x86_64 & ARM64");
-    let hint = tr(
-        en,
-        "直接下载内置 Aster 智能体、六列空间看板与 Whisper 离线语音的 KWork v0.1.0 安装包",
-        "Download KWork v0.1.0 desktop with bundled Aster agent, Agent Space kanban & offline Whisper",
-    );
+    let meta_mac = "Apple Silicon · 132 MB .dmg";
+    let meta_win = "Windows 10/11 · x64";
+    let meta_lin = "x86_64 & ARM64";
     format!(
-        r#"<a{id_attr} class="kwork-download-btn interactive" href="{mac_url}" data-kwork-heat data-kwork-os-primary data-kwork-dl="macos-arm64" data-href-macos="{mac_url}" data-href-windows="{win_url}" data-href-linux="{lin_url}" data-label-macos="{lbl_mac}" data-label-windows="{lbl_win}" data-label-linux="{lbl_lin}" data-meta-macos="{meta_mac}" data-meta-windows="{meta_win}" data-meta-linux="{meta_lin}" data-kense-hint="{hint}">
+        r#"<a{id_attr} class="kwork-download-btn interactive" href="{mac_url}" data-kwork-heat data-kwork-os-primary data-kwork-dl="macos-arm64" data-href-macos="{mac_url}" data-href-windows="{win_url}" data-href-linux="{lin_url}" data-label-macos="{lbl_mac}" data-label-windows="{lbl_win}" data-label-linux="{lbl_lin}" data-meta-macos="{meta_mac}" data-meta-windows="{meta_win}" data-meta-linux="{meta_lin}">
   <canvas class="kwork-heat-canvas" aria-hidden="true"></canvas>
-  <span class="kwork-dl-rim" aria-hidden="true"></span>
   <span class="kwork-dl-os-icons" aria-hidden="true">
     <span class="kwork-dl-os" data-os-icon="macos">{ico_mac}</span>
     <span class="kwork-dl-os" data-os-icon="windows" hidden>{ico_win}</span>
@@ -167,132 +142,85 @@ fn primary_os_download_button(en: bool, prefix: &str, id_attr: &str) -> String {
     <strong class="kwork-dl-label" data-kwork-os-label>{lbl_mac}</strong>
     <span class="kwork-dl-meta" data-kwork-os-meta>{meta_mac}</span>
   </span>
-  <span class="kwork-dl-tray" aria-hidden="true">{ico_dl}</span>
+  <span class="kwork-dl-arrow" aria-hidden="true">{ico_dl}</span>
 </a>"#,
         mac_url = MAC_ARM64_URL,
         win_url = win_fallback,
         lin_url = linux_fallback,
-        ico_mac = os_svg("macos", 20),
-        ico_win = os_svg("windows", 18),
-        ico_lin = os_svg("linux", 19),
-        ico_dl = icon("download", 18),
+        ico_mac = os_svg("macos", 19),
+        ico_win = os_svg("windows", 17),
+        ico_lin = os_svg("linux", 18),
+        ico_dl = icon("download", 17),
     )
 }
 
-/// Reversible 3D spring-physics capability reel inside the Hero headline (`[data-kwork-reel]`).
+/// Pure typographic 3D vertical spring-physics reel inside the Hero headline (`[data-kwork-reel]`).
+/// Zero outer border boxes or colored badges—pure ink typography rolling smoothly on the baseline.
 fn hero_capability_reel(en: bool) -> String {
     let slots = [
-        (
-            0,
-            tr(en, "多智能体编排", "multi-agent loops"),
-            "amber",
-            icon("spark", 18),
-        ),
-        (
-            1,
-            tr(en, "同屏 Git 审查", "side-by-side diffs"),
-            "emerald",
-            icon("git", 18),
-        ),
-        (
-            2,
-            tr(en, "离线语音听写", "offline dictation"),
-            "cobalt",
-            icon("mic", 18),
-        ),
-        (
-            3,
-            tr(en, "原生办公套件", "native Office docs"),
-            "platinum",
-            icon("layers", 18),
-        ),
+        (0, tr(en, "多智能体并行编排", "parallel multi-agent loops")),
+        (1, tr(en, "同屏 Git Diff 审查", "side-by-side Git diffs")),
+        (2, tr(en, "离线 Whisper 语音", "offline Whisper dictation")),
+        (3, tr(en, "原生 Office 协同", "native Office documents")),
     ];
     let mut items = String::new();
-    for (idx, text, tone, glyph) in slots {
+    for (idx, text) in slots {
         let init_style = if idx == 0 {
             "opacity:1;transform:translate3d(0,0%,0) scale(1) rotateX(0deg)"
         } else {
-            "opacity:0;transform:translate3d(0,105%,0) scale(0.89) rotateX(-14deg)"
+            "opacity:0;transform:translate3d(0,105%,0) scale(0.92) rotateX(-14deg)"
         };
         items.push_str(&format!(
-            r#"<span class="kwork-reel-ticket kwork-reel-ticket--{tone}" data-kwork-slot="{idx}" style="{init_style}"><span class="kwork-reel-glyph">{glyph}</span><span>{text}</span></span>"#
+            r#"<span class="kwork-reel-ticket" data-kwork-slot="{idx}" style="{init_style}">{text}</span>"#
         ));
     }
-    let hint = tr(
-        en,
-        "点击切换 KWork 核心能力模块",
-        "Click to cycle KWork core capabilities",
-    );
+    let aria = tr(en, "切换 KWork 核心能力", "Cycle KWork capabilities");
     format!(
-        r#"<button type="button" class="kwork-reel" data-kwork-reel data-kense-hint="{hint}" aria-label="{hint}"><span class="kwork-reel-aperture">{items}</span></button>"#
+        r#"<button type="button" class="kwork-reel" data-kwork-reel aria-label="{aria}"><span class="kwork-reel-aperture">{items}</span></button>"#
     )
 }
 
-fn floating_agent_marks() -> String {
-    let tiles = [
-        ("aster", "Aster", "tl-1", "-1.0", "-0.8"),
-        ("claude", "Claude Code", "tl-2", "-0.7", "0.5"),
-        ("codex", "Codex", "bl-1", "-0.9", "0.9"),
-        ("opencode", "OpenCode", "bl-2", "-0.6", "-0.5"),
-        ("antigravity", "Antigravity", "tr-1", "1.0", "-0.8"),
-        ("cursor", "Cursor", "tr-2", "0.75", "0.55"),
-        ("deepseek", "DeepSeek", "br-1", "0.95", "0.85"),
-        ("kimi", "Kimi", "br-2", "0.65", "-0.6"),
-    ];
-    let mut out = String::from(r#"<div class="kwork-float-field" aria-hidden="true">"#);
-    for (idx, (id, label, pos, dx, dy)) in tiles.into_iter().enumerate() {
-        out.push_str(&format!(
-            r#"<div class="kwork-float-mark kwork-float-mark--{pos}" data-kwork-magnet data-depth-x="{dx}" data-depth-y="{dy}" style="--float-delay:{}ms" title="{label}"><span class="kwork-float-inner">{}</span></div>"#,
-            idx * 380,
-            agent_svg(id, 22),
-        ));
-    }
-    out.push_str("</div>");
-    out
-}
-
-/// Section 01: Living 4-Stage Autonomous Software Factory (`#factory`).
-/// Inspired by `grok.com/product/build` — auto-advancing, scrubbed, live-animated agent workflow theater.
-fn factory_section(en: bool) -> String {
+/// Section 02: Clean Monochrome 4-Stage Interactive Workflow Theater (`#workflow`).
+fn workflow_section(en: bool) -> String {
     let tabs = [
         (
             "plan",
             "01",
-            tr(en, "/plan 只读架构勘察", "/plan Read-Only Scan"),
+            tr(en, "只读架构规划", "Read-only /plan"),
             tr(
                 en,
-                "先在只读边界内扫描调用链、生成可验证方案，确认后再改代码",
-                "Scan dependency graphs inside a read-only boundary before touching files",
+                "先扫描依赖图并生成可审查方案，确认后再写入文件",
+                "Map dependencies inside a read-only boundary before editing files",
             ),
         ),
         (
             "swarm",
             "02",
-            tr(en, "多智能体并行分派", "Parallel Subagents"),
+            tr(en, "多智能体并行", "Parallel subagents"),
             tr(
                 en,
-                "主控 Aster 同时唤醒 Claude、Codex 与 DeepSeek 并行推进子任务",
-                "Orchestrate Aster, Claude Code, Codex, and DeepSeek concurrently",
+                "主控 Aster 并发调度 Claude、Codex 与 Antigravity",
+                "Dispatch Aster, Claude Code, Codex, and Antigravity concurrently",
             ),
         ),
         (
             "diff",
             "03",
-            tr(en, "Worktree 同屏审查", "Worktree Diff & Tests"),
+            tr(en, "Worktree Diff 与测试", "Worktree diff & tests"),
             tr(
                 en,
-                "独立 Git Worktree 逐行流式对比，166 项自动化测试实时回归",
-                "Stream unified Git diffs in an isolated worktree with live cargo test verification",
+                "独立分支逐行对比变更，自动运行测试套件验证",
+                "Inspect unified Git diffs in an isolated worktree with live cargo test",
             ),
         ),
         (
             "space",
             "04",
-            tr(en, "六列看板与离线语音", "Kanban & Offline Voice"),
+            tr(en, "离线语音与空间看板", "Offline voice & kanban"),
             tr(
                 en,
-                "内置 Whisper 离线中英听写直达草稿，AI 与人工任务在六列看板自动流转",
-                "Dictate offline via Whisper Base and flow tasks across the 6-column Agent Space",
+                "内置 Whisper 本地听写直达草稿，任务跨列自动流转",
+                "Dictate offline via Whisper Base and track agent cards across columns",
             ),
         ),
     ];
@@ -314,10 +242,9 @@ fn factory_section(en: bool) -> String {
         ));
     }
 
-    // Waveform bars for Stage 4
     let mut wave_bars = String::new();
     for i in 0..44 {
-        let h = 20 + ((i * 41 + (i % 5) * 13) % 76);
+        let h = 22 + ((i * 41 + (i % 5) * 13) % 74);
         wave_bars.push_str(&format!(
             r#"<i style="--bar-h:{h}%;--bar-d:{}ms"></i>"#,
             (i % 11) * 65
@@ -325,168 +252,147 @@ fn factory_section(en: bool) -> String {
     }
 
     format!(
-        r##"<section class="kwork-section kwork-factory-section" id="factory" aria-labelledby="kwork-factory-title" data-guide-anchor>
+        r##"<section class="kwork-section" id="workflow" aria-labelledby="kwork-workflow-title">
   <div class="kense-shell">
-    <div class="kwork-section-head kwork-section-head--split kense-reveal">
-      <div>
-        <p class="kwork-eyebrow">01 / AUTONOMOUS SOFTWARE FACTORY</p>
-        <h2 id="kwork-factory-title">{title}</h2>
-      </div>
-      <p class="kwork-head-aside">{desc}</p>
+    <div class="kwork-section-head kense-reveal">
+      <p class="kwork-eyebrow">WORKFLOW</p>
+      <h2 id="kwork-workflow-title">{title}</h2>
+      <p>{desc}</p>
     </div>
 
-    <div class="kwork-factory-theater kense-reveal" data-kwork-factory data-active-stage="plan">
-      <span class="kwork-crosshair kwork-crosshair--tl" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--tr" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--bl" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--br" aria-hidden="true"></span>
-
+    <div class="kwork-theater kense-reveal" data-kwork-factory data-active-stage="plan">
       <div class="kwork-stage-rail" role="tablist" aria-label="{rail_aria}">
         {nav_html}
       </div>
 
       <div class="kwork-stage-viewport">
-        <!-- Stage 01: /plan Architecture Scan -->
+        <!-- Stage 01 -->
         <div class="kwork-stage-scene is-active" role="tabpanel" id="kwork-stage-plan" data-kwork-stage-panel="plan">
-          <div class="kwork-scene-chrome">
-            <span class="kwork-scene-pill kwork-scene-pill--amber">/plan · READ-ONLY SANDBOX</span>
-            <span class="kwork-scene-mono">kar_desktop · AST &amp; dependency graph</span>
+          <div class="kwork-scene-head">
+            <span class="kwork-scene-label">/plan · read-only</span>
+            <span class="kwork-scene-meta">kar_desktop · dependency graph</span>
           </div>
-          <div class="kwork-plan-canvas">
-            <div class="kwork-plan-prompt">
-              <span class="kwork-prompt-chip">USER</span>
-              <p class="kwork-stream-line">{p1_prompt}</p>
-            </div>
-            <svg class="kwork-plan-graph" viewBox="0 0 620 156" fill="none" aria-hidden="true">
-              <path class="kwork-wire-base" d="M96 78H238M382 78H516M310 78C340 78 344 34 382 34M310 78C340 78 344 122 382 122"/>
-              <path class="kwork-wire-pulse" d="M96 78H238" pathLength="1"/>
-              <path class="kwork-wire-pulse kwork-wire-pulse--d1" d="M310 78C340 78 344 34 382 34" pathLength="1"/>
-              <path class="kwork-wire-pulse kwork-wire-pulse--d2" d="M310 78C340 78 344 122 382 122" pathLength="1"/>
-              <g class="kwork-node kwork-node--1">
-                <rect x="16" y="54" width="110" height="48" rx="8"/>
-                <text x="71" y="75" text-anchor="middle" class="kwork-svg-title">workspace</text>
-                <text x="71" y="91" text-anchor="middle" class="kwork-svg-sub">14 crates</text>
-              </g>
-              <g class="kwork-node kwork-node--2">
-                <rect x="218" y="50" width="128" height="56" rx="8"/>
-                <text x="282" y="74" text-anchor="middle" class="kwork-svg-title">scheduler.rs</text>
-                <text x="282" y="92" text-anchor="middle" class="kwork-svg-sub">cycle guard</text>
-              </g>
-              <g class="kwork-node kwork-node--3">
-                <rect x="382" y="12" width="198" height="44" rx="8"/>
-                <text x="481" y="31" text-anchor="middle" class="kwork-svg-title">kanban_board.rs</text>
-                <text x="481" y="46" text-anchor="middle" class="kwork-svg-sub">6-column state sync</text>
-              </g>
-              <g class="kwork-node kwork-node--4">
-                <rect x="382" y="100" width="198" height="44" rx="8"/>
-                <text x="481" y="119" text-anchor="middle" class="kwork-svg-title">tests/rbac_e2e.rs</text>
-                <text x="481" y="134" text-anchor="middle" class="kwork-svg-sub">+18 assertions</text>
-              </g>
-            </svg>
-            <div class="kwork-plan-steps">
-              <div class="kwork-step-row kwork-step-row--1"><span class="kwork-step-check">✓</span><span>{p1_s1}</span><code>0.4s</code></div>
-              <div class="kwork-step-row kwork-step-row--2"><span class="kwork-step-check">✓</span><span>{p1_s2}</span><code>0.8s</code></div>
-              <div class="kwork-step-row kwork-step-row--3"><span class="kwork-step-dot"></span><span>{p1_s3}</span><span class="kwork-implement-badge">{p1_cta} →</span></div>
-            </div>
+          <p class="kwork-scene-quote">{p1_prompt}</p>
+          <svg class="kwork-plan-graph" viewBox="0 0 600 144" fill="none" aria-hidden="true">
+            <path class="kwork-wire-base" d="M126 72H224M352 72C378 72 384 32 414 32M352 72C378 72 384 112 414 112"/>
+            <path class="kwork-wire-pulse" d="M126 72H224" pathLength="1"/>
+            <path class="kwork-wire-pulse kwork-wire-pulse--d1" d="M352 72C378 72 384 32 414 32" pathLength="1"/>
+            <path class="kwork-wire-pulse kwork-wire-pulse--d2" d="M352 72C378 72 384 112 414 112" pathLength="1"/>
+            <g class="kwork-node">
+              <rect x="12" y="48" width="114" height="48" rx="8"/>
+              <text x="69" y="69" text-anchor="middle" class="kwork-svg-title">workspace</text>
+              <text x="69" y="84" text-anchor="middle" class="kwork-svg-sub">14 crates</text>
+            </g>
+            <g class="kwork-node kwork-node--focus">
+              <rect x="224" y="44" width="128" height="56" rx="8"/>
+              <text x="288" y="68" text-anchor="middle" class="kwork-svg-title">scheduler.rs</text>
+              <text x="288" y="84" text-anchor="middle" class="kwork-svg-sub">cycle guard</text>
+            </g>
+            <g class="kwork-node">
+              <rect x="414" y="10" width="174" height="44" rx="8"/>
+              <text x="501" y="29" text-anchor="middle" class="kwork-svg-title">kanban_board.rs</text>
+              <text x="501" y="44" text-anchor="middle" class="kwork-svg-sub">state sync</text>
+            </g>
+            <g class="kwork-node">
+              <rect x="414" y="90" width="174" height="44" rx="8"/>
+              <text x="501" y="109" text-anchor="middle" class="kwork-svg-title">tests/rbac_e2e.rs</text>
+              <text x="501" y="124" text-anchor="middle" class="kwork-svg-sub">+18 assertions</text>
+            </g>
+          </svg>
+          <div class="kwork-plan-list">
+            <div class="kwork-plan-row"><span class="kwork-dot-ok"></span><span>{p1_s1}</span><code>0.4s</code></div>
+            <div class="kwork-plan-row"><span class="kwork-dot-ok"></span><span>{p1_s2}</span><code>0.8s</code></div>
+            <div class="kwork-plan-row"><span class="kwork-dot-live"></span><span>{p1_s3}</span><span class="kwork-scene-action">{p1_cta} →</span></div>
           </div>
         </div>
 
-        <!-- Stage 02: Parallel Subagents Fan-Out -->
+        <!-- Stage 02 -->
         <div class="kwork-stage-scene" role="tabpanel" id="kwork-stage-swarm" data-kwork-stage-panel="swarm" hidden>
-          <div class="kwork-scene-chrome">
-            <span class="kwork-scene-pill kwork-scene-pill--emerald">KAR CONTROL PLANE · 4 AGENTS LIVE</span>
-            <span class="kwork-scene-mono">5h Quota: 86% · Zero token markup</span>
+          <div class="kwork-scene-head">
+            <span class="kwork-scene-label">Kar control plane · 4 agents</span>
+            <span class="kwork-scene-meta">5h Quota 86% · BYO login</span>
           </div>
-          <div class="kwork-swarm-canvas">
+          <div class="kwork-swarm-layout">
             <div class="kwork-swarm-hub">
-              <span class="kwork-swarm-core-ring" aria-hidden="true"></span>
-              <span class="kwork-swarm-emblem">{ico_aster}</span>
-              <strong>Aster Coordinator</strong>
+              <span class="kwork-swarm-ring" aria-hidden="true"></span>
+              <span class="kwork-swarm-mark">{ico_aster}</span>
+              <strong>Aster</strong>
               <small>{p2_hub}</small>
             </div>
-            <svg class="kwork-swarm-wires" viewBox="0 0 120 220" fill="none" aria-hidden="true">
-              <path class="kwork-wire-base" d="M4 110C54 110 56 34 116 34M4 110H116M4 110C54 110 56 186 116 186"/>
-              <path class="kwork-wire-pulse" d="M4 110C54 110 56 34 116 34" pathLength="1"/>
-              <path class="kwork-wire-pulse kwork-wire-pulse--d1" d="M4 110H116" pathLength="1"/>
-              <path class="kwork-wire-pulse kwork-wire-pulse--d2" d="M4 110C54 110 56 186 116 186" pathLength="1"/>
+            <svg class="kwork-swarm-wires" viewBox="0 0 96 200" fill="none" aria-hidden="true">
+              <path class="kwork-wire-base" d="M2 100C42 100 44 30 94 30M2 100H94M2 100C42 100 44 170 94 170"/>
+              <path class="kwork-wire-pulse" d="M2 100C42 100 44 30 94 30" pathLength="1"/>
+              <path class="kwork-wire-pulse kwork-wire-pulse--d1" d="M2 100H94" pathLength="1"/>
+              <path class="kwork-wire-pulse kwork-wire-pulse--d2" d="M2 100C42 100 44 170 94 170" pathLength="1"/>
             </svg>
-            <div class="kwork-swarm-workers">
-              <div class="kwork-worker-card kwork-worker-card--1">
-                <div class="kwork-worker-head">{ico_claude}<strong>Claude Code</strong><span class="kwork-worker-state">streaming</span></div>
+            <div class="kwork-swarm-rows">
+              <div class="kwork-worker-row">
+                <div class="kwork-worker-top">{ico_claude}<strong>Claude Code</strong><span>streaming</span></div>
                 <p>{p2_w1}</p>
-                <div class="kwork-worker-meter"><i style="--w-fill:88%"></i></div>
+                <div class="kwork-meter"><i style="--w-fill:88%"></i></div>
               </div>
-              <div class="kwork-worker-card kwork-worker-card--2">
-                <div class="kwork-worker-head">{ico_codex}<strong>OpenAI Codex</strong><span class="kwork-worker-state">verifying</span></div>
+              <div class="kwork-worker-row">
+                <div class="kwork-worker-top">{ico_codex}<strong>OpenAI Codex</strong><span>verifying</span></div>
                 <p>{p2_w2}</p>
-                <div class="kwork-worker-meter"><i style="--w-fill:74%"></i></div>
+                <div class="kwork-meter"><i style="--w-fill:74%"></i></div>
               </div>
-              <div class="kwork-worker-card kwork-worker-card--3">
-                <div class="kwork-worker-head">{ico_ag}<strong>Antigravity</strong><span class="kwork-worker-state">ready</span></div>
+              <div class="kwork-worker-row">
+                <div class="kwork-worker-top">{ico_ag}<strong>Antigravity</strong><span>ready</span></div>
                 <p>{p2_w3}</p>
-                <div class="kwork-worker-meter"><i style="--w-fill:94%"></i></div>
+                <div class="kwork-meter"><i style="--w-fill:94%"></i></div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Stage 03: Isolated Git Worktree & Live Diff -->
+        <!-- Stage 03 -->
         <div class="kwork-stage-scene" role="tabpanel" id="kwork-stage-diff" data-kwork-stage-panel="diff" hidden>
-          <div class="kwork-scene-chrome">
-            <span class="kwork-scene-pill">git worktree · feat/agent-space-v1</span>
-            <span class="kwork-scene-mono kwork-test-badge">cargo test · <strong data-kwork-test-count>166</strong> passed</span>
+          <div class="kwork-scene-head">
+            <span class="kwork-scene-label">git worktree · feat/agent-space</span>
+            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>166</strong> passed</span>
           </div>
-          <div class="kwork-live-diff-box">
-            <div class="kwork-live-diff-head">
-              <code>crates/kar_desktop/src/space/board.rs</code>
-              <span class="kwork-diff-delta"><b class="plus">+18</b> <b class="minus">-3</b></span>
-            </div>
-            <div class="kwork-diff-stream">
-              <div class="kwork-dline"><span>41</span><code>pub fn delete_task_and_unblock(&amp;mut self, id: TaskId) &#123;</code></div>
-              <div class="kwork-dline kwork-dline--del"><span>42</span><code>-   self.tasks.remove(&amp;id);</code></div>
-              <div class="kwork-dline kwork-dline--add kwork-dline--s1"><span>42</span><code>+   self.tasks.remove(&amp;id);</code></div>
-              <div class="kwork-dline kwork-dline--add kwork-dline--s2"><span>43</span><code>+   self.clear_downstream_blockers(id);</code></div>
-              <div class="kwork-dline kwork-dline--add kwork-dline--s3"><span>44</span><code>+   self.sync_inline_editor_focus();</code></div>
-              <div class="kwork-dline"><span>45</span><code>&#125;</code></div>
-            </div>
-            <div class="kwork-diff-footer-bar">
-              <span>{p3_note}</span>
-              <span class="kwork-draft-chip">{p3_chip}</span>
-            </div>
+          <div class="kwork-diff-meta">
+            <code>crates/kar_desktop/src/space/board.rs</code>
+            <span class="kwork-diff-delta"><b class="plus">+18</b> <b class="minus">-3</b></span>
+          </div>
+          <div class="kwork-diff-stream">
+            <div class="kwork-dline"><span>41</span><code>pub fn delete_task_and_unblock(&amp;mut self, id: TaskId) &#123;</code></div>
+            <div class="kwork-dline kwork-dline--del"><span>42</span><code>-   self.tasks.remove(&amp;id);</code></div>
+            <div class="kwork-dline kwork-dline--add"><span>42</span><code>+   self.tasks.remove(&amp;id);</code></div>
+            <div class="kwork-dline kwork-dline--add"><span>43</span><code>+   self.clear_downstream_blockers(id);</code></div>
+            <div class="kwork-dline kwork-dline--add"><span>44</span><code>+   self.sync_inline_editor_focus();</code></div>
+            <div class="kwork-dline"><span>45</span><code>&#125;</code></div>
+          </div>
+          <div class="kwork-diff-foot">
+            <span>{p3_note}</span>
+            <span class="kwork-scene-action">{p3_chip}</span>
           </div>
         </div>
 
-        <!-- Stage 04: Offline Whisper Voice + 6-Column Agent Space Kanban -->
+        <!-- Stage 04 -->
         <div class="kwork-stage-scene" role="tabpanel" id="kwork-stage-space" data-kwork-stage-panel="space" hidden>
-          <div class="kwork-scene-chrome">
-            <span class="kwork-scene-pill kwork-scene-pill--cobalt">WHISPER BASE Q8_0 · OFFLINE CPU</span>
-            <span class="kwork-scene-mono">Agent Space · 6-Column Flow</span>
+          <div class="kwork-scene-head">
+            <span class="kwork-scene-label">Whisper Base Q8_0 · offline</span>
+            <span class="kwork-scene-meta">0 ms cloud upload</span>
           </div>
-          <div class="kwork-space-canvas">
-            <div class="kwork-voice-pod">
-              <div class="kwork-voice-top">
-                <span class="kwork-rec-dot" aria-hidden="true"></span>
-                <strong>{p4_voice_lbl}</strong>
-                <code>0 ms cloud upload</code>
-              </div>
-              <div class="kwork-waveform" aria-hidden="true">{wave_bars}</div>
-              <p class="kwork-voice-transcript">“{p4_transcript}”</p>
+          <div class="kwork-voice-area">
+            <div class="kwork-waveform" aria-hidden="true">{wave_bars}</div>
+            <p class="kwork-voice-transcript">“{p4_transcript}”</p>
+          </div>
+          <div class="kwork-kanban-mini" aria-hidden="true">
+            <div class="kwork-kb-col">
+              <span class="kwork-kb-head">IN PROGRESS</span>
+              <div class="kwork-kb-card"><span>RBAC Matrix</span><small>Codex</small></div>
+              <div class="kwork-kb-card kwork-kb-card--gliding"><span>Webhook E2E</span><small>Aster</small></div>
             </div>
-            <div class="kwork-kanban-mini" aria-hidden="true">
-              <div class="kwork-kb-col">
-                <span class="kwork-kb-head">IN PROGRESS · 2</span>
-                <div class="kwork-kb-card kwork-kb-card--static"><span>RBAC Matrix</span><small>Codex</small></div>
-                <div class="kwork-kb-card kwork-kb-card--gliding"><span>Webhook E2E</span><small>Aster · AI</small></div>
-              </div>
-              <div class="kwork-kb-col">
-                <span class="kwork-kb-head">REVIEW · 1</span>
-                <div class="kwork-kb-slot-ghost"></div>
-                <div class="kwork-kb-card kwork-kb-card--static"><span>Kantor .xlsx</span><small>Claude</small></div>
-              </div>
-              <div class="kwork-kb-col">
-                <span class="kwork-kb-head">DONE · 14</span>
-                <div class="kwork-kb-card kwork-kb-card--done"><span>v0.1.0 DMG ✓</span><small>166 tests</small></div>
-              </div>
+            <div class="kwork-kb-col">
+              <span class="kwork-kb-head">REVIEW</span>
+              <div class="kwork-kb-slot-ghost"></div>
+              <div class="kwork-kb-card"><span>Kantor .xlsx</span><small>Claude</small></div>
+            </div>
+            <div class="kwork-kb-col">
+              <span class="kwork-kb-head">DONE</span>
+              <div class="kwork-kb-card"><span>v0.1.0 DMG</span><small>166 ✓</small></div>
             </div>
           </div>
         </div>
@@ -496,33 +402,29 @@ fn factory_section(en: bool) -> String {
 </section>"##,
         title = tr(
             en,
-            "看着智能体规划、并发改码、过测试，全程尽在掌控",
-            "Watch agents plan, parallelize, verify diffs, and ship—live."
+            "从规划、并行改码到测试审查，在一个窗口闭环",
+            "Plan, parallelize, verify diffs, and ship in one window."
         ),
         desc = tr(
             en,
-            "悬停或点击任意阶段自由检视。从只读规划、多智能体并发接力、独立 Worktree 回归验证，到离线语音派单与六列看板流转，在一个原生窗口内闭环。",
-            "Hover to pause or click any stage. From read-only /plan graphs and parallel subagent dispatch to isolated Git worktrees, offline voice, and 6-column kanban flow."
+            "悬停暂停、点击切换每个环节。所有步骤均运行在你本机的目录与独立 Git Worktree 之中。",
+            "Hover to pause or click any stage. Every step runs natively inside your local repository and isolated Git worktrees."
         ),
-        rail_aria = tr(
-            en,
-            "智能体软件工厂四阶段演示",
-            "Four-stage autonomous build workflow"
-        ),
+        rail_aria = tr(en, "KWork 四阶段工作流", "KWork four-stage workflow"),
         p1_prompt = tr(
             en,
-            "重构任务看板循环依赖防护，删除阻塞任务时自动解除下游卡片锁定，并补齐端到端测试。",
-            "Guard against circular task dependencies, auto-unblock downstream cards on delete, and add E2E tests."
+            "“重构看板循环依赖防护，删除阻塞任务时自动解除下游锁定，并补齐端到端测试。”",
+            "“Guard against circular task dependencies, auto-unblock downstream cards on delete, and add E2E tests.”"
         ),
         p1_s1 = tr(
             en,
             "扫描工作区有向无环图（DAG）与下游阻塞索引",
-            "Indexed workspace task DAG and downstream blocker edges"
+            "Indexed workspace task DAG and blocker edges"
         ),
         p1_s2 = tr(
             en,
             "定位 3 处状态流转入口并生成零破坏变更方案",
-            "Mapped 3 state transitions and verified read-only edit plan"
+            "Mapped 3 state transitions in read-only plan"
         ),
         p1_s3 = tr(
             en,
@@ -530,264 +432,36 @@ fn factory_section(en: bool) -> String {
             "Plan verified · ready to execute"
         ),
         p1_cta = tr(en, "实施计划", "Implement plan"),
-        ico_aster = agent_svg("aster", 28),
-        p2_hub = tr(
-            en,
-            "统一上下文 · 自动额度路由",
-            "Shared context · quota-aware"
-        ),
-        ico_claude = agent_svg("claude", 18),
-        ico_codex = agent_svg("codex", 18),
-        ico_ag = agent_svg("antigravity", 18),
+        ico_aster = agent_svg("aster", 24),
+        p2_hub = tr(en, "共享上下文", "Shared context"),
+        ico_claude = agent_svg("claude", 16),
+        ico_codex = agent_svg("codex", 16),
+        ico_ag = agent_svg("antigravity", 16),
         p2_w1 = tr(
             en,
-            "重构 KUI 六列看板拖拽与内联标题同步",
-            "Refining 6-column KUI kanban drag & inline edit sync"
+            "重构六列看板拖拽与内联标题同步",
+            "Refining 6-column kanban drag & inline edit sync"
         ),
         p2_w2 = tr(
             en,
-            "编写循环依赖与 RBAC 权限矩阵对抗测试",
-            "Running cycle-guard & RBAC matrix adversarial tests"
+            "运行循环依赖与 RBAC 权限矩阵测试",
+            "Running cycle-guard & RBAC adversarial tests"
         ),
         p2_w3 = tr(
             en,
-            "同步移动端扫码配对与群机器人 Webhook 通知",
-            "Syncing mobile QR pairing & group webhook notifications"
+            "同步移动端扫码配对与群机器人通知",
+            "Syncing mobile QR pairing & group webhooks"
         ),
         p3_note = tr(
             en,
-            "独立 Git Worktree 沙箱验证通过，主分支零污染",
-            "Verified in isolated Git worktree without touching main"
+            "独立 Git Worktree 验证通过，主分支零污染",
+            "Verified in isolated worktree without touching main"
         ),
-        p3_chip = tr(en, "起草审查 · Draft review", "Draft review"),
-        p4_voice_lbl = tr(
-            en,
-            "本地麦克风离线听写 · 中英自动识别",
-            "Offline Whisper Dictation · Auto Lang"
-        ),
+        p3_chip = tr(en, "起草审查", "Draft review"),
         p4_transcript = tr(
             en,
             "把 Webhook E2E 卡片移到 Review，顺便更新发布说明里的 SHA-256 校验值。",
             "Move Webhook E2E into Review and update the release notes SHA-256 digest."
-        ),
-    )
-}
-
-/// Section 04: 3D-Tilt & Proximity-Spotlight Bento Grid (`#bento`) with live vector miniatures.
-fn bento_section(en: bool) -> String {
-    format!(
-        r##"<section class="kwork-section" id="bento" aria-labelledby="kwork-bento-title" data-guide-anchor>
-  <div class="kense-shell">
-    <div class="kwork-section-head kense-reveal">
-      <p class="kwork-eyebrow">04 / ARCHITECTURAL PRECISION</p>
-      <h2 id="kwork-bento-title">{title}</h2>
-      <p>{desc}</p>
-    </div>
-    <div class="kwork-bento-grid kense-reveal" data-kwork-spotlight-group>
-      <article class="kwork-bento-card kwork-bento-card--wide" data-kwork-tilt data-kwork-spot>
-        <div class="kwork-bento-surface" data-kwork-tilt-surface>
-          <div class="kwork-bento-visual kwork-bento-visual--quota" aria-hidden="true">
-            <div class="kwork-gauge-row">
-              <div class="kwork-gauge-pill"><span>5H WINDOW</span><strong>88%</strong><i style="--g-w:88%"></i></div>
-              <div class="kwork-gauge-pill"><span>7D ROLLING</span><strong>92%</strong><i style="--g-w:92%"></i></div>
-            </div>
-            <div class="kwork-route-ticker">
-              <span class="dot"></span><code>AccountUsage · preflight passed → dispatching turn</code>
-            </div>
-          </div>
-          <h3>{c1_h}</h3>
-          <p>{c1_p}</p>
-        </div>
-      </article>
-
-      <article class="kwork-bento-card" data-kwork-tilt data-kwork-spot>
-        <div class="kwork-bento-surface" data-kwork-tilt-surface>
-          <div class="kwork-bento-visual kwork-bento-visual--sandbox" aria-hidden="true">
-            <svg viewBox="0 0 240 88" fill="none">
-              <rect x="14" y="14" width="212" height="60" rx="10" stroke="currentColor" stroke-opacity="0.16" stroke-dasharray="4 4"/>
-              <rect x="28" y="26" width="184" height="36" rx="7" fill="currentColor" fill-opacity="0.05" stroke="currentColor" stroke-opacity="0.28"/>
-              <circle cx="48" cy="44" r="5" class="kwork-pulse-dot"/>
-              <text x="64" y="48" class="kwork-svg-mono">Seatbelt · KSandbox</text>
-            </svg>
-          </div>
-          <h3>{c2_h}</h3>
-          <p>{c2_p}</p>
-        </div>
-      </article>
-
-      <article class="kwork-bento-card" data-kwork-tilt data-kwork-spot>
-        <div class="kwork-bento-surface" data-kwork-tilt-surface>
-          <div class="kwork-bento-visual kwork-bento-visual--qr" aria-hidden="true">
-            <div class="kwork-omni-pills">
-              <span>QR Mobile Pair</span>
-              <span>Webhook Bot</span>
-              <span>kar chat watch</span>
-            </div>
-          </div>
-          <h3>{c3_h}</h3>
-          <p>{c3_p}</p>
-        </div>
-      </article>
-
-      <article class="kwork-bento-card kwork-bento-card--wide-end" data-kwork-tilt data-kwork-spot>
-        <div class="kwork-bento-surface" data-kwork-tilt-surface>
-          <div class="kwork-bento-visual kwork-bento-visual--gpui" aria-hidden="true">
-            <div class="kwork-fps-strip">
-              <div class="kwork-fps-metric"><strong>120<span>fps</span></strong><small>Metal / DirectX / Vulkan</small></div>
-              <div class="kwork-fps-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="kwork-fps-metric"><strong>0<span>MB</span></strong><small>Chromium / Electron</small></div>
-            </div>
-          </div>
-          <h3>{c4_h}</h3>
-          <p>{c4_p}</p>
-        </div>
-      </article>
-    </div>
-  </div>
-</section>"##,
-        title = tr(
-            en,
-            "把每一处高频工程细节打磨成直觉",
-            "Engineered down to the last micro-interaction."
-        ),
-        desc = tr(
-            en,
-            "从发送前额度预查、操作系统级进程沙箱、扫码跨端协同，到 120fps 纯 Rust 硬件加速渲染——没有臃肿套壳，只有跟手的原生质感。",
-            "Upfront quota telemetry, OS-level subprocess sandboxing, mobile QR & webhook sync, and 120fps native GPU rendering without a single byte of Electron."
-        ),
-        c1_h = tr(
-            en,
-            "发送前预查模型限流窗口",
-            "Upfront Quota & Rate-Limit Telemetry"
-        ),
-        c1_p = tr(
-            en,
-            "在派发重型任务前自动读取 5 小时与 7 天滑动额度窗口（AccountUsage），余量告急时提前提示平滑切换智能体。",
-            "Reads 5-hour and 7-day rolling AccountUsage windows before dispatching heavy loops so autonomous runs never stall mid-patch."
-        ),
-        c2_h = tr(
-            en,
-            "默认沙箱隔离与单次授权",
-            "OS Sandbox & Single-Use Approvals"
-        ),
-        c2_p = tr(
-            en,
-            "结合 Seatbelt / seccomp / AppContainer 隔离敏感目录，涉及高危命令或外部网络时即时弹出显式审批。",
-            "Confines tool subprocesses via Seatbelt, seccomp, or AppContainer while surfacing crisp single-use approval prompts."
-        ),
-        c3_h = tr(
-            en,
-            "扫码移动协同与群机器人",
-            "Mobile Pairing, Webhooks & TUI"
-        ),
-        c3_p = tr(
-            en,
-            "内置 Axum 扫码配对与群机器人 Webhook 通道，离开工位也能在手机或终端 kar chat watch 随时审批与接续。",
-            "Pair your phone via QR, wire team webhooks, or run kar chat watch in any SSH session to stay attached anywhere."
-        ),
-        c4_h = tr(
-            en,
-            "纯正 Rust + KUI + GPUI 120fps 架构",
-            "Pure Rust + KUI + GPUI at 120fps"
-        ),
-        c4_p = tr(
-            en,
-            "与 KUI 组件库同源构建，直接调用 Metal、DirectX 与 Vulkan 渲染管线，常驻内存远低于传统 Web 套壳工具。",
-            "Built on KUI over Metal, DirectX, and Vulkan—instant cold starts, razor-sharp typography, and minimal RAM across workspaces."
-        ),
-    )
-}
-
-fn guide_widget(en: bool) -> String {
-    let prefix = path(en);
-    let open = tr(en, "打开 KWork 向导", "Open KWork guide");
-    let close = tr(en, "收起 KWork 向导", "Close KWork guide");
-    let name = tr(en, "KWork 向导", "KWork guide");
-    let items = [
-        (
-            format!("{prefix}/kwork/download/"),
-            "download",
-            tr(en, "下载 KWork v0.1.0", "Download KWork v0.1.0"),
-            "132 MB",
-        ),
-        (
-            format!("{prefix}/kwork/#factory"),
-            "spark",
-            tr(en, "观看四阶段自治流水线", "4-Stage Agent Factory"),
-            "Live",
-        ),
-        (
-            format!("{prefix}/kwork/#live"),
-            "terminal",
-            tr(en, "交互体验 GPUI 工作台", "Interactive GPUI Demo"),
-            "WASM",
-        ),
-        (
-            format!("{prefix}/kwork/#office"),
-            "box",
-            tr(en, "原生 Office 与离线语音", "Native Office & Voice"),
-            "Kantor",
-        ),
-        (
-            format!("{prefix}/"),
-            "arrow",
-            tr(en, "返回 Kense 官网首页", "Back to Kense"),
-            "Kense",
-        ),
-    ];
-
-    let mut links = String::new();
-    for (idx, (href, glyph, label, tag)) in items.iter().enumerate() {
-        links.push_str(&format!(
-            r#"<a href="{href}" style="--choice-delay:{}ms"><span class="kense-choice-bracket" aria-hidden="true">&gt;</span>{}<span class="kense-choice-text">{label}</span><span class="kense-choice-tag">{tag}</span></a>"#,
-            65 + idx * 24,
-            icon(glyph, 15),
-        ));
-    }
-
-    let trigger = button(
-        &format!(
-            r#"class="kense-guide-trigger" aria-expanded="false" aria-controls="kense-guide-choices" aria-label="{open}" data-open-label="{open}" data-close-label="{close}""#
-        ),
-        &format!(
-            r#"<span class="kense-guide-gaze" aria-hidden="true"><span class="kense-guide-eyes"><i></i><i></i></span></span><span class="kense-guide-name" aria-hidden="true">{name}</span><svg class="kense-guide-cross" width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>"#
-        ),
-    );
-
-    let speech_copy = button(
-        r#"class="kense-guide-copy" hidden data-kind="command" data-spring-copy"#,
-        &format!(
-            "{}<span>{}</span>",
-            copy_mark("copy"),
-            tr(en, "复制命令", "Copy")
-        ),
-    );
-
-    format!(
-        r#"<canvas class="kense-guide-trail" data-guide-trail aria-hidden="true"></canvas>
-<div class="kense-guide" id="kense-guide" data-copy-cmd-msg="{msg_cmd}" data-copy-prompt-msg="{msg_prompt}">
-  <div class="kense-guide-shell">
-    <svg class="kense-guide-ink" aria-hidden="true" focusable="false">
-      <rect width="100%" height="100%" rx="10" fill="currentColor"/>
-      <rect class="kense-guide-rim" x="0.5" y="0.5" width="calc(100% - 1px)" height="calc(100% - 1px)" rx="9.5" fill="none"/>
-      <svg x="49%" y="100%" width="1" height="1" overflow="visible">
-        <path class="kense-guide-tail" fill="currentColor" d="M-7-1H10v1H9q-1.3 0-2.4 1.1l-11 10.4q-2.1 1.9-1.7-1.3l1.2-8.8Q-4.7 0-6.3 0H-7Z"/>
-      </svg>
-    </svg>
-    {trigger}
-    <div class="kense-guide-speech" hidden><strong class="kense-speech-title"></strong><p class="kense-speech-body" hidden></p>{speech_copy}</div>
-    <nav class="kense-guide-choices" id="kense-guide-choices" aria-label="{name}" hidden>{links}</nav>
-  </div>
-</div>"#,
-        msg_cmd = tr(
-            en,
-            "命令已复制 · 可直接粘贴到终端运行",
-            "Command copied · ready in terminal"
-        ),
-        msg_prompt = tr(
-            en,
-            "已复制 · 直接粘贴给你的编程 Agent",
-            "Copied · paste directly into your coding agent"
         ),
     )
 }
@@ -803,152 +477,74 @@ pub fn page(en: bool, gpui_base: &str) -> String {
 
     let hero = format!(
         r##"<section class="kwork-hero" data-kwork-hero aria-labelledby="kwork-hero-title">
-  <div class="kwork-optics" data-kwork-optics aria-hidden="true">
-    <canvas class="kwork-aurora-canvas" data-kwork-aurora></canvas>
-    <div class="kwork-grid-mask"></div>
-    <div class="kwork-light-field">
-      <img src="/assets/cover-refraction.webp" alt="" width="1200" height="640" draggable="false">
-      <canvas data-kwork-ribbon width="600" height="320" hidden></canvas>
-    </div>
-  </div>
-  {floats}
+  <canvas class="kwork-aurora-canvas" data-kwork-aurora aria-hidden="true"></canvas>
   <div class="kense-shell kwork-hero-inner">
-    <div class="kwork-hero-frame">
-      <span class="kwork-crosshair kwork-crosshair--tl" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--tr" aria-hidden="true"></span>
-      <div class="kwork-hero-top-row">
-        <a class="kwork-release-pill" href="{rel_url}" target="_blank" rel="noreferrer" data-kwork-dl="release" data-kense-hint="{rel_hint}">
-          <span class="kwork-release-dot" aria-hidden="true"></span>
-          <span>KWork <strong data-kwork-release-version>v{rel_ver}</strong></span>
-          <span class="kwork-release-sep" aria-hidden="true">·</span>
-          <span>{rel_note}</span>
-          <span class="kwork-release-ext" aria-hidden="true">↗</span>
-        </a>
-      </div>
-      <h1 class="kwork-hero-title" id="kwork-hero-title">
-        <span class="kwork-hero-line1">{h1_line1}</span>
-        <span class="kwork-hero-line2"><span>{h1_prefix}</span>{reel}</span>
-      </h1>
-      <p class="kwork-hero-lead">{lead}</p>
-      <div class="kwork-cta-cluster">
-        <div class="kwork-cta-buttons">
-          {primary_dl}
-          <a class="kwork-secondary-btn interactive" href="{prefix}/kwork/download/" data-kense-hint="{all_dl_hint}">
-            <span>{all_dl_text}</span>
-            {arrow_act}
-          </a>
-          <div class="kense-guide-home kwork-guide-home" data-kense-guide-home aria-hidden="true"></div>
-        </div>
-        <div class="kwork-platform-strip" role="group" aria-label="{plat_aria}">
-          <div class="kwork-platform-links">
-            <a class="kwork-plat-chip" href="{mac_url}" data-kwork-dl="macos-arm64" data-kense-hint="{mac_hint}">{ico_mac}<span>macOS</span><small>.dmg</small></a>
-            <a class="kwork-plat-chip" href="{prefix}/kwork/download/#windows" data-kense-hint="{win_hint}">{ico_win}<span>Windows</span><small>x64</small></a>
-            <a class="kwork-plat-chip" href="{prefix}/kwork/download/#linux" data-kense-hint="{lin_hint}">{ico_lin}<span>Linux</span><small>AppImage</small></a>
-            <a class="kwork-plat-chip kwork-plat-chip--muted" href="{sha_url}" target="_blank" rel="noreferrer" data-kwork-dl="sha256" data-kense-hint="{sha_hint}"><span>SHA-256</span></a>
-          </div>
-          {cli_copy}
-        </div>
-      </div>
+    <a class="kwork-release-link" href="{rel_url}" target="_blank" rel="noreferrer" data-kwork-dl="release">
+      <span class="kwork-release-dot" aria-hidden="true"></span>
+      <span>KWork <strong data-kwork-release-version>v{rel_ver}</strong> · {rel_note}</span>
+      <span aria-hidden="true">↗</span>
+    </a>
+    <h1 class="kwork-hero-title" id="kwork-hero-title">
+      <span>{h1_line1}</span>
+      {reel}
+    </h1>
+    <p class="kwork-hero-lead">{lead}</p>
+    <div class="kwork-cta-row">
+      {primary_dl}
+      <a class="kwork-secondary-btn interactive" href="{prefix}/kwork/download/">
+        <span>{all_dl_text}</span>
+        {arrow_act}
+      </a>
+    </div>
+    <div class="kwork-hero-meta" role="group" aria-label="{plat_aria}">
+      <a href="{mac_url}" data-kwork-dl="macos-arm64">macOS .dmg</a>
+      <span>·</span>
+      <a href="{prefix}/kwork/download/#windows">Windows</a>
+      <span>·</span>
+      <a href="{prefix}/kwork/download/#linux">Linux</a>
+      <span>·</span>
+      <a href="{sha_url}" target="_blank" rel="noreferrer" data-kwork-dl="sha256">SHA-256</a>
+      <span>·</span>
+      {cli_copy}
     </div>
   </div>
 </section>"##,
-        floats = floating_agent_marks(),
         rel_url = RELEASE_URL,
         rel_ver = RELEASE_VERSION,
-        rel_note = tr(
-            en,
-            "正式发布 · Rust + GPUI 原生桌面",
-            "Official Release · Rust + GPUI Desktop"
-        ),
-        rel_hint = tr(
-            en,
-            "查看 KWork v0.1.0 发布说明：智能体空间看板、多智能体协同与安装包校验值",
-            "View KWork v0.1.0 release notes: Agent Space kanban, workflows & SHA-256 digest"
-        ),
+        rel_note = tr(en, "正式发布 · 免费开源", "Official Release · Open Source"),
         h1_line1 = tr(
             en,
             "面向编程智能体的原生工作台",
-            "The native desktop built for"
+            "The native desktop for coding agents"
         ),
-        h1_prefix = tr(en, "一站贯通", "autonomous"),
         reel = hero_capability_reel(en),
         lead = tr(
             en,
-            "用纯 Rust、GPUI 与 KUI 原生打造，零 Electron 负担。直接复用本机 Claude Code、Codex、Antigravity 与 OpenCode 订阅，将多智能体并发协作、六列空间看板、同屏 Git Diff、离线 Whisper 语音与原生 Office 融为一炉。",
-            "Crafted in pure Rust with GPUI and KUI—zero Electron overhead. Unify your Claude Code, Codex, Antigravity, and OpenCode subscriptions with Agent Space kanban, side-by-side Git diffs, offline Whisper dictation, and native Office."
+            "纯 Rust 与 GPUI 原生打造，零 Electron 负担。直接复用本机 Claude Code、Codex 与 Antigravity 订阅，把对话、同屏 Diff、离线语音与原生 Office 收进一个流畅窗口。",
+            "Built in pure Rust with GPUI—zero Electron overhead. Unify your Claude Code, Codex, and Antigravity logins with side-by-side diffs, offline Whisper voice, and native Office."
         ),
         primary_dl = primary_os_download_button(en, prefix, r#" id="kwork-hero-download""#),
         all_dl_text = tr(en, "全部平台与 CLI", "All platforms & CLI"),
-        all_dl_hint = tr(
-            en,
-            "查看 macOS、Windows、Linux 安装包与源码构建指南",
-            "View macOS, Windows, Linux installers and CLI setup"
-        ),
         arrow_act = company::svg::action_content(""),
         plat_aria = tr(
             en,
-            "支持的操作系统与命令行安装",
-            "Supported platforms and CLI install"
+            "平台安装包与命令行安装",
+            "Platform installers and CLI install"
         ),
         mac_url = MAC_ARM64_URL,
         sha_url = RELEASE_URL,
-        ico_mac = os_svg("macos", 14),
-        ico_win = os_svg("windows", 13),
-        ico_lin = os_svg("linux", 14),
-        mac_hint = tr(
-            en,
-            "直接下载 Kwork-0.1.0-macOS-arm64.dmg (132 MB)",
-            "Direct download: Kwork-0.1.0-macOS-arm64.dmg (132 MB)"
-        ),
-        win_hint = tr(
-            en,
-            "前往下载 Windows 10/11 (x64) 安装程序",
-            "View Windows 10/11 (x64) installer"
-        ),
-        lin_hint = tr(
-            en,
-            "查看 Linux AppImage 与源码构建方式",
-            "View Linux AppImage & source build instructions"
-        ),
-        sha_hint = tr(
-            en,
-            "查看 Kwork v0.1.0 官方 SHA-256 校验值",
-            "Inspect official SHA-256 checksum for Kwork v0.1.0"
-        ),
-        cli_copy = copy_cmd_btn(
-            en,
-            KAR_INSTALL_CMD,
-            "cargo install --git …/Kar.git --bin kar",
-            tr(
-                en,
-                "点击复制：安装 Kar 命令行工具（与 KWork 共享会话日志）",
-                "Click to copy: install the Kar CLI (shares chat logs with KWork)"
-            ),
-            "kwork-cli-pill",
-        ),
+        cli_copy = copy_cmd_btn(en, KAR_INSTALL_CMD, "cargo install kar", "kwork-meta-copy"),
     );
 
-    let factory = factory_section(en);
-
     let workbench = format!(
-        r##"<section class="kwork-section" id="live" aria-labelledby="kwork-live-title" data-guide-anchor>
+        r##"<section class="kwork-live-section" id="live" aria-label="{gpui_aria}">
   <div class="kense-shell">
-    <div class="kwork-section-head kwork-section-head--split kense-reveal">
-      <div>
-        <p class="kwork-eyebrow">02 / LIVE 120FPS GPUI WORKBENCH</p>
-        <h2 id="kwork-live-title">{sec_h}</h2>
-      </div>
-      <p class="kwork-head-aside">{sec_p}</p>
-    </div>
-    <div class="kwork-live-bezel kense-reveal" data-kwork-live-stage>
+    <div class="kwork-live-bezel kense-reveal">
       <div class="kwork-beam-border" aria-hidden="true"></div>
       <div class="kwork-live-card">
         <div class="kwork-live-chrome">
           <div class="kwork-window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="kwork-live-title-group">
-            <span class="kwork-live-kicker">{live_title}</span>
-            <span class="kwork-live-sub">{live_sub}</span>
-          </div>
+          <span class="kwork-live-title">KWork.app</span>
           <span class="kwork-live-badge"><i aria-hidden="true"></i>{live_badge}</span>
         </div>
         <div class="kwork-live-slot" data-kense-gpui-slot data-active-story="kense-workbench" data-locale="{locale}">
@@ -961,203 +557,191 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     </div>
   </div>
 </section>"##,
-        sec_h = tr(
-            en,
-            "不是录屏动画，直接在浏览器里点按真实 GPUI 窗口",
-            "Not a video mock. Interact with the real GPUI app right here."
-        ),
-        sec_p = tr(
-            en,
-            "下方窗口由与桌面安装包完全同源的 Rust + KUI + GPUI 代码编译为 WebAssembly 实时渲染。直接点击左侧目录、切换会话或查看右侧 Diff。",
-            "Compiled to WebAssembly from the exact same Rust + KUI + GPUI codebase as Kwork.app. Click threads, inspect Git diffs, and test controls live."
-        ),
-        live_title = tr(
-            en,
-            "KWork.app — 原生三栏工作台",
-            "KWork.app — Native Three-Pane Workbench"
-        ),
-        live_sub = tr(
-            en,
-            "会话流 · 离线听写 · 行级 Git Diff",
-            "Threads · Offline Dictation · Unified Diff"
-        ),
-        live_badge = tr(en, "GPUI WebAssembly 实时运行", "Live GPUI WebAssembly"),
+        live_badge = tr(en, "GPUI WebAssembly 实时交互", "Live GPUI WebAssembly"),
         gpui_aria = tr(
             en,
             "KWork 实时 GPUI 工作台演示",
-            "KWork live GPUI workbench demo"
+            "KWork live GPUI workbench"
         ),
     );
+
+    let workflow = workflow_section(en);
 
     let agents = [
         (
             "aster",
             "Aster",
-            tr(en, "内置主力引擎", "Built-in engine"),
-            "Bundled in KWork.app",
+            tr(en, "内置主力引擎", "Built-in"),
+            "Bundled",
         ),
         ("claude", "Claude Code", "Anthropic", "claude auth login"),
         ("codex", "OpenAI Codex", "OpenAI", "codex login"),
-        (
-            "antigravity",
-            "Antigravity",
-            "Google DeepMind",
-            "Google sign-in",
-        ),
-        (
-            "opencode",
-            "OpenCode",
-            tr(en, "开源双协议 v1 / v2", "Open Source v1 / v2"),
-            "opencode auth login",
-        ),
-        (
-            "cursor",
-            "Cursor & Gemini CLI",
-            tr(en, "本机 CLI 适配器", "Local CLI adapters"),
-            "agent / gemini auth",
-        ),
-        ("deepseek", "DeepSeek", "ACP · dsh-acp", "DEEPSEEK_API_KEY"),
+        ("antigravity", "Antigravity", "DeepMind", "Google sign-in"),
+        ("opencode", "OpenCode", "v1 / v2", "opencode auth login"),
+        ("cursor", "Cursor & Gemini", "CLI", "agent / gemini auth"),
+        ("deepseek", "DeepSeek", "ACP", "DEEPSEEK_API_KEY"),
         ("kimi", "Kimi & Grok", "Moonshot · xAI", "kimi / grok login"),
     ];
-    let mut agent_cards = String::new();
+    let mut agent_cells = String::new();
     for (id, name, role, cmd) in agents {
-        agent_cards.push_str(&format!(
-            r#"<article class="kwork-agent-card" data-kwork-spot>
-  <div class="kwork-spot-inner">
+        agent_cells.push_str(&format!(
+            r#"<div class="kwork-agent-cell" data-kwork-spot>
+  <div class="kwork-agent-cell-inner">
     <div class="kwork-agent-top">
       <span class="kwork-agent-mark">{mark}</span>
       <span class="kwork-agent-role">{role}</span>
     </div>
     <h3>{name}</h3>
-    <code class="kwork-agent-cmd">{cmd}</code>
+    <code>{cmd}</code>
   </div>
-</article>"#,
-            mark = agent_svg(id, 24),
+</div>"#,
+            mark = agent_svg(id, 20),
         ));
     }
 
-    let harnesses = format!(
-        r##"<section class="kwork-section" id="harnesses" aria-labelledby="kwork-harnesses-title" data-guide-anchor>
+    let ecosystem = format!(
+        r##"<section class="kwork-section" id="agents" aria-labelledby="kwork-agents-title">
   <div class="kense-shell">
     <div class="kwork-section-head kense-reveal">
-      <p class="kwork-eyebrow">03 / BRING YOUR OWN SUBSCRIPTION</p>
-      <h2 id="kwork-harnesses-title">{title}</h2>
+      <p class="kwork-eyebrow">ECOSYSTEM &amp; ARCHITECTURE</p>
+      <h2 id="kwork-agents-title">{title}</h2>
       <p>{desc}</p>
     </div>
-    <div class="kwork-agent-grid kense-reveal" data-kwork-spotlight-group>{agent_cards}</div>
-    <div class="kwork-proof-grid kense-reveal">
-      <div class="kwork-proof-item">
-        <h3>{pr1_h}</h3>
-        <p>{pr1_p}</p>
-      </div>
-      <div class="kwork-proof-item">
-        <h3>{pr2_h}</h3>
-        <p>{pr2_p}</p>
-      </div>
-      <div class="kwork-proof-item">
-        <h3>{pr3_h}</h3>
-        <p>{pr3_p}</p>
-      </div>
+
+    <div class="kwork-agent-matrix kense-reveal" data-kwork-spotlight-group>{agent_cells}</div>
+
+    <div class="kwork-pillars-grid kense-reveal" data-kwork-spotlight-group>
+      <article class="kwork-pillar-card" data-kwork-tilt data-kwork-spot>
+        <div class="kwork-pillar-surface" data-kwork-tilt-surface>
+          <div class="kwork-pillar-stat" aria-hidden="true">
+            <div class="kwork-mini-gauge"><span>5H WINDOW</span><strong>88%</strong><i style="--g-w:88%"></i></div>
+            <div class="kwork-mini-gauge"><span>7D ROLLING</span><strong>92%</strong><i style="--g-w:92%"></i></div>
+          </div>
+          <h3>{c1_h}</h3>
+          <p>{c1_p}</p>
+        </div>
+      </article>
+
+      <article class="kwork-pillar-card" data-kwork-tilt data-kwork-spot>
+        <div class="kwork-pillar-surface" data-kwork-tilt-surface>
+          <div class="kwork-pillar-line" aria-hidden="true">
+            <span class="kwork-dot-ok"></span>
+            <code>Seatbelt · seccomp · AppContainer</code>
+          </div>
+          <h3>{c2_h}</h3>
+          <p>{c2_p}</p>
+        </div>
+      </article>
+
+      <article class="kwork-pillar-card" data-kwork-tilt data-kwork-spot>
+        <div class="kwork-pillar-surface" data-kwork-tilt-surface>
+          <div class="kwork-pillar-line" aria-hidden="true">
+            <code>QR Mobile Pair · Webhook · kar watch</code>
+          </div>
+          <h3>{c3_h}</h3>
+          <p>{c3_p}</p>
+        </div>
+      </article>
+
+      <article class="kwork-pillar-card" data-kwork-tilt data-kwork-spot>
+        <div class="kwork-pillar-surface" data-kwork-tilt-surface>
+          <div class="kwork-pillar-metrics" aria-hidden="true">
+            <span><strong>120</strong><small>fps GPU</small></span>
+            <span class="kwork-metric-sep">/</span>
+            <span><strong>0</strong><small>MB Electron</small></span>
+          </div>
+          <h3>{c4_h}</h3>
+          <p>{c4_p}</p>
+        </div>
+      </article>
     </div>
   </div>
 </section>"##,
         title = tr(
             en,
-            "自带现有订阅，一个窗口调度全部主力编程智能体",
-            "Bring your own subscription. Every major coding agent in one window."
+            "自带现有订阅，原生性能贯通全链路",
+            "Bring your own subscriptions. Native speed end-to-end."
         ),
         desc = tr(
             en,
-            "不转售 API Key，不设额外额度墙。KWork 底层由 Kar 控制面驱动，直接复用你本机已登录的智能体 CLI 或自建 KStack /v1 端点。",
-            "No resold API keys and zero middleman markups. Powered by the Kar control plane, KWork reuses your local CLI logins and self-hosted KStack /v1 endpoints."
+            "不转售 API Key，不设额外额度墙。由开源 Kar 控制面统一调度你本机已登录的智能体 CLI 与私有 KStack 端点。",
+            "Zero key resale or middleman markups. Powered by the open-source Kar control plane over your existing CLI logins and KStack endpoints."
         ),
-        pr1_h = tr(
+        c1_h = tr(en, "发送前预查额度窗口", "Upfront quota telemetry"),
+        c1_p = tr(
             en,
-            "零中间抽成，直连原厂订阅",
-            "Zero key resale or quota caps"
+            "在发起任务前自动读取 5 小时与 7 天滑动窗口余量，避免长任务中途撞上限流，支持会话中途无损切换模型。",
+            "Checks 5-hour and 7-day rolling quota windows before dispatching turns, with seamless mid-thread model handoff."
         ),
-        pr1_p = tr(
+        c2_h = tr(en, "操作系统级进程沙箱", "OS-level process sandbox"),
+        c2_p = tr(
             en,
-            "已经开通了 Claude Pro/Max、ChatGPT Plus/Pro 或企业私有 KStack 网关？登录一次即可直接在 KWork 会话中调用。",
-            "Already paying for Claude Pro/Max, ChatGPT Plus/Pro, or running a self-hosted KStack gateway? Use it directly with zero markup."
+            "默认限制敏感目录读写与高危子进程执行，需要突破边界时弹出清晰的单次审批卡片。",
+            "Confines tool subprocesses via Seatbelt, seccomp, or AppContainer with crisp single-use approval prompts."
         ),
-        pr2_h = tr(
+        c3_h = tr(en, "移动端扫码与终端同步", "Mobile pairing & webhooks"),
+        c3_p = tr(
             en,
-            "中途切换模型与子任务委派",
-            "Mid-thread handoff & subagents"
+            "支持局域网扫码配对、团队群机器人通知与终端 kar chat watch，离开电脑也能随时审批进度。",
+            "Pair your phone via QR, wire group webhooks, or attach from SSH with kar chat watch."
         ),
-        pr2_p = tr(
+        c4_h = tr(en, "纯 Rust + KUI + GPUI 架构", "Pure Rust + KUI + GPUI"),
+        c4_p = tr(
             en,
-            "无需重开对话重新喂上下文。同一个会话中途可随时切换更强推理模型，或将多阶段流程拆给不同专长助手自动创建运行时会话。",
-            "Switch models mid-conversation or route multi-stage workflow steps to specialized subagents with full thread context intact."
-        ),
-        pr3_h = tr(
-            en,
-            "团队规范沉淀与 RBAC 协同",
-            "Team conventions & RBAC workflows"
-        ),
-        pr3_p = tr(
-            en,
-            "自动遵守仓库 AGENTS.md 约定，内置团队流程模板、成员权限矩阵与通知通道，让多人与多智能体在统一规范下交付。",
-            "Honors repository AGENTS.md rules natively while enforcing team workflow templates, RBAC permissions, and completion alerts."
+            "直接驱动 Metal、DirectX 与 Vulkan 硬件管线，冷启动秒开、多工作区常驻内存远低于 Electron 工具。",
+            "Drives Metal, DirectX, and Vulkan directly for instant startup, crisp typography, and minimal memory."
         ),
     );
 
-    let bento = bento_section(en);
-
     let office = format!(
-        r##"<section class="kwork-section" id="office" aria-labelledby="kwork-office-title" data-guide-anchor>
+        r##"<section class="kwork-section" id="office" aria-labelledby="kwork-office-title">
   <div class="kense-shell">
-    <div class="kwork-section-head kwork-section-head--split kense-reveal">
-      <div>
-        <p class="kwork-eyebrow">05 / EMBEDDED NATIVE OFFICE</p>
+    <div class="kwork-office-header kense-reveal">
+      <div class="kwork-section-head">
+        <p class="kwork-eyebrow">NATIVE OFFICE</p>
         <h2 id="kwork-office-title">{title}</h2>
+        <p>{desc}</p>
       </div>
-      <p class="kwork-head-aside">{desc}</p>
+      <div class="kwork-office-tabs" data-kwork-office-tabs role="tablist" aria-label="{tabs_aria}">
+        <span class="kwork-office-indicator" aria-hidden="true"></span>
+        {tab_sheets}
+        {tab_docs}
+        {tab_slides}
+      </div>
     </div>
-    <div class="kwork-office-showcase kense-reveal">
-      <div class="kwork-office-bar">
-        <div class="kwork-office-tabs" data-kwork-office-tabs role="tablist" aria-label="{tabs_aria}">
-          <span class="kwork-office-indicator" aria-hidden="true"></span>
-          {tab_sheets}
-          {tab_docs}
-          {tab_slides}
+
+    <div class="kwork-office-frame kense-reveal">
+      <div class="kwork-office-panel is-active" role="tabpanel" id="kwork-panel-sheets" data-kwork-office-panel="sheets">
+        <div class="kwork-office-shot">
+          <img class="light" src="/assets/kwork/sheets-light-800.webp" width="800" height="533" loading="lazy" alt="{alt_sheets}">
+          <img class="dark" src="/assets/kwork/sheets-dark-800.webp" width="800" height="533" loading="lazy" alt="{alt_sheets}">
         </div>
-        <span class="kwork-office-meta">{office_meta}</span>
+        <div class="kwork-office-caption">
+          <span class="kwork-office-tag">IRONCALC · .XLSX</span>
+          <strong>{sh_h}</strong>
+          <p>{sh_p}</p>
+        </div>
       </div>
-      <div class="kwork-office-stage">
-        <div class="kwork-office-panel is-active" role="tabpanel" id="kwork-panel-sheets" data-kwork-office-panel="sheets">
-          <div class="kwork-office-shot">
-            <img class="light" src="/assets/kwork/sheets-light-800.webp" width="800" height="533" loading="lazy" alt="{alt_sheets}">
-            <img class="dark" src="/assets/kwork/sheets-dark-800.webp" width="800" height="533" loading="lazy" alt="{alt_sheets}">
-          </div>
-          <div class="kwork-office-caption">
-            <span class="kwork-office-tag">IRONCALC ENGINE</span>
-            <strong>{sh_h}</strong>
-            <p>{sh_p}</p>
-          </div>
+      <div class="kwork-office-panel" role="tabpanel" id="kwork-panel-docs" data-kwork-office-panel="docs" hidden>
+        <div class="kwork-office-shot">
+          <img class="light" src="/assets/kwork/docs-light-800.webp" width="800" height="533" loading="lazy" alt="{alt_docs}">
+          <img class="dark" src="/assets/kwork/docs-dark-800.webp" width="800" height="533" loading="lazy" alt="{alt_docs}">
         </div>
-        <div class="kwork-office-panel" role="tabpanel" id="kwork-panel-docs" data-kwork-office-panel="docs" hidden>
-          <div class="kwork-office-shot">
-            <img class="light" src="/assets/kwork/docs-light-800.webp" width="800" height="533" loading="lazy" alt="{alt_docs}">
-            <img class="dark" src="/assets/kwork/docs-dark-800.webp" width="800" height="533" loading="lazy" alt="{alt_docs}">
-          </div>
-          <div class="kwork-office-caption">
-            <span class="kwork-office-tag">LOSSLESS OOXML</span>
-            <strong>{dc_h}</strong>
-            <p>{dc_p}</p>
-          </div>
+        <div class="kwork-office-caption">
+          <span class="kwork-office-tag">LOSSLESS OOXML · .DOCX</span>
+          <strong>{dc_h}</strong>
+          <p>{dc_p}</p>
         </div>
-        <div class="kwork-office-panel" role="tabpanel" id="kwork-panel-slides" data-kwork-office-panel="slides" hidden>
-          <div class="kwork-office-shot">
-            <img class="light" src="/assets/kwork/slides-light-800.webp" width="800" height="533" loading="lazy" alt="{alt_slides}">
-            <img class="dark" src="/assets/kwork/slides-dark-800.webp" width="800" height="533" loading="lazy" alt="{alt_slides}">
-          </div>
-          <div class="kwork-office-caption">
-            <span class="kwork-office-tag">LIVE SLIDE CANVAS</span>
-            <strong>{sl_h}</strong>
-            <p>{sl_p}</p>
-          </div>
+      </div>
+      <div class="kwork-office-panel" role="tabpanel" id="kwork-panel-slides" data-kwork-office-panel="slides" hidden>
+        <div class="kwork-office-shot">
+          <img class="light" src="/assets/kwork/slides-light-800.webp" width="800" height="533" loading="lazy" alt="{alt_slides}">
+          <img class="dark" src="/assets/kwork/slides-dark-800.webp" width="800" height="533" loading="lazy" alt="{alt_slides}">
+        </div>
+        <div class="kwork-office-caption">
+          <span class="kwork-office-tag">SLIDE CANVAS · .PPTX</span>
+          <strong>{sl_h}</strong>
+          <p>{sl_p}</p>
         </div>
       </div>
     </div>
@@ -1165,31 +749,26 @@ pub fn page(en: bool, gpui_base: &str) -> String {
 </section>"##,
         title = tr(
             en,
-            "不止于写代码：原生内嵌表格、文档与演示文稿",
-            "Beyond code: native spreadsheets, docs, and slide decks."
+            "原生内嵌表格、文档与演示文稿",
+            "Native spreadsheets, docs, and slides built right in."
         ),
         desc = tr(
             en,
-            "KWork 内嵌纯 Rust 原生办公套件 Kantor 与 Office MCP。智能体与你在同一个分屏内读写 .xlsx、.docx 与 .pptx，完整保留原始复杂排版。",
-            "KWork embeds the native Rust Kantor Office suite and Office MCP so agents read and update real .xlsx, .docx, and .pptx files beside your code."
+            "内置纯 Rust 办公引擎 Kantor 与 Office MCP，智能体与你在同一分屏内无损读写 .xlsx、.docx 与 .pptx。",
+            "Powered by the native Rust Kantor engine and Office MCP so agents edit real .xlsx, .docx, and .pptx files beside your code."
         ),
-        tabs_aria = tr(en, "内嵌原生办公文档类型", "Embedded native Office editors"),
+        tabs_aria = tr(en, "原生办公文档类型", "Native Office document types"),
         tab_sheets = button(
             r#"class="kwork-office-tab is-active" role="tab" aria-selected="true" aria-controls="kwork-panel-sheets" data-kwork-office-tab="sheets""#,
-            tr(en, "表格 Sheets · .xlsx", "Sheets · .xlsx"),
+            tr(en, "表格 Sheets", "Sheets"),
         ),
         tab_docs = button(
             r#"class="kwork-office-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="kwork-panel-docs" data-kwork-office-tab="docs""#,
-            tr(en, "文档 Docs · .docx", "Docs · .docx"),
+            tr(en, "文档 Docs", "Docs"),
         ),
         tab_slides = button(
             r#"class="kwork-office-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="kwork-panel-slides" data-kwork-office-tab="slides""#,
-            tr(en, "演示 Slides · .pptx", "Slides · .pptx"),
-        ),
-        office_meta = tr(
-            en,
-            "IronCalc 公式引擎 · OOXML 无损往返 · 内置 Office MCP",
-            "IronCalc formulas · Lossless OOXML · Built-in Office MCP"
+            tr(en, "演示 Slides", "Slides"),
         ),
         alt_sheets = tr(
             en,
@@ -1213,37 +792,37 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         sh_p = tr(
             en,
-            "内置 IronCalc 公式计算与多工作表标签，智能体可通过 Office MCP 直接填充数据、校验公式并保留原始单元格样式。",
-            "Powered by the IronCalc formula engine so agents can query ranges, update formulas, and preserve workbook formatting."
+            "集成 IronCalc 公式引擎与多工作表视图，智能体可直接填充数据、校核公式并保留原有单元格格式。",
+            "Built on IronCalc so agents can inspect ranges, compute formulas, and update workbooks without losing styling."
         ),
         dc_h = tr(
             en,
-            "分页排版文档（.docx / PDF 预览）",
+            "分页文档（.docx / PDF 预览）",
             "Paginated Documents (.docx & PDF)"
         ),
         dc_p = tr(
             en,
-            "原生解析段落样式、表格、批注与修订记录，保存时仅改写变动节点，绝不破坏外部 Word 复杂版式。",
-            "Edits headings, tables, and tracked changes natively while preserving untouched OOXML parts byte-for-byte."
+            "原生解析段落、表格、批注与修订，保存时仅改写变更节点，不破坏原始 Word 复杂排版。",
+            "Edits headings, tables, and tracked changes natively while keeping untouched OOXML parts intact."
         ),
         sl_h = tr(
             en,
             "演示文稿（.pptx 画布编辑）",
-            "Presentations (.pptx Slide Canvas)"
+            "Presentations (.pptx Canvas)"
         ),
         sl_p = tr(
             en,
-            "缩略图导航与画布对象直接编辑，智能体可根据仓库代码进展自动生成或更新架构汇报页。",
-            "Slide navigator and live canvas editing—let your coding agent turn repository milestones straight into clean decks."
+            "缩略图导航与画布直接编辑，让智能体把仓库代码进展直接整理为清晰的技术汇报页。",
+            "Thumbnail rail and live slide canvas—turn engineering milestones straight into crisp presentation decks."
         ),
     );
 
     let open_source = format!(
-        r##"<section class="kwork-section" id="open-source" aria-labelledby="kwork-oss-title">
+        r##"<section class="kwork-section" id="cli" aria-labelledby="kwork-oss-title">
   <div class="kense-shell">
     <div class="kwork-oss-grid kense-reveal">
       <div class="kwork-oss-copy">
-        <p class="kwork-eyebrow">06 / TERMINAL TUI &amp; OPEN SOURCE</p>
+        <p class="kwork-eyebrow">OPEN SOURCE &amp; CLI</p>
         <h2 id="kwork-oss-title">{title}</h2>
         <p>{desc}</p>
         <div class="kwork-oss-links">
@@ -1256,8 +835,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           <div class="kwork-window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="kwork-term-tabs" role="tablist" aria-label="{term_aria}">
             <button type="button" class="kwork-term-tab is-active" role="tab" aria-selected="true" data-kwork-term-tab="cli" data-term-copy="{cmd_kar}">Kar CLI</button>
-            <button type="button" class="kwork-term-tab" role="tab" aria-selected="false" data-kwork-term-tab="headless" data-term-copy="{cmd_headless}">Headless &amp; Watch</button>
-            <button type="button" class="kwork-term-tab" role="tab" aria-selected="false" data-kwork-term-tab="source" data-term-copy="{cmd_src}">Build Source</button>
+            <button type="button" class="kwork-term-tab" role="tab" aria-selected="false" data-kwork-term-tab="headless" data-term-copy="{cmd_headless}">Headless</button>
+            <button type="button" class="kwork-term-tab" role="tab" aria-selected="false" data-kwork-term-tab="source" data-term-copy="{cmd_src}">Source</button>
           </div>
           {copy_build}
         </div>
@@ -1282,33 +861,24 @@ pub fn page(en: bool, gpui_base: &str) -> String {
 </section>"##,
         title = tr(
             en,
-            "桌面端与终端一体两面，全栈 Rust 源码开放",
-            "Desktop GUI + Terminal CLI. 100% open-source Rust."
+            "桌面端与终端一体两面，全栈 Rust 开源",
+            "Desktop GUI and Terminal CLI. 100% open-source Rust."
         ),
         desc = tr(
             en,
-            "既可以打开原生 GPUI 桌面窗口享受多栏可视化工作台，也可以在 SSH 或 CI 流水线中运行 kar 命令行无头执行；两者实时共享本地会话日志，随时自由 Fork 定制。",
-            "Work visually in the 120fps GPUI desktop app or run kar headlessly in SSH and CI pipelines—both share the exact same local journals and open-source Rust crates."
+            "既可以用原生 GPUI 桌面窗口可视化协作，也能在 SSH 或 CI 中通过 kar 命令行无头执行，两者共享本地会话日志。",
+            "Work visually in the native GPUI app or run kar headlessly over SSH and CI—both share the exact same local session journals."
         ),
-        gh_kwork = company::svg::action_content(tr(en, "浏览 kwork 仓库", "kense-labs/kwork")),
-        gh_kar = tr(en, "Kar 运行时仓库 ↗", "Kar runtime repo ↗"),
-        term_aria = tr(
-            en,
-            "终端安装与使用模式",
-            "Terminal CLI and source build commands"
-        ),
+        gh_kwork = company::svg::action_content("kense-labs/kwork"),
+        gh_kar = "kense-labs/Kar ↗",
+        term_aria = tr(en, "终端安装与使用模式", "Terminal installation modes"),
         cmd_kar = esc(KAR_INSTALL_CMD),
         cmd_headless = esc(KAR_HEADLESS_CMD),
         cmd_src = esc(KWORK_SOURCE_CMD),
         copy_build = button(
             &format!(
-                r#"class="kwork-terminal-copy" data-kwork-term-copy data-copy="{}" data-kind="command" data-spring-copy data-kense-hint="{}" aria-label="{}""#,
+                r#"class="kwork-terminal-copy" data-kwork-term-copy data-copy="{}" data-kind="command" data-spring-copy aria-label="{}""#,
                 esc(KAR_INSTALL_CMD),
-                esc(tr(
-                    en,
-                    "复制当前终端面板命令",
-                    "Copy active terminal command"
-                )),
                 esc(tr(en, "复制命令", "Copy command")),
             ),
             &format!(
@@ -1319,40 +889,36 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         c_cli = tr(
             en,
-            "一键编译安装跨平台 kar 命令行工具",
+            "安装跨平台 kar 命令行工具",
             "Install the cross-platform kar CLI"
         ),
         c_run = tr(
             en,
-            "在当前目录启动交互式会话（与 KWork 桌面端实时同步）",
-            "Launch interactive session synced with KWork.app"
+            "启动与 KWork 实时同步的终端会话",
+            "Launch a session synced with KWork.app"
         ),
         c_goal = tr(
             en,
-            "发起 /goal 自治闭环任务",
+            "运行 /goal 自治闭环任务",
             "Dispatch an autonomous /goal loop"
         ),
         c_watch = tr(
             en,
-            "在终端实时流式观察桌面窗口正在运行的任务",
+            "在终端实时追踪桌面端运行流",
             "Stream live turns from your desktop workspace"
         ),
     );
 
     let closing_dl = format!(
-        r##"<section class="kwork-section kwork-closing" id="download" aria-labelledby="kwork-closing-title" data-guide-anchor>
+        r##"<section class="kwork-section kwork-closing" id="download" aria-labelledby="kwork-closing-title">
   <div class="kense-shell">
     <div class="kwork-closing-card kense-reveal">
       <canvas class="kwork-dot-field" data-kwork-dots aria-hidden="true"></canvas>
-      <span class="kwork-crosshair kwork-crosshair--tl" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--tr" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--bl" aria-hidden="true"></span>
-      <span class="kwork-crosshair kwork-crosshair--br" aria-hidden="true"></span>
       <div class="kwork-closing-content">
         <div class="kwork-closing-emblem" aria-hidden="true">{emblem}</div>
         <h2 id="kwork-closing-title">{title}</h2>
         <p>{desc}</p>
-        <div class="kwork-cta-buttons kwork-cta-buttons--center">
+        <div class="kwork-cta-row">
           {primary_dl}
           <a class="kwork-secondary-btn interactive" href="{prefix}/kwork/download/">
             <span>{all_platforms}</span>
@@ -1366,19 +932,19 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     </div>
   </div>
 </section>"##,
-        emblem = crate::brand_marks::emblem("kwork", 46),
+        emblem = crate::brand_marks::emblem("kwork", 38),
         title = tr(
             en,
-            "给你的编程智能体换上一张真正的原生工作台",
-            "Your agents deserve better than a bare terminal."
+            "给你的编程智能体一张真正的原生工作台",
+            "Give your coding agents a real native workbench."
         ),
         desc = tr(
             en,
-            "免费下载 KWork v0.1.0，开箱内置 Aster 智能体、六列空间看板、Whisper 离线语音与原生 Office 套件。",
-            "Download KWork v0.1.0 free—ships with built-in Aster, Agent Space kanban, offline Whisper dictation, and embedded Office editors."
+            "免费下载 KWork v0.1.0，开箱内置 Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
+            "Download KWork v0.1.0 free—ships with Aster, offline Whisper voice, and native Office editors."
         ),
         primary_dl = primary_os_download_button(en, prefix, ""),
-        all_platforms = tr(en, "查看全部系统安装包", "All platforms & checksums"),
+        all_platforms = tr(en, "全部系统与校验值", "All platforms & SHA-256"),
         arrow = company::svg::action_content(""),
         tag = RELEASE_TAG,
         dmg_file = MAC_ARM64_FILE,
@@ -1386,9 +952,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     );
 
     format!(
-        r#"<main class="kwork-page" id="top">{hero}{factory}{workbench}{harnesses}{bento}{office}{open_source}{closing_dl}{popover}{guide}</main>"#,
+        r#"<main class="kwork-page" id="top">{hero}{workbench}{workflow}{ecosystem}{office}{open_source}{closing_dl}{popover}</main>"#,
         popover = company::product_popover(en),
-        guide = guide_widget(en),
     )
 }
 
@@ -1423,11 +988,11 @@ pub fn download_page(en: bool) -> String {
   </div>
 </section>"##,
         ico_back = icon("back", 15),
-        back_lbl = tr(en, "返回 KWork 产品概览", "Back to KWork overview"),
+        back_lbl = tr(en, "返回 KWork 概览", "Back to KWork"),
         title = tr(en, "下载 KWork", "Download KWork"),
         lead = tr(
             en,
-            "适用于 macOS、Windows 与 Linux 的 Rust + GPUI 原生桌面安装包，以及跨平台 Kar 命令行工具。",
+            "适用于 macOS、Windows 与 Linux 的纯 Rust + GPUI 原生桌面安装包，以及跨平台 Kar 命令行工具。",
             "Native Rust + GPUI desktop builds for macOS, Windows, and Linux, plus the cross-platform Kar CLI."
         ),
         cur_lbl = tr(en, "最新正式版本", "Latest release"),
@@ -1435,7 +1000,7 @@ pub fn download_page(en: bool) -> String {
         rel_tag = RELEASE_TAG,
         rel_notes = tr(en, "更新日志与校验值", "Release notes & SHA-256"),
         rel_index = RELEASES_INDEX_URL,
-        all_rel = tr(en, "全部历史版本", "All releases"),
+        all_rel = tr(en, "全部版本", "All releases"),
     );
 
     let cards = format!(
@@ -1448,7 +1013,7 @@ pub fn download_page(en: bool) -> String {
             <span class="kwork-os-glyph">{ico_mac}</span>
             <div class="kwork-os-titles">
               <h2>macOS</h2>
-              <span>macOS 13 Ventura+ · Apple Silicon &amp; Intel</span>
+              <span>macOS 13+ · Apple Silicon &amp; Intel</span>
             </div>
             <span class="kwork-os-rec-badge" data-kwork-rec-badge>{rec_lbl}</span>
           </div>
@@ -1554,15 +1119,15 @@ pub fn download_page(en: bool) -> String {
   </div>
 </section>"##,
         os_aria = tr(en, "各操作系统安装包", "Operating system downloads"),
-        ico_mac = os_svg("macos", 26),
-        ico_win = os_svg("windows", 24),
-        ico_lin = os_svg("linux", 25),
+        ico_mac = os_svg("macos", 24),
+        ico_win = os_svg("windows", 22),
+        ico_lin = os_svg("linux", 23),
         ico_dl = icon("download", 16),
         rec_lbl = tr(en, "当前系统", "Your OS"),
         mac_desc = tr(
             en,
-            "原生 Metal 硬件加速 DMG 镜像，内含 Kwork.app、Aster 智能体、六列空间看板与离线多语言 Whisper Base 语音引擎。打开镜像后将应用拖入「应用程序」即可。",
-            "Native Metal-accelerated disk image bundling Kwork.app, the Aster coding agent, Agent Space kanban, and the offline multilingual Whisper Base engine."
+            "原生 Metal 硬件加速 DMG 镜像，内含 Kwork.app、Aster 智能体、六列空间看板与离线多语言 Whisper Base 语音引擎。",
+            "Native Metal-accelerated disk image bundling Kwork.app, Aster, Agent Space kanban, and offline Whisper Base voice."
         ),
         mac_url = MAC_ARM64_URL,
         mac_btn = tr(en, "下载 Apple Silicon 版", "Download Apple Silicon"),
@@ -1570,103 +1135,69 @@ pub fn download_page(en: bool) -> String {
         rel_index = RELEASES_INDEX_URL,
         mac_intel = tr(
             en,
-            "查看 Intel (x64) 构建与发布资产",
+            "Intel (x64) 与全部 macOS 资产",
             "Intel (x64) & all macOS assets"
         ),
         mac_tip = tr(
             en,
-            "预览版使用本地签名，首次打开如遇拦截可运行：",
-            "Preview builds are ad-hoc signed; if Gatekeeper prompts:"
+            "首次打开如遇本地签名提示可运行：",
+            "If macOS Gatekeeper prompts on ad-hoc builds:"
         ),
         unquarantine_btn = copy_cmd_btn(
             en,
             MACOS_UNQUARANTINE_CMD,
             MACOS_UNQUARANTINE_CMD,
-            tr(
-                en,
-                "复制 macOS 解除隔离属性命令",
-                "Copy xattr quarantine removal command"
-            ),
             "kwork-inline-cmd",
         ),
         win_desc = tr(
             en,
-            "基于 GPUI DirectX 后端的原生 Windows 安装程序，支持本机 PowerShell / Git Worktree 会话及 SSH 远端机器接入。",
-            "Native GPUI DirectX installer for Windows 10 and 11 with local PowerShell, Git worktrees, and remote SSH agent workspaces."
+            "基于 GPUI DirectX 后端的原生 Windows 安装程序，支持本机 PowerShell / Git Worktree 与 SSH 远端接入。",
+            "Native GPUI DirectX installer for Windows 10 and 11 with local PowerShell, Git worktrees, and remote SSH workspaces."
         ),
         win_url = WIN_X64_URL,
         win_btn = tr(en, "下载 Windows 安装程序", "Download Windows Setup"),
-        win_all = tr(
-            en,
-            "查看全部 Windows 预览构建",
-            "All Windows preview assets"
-        ),
+        win_all = tr(en, "全部 Windows 预览构建", "All Windows preview assets"),
         win_tip = tr(
             en,
-            "首次启动未签名预览版时，在 SmartScreen 点击「更多信息 → 仍要运行」即可。",
+            "首次启动如遇 SmartScreen 提示，点击「更多信息 → 仍要运行」即可。",
             "On unsigned preview builds, choose More info → Run anyway on first launch."
         ),
         lin_desc = tr(
             en,
-            "支持 Wayland 与 X11（Vulkan 硬件加速渲染），glibc 2.34+ 发行版可直接运行 AppImage 或使用 Cargo 从源码构建。",
-            "Native Wayland and X11 Vulkan rendering for glibc 2.34+ desktops. Run the portable AppImage or compile directly with Cargo."
+            "支持 Wayland 与 X11（Vulkan 硬件加速），glibc 2.34+ 可直接运行 AppImage 或使用 Cargo 源码编译。",
+            "Native Wayland and X11 Vulkan rendering for glibc 2.34+. Run the portable AppImage or compile with Cargo."
         ),
         lin_url = LINUX_RELEASE_URL,
         lin_btn = tr(en, "前往获取 Linux 构建", "Get Linux Builds"),
-        lin_src = tr(en, "查看 Linux 源码编译说明", "Build from source on Linux"),
+        lin_src = tr(en, "Linux 源码编译说明", "Build from source on Linux"),
         lin_tip = tr(
             en,
-            "下载 AppImage 后赋予执行权限即可直接运行：",
-            "Make downloaded AppImages executable and launch:"
+            "赋予 AppImage 执行权限后即可启动：",
+            "Make downloaded AppImages executable:"
         ),
         appimage_btn = copy_cmd_btn(
             en,
             LINUX_APPIMAGE_CMD,
             LINUX_APPIMAGE_CMD,
-            tr(en, "复制 AppImage 启动命令", "Copy AppImage launch command"),
             "kwork-inline-cmd",
         ),
         ico_term = icon("terminal", 18),
-        cli_h = tr(
-            en,
-            "终端安装 Kar CLI 控制面",
-            "Install the Kar CLI via Cargo"
-        ),
+        cli_h = tr(en, "终端安装 Kar CLI", "Install Kar CLI via Cargo"),
         cli_p = tr(
             en,
-            "与 KWork 桌面端共用本地会话日志，支持 kar chat、kar chat watch 与多智能体任务编排。",
-            "Shares local session journals with KWork desktop for headless runs, kar chat watch, and worktree automation."
+            "与 KWork 桌面端共享本地会话日志，支持 kar chat 与 kar chat watch。",
+            "Shares local session journals with KWork desktop for headless runs and kar chat watch."
         ),
-        kar_cmd_btn = copy_cmd_btn(
-            en,
-            KAR_INSTALL_CMD,
-            KAR_INSTALL_CMD,
-            tr(en, "复制 Kar CLI 安装命令", "Copy Kar CLI install command"),
-            "kwork-inline-cmd kwork-inline-cmd--full",
-        ),
+        kar_cmd_btn = copy_cmd_btn(en, KAR_INSTALL_CMD, KAR_INSTALL_CMD, "kwork-inline-cmd"),
         ico_shield = icon("shield", 18),
-        verify_h = tr(
-            en,
-            "核对安装包 SHA-256 校验值",
-            "Verify Release SHA-256 Checksum"
-        ),
+        verify_h = tr(en, "核对安装包 SHA-256", "Verify Release SHA-256"),
         verify_p = tr(
             en,
-            "Kwork-0.1.0-macOS-arm64.dmg 官方 SHA-256：",
+            "Kwork-0.1.0-macOS-arm64.dmg 校验值：",
             "Official SHA-256 for Kwork-0.1.0-macOS-arm64.dmg:"
         ),
         mac_sha = MAC_ARM64_SHA256,
-        sha_cmd_btn = copy_cmd_btn(
-            en,
-            SHA256_CHECK_CMD,
-            SHA256_CHECK_CMD,
-            tr(
-                en,
-                "复制 SHA-256 校验命令",
-                "Copy SHA-256 verification command"
-            ),
-            "kwork-inline-cmd kwork-inline-cmd--full",
-        ),
+        sha_cmd_btn = copy_cmd_btn(en, SHA256_CHECK_CMD, SHA256_CHECK_CMD, "kwork-inline-cmd"),
     );
 
     format!(

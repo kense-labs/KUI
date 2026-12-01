@@ -63,45 +63,36 @@ float fbm(vec2 p) {
 
 void main() {
     float aspect = u_res.x / max(u_res.y, 1.0);
-    vec2 p = (v_uv - vec2(0.5, 0.56)) * vec2(aspect * 0.72, 1.0);
-    vec2 ptr = (u_pointer - vec2(0.5, 0.56)) * vec2(aspect * 0.72, 1.0);
-    float t = u_time * 0.24;
+    vec2 p = (v_uv - vec2(0.5, 0.72)) * vec2(aspect * 0.68, 1.0);
+    vec2 ptr = (u_pointer - vec2(0.5, 0.64)) * vec2(aspect * 0.68, 1.0);
+    float t = u_time * 0.18;
 
-    // Sweeping architectural horizon arc + subtle pointer deflection
-    float bend = 0.24 * p.x * p.x - 0.045 * (p.x - ptr.x);
-    float arcDist = p.y + bend - 0.12;
-    float crest = exp(-abs(arcDist) * 7.5);
-    float scatter = exp(-max(arcDist, -0.25) * max(arcDist, -0.25) * 9.0);
+    // Serene monochrome horizon arc along the upper sky
+    float bend = 0.20 * p.x * p.x - 0.03 * (p.x - ptr.x);
+    float arcDist = p.y + bend + 0.04;
+    float crest = exp(-abs(arcDist) * 8.5);
+    float scatter = exp(-max(arcDist, -0.28) * max(arcDist, -0.28) * 7.5);
 
-    // Flowing FBM silk caustics
     vec2 q = vec2(
-        fbm(p * 2.1 + vec2(t * 0.45, -t * 0.28)),
-        fbm(p * 2.4 + vec2(-t * 0.32, t * 0.36) + 3.9)
+        fbm(p * 1.9 + vec2(t * 0.36, -t * 0.22)),
+        fbm(p * 2.1 + vec2(-t * 0.24, t * 0.28) + 3.9)
     );
-    float caustic = sin((p.x + q.x * 0.55) * 5.2 - t * 1.1) * 0.5 + 0.5;
-    float ribbons = pow(caustic, 2.2) * fbm(p * 1.8 + q * 1.35 + vec2(0.0, -t * 0.4));
-    float ptrGlow = exp(-dot(p - ptr, p - ptr) * 2.4) * 0.42;
+    float silk = sin((p.x + q.x * 0.45) * 4.4 - t * 0.9) * 0.5 + 0.5;
+    float mist = pow(silk, 2.0) * fbm(p * 1.6 + q * 1.15 + vec2(0.0, -t * 0.3));
+    float ptrGlow = exp(-dot(p - ptr, p - ptr) * 2.6) * 0.28;
 
-    // Studio palette: obsidian + burnished amber + atmospheric cobalt
-    vec3 darkAmber = vec3(0.96, 0.64, 0.20);
-    vec3 darkCobalt = vec3(0.32, 0.56, 0.96);
-    vec3 darkCrest = vec3(0.98, 0.96, 0.92);
+    vec3 darkMist = vec3(0.68, 0.71, 0.77);
+    vec3 darkRim = vec3(0.97, 0.98, 1.0);
+    vec3 lightMist = vec3(0.42, 0.45, 0.50);
+    vec3 lightRim = vec3(0.16, 0.18, 0.21);
 
-    vec3 lightAmber = vec3(0.90, 0.52, 0.10);
-    vec3 lightCobalt = vec3(0.20, 0.46, 0.88);
-    vec3 lightCrest = vec3(0.98, 0.84, 0.62);
+    vec3 baseCol = mix(lightMist, darkMist, u_dark);
+    vec3 rimCol = mix(lightRim, darkRim, u_dark);
+    vec3 col = mix(baseCol, rimCol, clamp(crest * 0.68 + ptrGlow * 0.3, 0.0, 0.88));
 
-    vec3 cAmber = mix(lightAmber, darkAmber, u_dark);
-    vec3 cCobalt = mix(lightCobalt, darkCobalt, u_dark);
-    vec3 cCrest = mix(lightCrest, darkCrest, u_dark);
-
-    float mixBand = clamp(0.5 + 0.5 * sin(p.x * 2.1 + q.y * 2.2 - t * 0.5), 0.0, 1.0);
-    vec3 col = mix(cAmber, cCobalt, mixBand * 0.58);
-    col = mix(col, cCrest, clamp(crest * 0.62 + ptrGlow * 0.35, 0.0, 0.82));
-
-    float energy = crest * 0.52 + ribbons * scatter * 0.66 + ptrGlow * 0.38;
-    float radialMask = smoothstep(1.32, 0.18, length(p * vec2(0.76, 1.12)));
-    float alpha = clamp(energy * radialMask * mix(0.46, 0.72, u_dark), 0.0, 0.85);
+    float energy = crest * 0.48 + mist * scatter * 0.52 + ptrGlow * 0.28;
+    float radialMask = smoothstep(1.28, 0.16, length(p * vec2(0.72, 1.1)));
+    float alpha = clamp(energy * radialMask * mix(0.24, 0.62, u_dark), 0.0, 0.72);
 
     gl_FragColor = vec4(col * alpha, alpha);
 }
@@ -145,15 +136,15 @@ float fbm(vec2 p) {
 }
 
 vec3 palette(float h) {
-    vec3 c0 = vec3(0.068, 0.072, 0.088);
-    vec3 c1 = vec3(0.13, 0.18, 0.32);
-    vec3 c2 = vec3(0.38, 0.20, 0.12);
-    vec3 c3 = vec3(0.82, 0.46, 0.15);
-    vec3 c4 = vec3(0.30, 0.54, 0.90);
+    vec3 c0 = vec3(0.068, 0.070, 0.076);
+    vec3 c1 = vec3(0.115, 0.120, 0.132);
+    vec3 c2 = vec3(0.185, 0.194, 0.214);
+    vec3 c3 = vec3(0.300, 0.314, 0.345);
+    vec3 c4 = vec3(0.450, 0.470, 0.510);
     vec3 col = mix(c0, c1, smoothstep(0.08, 0.36, h));
-    col = mix(col, c2, smoothstep(0.32, 0.58, h));
-    col = mix(col, c3, smoothstep(0.54, 0.80, h));
-    return mix(col, c4, smoothstep(0.76, 0.98, h));
+    col = mix(col, c2, smoothstep(0.32, 0.60, h));
+    col = mix(col, c3, smoothstep(0.56, 0.82, h));
+    return mix(col, c4, smoothstep(0.78, 0.98, h));
 }
 
 void main() {
@@ -949,89 +940,6 @@ pub(super) fn init_hero_reel(
     Ok(())
 }
 
-pub(super) fn init_magnetic_floats(
-    window: &Window,
-    root: &Element,
-    reduced: &MediaQueryList,
-) -> Result {
-    let Some(hero) = root.query_selector("[data-kwork-hero]")? else {
-        return Ok(());
-    };
-    let nodes = hero.query_selector_all("[data-kwork-magnet]")?;
-    let tiles: Vec<(HtmlElement, f64, f64)> = (0..nodes.length())
-        .filter_map(|i| {
-            let el: HtmlElement = nodes.item(i)?.dyn_into().ok()?;
-            let dx = el
-                .get_attribute("data-depth-x")
-                .and_then(|s| s.parse::<f64>().ok())
-                .unwrap_or(0.8);
-            let dy = el
-                .get_attribute("data-depth-y")
-                .and_then(|s| s.parse::<f64>().ok())
-                .unwrap_or(0.6);
-            Some((el, dx, dy))
-        })
-        .collect();
-    if tiles.is_empty() {
-        return Ok(());
-    }
-
-    let pending: Rc<Cell<Option<(f64, f64)>>> = Rc::new(Cell::new(None));
-    let tiles_rc = Rc::new(tiles);
-    let frame = Frame::new(window, {
-        let pending = pending.clone();
-        let tiles = tiles_rc.clone();
-        move |_| {
-            if let Some((nx, ny)) = pending.take() {
-                for (el, dx, dy) in tiles.iter() {
-                    let mx = nx * dx * 18.0;
-                    let my = ny * dy * 14.0;
-                    css(el, "--mag-x", &format!("{mx:.1}px"));
-                    css(el, "--mag-y", &format!("{my:.1}px"));
-                }
-            }
-            false
-        }
-    });
-
-    listen(&hero, "pointermove", {
-        let hero = hero.clone();
-        let pending = pending.clone();
-        let fr = frame.clone();
-        let media = reduced.clone();
-        move |ev| {
-            if media.matches() {
-                return;
-            }
-            let Some(pe) = ev.dyn_ref::<PointerEvent>() else {
-                return;
-            };
-            if pe.pointer_type() == "touch" {
-                return;
-            }
-            let r = hero.get_bounding_client_rect();
-            if r.width() > 1.0 && r.height() > 1.0 {
-                let nx = ((f64::from(pe.client_x()) - r.left()) / r.width() - 0.5) * 2.0;
-                let ny = ((f64::from(pe.client_y()) - r.top()) / r.height() - 0.5) * 2.0;
-                pending.set(Some((nx.clamp(-1.0, 1.0), ny.clamp(-1.0, 1.0))));
-                fr.request();
-            }
-        }
-    })?;
-
-    listen(&hero, "pointerleave", {
-        let pending = pending.clone();
-        let tiles = tiles_rc.clone();
-        move |_| {
-            pending.set(None);
-            for (el, _, _) in tiles.iter() {
-                css(el, "--mag-x", "0px");
-                css(el, "--mag-y", "0px");
-            }
-        }
-    })
-}
-
 const STAGE_IDS: [&str; 4] = ["plan", "swarm", "diff", "space"];
 const STAGE_DURATION_MS: f64 = 5200.0;
 
@@ -1665,14 +1573,14 @@ impl ClosingDots {
 
         let dark = is_dark_theme(&self.document);
         let base_fill = if dark {
-            "rgba(255,255,255,0.13)"
+            "rgba(255,255,255,0.11)"
         } else {
-            "rgba(18,19,22,0.105)"
+            "rgba(15,17,20,0.09)"
         };
         let active_fill = if dark {
-            "rgba(251,191,36,0.68)"
+            "rgba(255,255,255,0.44)"
         } else {
-            "rgba(217,119,6,0.52)"
+            "rgba(15,17,20,0.34)"
         };
 
         let spacing = 20.0;

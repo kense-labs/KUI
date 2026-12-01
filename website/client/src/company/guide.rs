@@ -413,17 +413,6 @@ impl KenseGuide {
                 chosen = anchor;
             }
         }
-        if let Some(sec) = chosen.closest("[data-guide-anchor]").ok().flatten()
-            && let Ok(Some(stage)) = sec.query_selector(
-                ".kwork-factory-theater, .kwork-agent-grid, .kwork-bento-grid, .kwork-office-showcase, .kwork-closing-card",
-            )
-        {
-            let sr = stage.get_bounding_client_rect();
-            return Point {
-                x: (sr.right() - 42.0).clamp(48.0, vw - 56.0),
-                y: sr.top() - 16.0,
-            };
-        }
         let r = chosen.get_bounding_client_rect();
         // Always dock in the outer studio margin so `#kense-guide` never covers centered headings!
         let margin_x = (vw * 0.5 + 436.0).clamp(48.0, vw - 56.0);
