@@ -9,14 +9,14 @@ pub const CSS: &str = include_str!("../kwork/kwork.css");
 
 /// Centralized GitHub Release metadata for `kense-labs/kwork`.
 /// Baked statically at build time and dynamically hydrated in `website/client/src/kwork.rs`.
-pub const RELEASE_TAG: &str = "v0.1.0";
-pub const RELEASE_VERSION: &str = "0.1.0";
-pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/v0.1.0";
+pub const RELEASE_TAG: &str = "v0.1.1";
+pub const RELEASE_VERSION: &str = "0.1.1";
+pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/v0.1.1";
 pub const RELEASES_INDEX_URL: &str = "https://github.com/kense-labs/kwork/releases";
 pub const MAC_ARM64_URL: &str =
-    "https://github.com/kense-labs/kwork/releases/download/v0.1.0/Kwork-0.1.0-macOS-arm64.dmg";
+    "https://github.com/kense-labs/kwork/releases/download/v0.1.1/Kwork-0.1.1-macOS-arm64.dmg";
 pub const MAC_ARM64_SHA256: &str =
-    "ab88837dca54a3dd17d70f97b43a21624a8caf39ebbb7e2ec41f7cd8648141a0";
+    "2e3c2c83de98191f655c22a986b62f820f35ad2fd276da19cc63c8f6ae1e7552";
 
 const KAR_INSTALL_CMD: &str =
     "cargo install --locked --git https://github.com/kense-labs/Kar.git --bin kar";
@@ -24,7 +24,7 @@ const KWORK_SOURCE_CMD: &str = "git clone https://github.com/kense-labs/kwork.gi
 const KAR_HEADLESS_CMD: &str =
     "kar chat --workspace . \"/goal refactor scheduler & run cargo test\"\nkar chat watch";
 const MACOS_UNQUARANTINE_CMD: &str = "xattr -dr com.apple.quarantine /Applications/Kwork.app";
-const SHA256_CHECK_CMD: &str = "shasum -a 256 ~/Downloads/Kwork-0.1.0-macOS-arm64.dmg";
+const SHA256_CHECK_CMD: &str = "shasum -a 256 ~/Downloads/Kwork-0.1.1-macOS-arm64.dmg";
 
 fn tr<'a>(en: bool, zh: &'a str, english: &'a str) -> &'a str {
     if en { english } else { zh }
@@ -328,7 +328,7 @@ fn workflow_section(en: bool) -> String {
         <div class="kwork-stage-scene" role="tabpanel" id="kwork-stage-diff" data-kwork-stage-panel="diff" hidden>
           <div class="kwork-scene-head">
             <span class="kwork-scene-label">git worktree · feat/agent-space</span>
-            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>166</strong> passed</span>
+            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>211</strong> passed</span>
           </div>
           <div class="kwork-diff-meta">
             <code>crates/kar_desktop/src/space/board.rs</code>
@@ -371,7 +371,7 @@ fn workflow_section(en: bool) -> String {
             </div>
             <div class="kwork-kb-col">
               <span class="kwork-kb-head">DONE</span>
-              <div class="kwork-kb-card"><span>v0.1.0 DMG</span><small>166 ✓</small></div>
+              <div class="kwork-kb-card"><span>v0.1.1 DMG</span><small>211 ✓</small></div>
             </div>
           </div>
         </div>
@@ -922,8 +922,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         desc = tr(
             en,
-            "免费下载 KWork v0.1.0，开箱内置 Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
-            "Download KWork v0.1.0 free—ships with Aster, offline Whisper voice, and native Office editors."
+            "免费下载 KWork v0.1.1，开箱内置 Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
+            "Download KWork v0.1.1 free—ships with Aster, offline Whisper voice, and native Office editors."
         ),
         primary_dl = primary_os_download_button(en, ""),
         all_platforms = tr(en, "全部系统与校验值", "All platforms & SHA-256"),
@@ -1164,8 +1164,8 @@ pub fn download_page(en: bool) -> String {
         verify_h = tr(en, "核对安装包 SHA-256", "Verify Release SHA-256"),
         verify_p = tr(
             en,
-            "Kwork-0.1.0-macOS-arm64.dmg 校验值：",
-            "Official SHA-256 for Kwork-0.1.0-macOS-arm64.dmg:"
+            "Kwork-0.1.1-macOS-arm64.dmg 校验值：",
+            "Official SHA-256 for Kwork-0.1.1-macOS-arm64.dmg:"
         ),
         mac_sha = MAC_ARM64_SHA256,
         sha_cmd_btn = copy_cmd_btn(en, SHA256_CHECK_CMD, SHA256_CHECK_CMD, "kwork-inline-cmd"),

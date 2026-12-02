@@ -1001,7 +1001,7 @@ impl FactoryPlayer {
         if active_id == "diff" {
             if self.reduced.matches() {
                 if let Some(counter) = &self.test_counter {
-                    counter.set_text_content(Some("166"));
+                    counter.set_text_content(Some("211"));
                 }
                 self.counter_anim = None;
             } else {
@@ -1017,7 +1017,7 @@ impl FactoryPlayer {
         if let Some((start_ms, dur_ms)) = self.counter_anim {
             let t = ((now - start_ms) / dur_ms).clamp(0.0, 1.0);
             let eased = 1.0 - (1.0 - t).powi(3);
-            let val = (118.0 + (166.0 - 118.0) * eased).round() as u32;
+            let val = (148.0 + (211.0 - 148.0) * eased).round() as u32;
             if let Some(counter) = &self.test_counter {
                 counter.set_text_content(Some(&val.to_string()));
             }
