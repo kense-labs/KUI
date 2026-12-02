@@ -15,16 +15,12 @@ pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/
 pub const RELEASES_INDEX_URL: &str = "https://github.com/kense-labs/kwork/releases";
 pub const MAC_ARM64_URL: &str =
     "https://github.com/kense-labs/kwork/releases/download/v0.1.1/Kwork-0.1.1-macOS-arm64.dmg";
-pub const MAC_ARM64_SHA256: &str =
-    "2e3c2c83de98191f655c22a986b62f820f35ad2fd276da19cc63c8f6ae1e7552";
 
 const KAR_INSTALL_CMD: &str =
     "cargo install --locked --git https://github.com/kense-labs/Kar.git --bin kar";
 const KWORK_SOURCE_CMD: &str = "git clone https://github.com/kense-labs/kwork.git\ncd kwork\ncargo run --locked -p kar_desktop -- --workspace .";
 const KAR_HEADLESS_CMD: &str =
     "kar chat --workspace . \"/goal refactor scheduler & run cargo test\"\nkar chat watch";
-const MACOS_UNQUARANTINE_CMD: &str = "xattr -dr com.apple.quarantine /Applications/Kwork.app";
-const SHA256_CHECK_CMD: &str = "shasum -a 256 ~/Downloads/Kwork-0.1.1-macOS-arm64.dmg";
 
 fn tr<'a>(en: bool, zh: &'a str, english: &'a str) -> &'a str {
     if en { english } else { zh }
@@ -100,18 +96,6 @@ fn copy_mark(glyph: &str) -> String {
         r#"<span class="kense-copy-mark">{}{}</span>"#,
         icon(glyph, 14),
         icon("check", 14)
-    )
-}
-
-fn copy_cmd_btn(en: bool, cmd: &str, caption: &str, class: &str) -> String {
-    let aria = format!("{} · {cmd}", tr(en, "复制命令", "Copy command"));
-    button(
-        &format!(
-            r#"class="{class}" data-copy="{}" data-kind="command" data-spring-copy aria-label="{}""#,
-            esc(cmd),
-            esc(&aria),
-        ),
-        &format!("<code>{}</code>{}", esc(caption), copy_mark("copy")),
     )
 }
 
@@ -479,10 +463,6 @@ pub fn page(en: bool, gpui_base: &str) -> String {
       <a href="{mac_url}" data-kwork-dl="macos-arm64">macOS</a>
       <span>·</span>
       <a href="{prefix}/kwork/download/#windows">{win_lin_dev}</a>
-      <span>·</span>
-      <a href="{sha_url}" target="_blank" rel="noreferrer" data-kwork-dl="sha256">SHA-256</a>
-      <span>·</span>
-      {cli_copy}
     </div>
   </div>
 </section>"##,
@@ -501,12 +481,12 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "Built in pure Rust with GPUI—zero Electron overhead. Unify your Claude Code, Codex, and Antigravity logins with side-by-side diffs, offline Whisper voice, and native Office."
         ),
         primary_dl = primary_os_download_button(en, r#" id="kwork-hero-download""#),
-        all_dl_text = tr(en, "全部平台与 CLI", "All platforms & CLI"),
+        all_dl_text = tr(en, "查看全部平台", "All platforms"),
         arrow_act = company::svg::action_content(""),
         plat_aria = tr(
             en,
-            "平台安装包与命令行安装",
-            "Platform installers and CLI install"
+            "支持平台",
+            "Supported platforms"
         ),
         mac_url = MAC_ARM64_URL,
         win_lin_dev = tr(
@@ -514,8 +494,6 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "Windows / Linux 开发中",
             "Windows & Linux in development"
         ),
-        sha_url = RELEASE_URL,
-        cli_copy = copy_cmd_btn(en, KAR_INSTALL_CMD, "cargo install kar", "kwork-meta-copy"),
     );
 
     let workbench = format!(
@@ -926,7 +904,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "Download KWork v0.1.1 free—ships with Aster, offline Whisper voice, and native Office editors."
         ),
         primary_dl = primary_os_download_button(en, ""),
-        all_platforms = tr(en, "全部系统与校验值", "All platforms & SHA-256"),
+        all_platforms = tr(en, "查看全部平台", "All platforms"),
         arrow = company::svg::action_content(""),
         tag = RELEASE_TAG,
         closing_platforms = tr(
@@ -953,40 +931,21 @@ pub fn download_page(en: bool) -> String {
   <div class="kense-shell kwork-dl-hero-inner">
     <a class="kwork-back-link" href="{prefix}/kwork/">{ico_back}<span>{back_lbl}</span></a>
     <div class="kwork-dl-head">
-      <div>
-        <h1 id="kwork-dl-title">{title}</h1>
-        <p class="kwork-dl-lead">{lead}</p>
-      </div>
-      <div class="kwork-dl-release-box">
-        <span class="kwork-dl-release-label">{cur_lbl}</span>
-        <a class="kwork-dl-release-tag" href="{rel_url}" target="_blank" rel="noreferrer" data-kwork-dl="release">
-          <span class="kwork-release-dot" aria-hidden="true"></span>
-          <code data-kwork-release-tag>{rel_tag}</code>
-          <span aria-hidden="true">↗</span>
-        </a>
-        <div class="kwork-dl-release-links">
-          <a href="{rel_url}" target="_blank" rel="noreferrer" data-kwork-dl="sha256">{rel_notes} ↗</a>
-          <span>·</span>
-          <a href="{rel_index}" target="_blank" rel="noreferrer">{all_rel} ↗</a>
-        </div>
-      </div>
+      <div class="kwork-dl-emblem" aria-hidden="true">{emblem}</div>
+      <h1 id="kwork-dl-title">{title}</h1>
+      <p class="kwork-dl-lead">{lead}</p>
     </div>
   </div>
 </section>"##,
         ico_back = icon("back", 15),
-        back_lbl = tr(en, "返回 KWork 概览", "Back to KWork"),
+        back_lbl = tr(en, "返回 KWork", "Back to KWork"),
+        emblem = crate::brand_marks::emblem("kwork", 36),
         title = tr(en, "下载 KWork", "Download KWork"),
         lead = tr(
             en,
-            "当前已正式发布 macOS (Apple Silicon) 原生桌面版与跨平台 Kar CLI；Windows 与 Linux 桌面端正在开发中。",
-            "macOS (Apple Silicon) desktop and the cross-platform Kar CLI are available now; Windows and Linux desktop builds are in development."
+            "原生桌面工作台，开箱即用。选择你的系统开始下载。",
+            "Native desktop workbench, ready out of the box. Choose your platform."
         ),
-        cur_lbl = tr(en, "最新正式版本", "Latest release"),
-        rel_url = RELEASE_URL,
-        rel_tag = RELEASE_TAG,
-        rel_notes = tr(en, "更新日志与校验值", "Release notes & SHA-256"),
-        rel_index = RELEASES_INDEX_URL,
-        all_rel = tr(en, "全部版本", "All releases"),
     );
 
     let cards = format!(
@@ -999,7 +958,7 @@ pub fn download_page(en: bool) -> String {
             <span class="kwork-os-glyph">{ico_mac}</span>
             <div class="kwork-os-titles">
               <h2>macOS</h2>
-              <span>macOS 13+ · Apple Silicon &amp; Intel</span>
+              <span>macOS 13+ · Apple Silicon</span>
             </div>
             <span class="kwork-os-rec-badge">{avail_lbl}</span>
           </div>
@@ -1009,14 +968,6 @@ pub fn download_page(en: bool) -> String {
               <span>{mac_btn}</span>
               {ico_dl}
             </a>
-            <a class="kwork-os-sub-link" href="{rel_index}" target="_blank" rel="noreferrer" data-kwork-dl="macos-x64">
-              <span>{mac_intel}</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-          <div class="kwork-os-foot">
-            <span class="kwork-os-foot-label">{mac_tip}</span>
-            {unquarantine_btn}
           </div>
         </div>
       </article>
@@ -1036,13 +987,6 @@ pub fn download_page(en: bool) -> String {
             <div class="kwork-os-soon-btn" aria-disabled="true">
               <span>{soon_btn}</span>
             </div>
-            <a class="kwork-os-sub-link" href="{rel_index}" target="_blank" rel="noreferrer">
-              <span>{win_all}</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-          <div class="kwork-os-foot">
-            <span class="kwork-os-foot-label">{win_tip}</span>
           </div>
         </div>
       </article>
@@ -1062,38 +1006,8 @@ pub fn download_page(en: bool) -> String {
             <div class="kwork-os-soon-btn" aria-disabled="true">
               <span>{soon_btn}</span>
             </div>
-            <a class="kwork-os-sub-link" href="https://github.com/kense-labs/kwork" target="_blank" rel="noreferrer">
-              <span>{lin_src}</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-          </div>
-          <div class="kwork-os-foot">
-            <span class="kwork-os-foot-label">{lin_tip}</span>
           </div>
         </div>
-      </article>
-    </div>
-
-    <div class="kwork-dl-cli-grid" id="cli">
-      <article class="kwork-cli-card">
-        <div class="kwork-cli-card-head">
-          {ico_term}
-          <div>
-            <h2>{cli_h}</h2>
-            <p>{cli_p}</p>
-          </div>
-        </div>
-        {kar_cmd_btn}
-      </article>
-      <article class="kwork-cli-card">
-        <div class="kwork-cli-card-head">
-          {ico_shield}
-          <div>
-            <h2>{verify_h}</h2>
-            <p>{verify_p} <code data-kwork-sha256>{mac_sha}</code></p>
-          </div>
-        </div>
-        {sha_cmd_btn}
       </article>
     </div>
   </div>
@@ -1113,62 +1027,16 @@ pub fn download_page(en: bool) -> String {
         ),
         mac_url = MAC_ARM64_URL,
         mac_btn = tr(en, "下载 Apple Silicon 版", "Download Apple Silicon"),
-        rel_index = RELEASES_INDEX_URL,
-        mac_intel = tr(
-            en,
-            "Intel (x64) 与全部 macOS 资产",
-            "Intel (x64) & all macOS assets"
-        ),
-        mac_tip = tr(
-            en,
-            "首次打开如遇本地签名提示可运行：",
-            "If macOS Gatekeeper prompts on ad-hoc builds:"
-        ),
-        unquarantine_btn = copy_cmd_btn(
-            en,
-            MACOS_UNQUARANTINE_CMD,
-            MACOS_UNQUARANTINE_CMD,
-            "kwork-inline-cmd",
-        ),
         win_desc = tr(
             en,
-            "Windows 原生 DirectX 桌面端与安装程序正在开发中，当前可先通过 Kar CLI 体验。",
-            "Native DirectX desktop build and installer are in development. Use Kar CLI meanwhile."
-        ),
-        win_all = tr(en, "关注 GitHub Releases 进展", "Track GitHub Releases"),
-        win_tip = tr(
-            en,
-            "正式版发布后将在此提供一键安装程序。",
-            "Official one-click installer will be published here once ready."
+            "Windows 原生 DirectX 桌面端与安装程序正在开发中。",
+            "Native DirectX desktop build and installer are in development."
         ),
         lin_desc = tr(
             en,
-            "Linux 原生 Wayland / X11 Vulkan 打包正在开发中，当前可使用 Kar CLI 或源码构建。",
-            "Native Wayland / X11 Vulkan packages are in development. Use Kar CLI or build from source."
+            "Linux 原生 Wayland / X11 Vulkan 桌面端正在开发中。",
+            "Native Wayland / X11 Vulkan desktop packages are in development."
         ),
-        lin_src = tr(en, "查看源码仓库与编译说明", "View source & build guide"),
-        lin_tip = tr(
-            en,
-            "正式版发布后将提供 AppImage 与发行版安装包。",
-            "AppImage and distro packages will be published here once ready."
-        ),
-        ico_term = icon("terminal", 18),
-        cli_h = tr(en, "终端安装 Kar CLI", "Install Kar CLI via Cargo"),
-        cli_p = tr(
-            en,
-            "与 KWork 桌面端共享本地会话日志，支持 kar chat 与 kar chat watch。",
-            "Shares local session journals with KWork desktop for headless runs and kar chat watch."
-        ),
-        kar_cmd_btn = copy_cmd_btn(en, KAR_INSTALL_CMD, KAR_INSTALL_CMD, "kwork-inline-cmd"),
-        ico_shield = icon("shield", 18),
-        verify_h = tr(en, "核对安装包 SHA-256", "Verify Release SHA-256"),
-        verify_p = tr(
-            en,
-            "Kwork-0.1.1-macOS-arm64.dmg 校验值：",
-            "Official SHA-256 for Kwork-0.1.1-macOS-arm64.dmg:"
-        ),
-        mac_sha = MAC_ARM64_SHA256,
-        sha_cmd_btn = copy_cmd_btn(en, SHA256_CHECK_CMD, SHA256_CHECK_CMD, "kwork-inline-cmd"),
     );
 
     format!(
