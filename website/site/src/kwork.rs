@@ -9,12 +9,12 @@ pub const CSS: &str = include_str!("../kwork/kwork.css");
 
 /// Centralized GitHub Release metadata for `kense-labs/kwork`.
 /// Baked statically at build time and dynamically hydrated in `website/client/src/kwork.rs`.
-pub const RELEASE_TAG: &str = "v0.1.2";
-pub const RELEASE_VERSION: &str = "0.1.2";
-pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/v0.1.2";
+pub const RELEASE_TAG: &str = "v0.1.3";
+pub const RELEASE_VERSION: &str = "0.1.3";
+pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/v0.1.3";
 pub const RELEASES_INDEX_URL: &str = "https://github.com/kense-labs/kwork/releases";
 pub const MAC_ARM64_URL: &str =
-    "https://github.com/kense-labs/kwork/releases/download/v0.1.2/Kwork-0.1.2-macOS-arm64.dmg";
+    "https://github.com/kense-labs/kwork/releases/download/v0.1.3/Kwork-0.1.3-macOS-arm64.dmg";
 
 const KAR_INSTALL_CMD: &str =
     "cargo install --locked --git https://github.com/kense-labs/Kar.git --bin kar";
@@ -312,7 +312,7 @@ fn workflow_section(en: bool) -> String {
         <div class="kwork-stage-scene" role="tabpanel" id="kwork-stage-diff" data-kwork-stage-panel="diff" hidden>
           <div class="kwork-scene-head">
             <span class="kwork-scene-label">git worktree · feat/agent-space</span>
-            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>264</strong> passed</span>
+            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>265</strong> passed</span>
           </div>
           <div class="kwork-diff-meta">
             <code>crates/kar_desktop/src/space/board.rs</code>
@@ -355,7 +355,7 @@ fn workflow_section(en: bool) -> String {
             </div>
             <div class="kwork-kb-col">
               <span class="kwork-kb-head">DONE</span>
-              <div class="kwork-kb-card"><span>v0.1.2 DMG</span><small>264 ✓</small></div>
+              <div class="kwork-kb-card"><span>v0.1.3 DMG</span><small>265 ✓</small></div>
             </div>
           </div>
         </div>
@@ -900,8 +900,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         desc = tr(
             en,
-            "免费下载 KWork v0.1.2，开箱内置 KDE 工作台、Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
-            "Download KWork v0.1.2 free—ships with KDE Workbench, Aster, offline Whisper voice, and native Office editors."
+            "免费下载 KWork v0.1.3，开箱内置 KDE 工作台、Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
+            "Download KWork v0.1.3 free—ships with KDE Workbench, Aster, offline Whisper voice, and native Office editors."
         ),
         primary_dl = primary_os_download_button(en, ""),
         all_platforms = tr(en, "查看全部平台", "All platforms"),
