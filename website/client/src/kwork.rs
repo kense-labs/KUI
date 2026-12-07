@@ -17,7 +17,7 @@ use web_sys::{
 };
 
 const RELEASES_API: &str = "https://api.github.com/repos/kense-labs/kwork/releases?per_page=6";
-const CACHE_KEY: &str = "kwork:gh-releases:v4";
+const CACHE_KEY: &str = "kwork:gh-releases:v5";
 const CACHE_TTL_MS: f64 = 180_000.0;
 
 #[derive(Deserialize, Serialize)]
