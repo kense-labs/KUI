@@ -9,12 +9,12 @@ pub const CSS: &str = include_str!("../kwork/kwork.css");
 
 /// Centralized GitHub Release metadata for `kense-labs/kwork`.
 /// Baked statically at build time and dynamically hydrated in `website/client/src/kwork.rs`.
-pub const RELEASE_TAG: &str = "v0.1.4";
-pub const RELEASE_VERSION: &str = "0.1.4";
-pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/v0.1.4";
+pub const RELEASE_TAG: &str = "v0.1.5";
+pub const RELEASE_VERSION: &str = "0.1.5";
+pub const RELEASE_URL: &str = "https://github.com/kense-labs/kwork/releases/tag/v0.1.5";
 pub const RELEASES_INDEX_URL: &str = "https://github.com/kense-labs/kwork/releases";
 pub const MAC_ARM64_URL: &str =
-    "https://github.com/kense-labs/kwork/releases/download/v0.1.4/Kwork-0.1.4-macOS-arm64.dmg";
+    "https://github.com/kense-labs/kwork/releases/download/v0.1.5/Kwork-0.1.5-macOS-arm64.dmg";
 
 const KAR_INSTALL_CMD: &str =
     "cargo install --locked --git https://github.com/kense-labs/Kar.git --bin kar";
@@ -312,7 +312,7 @@ fn workflow_section(en: bool) -> String {
         <div class="kwork-stage-scene" role="tabpanel" id="kwork-stage-diff" data-kwork-stage-panel="diff" hidden>
           <div class="kwork-scene-head">
             <span class="kwork-scene-label">git worktree · feat/agent-space</span>
-            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>329</strong> passed</span>
+            <span class="kwork-scene-meta kwork-test-meta">cargo test · <strong data-kwork-test-count>341</strong> passed</span>
           </div>
           <div class="kwork-diff-meta">
             <code>crates/kar_desktop/src/space/board.rs</code>
@@ -355,7 +355,7 @@ fn workflow_section(en: bool) -> String {
             </div>
             <div class="kwork-kb-col">
               <span class="kwork-kb-head">DONE</span>
-              <div class="kwork-kb-card"><span>v0.1.4 DMG</span><small>329 ✓</small></div>
+              <div class="kwork-kb-card"><span>v0.1.5 DMG</span><small>341 ✓</small></div>
             </div>
           </div>
         </div>
@@ -900,8 +900,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         desc = tr(
             en,
-            "免费下载 KWork v0.1.4，开箱内置 Visual Studio 级 KDE 工作台（34 语言 AST + LSP 重构、可视化 UI/着色器设计器、对象级堆分析与常驻插件主机）、Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
-            "Download KWork v0.1.4 free—ships with Visual Studio-grade KDE Workbench (34-lang AST + LSP refactoring, Visual UI/Shader Designer, object-level heap profiler & persistent plugin host), Aster, offline Whisper voice, and native Office editors."
+            "免费下载 KWork v0.1.5，全应用 84 项交互、排版与 120fps 动效深度打磨，开箱内置 Visual Studio 级 KDE 工作台、Aster 智能体、离线 Whisper 语音与原生 Office 套件。",
+            "Download KWork v0.1.5 free—84 full-app UI layout, 120fps motion & interaction fixes, shipping with Visual Studio-grade KDE Workbench, Aster, offline Whisper voice, and native Office editors."
         ),
         primary_dl = primary_os_download_button(en, ""),
         all_platforms = tr(en, "查看全部平台", "All platforms"),
