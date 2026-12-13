@@ -6,7 +6,7 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-pub(super) const SCENE_COUNT: usize = 9;
+pub(super) const SCENE_COUNT: usize = 11;
 
 pub(super) fn parse_scene_idx(kind: &str) -> Option<usize> {
     match kind {
@@ -19,6 +19,8 @@ pub(super) fn parse_scene_idx(kind: &str) -> Option<usize> {
         "clay-rust" => Some(6),
         "studio" => Some(7),
         "klang" => Some(8),
+        "krun" => Some(9),
+        "kfik" => Some(10),
         _ => None,
     }
 }

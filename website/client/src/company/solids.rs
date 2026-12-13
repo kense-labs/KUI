@@ -169,6 +169,8 @@ const EMERALD: Rgb = hex(0x10B981);
 const MINT: Rgb = hex(0x6EE7B7);
 const AMBER: Rgb = hex(0xF59E0B);
 const CORAL: Rgb = hex(0xF87171);
+const CRIMSON: Rgb = hex(0xE11D48);
+const EMERALD_DEEP: Rgb = hex(0x059669);
 const TEAL: Rgb = hex(0x14B8A6);
 const VIOLET: Rgb = hex(0x7C3AED);
 const SLATE: Rgb = hex(0x64748B);
@@ -810,6 +812,8 @@ enum SceneKind {
     ClayRust,
     Studio,
     Klang,
+    Krun,
+    Kfik,
 }
 
 impl SceneKind {
@@ -823,6 +827,8 @@ impl SceneKind {
             "clay-release" => Self::ClayRelease,
             "studio" => Self::Studio,
             "klang" => Self::Klang,
+            "krun" => Self::Krun,
+            "kfik" => Self::Kfik,
             _ => Self::ClayRust,
         }
     }
@@ -838,6 +844,8 @@ impl SceneKind {
             Self::ClayRust => (0.19, 0.15, 2.42),
             Self::Studio => (0.24, 0.17, 3.12),
             Self::Klang => (-0.25, 0.18, 3.08),
+            Self::Krun => (0.24, 0.17, 3.10),
+            Self::Kfik => (-0.24, 0.18, 3.08),
         }
     }
 }
@@ -1683,6 +1691,236 @@ fn build_klang_scene(gl: &GL) -> Result<SceneMeshes> {
     })
 }
 
+fn build_krun_scene(gl: &GL) -> Result<SceneMeshes> {
+    let mut sh = MeshBuilder::new();
+    sh.ground_shadow(-1.34, 2.62, 1.30);
+
+    // Part 0: Machined MicroVM Host Chassis + 16-Slot cgroup2 Warm Pool & vsock Display
+    let mut slate = MeshBuilder::new();
+    slate.bevel_box(
+        -0.26, 0.06, -0.04, 3.12, 1.98, 0.28, 0.20, 0.04, SILVER, MAT_ALLOY,
+    );
+    slate.bevel_box(
+        -0.26, 0.06, 0.09, 2.86, 1.72, 0.08, 0.14, 0.02, OBSIDIAN, MAT_ENAMEL,
+    );
+    for &(bx, by) in &[(-1.60, 0.80), (1.08, 0.80), (-1.60, -0.68), (1.08, -0.68)] {
+        slate.bevel_disc(bx, by, 0.125, 0.05, 0.045, 0.014, SILVER_DEEP, MAT_ALLOY);
+    }
+    slate.decal(-0.26, 0.06, 0.134, 2.66, 1.52, 0.10, PORCELAIN, MAT_DISPLAY);
+
+    // Top hypervisor bar: WHP / HVF / KVM pills + 1.2ms warm badge
+    slate.decal(-0.26, 0.62, 0.138, 2.42, 0.22, 0.06, PAPER, MAT_DISPLAY);
+    slate.decal(-1.22, 0.62, 0.142, 0.28, 0.11, 0.05, SAPPHIRE, MAT_DISPLAY);
+    slate.decal(-0.88, 0.62, 0.142, 0.28, 0.11, 0.05, OBSIDIAN, MAT_DISPLAY);
+    slate.decal(-0.54, 0.62, 0.142, 0.28, 0.11, 0.05, AMBER, MAT_DISPLAY);
+    slate.decal(0.66, 0.62, 0.142, 0.44, 0.12, 0.06, MINT, MAT_DISPLAY);
+
+    // Left pane: 4x4 cgroup2 warm-pool microVM slots
+    slate.decal(-0.86, -0.12, 0.138, 1.22, 1.08, 0.07, PAPER, MAT_DISPLAY);
+    for row in 0..4 {
+        for col in 0..4 {
+            let sx = -1.24 + (col as f32) * 0.255;
+            let sy = 0.20 - (row as f32) * 0.215;
+            let tone = match (row, col) {
+                (0, 0) | (0, 1) | (1, 0) | (2, 2) => EMERALD,
+                (0, 2) | (1, 2) | (2, 0) => CORAL,
+                (1, 1) | (2, 1) | (3, 0) => MINT,
+                _ => UI_MUTED,
+            };
+            slate.decal(sx, sy, 0.142, 0.19, 0.145, 0.04, tone, MAT_DISPLAY);
+        }
+    }
+
+    // Right pane: Hardware VM boundary, smoltcp NAT & binary FUSE-over-vsock rails
+    for (idx, accent) in [CRIMSON, TEAL, SAPPHIRE].into_iter().enumerate() {
+        let ty = 0.22 - (idx as f32) * 0.34;
+        slate.decal(0.44, ty, 0.138, 1.04, 0.28, 0.06, PAPER, MAT_DISPLAY);
+        slate.decal(0.06, ty, 0.142, 0.16, 0.12, 0.05, accent, MAT_DISPLAY);
+        slate.decal(
+            0.48,
+            ty + 0.04,
+            0.142,
+            0.52,
+            0.05,
+            0.025,
+            UI_INK,
+            MAT_DISPLAY,
+        );
+        slate.decal(
+            0.42,
+            ty - 0.05,
+            0.142,
+            0.40,
+            0.04,
+            0.02,
+            UI_LINE,
+            MAT_DISPLAY,
+        );
+        slate.decal(0.84, ty, 0.142, 0.065, 0.065, 0.032, EMERALD, MAT_DISPLAY);
+    }
+    slate.decal(-0.26, 0.06, 0.146, 2.66, 1.52, 0.10, PAPER, MAT_GLASS);
+
+    // Part 1: Floating Tactile MicroVM Sandbox Core Tile (Bot fusion host!)
+    let mut core_tile = MeshBuilder::new();
+    core_tile.bevel_box(
+        1.46, -0.20, 0.18, 1.06, 1.06, 0.20, 0.20, 0.035, SILVER, MAT_ALLOY,
+    );
+    core_tile.bevel_box(
+        1.46, -0.20, 0.28, 0.92, 0.92, 0.20, 0.18, 0.035, CRIMSON, MAT_ENAMEL,
+    );
+
+    let mut sym = MeshBuilder::new();
+    sym.with_xform(
+        Mat4::translate(-0.08, 0.095, 0.0).mul(Mat4::rot_z(-0.72)),
+        |m| {
+            m.decal(0.0, 0.0, 0.0, 0.28, 0.09, 0.03, PAPER, MAT_DISPLAY);
+        },
+    );
+    sym.with_xform(
+        Mat4::translate(-0.08, -0.095, 0.0).mul(Mat4::rot_z(0.72)),
+        |m| {
+            m.decal(0.0, 0.0, 0.0, 0.28, 0.09, 0.03, PAPER, MAT_DISPLAY);
+        },
+    );
+    sym.with_xform(
+        Mat4::translate(0.14, 0.095, 0.0).mul(Mat4::rot_z(-0.72)),
+        |m| {
+            m.decal(0.0, 0.0, 0.0, 0.28, 0.09, 0.03, PORCELAIN, MAT_DISPLAY);
+        },
+    );
+    sym.with_xform(
+        Mat4::translate(0.14, -0.095, 0.0).mul(Mat4::rot_z(0.72)),
+        |m| {
+            m.decal(0.0, 0.0, 0.0, 0.28, 0.09, 0.03, PORCELAIN, MAT_DISPLAY);
+        },
+    );
+
+    // Part 2: Floating Formal-Verification Frame (8 TLA+ & 29 Kani proofs)
+    let mut guard = MeshBuilder::new();
+    guard.hollow_frame(
+        -1.58, 0.80, 0.32, 0.48, 0.48, 0.14, 0.10, 0.12, CORAL, MAT_ENAMEL,
+    );
+    guard.verified_medallion(-1.74, -0.62, 0.38, 0.35);
+
+    Ok(SceneMeshes {
+        shadow: GpuPart::upload(gl, &sh, false)?,
+        parts: vec![
+            GpuPart::upload(gl, &slate, true)?,
+            GpuPart::upload(gl, &core_tile, true)?,
+            GpuPart::upload(gl, &guard, true)?,
+        ],
+        host: FusionHost {
+            part_idx: 1,
+            local_anchor: [1.46, -0.20, 0.392],
+            world_w: 0.92,
+            eye_w: 0.38,
+            symbols: GpuPart::upload(gl, &sym, false)?,
+            eyes: make_eyes(gl, 0.38, PAPER)?,
+        },
+    })
+}
+
+fn build_kfik_scene(gl: &GL) -> Result<SceneMeshes> {
+    let mut sh = MeshBuilder::new();
+    sh.ground_shadow(-1.34, 2.62, 1.30);
+
+    // Part 0: Machined Edge AI Gateway Appliance + Multi-Protocol Routing & KStack MaaS Lanes
+    let mut slate = MeshBuilder::new();
+    slate.bevel_box(
+        0.26, 0.06, -0.04, 3.12, 1.98, 0.28, 0.20, 0.04, SILVER, MAT_ALLOY,
+    );
+    slate.bevel_box(
+        0.26, 0.06, 0.09, 2.86, 1.72, 0.08, 0.14, 0.02, OBSIDIAN, MAT_ENAMEL,
+    );
+    for &(bx, by) in &[(-1.08, 0.80), (1.60, 0.80), (-1.08, -0.68), (1.60, -0.68)] {
+        slate.bevel_disc(bx, by, 0.125, 0.05, 0.045, 0.014, SILVER_DEEP, MAT_ALLOY);
+    }
+    slate.decal(0.26, 0.06, 0.134, 2.66, 1.52, 0.10, PORCELAIN, MAT_DISPLAY);
+
+    // Top ingress bar: Kense Key check + mTLS atomic snapshot pill
+    slate.decal(0.26, 0.62, 0.138, 2.42, 0.22, 0.06, PAPER, MAT_DISPLAY);
+    slate.decal(-0.78, 0.62, 0.142, 0.10, 0.10, 0.05, EMERALD, MAT_DISPLAY);
+    slate.decal(-0.28, 0.62, 0.142, 0.68, 0.06, 0.03, UI_INK, MAT_DISPLAY);
+    slate.decal(1.18, 0.62, 0.142, 0.44, 0.12, 0.06, MINT, MAT_DISPLAY);
+
+    // Left pane: 4 protocol ingress routes (HTTP, gRPC, WS/SSE, MCP)
+    slate.decal(-0.34, -0.12, 0.138, 1.22, 1.08, 0.07, PAPER, MAT_DISPLAY);
+    for (idx, accent) in [EMERALD, SAPPHIRE, TEAL, VIOLET].into_iter().enumerate() {
+        let ry = 0.26 - (idx as f32) * 0.245;
+        slate.decal(-0.76, ry, 0.142, 0.20, 0.11, 0.045, accent, MAT_DISPLAY);
+        slate.decal(-0.26, ry, 0.142, 0.64, 0.055, 0.025, UI_LINE, MAT_DISPLAY);
+        slate.decal(0.14, ry, 0.142, 0.07, 0.07, 0.035, EMERALD, MAT_DISPLAY);
+    }
+
+    // Right pane: 3 KStack MaaS upstream replicas over mTLS
+    for (idx, bar_w) in [0.64_f32, 0.48, 0.56].into_iter().enumerate() {
+        let ty = 0.22 - (idx as f32) * 0.34;
+        slate.decal(0.96, ty, 0.138, 1.04, 0.28, 0.06, PAPER, MAT_DISPLAY);
+        slate.decal(0.56, ty, 0.142, 0.12, 0.12, 0.06, EMERALD, MAT_DISPLAY);
+        slate.decal(
+            0.70 + bar_w * 0.5,
+            ty + 0.04,
+            0.142,
+            bar_w,
+            0.05,
+            0.025,
+            UI_INK,
+            MAT_DISPLAY,
+        );
+        slate.decal(0.94, ty - 0.05, 0.142, 0.44, 0.04, 0.02, MINT, MAT_DISPLAY);
+    }
+    slate.decal(0.26, 0.06, 0.146, 2.66, 1.52, 0.10, PAPER, MAT_GLASS);
+
+    // Part 1: Floating Tactile Emerald Edge-Gateway Core (Bot fusion host!)
+    let mut core_tile = MeshBuilder::new();
+    core_tile.bevel_box(
+        -1.46, -0.20, 0.18, 1.06, 1.06, 0.20, 0.20, 0.035, SILVER, MAT_ALLOY,
+    );
+    core_tile.bevel_box(
+        -1.46,
+        -0.20,
+        0.28,
+        0.92,
+        0.92,
+        0.20,
+        0.18,
+        0.035,
+        EMERALD_DEEP,
+        MAT_ENAMEL,
+    );
+
+    let mut sym = MeshBuilder::new();
+    sym.decal(-0.22, 0.0, 0.0, 0.09, 0.44, 0.03, PAPER, MAT_DISPLAY);
+    sym.decal(0.22, 0.0, 0.0, 0.09, 0.44, 0.03, PAPER, MAT_DISPLAY);
+    sym.with_xform(Mat4::rot_z(0.785), |m| {
+        m.decal(0.0, 0.0, 0.0, 0.22, 0.22, 0.04, MINT, MAT_DISPLAY);
+    });
+
+    // Part 2: Floating Snapshot Control Ring & Verified mTLS Medallion
+    let mut control = MeshBuilder::new();
+    control.hollow_frame(
+        1.58, 0.80, 0.32, 0.48, 0.48, 0.14, 0.10, 0.12, EMERALD, MAT_ENAMEL,
+    );
+    control.verified_medallion(1.74, -0.62, 0.38, 0.35);
+
+    Ok(SceneMeshes {
+        shadow: GpuPart::upload(gl, &sh, false)?,
+        parts: vec![
+            GpuPart::upload(gl, &slate, true)?,
+            GpuPart::upload(gl, &core_tile, true)?,
+            GpuPart::upload(gl, &control, true)?,
+        ],
+        host: FusionHost {
+            part_idx: 1,
+            local_anchor: [-1.46, -0.20, 0.392],
+            world_w: 0.92,
+            eye_w: 0.38,
+            symbols: GpuPart::upload(gl, &sym, false)?,
+            eyes: make_eyes(gl, 0.38, PAPER)?,
+        },
+    })
+}
+
 struct GlPipeline {
     gl: GL,
     gl_canvas: HtmlCanvasElement,
@@ -1694,7 +1932,7 @@ struct GlPipeline {
     u_mvp: WebGlUniformLocation,
     u_model: WebGlUniformLocation,
     u_dark: WebGlUniformLocation,
-    scenes: [SceneMeshes; 9],
+    scenes: [SceneMeshes; 11],
 }
 
 fn compile_shader(gl: &GL, ty: u32, src: &str) -> Result<WebGlShader> {
@@ -1767,6 +2005,8 @@ impl GlPipeline {
             build_clay_rust(&gl)?,
             build_studio_scene(&gl)?,
             build_klang_scene(&gl)?,
+            build_krun_scene(&gl)?,
+            build_kfik_scene(&gl)?,
         ];
 
         Ok(Self {
@@ -1902,6 +2142,22 @@ impl GlPipeline {
                 }
                 (SceneKind::Klang, 2) => {
                     let bob = (t * 1.75 + 0.8).cos() * 0.055 + hov * 0.07;
+                    Mat4::translate(ex * 0.28, bob, hov * 0.05).mul(Mat4::rot_z(hov * 0.07))
+                }
+                (SceneKind::Krun, 1) => {
+                    let bob = (t * 1.6).sin() * 0.045 + hov * 0.08;
+                    Mat4::translate(ex * 0.36 - hov * 0.08, bob, hov * 0.07)
+                }
+                (SceneKind::Krun, 2) => {
+                    let bob = (t * 1.7 + 0.9).cos() * 0.055 + hov * 0.07;
+                    Mat4::translate(-ex * 0.28, bob, hov * 0.05).mul(Mat4::rot_z(-hov * 0.07))
+                }
+                (SceneKind::Kfik, 1) => {
+                    let bob = (t * 1.5 + 0.4).sin() * 0.045 + hov * 0.08;
+                    Mat4::translate(-ex * 0.36 + hov * 0.08, bob, hov * 0.07)
+                }
+                (SceneKind::Kfik, 2) => {
+                    let bob = (t * 1.8 + 0.6).cos() * 0.055 + hov * 0.07;
                     Mat4::translate(ex * 0.28, bob, hov * 0.05).mul(Mat4::rot_z(hov * 0.07))
                 }
                 _ => Mat4::identity(),

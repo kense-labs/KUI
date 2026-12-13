@@ -89,7 +89,8 @@ pub(crate) fn product_popover(en: bool) -> String {
     let kstack_href = format!("{prefix}/docs/#kstack");
     let kstudio_href = format!("{prefix}/docs/#kstudio");
     let kwork_href = format!("{prefix}/kwork/");
-    let mw_href = format!("{prefix}/docs/#middleware");
+    let krun_href = format!("{prefix}/docs/#krun");
+    let kfik_href = "https://kense-labs.github.io/kfik/";
 
     let kui_summary = if en {
         format!(
@@ -147,23 +148,19 @@ pub(crate) fn product_popover(en: bool) -> String {
         Spec {
             id: "kstudio",
             name: "KStudio",
-            stack: tr(
-                en,
-                "macOS · Linux · Windows · GPUI",
-                "macOS · Linux · Windows · GPUI",
-            ),
+            stack: "Rust · GPUI · Bun · libghostty-vt",
             summary: tr(
                 en,
-                "把你名下所有工作站与服务器连进一个原生窗口，同时跑 18 种编程 Agent、真实终端、轻量虚拟机与远程桌面；关掉窗口后会话照跑。",
-                "One native GPUI app for every machine you own: run 18 coding agents, persistent terminals, remote Linux desktops, and file sync.",
+                "基于 Rust 与 GPUI 构建的原生桌面代码编辑器与 K 语言 IDE。融合 VS Code 工作台、IntelliJ IDEA 快捷键、自动发现 k.kcl 的 k lsp 与 13 种离线语言包，零微软遥测。",
+                "Native Rust + GPUI desktop code editor and K Language IDE combining the VS Code workbench, IntelliJ IDEA shortcuts, k lsp integration, libghostty-vt terminal, and 13 offline language packs.",
             ),
             metrics: [
-                tr(en, "18 种 Agent CLI", "18 agent CLIs"),
-                tr(en, "跨机终端与桌面", "Remote desktop & files"),
-                tr(en, "关窗后台常驻", "Runs in background"),
+                tr(en, "K & KCL 原生支持", "K & KCL native"),
+                tr(en, "IDEA 快捷键", "IDEA keymap"),
+                tr(en, "13 种离线语言包", "13 language packs"),
             ],
             cmd: None,
-            note: tr(en, "核心产品 · 多机终端", "Core product · Machine hub"),
+            note: tr(en, "核心产品 · 原生桌面 IDE", "Core product · Native IDE"),
             href: &kstudio_href,
             external: false,
             cta: tr(en, "查看 KStudio 介绍", "About KStudio"),
@@ -213,16 +210,16 @@ pub(crate) fn product_popover(en: bool) -> String {
         Spec {
             id: "klang",
             name: tr(en, "K 语言", "K Language"),
-            stack: "klang · .k · Native + WASI + TinyCC",
+            stack: "klang v0.4 · 100% K 自举 · 0 C++",
             summary: tr(
                 en,
-                "内存安全的系统编程语言，编译期检查引用生命周期并在作用域退出时回收数据栈存储；一套前端支持本机可执行文件、WASI 模块与 TinyCC 进程内运行。",
-                "Memory-safe systems language with checked reference lifetimes, scope-exit data stacks, Cordis services, and native, WASI, and TinyCC targets.",
+                "内存安全的系统编程语言，编译器已 100% 用 K 自举且全仓零 C++ 依赖；编译期检查引用生命周期，覆盖本机 C、WASI、TinyCC 与 Apple Silicon 原生 AArch64 Mach-O 后端。",
+                "Memory-safe systems language with a 100% K self-hosted compiler (0 C++), checked reference lifetimes, data stacks, and native C, WASI, TinyCC, and AArch64 Mach-O backends.",
             ),
             metrics: [
-                tr(en, "生命周期检查", "Checked lifetimes"),
-                "Native + WASI",
-                tr(en, "Cordis 微内核", "Cordis kernel"),
+                tr(en, "100% K 自举", "100% self-hosted"),
+                tr(en, "全仓 0 C++", "0 C++ repo"),
+                tr(en, "401 生态库", "401 K libraries"),
             ],
             cmd: Some((
                 "curl -fsSL https://raw.githubusercontent.com/kense-labs/klang/main/scripts/install.sh | sh",
@@ -234,36 +231,43 @@ pub(crate) fn product_popover(en: bool) -> String {
             cta: tr(en, "打开 K 语言站点", "Open K Language"),
         },
         Spec {
-            id: "kbox",
-            name: "KBox",
-            stack: tr(en, "中间件 · OCI 与 MicroVM", "Middleware · OCI & MicroVM"),
+            id: "krun",
+            name: "KRun",
+            stack: "v1.4 · Rust · libkrun · WHP / HVF / KVM",
             summary: tr(
                 en,
-                "底层容器与 libkrun 轻量虚拟机运行时，支持预热池快速挂载，供 KStudio 等上层应用按需调用。",
-                "Container and libkrun MicroVM runtime middleware used underneath KStudio for isolated execution.",
+                "跨平台硬件隔离 Linux 微虚拟机沙箱运行时，Windows WHP、macOS HVF、Linux x64/ARM64 KVM 四端核心 GA；153 ms 冷启动、约 1.2 ms 暖池隔离执行。",
+                "Hardware-isolated Linux microVM sandbox runtime in Rust on WHP, HVF, and Linux x64/ARM64 KVM—no WSL or Docker, 153 ms cold boot and ~1.2 ms warm pool.",
             ),
-            metrics: ["OCI", "libkrun MicroVM", "Warm pool"],
+            metrics: ["WHP · HVF · KVM", "1.2 ms warm", "9 TLA+ · 31 Kani"],
             cmd: None,
-            note: tr(en, "底层中间件", "Runtime middleware"),
-            href: &mw_href,
+            note: tr(
+                en,
+                "核心产品 · 微虚拟机沙箱",
+                "Core product · MicroVM sandbox",
+            ),
+            href: &krun_href,
             external: false,
-            cta: tr(en, "查看中间件说明", "Middleware notes"),
+            cta: tr(en, "查看 KRun 介绍", "About KRun"),
         },
         Spec {
-            id: "ksandbox",
-            name: "KSandbox",
-            stack: tr(en, "中间件 · 进程沙箱", "Middleware · Process sandbox"),
+            id: "kfik",
+            name: "Kfik",
+            stack: "Rust · HTTP / gRPC / WS / MCP",
             summary: tr(
                 en,
-                "基于 Seatbelt、Bubblewrap+seccomp 与 AppContainer 的轻量进程沙箱，限制工具子进程的目录读写与网络连接。",
-                "Lightweight OS process sandbox restricting filesystem and network access via Seatbelt, seccomp, or AppContainer.",
+                "Kense OS 的公共流量入口与 AI 原生网关。单一 Rust 二进制支持多协议路由、原子策略快照与基于 mTLS 的 KStack MaaS 凭据签发。",
+                "Public traffic and AI gateway for Kense OS. One Rust binary for HTTP/gRPC/WS/SSE/MCP routing, atomic snapshots, and mTLS credentials for KStack MaaS.",
             ),
-            metrics: ["Seatbelt", "seccomp", "AppContainer"],
-            cmd: None,
-            note: tr(en, "底层中间件", "Runtime middleware"),
-            href: &mw_href,
+            metrics: ["HTTP · gRPC · WS", "mTLS · MaaS", "MCP · A2A"],
+            cmd: Some((
+                "curl -fsSL https://kense-labs.github.io/kfik/install.sh | sh",
+                "curl -fsSL …/kfik/install.sh | sh",
+            )),
+            note: "",
+            href: kfik_href,
             external: false,
-            cta: tr(en, "查看中间件说明", "Middleware notes"),
+            cta: tr(en, "打开 Kfik 站点", "Open Kfik"),
         },
     ];
 
@@ -344,21 +348,25 @@ fn hero_flip_hint(en: bool) -> String {
         (
             "kstudio",
             "KStudio",
-            tr(en, "多机终端与 Agent 管理", "macOS · Linux · Windows"),
             tr(
                 en,
-                "连上你手头所有工作站与服务器，在一个原生窗口里跑 18 种编程 Agent、常驻终端与远程桌面。",
-                "Connects every machine you own into one GPUI window for 18 agent CLIs, persistent shells, and remote desktops.",
+                "原生桌面代码编辑器 · K IDE",
+                "Rust · GPUI · K Language IDE",
+            ),
+            tr(
+                en,
+                "基于 Rust + GPUI 的原生桌面 IDE，内置 K/KCL 与 k lsp 支持、IntelliJ IDEA 快捷键、libghostty-vt 终端与 13 种离线语言包。",
+                "Native Rust + GPUI code editor with K/KCL & k lsp support, IntelliJ IDEA keymap, libghostty-vt terminal, and 13 offline language packs.",
             ),
         ),
         (
             "kwork",
             "KWork",
-            tr(en, "桌面 Agent 工作台", "Workspaces · Schedules"),
+            tr(en, "桌面 Agent 工作台", "Rust · GPUI · Kar · Office"),
             tr(
                 en,
-                "按项目工作区整理对话与历史，随时切换模型与推理档位，查看每一步工具调用并支持定时任务。",
-                "Organizes sessions by workspace with model switching, single-use tool approvals, and scheduled runs.",
+                "面向编程智能体的原生桌面工作台，自带现有 CLI 订阅、同屏 Git Diff、离线 Whisper 听写与原生 Kantor Office 套件。",
+                "Native desktop for coding agents with BYO CLI logins, side-by-side Git diffs, offline Whisper dictation, and embedded Kantor Office.",
             ),
         ),
         (
@@ -372,13 +380,33 @@ fn hero_flip_hint(en: bool) -> String {
             tr(en, "K 语言", "K Language"),
             tr(
                 en,
-                "系统编程 · Native & WASI",
-                ".k · Native · WASI · TinyCC",
+                "100% K 自举 · 全仓 0 C++",
+                "Self-hosted · 0 C++ · Native & WASI",
             ),
             tr(
                 en,
-                "编译期检查引用生命周期，在地址稳定的数据栈上管理可增长值；共享检查器生成本机程序、WASI 模块或经 TinyCC 即时运行。",
-                "Checks reference lifetimes at compile time with address-stable data stacks, building native binaries, WASI modules, or running via TinyCC.",
+                "编译期检查引用生命周期，三阶段自举且全仓零 C++；覆盖本机 C、WASI、TinyCC 与原生 AArch64 Mach-O，并沉淀 401 个验证库。",
+                "100% K self-hosted compiler with zero C++ dependencies, checked lifetimes, native C/WASI/TinyCC/AArch64 Mach-O backends, and 401 verified libraries.",
+            ),
+        ),
+        (
+            "krun",
+            "KRun",
+            "v1.4 · Rust · WHP / HVF / KVM",
+            tr(
+                en,
+                "硬件隔离 Linux 微虚拟机沙箱运行时，四端核心 GA、153 ms 冷启动、1.2 ms 暖池执行，经 9 份 TLA+ 与 31 项 Kani 验证。",
+                "Hardware-isolated Linux microVM sandbox on WHP, HVF, and x64/ARM64 KVM—153 ms cold boot, 1.2 ms warm pool, verified by 9 TLA+ specs & 31 Kani proofs.",
+            ),
+        ),
+        (
+            "kfik",
+            "Kfik",
+            "Rust · HTTP / gRPC / WS / MCP",
+            tr(
+                en,
+                "Kense OS 公共流量与 AI 网关，单二进制涵盖数据面与控制面，原子校验快照并经 mTLS 路由至 KStack 模型服务。",
+                "Public traffic and AI gateway for Kense OS with HTTP/gRPC/WS/SSE/MCP routing, atomic snapshots, and mTLS credentials for KStack MaaS.",
             ),
         ),
     ];
@@ -425,12 +453,12 @@ fn hero_solution_belt(en: bool, prefix: &str) -> String {
             "kstudio",
             format!("{prefix}/#products-kstudio"),
             false,
-            tr(en, "KStudio 多机终端", "KStudio Hub"),
+            tr(en, "KStudio 代码编辑器", "KStudio IDE"),
             "KStudio",
             tr(
                 en,
-                "在一个窗口里连上名下所有机器、终端与 18 种编程 Agent",
-                "One native GPUI app for all your machines and agents",
+                "基于 Rust + GPUI 的原生桌面代码编辑器与 K 语言 IDE",
+                "Native Rust + GPUI desktop code editor and K Language IDE",
             ),
         ),
         (
@@ -467,6 +495,30 @@ fn hero_solution_belt(en: bool, prefix: &str) -> String {
                 en,
                 "编译期引用生命周期检查与数据栈内存安全的系统编程语言",
                 "Memory-safe systems language with checked lifetimes & C/WASI targets",
+            ),
+        ),
+        (
+            "krun",
+            format!("{prefix}/#products-krun"),
+            false,
+            tr(en, "KRun 微虚拟机沙箱", "KRun MicroVM"),
+            "KRun",
+            tr(
+                en,
+                "跨平台硬件隔离 Linux 微虚拟机沙箱，原生支持 WHP、HVF 与 KVM",
+                "Cross-platform hardware-isolated Linux microVM sandbox on WHP, HVF & KVM",
+            ),
+        ),
+        (
+            "kfik",
+            format!("{prefix}/#products-kfik"),
+            false,
+            tr(en, "Kfik AI 流量网关", "Kfik AI Gateway"),
+            "Kfik",
+            tr(
+                en,
+                "Kense OS 公共流量与 AI 网关，支持多协议路由与 KStack MaaS mTLS 鉴权",
+                "Public traffic & AI gateway for Kense OS with atomic snapshots & mTLS",
             ),
         ),
     ];
@@ -558,8 +610,8 @@ fn guide_widget(en: bool) -> String {
         (
             format!("{prefix}/#products"),
             "box",
-            tr(en, "浏览五款核心产品", "Core Products"),
-            "K · KStack",
+            tr(en, "浏览七款核心产品", "Core Products"),
+            "K · KRun · Kfik",
         ),
         (
             format!("{prefix}/#experience"),
@@ -570,7 +622,7 @@ fn guide_widget(en: bool) -> String {
         (
             format!("{prefix}/#architecture"),
             "layers",
-            tr(en, "五款产品怎么配合", "How They Fit"),
+            tr(en, "七款产品怎么配合", "How They Fit"),
             "Stack",
         ),
         (
@@ -654,6 +706,8 @@ fn docs_product_strip(en: bool, prefix: &str) -> String {
             tr(en, "K 语言", "K Language"),
             format!("{prefix}/docs/#klang"),
         ),
+        ("krun", "KRun", format!("{prefix}/docs/#krun")),
+        ("kfik", "Kfik", format!("{prefix}/docs/#kfik")),
     ];
 
     let mut out = String::from(
@@ -720,16 +774,16 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         h_suffix = tr(en, "自研软件栈", "built to work together"),
         lead = tr(
             en,
-            "K 语言用编译期生命周期检查构建系统与推理组件，KStack 调度多云异构 GPU 与模型服务，KStudio 接管你名下的每一台机器，KWork 处理日常桌面任务，KUI 用同一份 Rust + GPUI 源码构建原生与网页界面。",
-            "K builds memory-safe systems and inference components, KStack schedules GPUs and serves models across clouds, KStudio manages every machine you own in one window, KWork handles daily desktop tasks, and KUI builds native and web UI from one Rust + GPUI codebase."
+            "K 语言以 100% 自举编译器构建内存安全系统，KStack 调度多云异构 GPU，Kfik 负责边缘流量与 AI 网关，KRun 提供硬件隔离微虚拟机沙箱，KStudio 是 K 语言原生 IDE，KWork 驱动编程智能体桌面工作台，KUI 用同一份 Rust + GPUI 源码构建原生与网页界面。",
+            "K builds memory-safe systems with a 100% self-hosted compiler, KStack schedules multi-cloud GPUs, Kfik routes edge & AI traffic, KRun isolates workloads in hardware microVMs, KStudio is our native GPUI IDE, KWork is the coding-agent desktop, and KUI builds native and web UI from one Rust + GPUI codebase."
         ),
         explore = svg::action_content(tr(en, "浏览核心产品", "Explore products")),
         open_kui = tr(en, "进入 KUI 组件站", "Open KUI"),
         read_docs = tr(en, "产品文档", "Documentation"),
         h1_hint = tr(
             en,
-            "向下查看 KStack、KStudio、KWork、KUI 与 K 语言",
-            "Inspect KStack, KStudio, KWork, KUI, and K"
+            "向下查看 KStack、KStudio、KWork、KUI、K 语言、KRun 与 Kfik",
+            "Inspect KStack, KStudio, KWork, KUI, K, KRun, and Kfik"
         ),
         h1_body = tr(
             en,
@@ -743,14 +797,14 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         },
         h3_hint = tr(
             en,
-            "查看五款核心产品与底层中间件文档",
-            "Browse product guides and middleware notes"
+            "查看全部七款核心产品文档与架构说明",
+            "Browse documentation for all seven core products"
         ),
         dock = hero_command_dock(en),
         flip_hint = hero_flip_hint(en),
     );
 
-    // Section 2: Four Core Products (#products) + Understated Runtime Middleware Note (#middleware)
+    // Section 2: Seven Core Products (#products)
     let family = format!(
         r##"<section class="kense-section kense-opening-anchor" id="products" aria-labelledby="kense-family-title">
   <div class="kense-opening-backdrop" aria-hidden="true"></div>
@@ -780,7 +834,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           <p class="kense-family-detail">{d_kstudio}</p>
           <div class="kense-family-links">
             <a class="kense-pill kense-pill--outline" href="{prefix}/docs/#kstudio" data-product-badge="kstudio" data-kense-hint="{hint_kstudio}">{act_kstudio}</a>
-            <a class="kense-inline-link" href="{prefix}/#experience-sandbox" data-kense-hint="{hint_kstudio_demo}">{act_kstudio_demo}</a>
+            <a class="kense-inline-link" href="https://github.com/kense-labs/kstudio/releases" target="_blank" rel="noreferrer" data-kense-hint="{hint_kstudio_rel}">{act_kstudio_rel}</a>
+            <a class="kense-inline-link" href="https://github.com/kense-labs/kstudio" target="_blank" rel="noreferrer" data-kense-hint="{hint_kstudio_gh}">GitHub</a>
           </div>
         </div>
       </article>
@@ -823,26 +878,36 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           </div>
         </div>
       </article>
-    </div>
-    <div class="kense-middleware kense-reveal" id="middleware">
-      <div class="kense-middleware-head">
-        <h3>{mw_title}</h3>
-        <p>{mw_sub}</p>
-      </div>
-      <div class="kense-middleware-grid">
-        <div class="kense-middleware-item">
-          <h4>{ico_kbox}<span>KBox</span></h4>
-          <p>{mw_kbox}</p>
+      <article class="kense-family-item kense-family-item--reverse" id="products-krun" data-family-berth="krun" data-solid-entrance="pending">
+        <div class="kense-solid" data-kense-solid="krun" aria-hidden="true">{f_krun}<canvas width="760" height="570"></canvas></div>
+        <div class="kense-family-copy kense-reveal">
+          <h3>{h_krun}</h3>
+          <p>{p_krun}</p>
+          <p class="kense-family-detail">{d_krun}</p>
+          <div class="kense-family-links">
+            <a class="kense-pill kense-pill--outline" href="{prefix}/docs/#krun" data-product-badge="krun" data-kense-hint="{hint_krun}">{act_krun}</a>
+            <a class="kense-inline-link" href="{prefix}/#experience-sandbox" data-kense-hint="{hint_krun_demo}">{act_krun_demo}</a>
+            <a class="kense-inline-link" href="https://github.com/kense-labs/krun" target="_blank" rel="noreferrer" data-kense-hint="{hint_krun_gh}">GitHub</a>
+          </div>
         </div>
-        <div class="kense-middleware-item">
-          <h4>{ico_ksb}<span>KSandbox</span></h4>
-          <p>{mw_ksb}</p>
+      </article>
+      <article class="kense-family-item" id="products-kfik" data-family-berth="kfik" data-solid-entrance="pending">
+        <div class="kense-solid" data-kense-solid="kfik" aria-hidden="true">{f_kfik}<canvas width="760" height="570"></canvas></div>
+        <div class="kense-family-copy kense-reveal">
+          <h3>{h_kfik}</h3>
+          <p>{p_kfik}</p>
+          <p class="kense-family-detail">{d_kfik}</p>
+          <div class="kense-family-links">
+            <a class="kense-pill kense-pill--outline" href="https://kense-labs.github.io/kfik/" data-product-badge="kfik" data-kense-hint="{hint_kfik}">{act_kfik}</a>
+            <a class="kense-inline-link" href="{prefix}/docs/#kfik" data-kense-hint="{hint_kfik_doc}">{act_kfik_doc}</a>
+            <a class="kense-inline-link" href="https://github.com/kense-labs/kfik" target="_blank" rel="noreferrer" data-kense-hint="{hint_kfik_gh}">GitHub</a>
+          </div>
         </div>
-      </div>
+      </article>
     </div>
   </div>
 </section>"##,
-        title = tr(en, "五款核心产品", "Five core products"),
+        title = tr(en, "七款核心产品", "Seven core products"),
         desc = tr(
             en,
             "每款产品都能单独拿来解决具体问题；放在一起时，从底层系统编程语言与异构 GPU 集群一直连到你桌上的原生窗口。",
@@ -879,30 +944,35 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         f_studio = svg::solid_fallback("studio"),
         h_kstudio = tr(
             en,
-            "KStudio · 多机终端与 Agent 客户端",
-            "KStudio · Multi-Machine & Agent Hub"
+            "KStudio · 原生桌面代码编辑器与 K 语言 IDE",
+            "KStudio · Native K Language IDE & Code Editor"
         ),
         p_kstudio = tr(
             en,
-            "连上你手头所有的机器（桌下的 Mac Studio、机柜里的 Linux 服务器、几台笔记本或云主机），在一个 GPUI 原生窗口里一起管起来。支持在任意机器上运行 18 种编程 Agent CLI 与真实终端，直接复用你现有的 ssh 配置；就算关掉主窗口，连接、端口转发和后台任务依然继续运行。",
-            "Point it at every machine you own: a Mac Studio under the desk, Linux servers, cloud boxes, or laptops. Built natively with GPUI to run 18 coding agent CLIs and persistent terminals over your existing SSH setup, staying alive in the background when the window closes."
+            "基于 Rust 与 GPUI 构建的原生桌面代码编辑器，融合熟悉的 VS Code 工作台、Bun 扩展宿主与 libghostty-vt 终端，不含微软遥测服务。打开 .k 与 .kcl 项目即可使用离线语法高亮、代码片段与自动发现 k.kcl 的 k lsp 语言服务，直接在命令面板完成检查、JIT 运行与可执行文件构建。",
+            "A native desktop code editor built with Rust and GPUI on the VS Code workbench with a Bun extension host and libghostty-vt terminal—with zero Microsoft telemetry. Ships offline K & KCL highlighting, snippets, automatic k.kcl discovery for k lsp, and one-command check, JIT run, and executable builds."
         ),
         d_kstudio = tr(
             en,
-            "可以在终端旁直接查看并操作远程 Linux 桌面，在任意两台机器之间拖传文件与共享剪贴板，查看自建 Runner 负载，或把 GitHub Issue 一键交给选定机器上的 Agent 在独立环境里处理。",
-            "View live Linux desktops beside terminals, copy files and clipboards directly between any two machines, monitor self-hosted runners, or hand a GitHub issue to an agent in its own isolated box."
+            "默认内置 IntelliJ IDEA 快捷键（连按两次 Shift 快速打开、⇧⌘A 查找操作、Shift+F6 重命名）、Material 文件图标与 Fira Code 字体，并自带 Kotlin、Zig、Elixir 高亮及英文加 13 种离线界面语言包。",
+            "Includes IntelliJ IDEA keybindings (Double Shift, ⇧⌘A, ⇧⌘O, Shift+F6), Material file icons, Fira Code, built-in Kotlin/Zig/Elixir highlighting, and English plus 13 offline language packs."
         ),
         act_kstudio = svg::action_content(tr(en, "了解 KStudio", "About KStudio")),
         hint_kstudio = tr(
             en,
-            "KStudio：支持 macOS、Linux 与 Windows 原生客户端",
-            "KStudio: native GPUI app on macOS, Linux, and Windows"
+            "KStudio：Rust + GPUI 原生桌面 IDE，支持 K/KCL 与 13 种离线语言包",
+            "KStudio: native Rust + GPUI IDE with K/KCL & 13 offline language packs"
         ),
-        act_kstudio_demo = tr(en, "查看多机隔离演示", "See machine isolation"),
-        hint_kstudio_demo = tr(
+        act_kstudio_rel = tr(en, "下载发行版", "Releases"),
+        hint_kstudio_rel = tr(
             en,
-            "查看下方 GPUI 面板中的远程沙箱与虚拟机运行状态",
-            "Inspect remote box execution in the live GPUI panel"
+            "查看 KStudio 最新 macOS 签名发行包与更新记录",
+            "Download latest KStudio releases on GitHub"
+        ),
+        hint_kstudio_gh = tr(
+            en,
+            "查看 kense-labs/kstudio 源码与构建指南",
+            "Inspect kense-labs/kstudio source and build guide"
         ),
         f_agent = svg::solid_fallback("agent"),
         h_kwork = tr(
@@ -983,25 +1053,25 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         f_klang = svg::solid_fallback("klang"),
         h_klang = tr(
             en,
-            "K 语言 · 内存安全的系统编程语言",
-            "K · Memory-Safe Systems Programming Language"
+            "K 语言 · 100% 自举的内存安全系统编程语言",
+            "K · Self-Hosted Memory-Safe Systems Language"
         ),
         p_klang = tr(
             en,
-            "面向操作系统组件、云服务与 AI 基础设施设计的系统编程语言，命令行工具为 k，源文件扩展名为 .k。编译器在编译期检查引用生命周期并消除可证明安全的边界检查；可增长的局部值放在地址稳定的数据栈上，作用域退出即回收存储，没有垃圾回收停顿。",
-            "A systems programming language built for OS components, cloud services, and AI infrastructure, with the k CLI and .k source files. The compiler checks reference lifetimes and eliminates proven bounds checks ahead of time, storing growable values on address-stable data stacks reclaimed at scope exit without GC pauses."
+            "面向操作系统组件、云服务与 AI 基础设施设计的系统编程语言（命令行 k，源文件 .k）。编译器已 100% 使用 K 自举并通过三阶段不动点验证，全仓零 C++ 依赖；编译期检查引用生命周期并消除可证明安全的边界检查，局部可增长值在作用域退出即回收，没有垃圾回收停顿。",
+            "A systems programming language for OS components, cloud services, and AI infrastructure (CLI k, .k source). Its compiler is 100% self-hosted in K through a 3-stage byte-identical bootstrap with zero C++ dependencies, checking reference lifetimes at compile time with scope-exit data stacks and zero GC pauses."
         ),
         d_klang = tr(
             en,
-            "同一套前端与类型检查器覆盖三条执行路径：经 C 后端构建支持工作线程与类型化队列的本机可执行文件、生成在 Wasmtime 运行的 WASI WebAssembly 模块，或经内置 TinyCC 在当前进程直接运行；配合 Cordis 微内核用经验证的服务锁装配云端推理网关等宿主服务。",
-            "One checker drives three execution paths: native executables with worker threads and typed queues via the C backend, WASI WebAssembly modules verified on Wasmtime, and in-process runs via TinyCC—paired with the Cordis microkernel for verified host service graphs such as cloud inference gateways."
+            "共享检查器覆盖本机 C 后端、WASI WebAssembly、TinyCC 进程内运行与 Apple Silicon 原生 AArch64 Mach-O 后端，并配可选纯 K Cordis 微内核；围绕 K 已沉淀 401 个核验实验库及 KBoot、K3s、KNix 等工程项目。",
+            "One checker drives native C, WASI WebAssembly, in-process TinyCC, and an experimental pure-K Apple Silicon AArch64 Mach-O backend alongside the optional pure-K Cordis microkernel—powering 401 verified K libraries plus KBoot, K3s, and KNix."
         ),
         klang_url = klang_site(en),
         act_klang = svg::action_content(tr(en, "访问 K 语言站点", "Explore K Language")),
         hint_klang = tr(
             en,
-            "打开 K 语言官网：架构图解、语言参考与性能基准",
-            "Open K language site: architecture, reference & benchmarks"
+            "打开 K 语言官网：架构图解、交互教程、语言参考与性能基准",
+            "Open K language site: architecture, tutorial, reference & benchmarks"
         ),
         act_klang_demo = tr(en, "体验编译检查面板", "Try compiler demo"),
         hint_klang_demo = tr(
@@ -1011,26 +1081,74 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         hint_klang_gh = tr(
             en,
-            "查看 kense-labs/klang 编译器与运行时仓库",
-            "Inspect kense-labs/klang compiler & runtime source on GitHub"
+            "查看 kense-labs/klang 自举编译器与运行时仓库",
+            "Inspect kense-labs/klang self-hosted compiler source on GitHub"
         ),
-        mw_title = tr(en, "底层运行时中间件", "Runtime middleware"),
-        mw_sub = tr(
+        f_krun = svg::solid_fallback("krun"),
+        h_krun = tr(
             en,
-            "作为基础隔离模块供 KStudio、KWork 等上层产品内部调用：",
-            "Foundational isolation modules used underneath KStudio and KWork:"
+            "KRun · 跨平台微虚拟机沙箱运行时",
+            "KRun · Cross-Platform MicroVM Sandbox Runtime"
         ),
-        ico_kbox = crate::brand_marks::emblem("kbox", 18),
-        mw_kbox = tr(
+        p_krun = tr(
             en,
-            r#"兼容 OCI 镜像的容器与 libkrun 轻量 MicroVM 运行时，支持预热池快速挂载独立环境；需要在桌面 Web 宿主中接入本地虚拟机时，也可通过轻量桥接模块 <a href="https://kense-labs.github.io/krun/">KRun</a> 调用。"#,
-            r#"OCI container and libkrun MicroVM runtime with prewarmed pools for isolated task environments, with optional <a href="https://kense-labs.github.io/krun/">KRun</a> bridging for desktop web hosts."#
+            "基于 Rust 与 libkrun 构建的硬件隔离 Linux 微虚拟机沙箱（v1.4.0），Windows x86_64（WHP）、macOS Apple Silicon（HVF）、Linux x86_64 与 Linux aarch64（KVM）四端均已核心 GA——零 WSL、零 Docker Desktop、零虚拟网卡驱动。冷启动低至 153 ms（预热后 10–34 ms），16 槽位 cgroup2 暖池延迟约 1.0–1.3 ms P50。",
+            "A hardware-isolated Linux microVM sandbox runtime in Rust built on libkrun (v1.4.0), Core GA across Windows x86_64 (WHP), macOS Apple Silicon (HVF), Linux x86_64, and Linux aarch64 (KVM)—with zero WSL, Docker Desktop, or virtual network drivers. Cold boot starts at 153 ms (10–34 ms prewarmed) with 1.0–1.3 ms P50 execution in a 16-slot cgroup2 warm pool."
         ),
-        ico_ksb = crate::brand_marks::emblem("ksandbox", 18),
-        mw_ksb = tr(
+        d_krun = tr(
             en,
-            "跨平台轻量进程沙箱，利用 macOS Seatbelt、Linux Bubblewrap+seccomp 与 Windows AppContainer 限制命令子进程的目录读写与网络连接。",
-            "Lightweight cross-platform process sandbox using macOS Seatbelt, Linux Bubblewrap+seccomp, and Windows AppContainer to restrict subprocess file and network access."
+            "内置纯 Rust smoltcp 巨帧 NAT、防 DNS 重绑定与 DoT 防火墙，以及高达 2.2 GB/s 的二进制 FUSE-over-vsock 工作区挂载；提供零依赖 Rust / TypeScript / Python SDK、E2B 与 DeepSeek Harness 适配器，经 9 份 TLA+ 规约（43/43 变异命中）与 31 项 Kani 证明形式化验证。",
+            "Ships pure-Rust smoltcp jumbo-frame NAT with DNS-rebinding & DoT firewalling, up to 2.2 GB/s binary FUSE-over-vsock workspaces, zero-dependency Rust/TypeScript/Python SDKs, E2B and DeepSeek Harness adapters, and formal verification across 9 TLA+ specs (43/43 mutants) and 31 Kani proofs."
+        ),
+        act_krun = svg::action_content(tr(en, "了解 KRun", "About KRun")),
+        hint_krun = tr(
+            en,
+            "KRun v1.4.0：WHP / HVF / KVM 四端核心 GA 硬件隔离微虚拟机沙箱",
+            "KRun v1.4.0: Core GA hardware-isolated microVMs on WHP, HVF & KVM"
+        ),
+        act_krun_demo = tr(en, "查看沙箱面板", "Try sandbox panel"),
+        hint_krun_demo = tr(
+            en,
+            "在下方 GPUI 面板中查看 KRun 微虚拟机与隔离执行状态",
+            "Inspect KRun MicroVMs & isolated runners in the live GPUI panel"
+        ),
+        hint_krun_gh = tr(
+            en,
+            "查看 kense-labs/krun 源码与 v1.4.0 发行归档",
+            "Inspect kense-labs/krun source & v1.4.0 releases on GitHub"
+        ),
+        f_kfik = svg::solid_fallback("kfik"),
+        h_kfik = tr(
+            en,
+            "Kfik · Kense OS 公共流量与 AI 网关",
+            "Kfik · Public Traffic & AI Gateway"
+        ),
+        p_kfik = tr(
+            en,
+            "Kense OS 的公共流量入口与 AI 原生网关。单一 Rust 可执行文件同时提供数据面与控制面，原生支持 HTTP、gRPC、WebSocket、SSE、TCP 与 UDP 路由；单机模式读取本地 ACL 配置即可启动，托管模式下原子校验并热切换策略快照。",
+            "The public traffic entry point and AI gateway for Kense OS. One Rust binary delivers both data and control planes across HTTP, gRPC, WebSocket, SSE, TCP, and UDP—serving local ACL routes standalone or atomically validating and applying managed policy snapshots."
+        ),
+        d_kfik = tr(
+            en,
+            "在边缘校验 Kense Key 并为目标服务签发短时效凭据，经 mTLS 身份认证路由至 KStack 模型推理副本；内置 control、registry、witness 与 recovery 子命令，覆盖租户限流、MCP / A2A JSON-RPC 与用量审计回执。",
+            "Validates Kense Keys at the edge and issues short-lived scoped credentials over mTLS to KStack model replicas, with built-in control, registry, witness, and recovery subcommands, shared rate limiting, MCP & A2A JSON-RPC support, and idempotent usage receipts."
+        ),
+        act_kfik = svg::action_content(tr(en, "访问 Kfik 站点", "Open Kfik")),
+        hint_kfik = tr(
+            en,
+            "打开 Kfik 官网与 Linux 一键安装脚本",
+            "Open Kfik site and Linux installer"
+        ),
+        act_kfik_doc = tr(en, "产品说明", "Overview"),
+        hint_kfik_doc = tr(
+            en,
+            "在文档中心查看 Kfik 与 KStack MaaS 配合说明",
+            "Read Kfik & KStack MaaS overview in Docs"
+        ),
+        hint_kfik_gh = tr(
+            en,
+            "查看 kense-labs/kfik 源码、ACL 配置与部署指南",
+            "Inspect kense-labs/kfik source, ACL config & deployment guides"
         ),
     );
 
@@ -1071,7 +1189,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
               <h3>{sb_h}</h3>
               <p>{sb_p}</p>
             </div>
-            <a class="kense-pill kense-pill--solid" href="{prefix}/docs/#kstudio" data-product-badge="kstudio" data-kense-hint="{sb_hint}">{sb_cta}</a>
+            <a class="kense-pill kense-pill--solid" href="{prefix}/docs/#krun" data-product-badge="krun" data-kense-hint="{sb_hint}">{sb_cta}</a>
           </div>
           <ul class="kense-exp-points">
             <li><p>{sb_b1}</p></li>
@@ -1145,11 +1263,11 @@ pub fn page(en: bool, gpui_base: &str) -> String {
                 r#"id="kense-tab-sandbox" class="kense-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="experience-sandbox" data-kense-tab="sandbox" data-gpui-story="kense-sandbox" data-kense-hint="{}""#,
                 tr(
                     en,
-                    "切换至 KStudio 多机终端与沙箱隔离工作台",
-                    "Switch to KStudio multi-machine terminal & isolation workspace"
+                    "切换至 KRun 硬件微虚拟机与隔离执行面板",
+                    "Switch to KRun hardware MicroVM & sandbox execution panel"
                 )
             ),
-            tr(en, "KStudio 多机终端", "KStudio Machines")
+            tr(en, "KRun 沙箱执行", "KRun Sandboxes")
         ),
         tab_ui = button(
             &format!(
@@ -1206,34 +1324,34 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         sb_h = tr(
             en,
-            "把任务交给远端机器，在独立环境里踏实跑完",
-            "Hand tasks to your machines inside isolated environments"
+            "把任务放进硬件隔离微虚拟机，毫秒级暖池跑完",
+            "Run tasks inside hardware-isolated MicroVMs in milliseconds"
         ),
         sb_p = tr(
             en,
-            "在 KStudio 里挑一台空闲机器，Agent 会在独立的 KBox 轻量虚拟机或 KSandbox 沙箱中干活；空闲时自动暂停，继续追问时接着上次现场往下跑。",
-            "Pick an available machine in KStudio and let an agent work inside its own KBox MicroVM or KSandbox boundary, pausing when idle and resuming where it left off."
+            "KRun 直接基于 WHP / HVF / KVM 启动独立 Linux 微虚拟机，无需 Docker 或 WSL；每个作业独占 cgroup2 暖池槽位与用户态防火墙，空闲自动冻结，恢复即接续现场。",
+            "KRun boots sealed Linux microVMs directly on WHP, HVF, and KVM without Docker or WSL. Every job gets its own cgroup2 warm-pool slot and userspace firewall, pausing cleanly when idle."
         ),
         sb_b1 = tr(
             en,
-            "直接沿用本机 ssh 配置与密钥，跨网段可经 Tailscale 直连",
-            "Uses your existing SSH config and keys, and works over Tailscale"
+            "Windows WHP、macOS HVF、Linux x64 与 ARM64 KVM 四端核心 GA，153 ms 冷启动",
+            "Core GA across Windows WHP, macOS HVF, and Linux x64/ARM64 KVM with 153 ms cold boot"
         ),
         sb_b2 = tr(
             en,
-            "底层沙箱默认拦截宿主机敏感目录（如 ~/.ssh）与未授权外网连接",
-            "Underlying sandbox blocks sensitive host paths and unexpected outbound sockets"
+            "16 槽位 cgroup2 暖池约 1.2 ms 调度延迟，FUSE-over-vsock 读速最高 2.2 GB/s",
+            "16-slot cgroup2 warm pool (~1.2 ms P50) with up to 2.2 GB/s binary FUSE-over-vsock"
         ),
         sb_b3 = tr(
             en,
-            "关掉桌面窗口后会话与端口转发仍在后台保持，随时重连",
-            "Sessions and port forwards stay up in the menu bar even after closing the window"
+            "默认拦截宿主机私钥目录与 DNS 重绑定，经 9 份 TLA+ 与 31 项 Kani 证明验证",
+            "Blocks host secret paths & DNS rebinding; verified by 9 TLA+ specs and 31 Kani proofs"
         ),
-        sb_cta = svg::action_content(tr(en, "查看 KStudio 详情", "About KStudio")),
+        sb_cta = svg::action_content(tr(en, "查看 KRun 详情", "About KRun")),
         sb_hint = tr(
             en,
-            "查看 KStudio 多机管理与远程桌面功能",
-            "Read KStudio multi-machine capabilities"
+            "查看 KRun v1.4.0 架构、SDK 与形式化验证说明",
+            "Read KRun v1.4.0 architecture, SDKs, and formal verification"
         ),
         ui_h = tr(
             en,
@@ -1268,18 +1386,18 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         kl_h = tr(
             en,
-            "编译期查清引用生命周期，一套检查器输出本机与 WASI",
-            "Check lifetimes ahead of time, emit native C, WASI, or TinyCC"
+            "100% K 自举编译器，编译期查清生命周期输出本机与 WASI",
+            "100% self-hosted K compiler for native C, WASI, TinyCC & AArch64"
         ),
         kl_p = tr(
             en,
-            "K 把可增长的局部值放在地址稳定的数据栈上，作用域退出即回收，省去垃圾回收停顿；同一份检查后的特化程序可按需输出本机二进制、WASI 模块或进程内直跑。",
-            "K stores growable local values on address-stable data stacks reclaimed at scope exit without GC pauses, feeding one checked program into native C, WASI modules, or in-process TinyCC."
+            "K 编译器已 100% 使用 K 自举且全仓零 C++ 依赖；局部可增长值放在地址稳定的数据栈上，作用域退出即回收，同一份检查结果覆盖本机 C、WASI、TinyCC 与 Apple Silicon 原生 AArch64 Mach-O。",
+            "100% self-hosted in K with zero C++ dependencies. Growable local values live on address-stable data stacks reclaimed at scope exit, feeding native C, WASI, TinyCC, and AArch64 Mach-O."
         ),
         kl_b1 = tr(
             en,
-            "编译期验证引用根、所有权转移与跨 await 挂起点存活的值",
-            "Validates reference roots, ownership transfers, and values live across await"
+            "三阶段逐字节不动点自举，编译期验证引用根、所有权转移与跨 await 存活值",
+            "3-stage byte-identical self-host; checks reference roots, ownership & await lifetimes"
         ),
         kl_b2 = tr(
             en,
@@ -1288,8 +1406,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         kl_b3 = tr(
             en,
-            "Cordis 微内核用经验证的服务锁装配推理网关与可选宿主服务",
-            "Cordis microkernel composes verified service graphs for inference gateways"
+            "可选 100% 纯 K Cordis 微内核，配套 401 个核验 K 生态库及 KBoot / K3s / KNix",
+            "Optional 100% pure-K Cordis microkernel plus 401 verified K libraries, KBoot, K3s & KNix"
         ),
         kl_url = klang_site(en),
         kl_cta = svg::action_content(tr(en, "访问 K 语言站点", "Open K Language")),
@@ -1347,8 +1465,8 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         desc = tr(
             en,
-            "把最容易踩坑的四件事提前处理好：算清显存再启动、默认把运行环境隔开、关掉窗口不断连、一套界面源码通吃桌面与网页。",
-            "Four everyday details handled properly: upfront memory math, isolated execution by default, persistent background sessions, and one UI codebase across desktop and web."
+            "把最容易踩坑的四件事提前处理好：算清显存再启动、硬件隔离失败关闭、边缘一次鉴权原子切换、一套界面源码通吃桌面与网页。",
+            "Four everyday details handled properly: upfront VRAM math, fail-closed hardware isolation, atomic edge mTLS routing, and one UI codebase across desktop and web."
         ),
         r1 = svg::bento_relief("vault-chain"),
         c1_h = tr(
@@ -1362,22 +1480,26 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "Before starting any engine, KStack shows exact memory needs for weights, KV cache, and overhead, plus which GPUs matched and why others were skipped."
         ),
         r2 = svg::bento_relief("fail-closed"),
-        c2_h = tr(en, "默认隔离，越界直接拦住", "Isolated by default"),
+        c2_h = tr(
+            en,
+            "硬件隔离，越界直接失败关闭",
+            "Hardware-isolated & fail-closed"
+        ),
         c2_p = tr(
             en,
-            "自动执行的任务跑在独立的 KBox 虚拟机或 KSandbox 进程沙箱里，不给宿主机私钥目录和随意出网权限；宿主缺少隔离支持时直接停下报错，不会悄悄裸跑。",
-            "Automated agent tasks run inside KBox MicroVMs or KSandbox process boundaries without access to host secrets, stopping immediately if host isolation is unavailable."
+            "自动执行的任务跑在 KRun 硬件隔离微虚拟机沙箱里，基于 WHP / HVF / KVM、cgroup2 与 smoltcp 防火墙严格隔开宿主机密钥；策略不满足时直接失败关闭，经 9 份 TLA+ 与 31 项 Kani 验证。",
+            "Automated workloads run inside KRun hardware microVMs on WHP, HVF, and KVM with cgroup2 and smoltcp firewalling—failing closed when policy fails, verified by 9 TLA+ specs and 31 Kani proofs."
         ),
         r3 = svg::bento_relief("release-primitive"),
         c3_h = tr(
             en,
-            "关掉主窗口，会话照常跑",
-            "Close the window, sessions keep running"
+            "边缘一次鉴权，原子下发快照",
+            "Edge auth once, atomic snapshots"
         ),
         c3_p = tr(
             en,
-            "KStudio 在菜单栏常驻保持机器连接、端口转发与远端终端，哪台机器上的任务跑完了需要你看一眼会亮起提示；重新点开窗口就能直接接上。",
-            "KStudio keeps SSH links, port forwards, and agent terminals running from the menu bar or tray, badging when a session needs you and reattaching cleanly when reopened."
+            "Kfik 在边缘校验 Kense Key 并签发短时效 mTLS 凭据直通 KStack 模型副本，主密钥绝不进入后端与沙箱；托管路由快照原子校验生效，不中断在线 HTTP / gRPC / SSE / MCP 流。",
+            "Kfik validates Kense Keys once at the edge and issues short-lived mTLS credentials to KStack replicas—primary keys never enter backends or sandboxes, and policy snapshots apply atomically."
         ),
         r4 = svg::bento_relief("dual-runtime"),
         c4_h = tr(
@@ -1411,12 +1533,12 @@ pub fn page(en: bool, gpui_base: &str) -> String {
           <p class="kense-eco-mobile-label">{left_lbl}</p>
           <article class="kense-eco-card" data-product-badge="kstudio">
             <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_studio}</span><h3>{l1_h}</h3></div>
-            <p class="kense-eco-tags">macOS · Linux · Windows · 18 Agent CLIs</p>
+            <p class="kense-eco-tags">Rust · GPUI · K &amp; KCL · IDEA Keymap</p>
             <p class="kense-eco-note">{l1_n}</p>
           </article>
           <article class="kense-eco-card" data-product-badge="kwork">
             <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_work}</span><h3>{l2_h}</h3></div>
-            <p class="kense-eco-tags">Workspaces · Tool Approvals · Schedules</p>
+            <p class="kense-eco-tags">Kar · Git Diff · Offline Whisper · Office</p>
             <p class="kense-eco-note">{l2_n}</p>
           </article>
           <article class="kense-eco-card" data-product-badge="kui">
@@ -1431,29 +1553,35 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             <span class="kense-eco-core-mark">{ico_kstack}</span>
             <strong>Kense</strong>
             <span>{core_sub}</span>
-            <small>SSH · Cordis · /v1 API</small>
+            <small>SSH · mTLS · Cordis · /v1</small>
           </div>
         </div>
         {conn_right}
         <div class="kense-eco-col kense-eco-supply">
           <p class="kense-eco-mobile-label">{right_lbl}</p>
+          <article class="kense-eco-card" data-product-badge="kfik">
+            <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_kfik_card}</span><h3>{r_kfik_h}</h3></div>
+            <p class="kense-eco-tags">HTTP · gRPC · WS · MCP · mTLS</p>
+            <p class="kense-eco-note">{r_kfik_n}</p>
+            <a class="kense-inline-action" href="https://kense-labs.github.io/kfik/" data-product-badge="kfik">{r_kfik_cta}</a>
+          </article>
           <article class="kense-eco-card" data-product-badge="kstack">
             <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_kstack_card}</span><h3>{r1_h}</h3></div>
             <p class="kense-eco-tags">NVIDIA · AMD · Ascend · PPU · Hygon · Apple</p>
             <p class="kense-eco-note">{r1_n}</p>
             <a class="kense-inline-action" href="{prefix}/docs/#kstack" data-product-badge="kstack">{r1_cta}</a>
           </article>
+          <article class="kense-eco-card" data-product-badge="krun">
+            <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_krun_card}</span><h3>{r_krun_h}</h3></div>
+            <p class="kense-eco-tags">WHP · HVF · KVM x64/ARM64 · 1.2 ms</p>
+            <p class="kense-eco-note">{r_krun_n}</p>
+            <a class="kense-inline-action" href="{prefix}/docs/#krun" data-product-badge="krun">{r_krun_cta}</a>
+          </article>
           <article class="kense-eco-card" data-product-badge="klang">
             <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_klang_card}</span><h3>{r_klang_h}</h3></div>
-            <p class="kense-eco-tags">.k · Lifetimes · Native · WASI · Cordis</p>
+            <p class="kense-eco-tags">.k · 100% Self-Hosted · 0 C++ · Native</p>
             <p class="kense-eco-note">{r_klang_n}</p>
             <a class="kense-inline-action" href="{r_klang_href}" data-product-badge="klang">{r_klang_cta}</a>
-          </article>
-          <article class="kense-eco-card" data-product-badge="kbox">
-            <div class="kense-eco-card-head"><span class="kense-eco-icon">{ico_kbox}</span><h3>{r2_h}</h3></div>
-            <p class="kense-eco-tags">KBox · KSandbox · OCI &amp; MicroVM</p>
-            <p class="kense-eco-note">{r2_n}</p>
-            <a class="kense-inline-action" href="{prefix}/#middleware">{r2_cta}</a>
           </article>
         </div>
       </div>
@@ -1472,34 +1600,38 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     </div>
   </div>
 </section>"##,
-        title = tr(en, "五款产品如何分工配合", "How the products fit together"),
+        title = tr(en, "七款产品如何分工配合", "How the products fit together"),
         desc = tr(
             en,
-            "桌面端用 KStudio 管机器、用 KWork 跑日常任务，界面由 KUI 构建；底层系统组件与 Cordis 服务用 K 语言编写，模型推理交给 KStack 统一调度，隔离环境由 KBox 与 KSandbox 提供。",
-            "Use KStudio to manage machines and KWork for daily tasks, both built with KUI; write memory-safe system modules and Cordis services in K, route model inference through KStack, and isolate execution with KBox and KSandbox."
+            "桌面端用 KStudio 编写与调试 K 项目、用 KWork 驱动编程 Agent 工作台，界面由 KUI 构建；外部请求经 Kfik 网关鉴权并经 mTLS 路由至 KStack 算力池，执行环境由 KRun 微虚拟机隔离，底层系统与生态库用 K 语言编写。",
+            "Write and debug K code in KStudio and run coding-agent workflows in KWork, built with KUI; route edge traffic through Kfik over mTLS into KStack GPU pools, isolate workloads in KRun microVMs, and build systems in K."
         ),
         eco_label = tr(
             en,
-            "KStudio、KWork、KUI 与 KStack、K 语言及底层运行时中间件的配合关系",
-            "How KStudio, KWork, KUI, KStack, K, and runtime middleware connect"
+            "KStudio、KWork、KUI 与 Kfik、KStack、KRun、K 语言的配合关系",
+            "How KStudio, KWork, KUI connect with Kfik, KStack, KRun, and K"
         ),
-        left_lbl = tr(en, "桌面端与跨端界面", "Desktop Apps & UI"),
+        left_lbl = tr(en, "桌面开发与跨端界面", "Desktop IDE, Agent & UI"),
         right_lbl = tr(
             en,
-            "算力调度、系统语言与隔离环境",
-            "Compute, Systems Language & Isolation"
+            "网关、算力、沙箱与系统语言",
+            "Gateway, Compute, Sandbox & K"
         ),
-        l1_h = tr(en, "KStudio · 多机终端", "KStudio · Multi-Machine Hub"),
+        l1_h = tr(en, "KStudio · 原生代码编辑器", "KStudio · Native K IDE"),
         l1_n = tr(
             en,
-            "管理多台机器的常驻终端、Agent 会话、远程桌面与跨机文件",
-            "Persistent terminals, 18 agent CLIs, remote desktops & file sync across machines"
+            "基于 Rust + GPUI 与 RSCode，内置 K/KCL、k lsp、IDEA 快捷键与 13 种离线语言包",
+            "Rust + GPUI desktop editor with K/KCL, k lsp, IDEA keymap, libghostty-vt & 13 language packs"
         ),
-        l2_h = tr(en, "KWork · 桌面工作台", "KWork · Desktop Workbench"),
+        l2_h = tr(
+            en,
+            "KWork · 桌面 Agent 工作台",
+            "KWork · Coding Agent Desktop"
+        ),
         l2_n = tr(
             en,
-            "日常项目对话、多模型切换、单次工具确认与定时任务",
-            "Project workspaces, inline model switching, tool approvals & scheduled tasks"
+            "复用现有 CLI 订阅，集同屏 Git Diff、离线 Whisper 听写与原生 Office 于一体",
+            "BYO CLI subscriptions with side-by-side Git diffs, offline Whisper dictation & Kantor Office"
         ),
         l3_h = tr(en, "KUI · 跨端组件库", "KUI · GPUI Component Kit"),
         l3_n = tr(
@@ -1512,11 +1644,23 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ico_work = svg::product_emblem("kwork"),
         ico_ui = svg::product_emblem("kui"),
         ico_kstack = svg::product_emblem("kstack"),
+        ico_kfik_card = svg::product_emblem("kfik"),
         ico_kstack_card = svg::product_emblem("kstack"),
+        ico_krun_card = svg::product_emblem("krun"),
         ico_klang_card = svg::product_emblem("klang"),
-        ico_kbox = svg::product_emblem("kbox"),
         core_sub = tr(en, "连接协议", "Protocols"),
         conn_right = svg::topology_connector(false),
+        r_kfik_h = tr(
+            en,
+            "Kfik · 公共流量与 AI 网关",
+            "Kfik · Public & AI Gateway"
+        ),
+        r_kfik_n = tr(
+            en,
+            "边缘校验 Kense Key 并签发短时效凭据，经 mTLS 安全转发至后端推理与多协议服务",
+            "Checks Kense Keys at the edge and routes HTTP, gRPC, WS, and MCP over mTLS"
+        ),
+        r_kfik_cta = svg::action_content(tr(en, "访问 Kfik 站点", "Open Kfik")),
         r1_h = tr(en, "KStack · 算力与模型平台", "KStack · GPU Pool & MaaS"),
         r1_n = tr(
             en,
@@ -1524,6 +1668,13 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "Pools bare-metal and cloud GPUs with upfront VRAM estimates and /v1 serving"
         ),
         r1_cta = svg::action_content(tr(en, "了解 KStack", "About KStack")),
+        r_krun_h = tr(en, "KRun · 微虚拟机沙箱", "KRun · MicroVM Sandbox"),
+        r_krun_n = tr(
+            en,
+            "在 WHP / HVF / KVM 上直接启动硬件隔离 Linux 微虚拟机，1.2 ms 暖池执行任务",
+            "Hardware-isolated Linux microVMs on WHP, HVF, and KVM with 1.2 ms warm execution"
+        ),
+        r_krun_cta = svg::action_content(tr(en, "了解 KRun", "About KRun")),
         r_klang_h = tr(
             en,
             "K 语言 · 系统与服务组件",
@@ -1536,35 +1687,24 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         r_klang_href = klang_site(en),
         r_klang_cta = svg::action_content(tr(en, "访问 K 语言站点", "Explore K Language")),
-        r2_h = tr(
-            en,
-            "KBox & KSandbox · 运行时中间件",
-            "KBox & KSandbox · Middleware"
-        ),
-        r2_n = tr(
-            en,
-            "为上层任务提供独立轻量虚拟机与操作系统级子进程沙箱边界",
-            "Supplies lightweight MicroVMs and OS-level subprocess sandboxes on demand"
-        ),
-        r2_cta = svg::action_content(tr(en, "查看中间件介绍", "Middleware overview")),
         proc_title = tr(en, "一次任务从发出到跑完", "How a task runs end to end"),
-        s1_h = tr(en, "发起任务", "Assign a task"),
+        s1_h = tr(en, "编写与发起任务", "Code & assign tasks"),
         s1_p = tr(
             en,
-            "在 KStudio 挑一台目标机器，或在 KWork 当前工作区里直接发出指令",
-            "Pick a machine in KStudio or send a task from your KWork workspace"
+            "在 KStudio 里编辑并检查 K 项目，或在 KWork 当前工作区直接向编程 Agent 发出指令",
+            "Edit and verify K code in KStudio, or send a coding task from your KWork workspace"
         ),
-        s2_h = tr(en, "拉起隔离环境", "Start a clean box"),
+        s2_h = tr(en, "拉起隔离沙箱", "Start a clean MicroVM"),
         s2_p = tr(
             en,
-            "按需在独立 KBox 虚拟机或 KSandbox 沙箱中执行，隔开宿主机敏感目录",
-            "Run commands inside an isolated KBox MicroVM or KSandbox directory boundary"
+            "按需在独立 KRun 硬件隔离微虚拟机沙箱中执行，隔开宿主机敏感目录",
+            "Run commands inside an isolated KRun hardware MicroVM sandbox away from host secrets"
         ),
-        s3_h = tr(en, "调度模型推理", "Route model calls"),
+        s3_h = tr(en, "网关鉴权与推理调度", "Authenticate & route models"),
         s3_p = tr(
             en,
-            "经 KStack 的 /v1 网关转发到已就绪的加速卡实例，自动统计调用用量",
-            "Forward requests through KStack's /v1 gateway to matched GPU replicas"
+            "经 Kfik 边缘网关签发凭据并经 mTLS 路由至 KStack 就绪的加速卡实例，自动统计用量",
+            "Kfik issues scoped mTLS credentials and routes inference to matched KStack GPU replicas"
         ),
         s4_h = tr(en, "确认并收回结果", "Review & deliver"),
         s4_p = tr(
@@ -1574,7 +1714,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
     );
 
-    // Section 6: Real Engineering Numbers + Product & Middleware Directory (#principles)
+    // Section 6: Real Engineering Numbers + Product Directory (#principles)
     let kui_dir_desc = if en {
         format!(
             "{count} Rust + GPUI components and screen templates shared across desktop and WebAssembly"
@@ -1586,7 +1726,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     let kstack_dir_href = format!("{prefix}/docs/#kstack");
     let kstudio_dir_href = format!("{prefix}/docs/#kstudio");
     let kwork_dir_href = format!("{prefix}/kwork/");
-    let mw_dir_href = format!("{prefix}/docs/#middleware");
+    let krun_dir_href = format!("{prefix}/docs/#krun");
 
     let directory_items = [
         (
@@ -1603,22 +1743,22 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         (
             "kstudio",
             "KStudio",
-            tr(en, "核心产品 · 多机终端", "Product · Machine Hub"),
+            tr(en, "核心产品 · 原生桌面 IDE", "Product · Native IDE"),
             tr(
                 en,
-                "管理名下所有机器的原生 GPUI 桌面软件，同时跑 18 种编程 Agent、终端与远程桌面",
-                "Native GPUI desktop app for all your machines, 18 agent CLIs, terminals, and remote desktops",
+                "基于 Rust + GPUI 的原生桌面代码编辑器，支持 K/KCL、k lsp、IDEA 快捷键与 13 种离线语言包",
+                "Native Rust + GPUI desktop IDE with K/KCL, k lsp, IDEA keymap, libghostty-vt & 13 language packs",
             ),
             kstudio_dir_href.as_str(),
         ),
         (
             "kwork",
             "KWork",
-            tr(en, "核心产品 · 桌面工作台", "Product · Workbench"),
+            tr(en, "核心产品 · 桌面工作台", "Product · Agent Desktop"),
             tr(
                 en,
-                "日常跑任务的桌面 Agent 客户端，支持工作区归档、单次工具确认与定时运行",
-                "Desktop agent client with workspace history, single-use tool approvals, and schedules",
+                "面向编程智能体的原生桌面工作台（v0.1.5），集成同屏 Git Diff、离线 Whisper 听写与 Kantor Office",
+                "Native desktop for coding agents (v0.1.5) with side-by-side Git diffs, offline Whisper & Kantor Office",
             ),
             kwork_dir_href.as_str(),
         ),
@@ -1635,21 +1775,32 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             tr(en, "核心产品 · 系统编程语言", "Product · Systems Language"),
             tr(
                 en,
-                "编译期引用生命周期检查与地址稳定数据栈，一套前端覆盖本机 C、WASI 与 TinyCC 即时运行",
-                "Memory-safe systems language with checked reference lifetimes, data stacks, Cordis services, and C/WASI/TinyCC targets",
+                "100% K 自举、零 C++ 的内存安全系统语言，支持本机 C、WASI、TinyCC 与原生 AArch64",
+                "100% self-hosted (0 C++) memory-safe systems language for C, WASI, TinyCC & AArch64",
             ),
             klang_site(en),
         ),
         (
-            "kbox",
-            "KBox / KSandbox",
-            tr(en, "底层中间件 · 隔离运行", "Middleware · Isolation"),
+            "krun",
+            "KRun",
+            tr(en, "核心产品 · 微虚拟机沙箱", "Product · MicroVM Sandbox"),
             tr(
                 en,
-                "供上层产品内部调用的 OCI 容器、libkrun 轻量虚拟机与跨平台子进程沙箱",
-                "OCI container, libkrun MicroVM, and OS subprocess sandbox modules used by upper products",
+                "Rust + libkrun 跨平台硬件微虚拟机沙箱（v1.4.0，WHP / HVF / KVM 四端 GA，1.2 ms 暖池）",
+                "Rust + libkrun hardware microVM sandbox (v1.4.0, Core GA on WHP / HVF / KVM, 1.2 ms warm)",
             ),
-            mw_dir_href.as_str(),
+            krun_dir_href.as_str(),
+        ),
+        (
+            "kfik",
+            "Kfik",
+            tr(en, "核心产品 · AI 流量网关", "Product · AI Gateway"),
+            tr(
+                en,
+                "Kense OS 公共流量与 AI 网关，支持 HTTP/gRPC/WS/MCP 路由、原子快照与 mTLS 鉴权",
+                "Public traffic & AI gateway for Kense OS with HTTP/gRPC/WS/MCP routing, snapshots & mTLS",
+            ),
+            "https://kense-labs.github.io/kfik/",
         ),
     ];
 
@@ -1679,7 +1830,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     <div class="kense-future-grid">
       <article class="kense-future-item kense-reveal"><h3><span>40 MB</span>{m1_h}</h3><p>{m1_p}</p></article>
       <article class="kense-future-item kense-reveal"><h3><span>1,235</span>{m2_h}</h3><p>{m2_p}</p></article>
-      <article class="kense-future-item kense-reveal"><h3><span>18</span>{m3_h}</h3><p>{m3_p}</p></article>
+      <article class="kense-future-item kense-reveal"><h3><span>1.2 ms</span>{m3_h}</h3><p>{m3_p}</p></article>
       <article class="kense-future-item kense-reveal"><h3><span>{count}</span>{m4_h}</h3><p>{m4_p}</p></article>
     </div>
     <div class="kense-repos kense-reveal" aria-labelledby="kense-repos-heading">
@@ -1713,11 +1864,11 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "覆盖 392 个模型与多厂商加速卡，镜像、引擎和参数均经真机跑通，选好即跑",
             "Covering 392 models across GPU vendors with known-good images, engines, and flags"
         ),
-        m3_h = tr(en, "原生支持 Agent CLI", "Supported agent CLIs"),
+        m3_h = tr(en, "KRun 暖池隔离调度", "KRun warm-pool isolation"),
         m3_p = tr(
             en,
-            "KStudio 直接托管 Claude Code、Codex、Gemini CLI 等会话，关掉窗口后台照常运行",
-            "Run Claude Code, Codex, Gemini CLI, and 15 more across any machine you own"
+            "16 槽位 cgroup2 暖池实现三端 1.0–1.3 ms P50 硬件微虚拟机调度，经 9 份 TLA+ 与 31 项 Kani 验证",
+            "16-slot cgroup2 warm pool delivers 1.0–1.3 ms P50 MicroVM runs, verified by 9 TLA+ specs & 31 Kani proofs"
         ),
         m4_h = tr(en, "跨桌面与 Web 组件", "Desktop & web controls"),
         m4_p = tr(
@@ -1725,7 +1876,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
             "KUI 一套 Rust + GPUI 源码同时覆盖 macOS、Windows、Linux 与浏览器 WebAssembly",
             "Shared Rust + GPUI controls running natively on desktop and in browser WebAssembly"
         ),
-        dir_title = tr(en, "产品与底层模块一览", "Products & runtime modules"),
+        dir_title = tr(en, "全部产品一览", "Product directory"),
         dir_more = tr(en, "查看全部文档", "Full documentation"),
         arrow = icon("arrow", 14),
     );
@@ -1782,18 +1933,18 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         ),
         desc = tr(
             en,
-            "可以把几台分散的 GPU 服务器并成推理池、用 K 语言写内存安全的系统组件，也可以在一个窗口里管好所有开发机，或者直接拿 KUI 写跨端界面。",
-            "Pool scattered GPUs into one serving cluster, write memory-safe systems services in K, manage dev machines in one app, or build Rust + GPUI interfaces."
+            "可以把分散的 GPU 集群并成推理池、用 Kfik 接入边缘流量、用 KRun 在微虚拟机里隔离执行，也可以用 K 语言写系统组件、用 KStudio 与 KWork 写代码和驱动智能体，或者直接拿 KUI 写跨端界面。",
+            "Pool scattered GPUs with KStack, route edge traffic with Kfik, isolate tasks in KRun microVMs, write systems code in K with KStudio, drive coding agents in KWork, or build Rust + GPUI interfaces with KUI."
         ),
         a1_h = tr(
             en,
-            "模型算力与系统编程 · KStack & K",
-            "GPU serving & systems · KStack & K"
+            "算力、网关与系统 · KStack · Kfik · K",
+            "Compute, gateway & K · KStack · Kfik"
         ),
         a1_p = tr(
             en,
-            "用 KStack 把自有机房与多云加速卡并成统一推理池，或用内存安全的 K 语言构建高性能系统组件、WASI 模块与 Cordis 推理网关。",
-            "Unify bare-metal and cloud GPUs for /v1 model serving in KStack, or build memory-safe systems modules, WASI commands, and Cordis gateways in K."
+            "用 KStack 统一调度异构 GPU 与模型服务，用 Kfik 承担边缘路由与 mTLS 凭据鉴权，并用 100% 自举的 K 语言构建高性能底层系统组件。",
+            "Pool bare-metal and cloud GPUs in KStack, front them with Kfik's edge mTLS gateway, and build memory-safe systems modules in self-hosted K."
         ),
         art_os = svg::access_graphic("os"),
         a1_primary = svg::action_content(tr(en, "查看 KStack 说明", "KStack overview")),
@@ -1801,13 +1952,13 @@ pub fn page(en: bool, gpui_base: &str) -> String {
         a1_klang = tr(en, "K 语言", "K Language"),
         a2_h = tr(
             en,
-            "管理多机与日常任务 · KStudio & KWork",
-            "Run machines & daily tasks · KStudio & KWork"
+            "代码编辑器、工作台与沙箱 · KStudio · KWork · KRun",
+            "IDE, agent desktop & sandboxes · KStudio · KWork · KRun"
         ),
         a2_p = tr(
             en,
-            "用 KStudio 集中连接你的工作站与远端服务器，用 KWork 在桌面工作区里处理日常对话、工具确认与定时任务。",
-            "Connect every workstation and server in KStudio, and run workspace sessions, tool approvals, and schedules in KWork."
+            "用 KStudio 原生编写与调试 K 项目，用 KWork 在桌面工作区驱动编程智能体并审阅 Diff，并用 KRun 在硬件微虚拟机沙箱中安全隔离执行。",
+            "Write and debug K projects natively in KStudio, run coding agents with side-by-side diffs in KWork, and isolate execution inside KRun hardware microVMs."
         ),
         art_rt = svg::access_graphic("runtime"),
         a2_primary = svg::action_content(tr(en, "查看 KStudio 说明", "KStudio overview")),
@@ -1844,7 +1995,7 @@ pub fn page(en: bool, gpui_base: &str) -> String {
     )
 }
 
-/// Renders the `/docs/` and `/en/docs/` Kense Product & Middleware Documentation Hub.
+/// Renders the `/docs/` and `/en/docs/` Kense Product Documentation Hub.
 pub fn docs_hub(en: bool) -> String {
     let prefix = path(en);
     let count = component_count();
@@ -1879,19 +2030,15 @@ pub fn docs_hub(en: bool) -> String {
         (
             "kstudio",
             "kstudio",
-            format!("{prefix}/#products-kstudio"),
+            "https://github.com/kense-labs/kstudio".to_string(),
             "KStudio",
+            "Rust · GPUI · K IDE",
             tr(
                 en,
-                "macOS · Linux · Windows · GPUI",
-                "macOS · Linux · Windows · GPUI",
+                "基于 Rust 与 GPUI 构建的原生桌面代码编辑器与 K 语言 IDE（v1.150.0.1），采用 RSCode 架构、Bun 扩展宿主与 libghostty-vt 终端，不含微软遥测。支持 K / KCL 离线高亮、自动发现 k.kcl 的 k lsp、一键检查 / JIT / 构建、IntelliJ IDEA 快捷键、Material 图标、Fira Code 与 13 种离线语言包。",
+                "Native Rust + GPUI desktop code editor and K Language IDE (v1.150.0.1) built on RSCode with a Bun extension host and libghostty-vt terminal—zero telemetry. Ships offline K/KCL syntax & snippets, automatic k.kcl discovery for k lsp, Check/JIT/Build commands, IntelliJ IDEA keymap, Material icons, Fira Code, and 13 offline language packs.",
             ),
-            tr(
-                en,
-                "连接你名下所有工作站、Linux 主机与云端服务器的原生桌面软件。复用本机 ssh 与 Tailscale，在一个窗口里同时管理 18 种编程 Agent CLI、常驻终端、KBox 轻量虚拟机、远程 Linux 桌面、跨机文件互传与自建 Runner；关掉窗口后会话与端口转发继续在菜单栏后台运行。",
-                "One native GPUI app for every machine you own. Reuses your system SSH and Tailscale to run 18 coding agent CLIs, persistent shells, KBox MicroVMs, live Linux desktops, cross-machine file & clipboard sync, and runner monitoring, staying alive in the background when closed.",
-            ),
-            tr(en, "查看 KStudio 产品演示", "View KStudio showcase"),
+            tr(en, "打开 KStudio 仓库与文档", "Open KStudio repo & docs"),
         ),
         (
             "kwork",
@@ -1900,13 +2047,13 @@ pub fn docs_hub(en: bool) -> String {
             "KWork",
             tr(
                 en,
-                "Rust · KUI · GPUI · 原生桌面",
-                "Rust · KUI · GPUI · Native Desktop",
+                "v0.1.5 · Rust · KUI · GPUI",
+                "v0.1.5 · Rust · KUI · GPUI",
             ),
             tr(
                 en,
-                "面向编程智能体的原生桌面工作台。直接复用本机 Claude Code、Codex、Antigravity 与 OpenCode 登录态，集同屏 Git Diff 审查、独立 Git Worktree、内置 Whisper 离线语音听写与原生 Kantor Office 套件于一体。",
-                "Native desktop workbench for coding agents built with KUI and GPUI. Reuses local Claude Code, Codex, Antigravity, and OpenCode subscriptions with side-by-side Git diffs, Git worktrees, offline Whisper dictation, and embedded Kantor Office.",
+                "面向编程智能体的原生桌面工作台。直接复用本机 Claude Code、Codex、Antigravity 与 OpenCode 登录态，集同屏 Git Diff 审查、独立 Git Worktree、内置 Whisper Base 离线语音听写与原生 Kantor Office 套件于一体。",
+                "Native desktop workbench for coding agents built with KUI and GPUI. Reuses local Claude Code, Codex, Antigravity, and OpenCode subscriptions with side-by-side Git diffs, Git worktrees, offline Whisper Base dictation, and embedded Kantor Office.",
             ),
             tr(en, "进入 KWork 官网与下载页", "Open KWork site & downloads"),
         ),
@@ -1928,17 +2075,39 @@ pub fn docs_hub(en: bool) -> String {
             "klang",
             klang_site(en).to_string(),
             tr(en, "K 语言", "K Language"),
+            "v0.4 · 100% K 自举 · 0 C++",
             tr(
                 en,
-                ".k · Native · WASI · Cordis",
-                ".k · Native · WASI · Cordis",
-            ),
-            tr(
-                en,
-                "内存安全的系统编程语言（命令行 k，源文件 .k）。编译期检查引用生命周期并消除可证明安全的边界检查，可增长值放在地址稳定的数据栈上并在作用域退出时回收；支持 C 后端本机构建、WASI WebAssembly 模块、TinyCC 进程内运行、k lsp 语言服务器与 Cordis 微内核服务编排。",
-                "Memory-safe systems programming language (CLI k, .k source files). Checks reference lifetimes and eliminates proven bounds checks at compile time, storing growable values on address-stable data stacks reclaimed at scope exit. Ships native C, WASI WebAssembly, and TinyCC execution paths, k lsp, VS Code tooling, and the Cordis service microkernel.",
+                "内存安全的系统编程语言（命令行 k，源文件 .k）。编译器已 100% 使用 K 自举且全仓零 C++ 依赖，编译期检查引用生命周期并采用地址稳定数据栈；支持本机 C、WASI、TinyCC 与原生 Apple Silicon AArch64 后端、纯 K Cordis 微内核，配套 401 个核验库及 KBoot、K3s、KNix。",
+                "Memory-safe systems programming language (CLI k, .k source). Its compiler is 100% self-hosted in K with zero C++ dependencies, checking lifetimes on address-stable data stacks. Ships native C, WASI, TinyCC, pure-K AArch64 Mach-O, Cordis microkernel, plus 401 verified libraries, KBoot, K3s, and KNix.",
             ),
             tr(en, "打开 K 语言完整文档", "Open K language docs"),
+        ),
+        (
+            "krun",
+            "krun",
+            "https://github.com/kense-labs/krun".to_string(),
+            "KRun",
+            "v1.4 · WHP · HVF · KVM",
+            tr(
+                en,
+                "基于 Rust 与 libkrun 的跨平台硬件微虚拟机沙箱（v1.4.0），Windows WHP、macOS HVF 与 Linux x64/ARM64 KVM 四端核心 GA，无需 WSL 或 Docker。153 ms 冷启动、16 槽位暖池约 1.2 ms 执行，内置 smoltcp NAT、2.2 GB/s FUSE-over-vsock 及 E2B 适配器，经 9 份 TLA+ 与 31 项 Kani 验证。",
+                "Cross-platform hardware microVM sandbox in Rust on libkrun (v1.4.0), Core GA across Windows WHP, macOS HVF, and Linux x64/ARM64 KVM—zero WSL or Docker. Delivers 153 ms cold boot, ~1.2 ms 16-slot warm pool, smoltcp NAT, 2.2 GB/s FUSE-over-vsock, E2B adapters, and 9 TLA+ specs + 31 Kani proofs.",
+            ),
+            tr(en, "打开 KRun 仓库与文档", "Open KRun repository & docs"),
+        ),
+        (
+            "kfik",
+            "kfik",
+            "https://kense-labs.github.io/kfik/".to_string(),
+            "Kfik",
+            "v1.1 · HTTP · gRPC · WS · MCP",
+            tr(
+                en,
+                "Kense OS 的公共流量入口与 AI 原生网关（v1.1.1）。单一 Rust 可执行文件覆盖数据面与原生控制面，支持 HTTP、gRPC、WebSocket、SSE、TCP 与 UDP 路由及原子策略快照；面向 Kense MaaS 在边缘校验 Kense Key 并经 mTLS 向 KStack 签发短时效凭据，内置 control / registry / witness / recovery 子命令与 MCP / A2A JSON-RPC 支持。",
+                "Public traffic entry point and AI gateway for Kense OS (v1.1.1). One Rust binary covers data and native control planes across HTTP, gRPC, WebSocket, SSE, TCP, and UDP with atomic snapshot validation. Validates Kense Keys at the edge and issues short-lived mTLS credentials to KStack MaaS, with built-in control, registry, witness, recovery, and MCP / A2A JSON-RPC support.",
+            ),
+            tr(en, "打开 Kfik 站点与安装说明", "Open Kfik site & installer"),
         ),
     ];
 
@@ -1951,58 +2120,13 @@ pub fn docs_hub(en: bool) -> String {
         ));
     }
 
-    let middleware = format!(
-        r#"<div class="kense-docs-middleware" id="middleware">
-  <h2 class="kense-docs-group-title">{mw_head}</h2>
-  <div class="kense-middleware">
-    <div class="kense-middleware-head">
-      <h3>{mw_subhead}</h3>
-      <p>{mw_note}</p>
-    </div>
-    <div class="kense-middleware-grid">
-      <div class="kense-middleware-item">
-        <h4>{ico_kbox}<span>KBox</span></h4>
-        <p>{mw_kbox}</p>
-      </div>
-      <div class="kense-middleware-item">
-        <h4>{ico_ksb}<span>KSandbox</span></h4>
-        <p>{mw_ksb}</p>
-      </div>
-    </div>
-  </div>
-</div>"#,
-        mw_head = tr(en, "底层运行时中间件", "Runtime middleware"),
-        mw_subhead = tr(
-            en,
-            "基础容器、虚拟机与沙箱模块",
-            "Container, MicroVM & sandbox modules"
-        ),
-        mw_note = tr(
-            en,
-            "供 KStudio、KWork 在内部调用的隔离运行模块，不单独做成桌面软件。",
-            "Internal runtime building blocks powering KStudio and KWork rather than standalone end-user apps."
-        ),
-        ico_kbox = crate::brand_marks::emblem("kbox", 18),
-        mw_kbox = tr(
-            en,
-            r#"提供兼容 OCI 镜像的容器与基于 libkrun（HVF / KVM）的轻量 MicroVM 运行环境，支持镜像快照与预热池快速分配；若需在桌面 Web Main 宿主进程中桥接本地虚拟机管理，可参阅 <a href="https://kense-labs.github.io/krun/">KRun 对接说明</a>。"#,
-            r#"Provides OCI-compatible containers and libkrun (HVF / KVM) MicroVMs with snapshots and prewarmed pools; for bridging local VMs from desktop Web Main processes, see the <a href="https://kense-labs.github.io/krun/">KRun bridge notes</a>."#
-        ),
-        ico_ksb = crate::brand_marks::emblem("ksandbox", 18),
-        mw_ksb = tr(
-            en,
-            "跨平台轻量进程树沙箱，利用 macOS Seatbelt、Linux Bubblewrap+seccomp 与 Windows AppContainer 限制命令子进程的文件系统访问范围、网络外连与输出上限，退出时完整回收后代进程。",
-            "Cross-platform process-tree sandbox using macOS Seatbelt, Linux Bubblewrap+seccomp, and Windows AppContainer to confine filesystem access, outbound network sockets, and descendant processes."
-        ),
-    );
-
     format!(
-        r#"<main class="kense-docs-hub"><section class="kense-docs-hero"><div class="kense-shell"><h1 class="motion-fade-up">{h1}</h1><p class="kense-docs-lead motion-fade-up motion-fade-up-delay-1">{lead}</p>{strip}</div></section><section class="kense-docs-section"><div class="kense-shell"><h2 class="kense-docs-group-title">{core_head}</h2><div class="kense-docs-grid motion-fade-up motion-fade-up-delay-2">{list}</div>{middleware}</div></section>{popover}</main>"#,
+        r#"<main class="kense-docs-hub"><section class="kense-docs-hero"><div class="kense-shell"><h1 class="motion-fade-up">{h1}</h1><p class="kense-docs-lead motion-fade-up motion-fade-up-delay-1">{lead}</p>{strip}</div></section><section class="kense-docs-section"><div class="kense-shell"><h2 class="kense-docs-group-title">{core_head}</h2><div class="kense-docs-grid motion-fade-up motion-fade-up-delay-2">{list}</div></div></section>{popover}</main>"#,
         h1 = tr(en, "产品文档", "Documentation"),
         lead = tr(
             en,
-            "K 语言、KStack、KStudio、KWork 与 KUI 五款核心产品的功能说明、交互入口及底层中间件介绍。",
-            "Overview and documentation entry points for K, KStack, KStudio, KWork, and KUI, along with runtime middleware notes."
+            "KStack、KStudio、KWork、KUI、K 语言、KRun 与 Kfik 七款核心产品的功能说明与文档入口。",
+            "Overview and documentation entry points for KStack, KStudio, KWork, KUI, K, KRun, and Kfik."
         ),
         core_head = tr(en, "核心产品", "Core products"),
         strip = docs_product_strip(en, prefix),

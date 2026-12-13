@@ -79,6 +79,22 @@ pub fn solid_fallback(kind: &str) -> &'static str {
   <rect x="58" y="136" width="84" height="84" rx="16" fill="#18181B" stroke="#71717A" stroke-opacity="0.45" stroke-width="1.2"/>
 </svg>"##
         }
+        "krun" => {
+            r##"<svg class="kense-solid-fallback" viewBox="0 0 440 330" fill="none" aria-hidden="true">
+  <ellipse cx="222" cy="274" rx="152" ry="18" fill="currentColor" opacity="0.06"/>
+  <rect x="92" y="62" width="236" height="158" rx="16" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+  <rect x="108" y="80" width="204" height="122" rx="10" fill="var(--surface-muted)" stroke="var(--border)" stroke-width="1"/>
+  <rect x="294" y="132" width="82" height="82" rx="16" fill="#E11D48" opacity="0.9"/>
+</svg>"##
+        }
+        "kfik" => {
+            r##"<svg class="kense-solid-fallback" viewBox="0 0 440 330" fill="none" aria-hidden="true">
+  <ellipse cx="224" cy="274" rx="152" ry="18" fill="currentColor" opacity="0.06"/>
+  <rect x="112" y="64" width="236" height="156" rx="16" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.2"/>
+  <rect x="128" y="80" width="204" height="124" rx="10" fill="var(--surface-muted)" stroke="var(--border)" stroke-width="1"/>
+  <rect x="60" y="132" width="82" height="82" rx="16" fill="#10B981" opacity="0.9"/>
+</svg>"##
+        }
         _ => {
             r##"<svg class="kense-solid-fallback" viewBox="0 0 440 330" fill="none" aria-hidden="true">
   <ellipse cx="220" cy="276" rx="152" ry="18" fill="currentColor" opacity="0.06"/>
@@ -154,11 +170,12 @@ pub fn topology_connector(left: bool) -> &'static str {
 </svg>"#
     } else {
         r#"<svg class="kense-eco-connector" viewBox="0 0 64 480" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-  <path d="M2 240H18Q32 240 32 226V94Q32 80 46 80H62 M2 240H62 M18 240Q32 240 32 254V386Q32 400 46 400H62"/>
-  <path class="kense-data-dot" d="M2 240H18Q32 240 32 226V94Q32 80 46 80H62" pathLength="100" style="--flow-delay:1.6s"/>
-  <path class="kense-data-dot" d="M2 240H62" pathLength="100" style="--flow-delay:4.8s"/>
-  <path class="kense-data-dot" d="M2 240H18Q32 240 32 254V386Q32 400 46 400H62" pathLength="100" style="--flow-delay:8.0s"/>
-  <circle cx="2" cy="240" r="1.8"/><circle cx="62" cy="80" r="1.8"/><circle cx="62" cy="240" r="1.8"/><circle cx="62" cy="400" r="1.8"/>
+  <path d="M2 240H18Q32 240 32 226V74Q32 60 46 60H62 M18 240Q32 240 32 226V194Q32 180 46 180H62 M18 240Q32 240 32 254V286Q32 300 46 300H62 M18 240Q32 240 32 254V406Q32 420 46 420H62"/>
+  <path class="kense-data-dot" d="M2 240H18Q32 240 32 226V74Q32 60 46 60H62" pathLength="100" style="--flow-delay:1.2s"/>
+  <path class="kense-data-dot" d="M2 240H18Q32 240 32 226V194Q32 180 46 180H62" pathLength="100" style="--flow-delay:3.6s"/>
+  <path class="kense-data-dot" d="M2 240H18Q32 240 32 254V286Q32 300 46 300H62" pathLength="100" style="--flow-delay:6.0s"/>
+  <path class="kense-data-dot" d="M2 240H18Q32 240 32 254V406Q32 420 46 420H62" pathLength="100" style="--flow-delay:8.4s"/>
+  <circle cx="2" cy="240" r="1.8"/><circle cx="62" cy="60" r="1.8"/><circle cx="62" cy="180" r="1.8"/><circle cx="62" cy="300" r="1.8"/><circle cx="62" cy="420" r="1.8"/>
 </svg>"#
     }
 }

@@ -235,7 +235,7 @@ impl KStudioApp {
                     ),
                     (
                         "等待确认：执行 xcodebuild test -scheme OrbitApp".into(),
-                        Some("KSandbox 已隔离 ~/.ssh".into()),
+                        Some("KRun 微虚拟机已隔离 ~/.ssh".into()),
                     ),
                 ],
                 vec![
@@ -423,7 +423,7 @@ impl KStudioApp {
 
         let left_w = (45. + side_w).max(88.);
         let rail_title = match self.view {
-            StudioView::RuntimeBoxes => tr(zh, "KBox 容器", "KBox Runtime"),
+            StudioView::RuntimeBoxes => tr(zh, "KRun 沙箱", "KRun MicroVMs"),
             _ => tr(zh, "开发", "Coding"),
         };
 
@@ -603,8 +603,8 @@ impl KStudioApp {
                 Some(box_icon(13., muted)),
                 tr(
                     zh,
-                    "KBox 空闲 15 分钟自动休眠",
-                    "Auto-pause idle KBox (15m)",
+                    "KRun 微虚拟机空闲 15 分钟自动休眠",
+                    "Auto-pause idle KRun MicroVMs (15m)",
                 ),
                 self.auto_pause_boxes,
                 dark,
@@ -616,11 +616,15 @@ impl KStudioApp {
                     let msg = if v.auto_pause_boxes {
                         tr(
                             zh,
-                            "✓ KBox 空闲自动休眠已开启",
-                            "✓ KBox idle auto-pause enabled",
+                            "✓ KRun 空闲自动休眠已开启",
+                            "✓ KRun idle auto-pause enabled",
                         )
                     } else {
-                        tr(zh, "KBox 将保持常驻唤醒", "KBox will stay awake")
+                        tr(
+                            zh,
+                            "KRun 微虚拟机将保持常驻唤醒",
+                            "KRun MicroVMs will stay awake",
+                        )
                     };
                     v.toast = Some(ToastNotice::show(msg, false, cx));
                     cx.notify();
@@ -719,7 +723,7 @@ impl KStudioApp {
                                     .size(px(30.))
                                     .radius(7.)
                                     .justify_center()
-                                    .tip(tr(zh, "KBox 容器", "KBox Containers"))
+                                    .tip(tr(zh, "KRun 沙箱", "KRun MicroVMs"))
                                     .on_press(cx, |v, _, cx| {
                                         v.view = StudioView::RuntimeBoxes;
                                         cx.notify();
@@ -2312,9 +2316,9 @@ impl KStudioApp {
             ),
             (
                 "kst-qcmd-snap",
-                "$ kbox snapshot",
-                "Bash(kbox snapshot create pre-merge)",
-                "✓ CoW snapshot saved in 16ms (38 MB delta)",
+                "$ krun status",
+                "Bash(krun pool status --warm)",
+                "✓ 16 warm cgroup2 slots ready (1.2ms P50 wake)",
             ),
         ];
 
@@ -2831,8 +2835,8 @@ impl KStudioApp {
                 0usize,
             ),
             (
-                "box-cuda-eval",
-                "Beacon · OCI + KSandbox · deny-all net",
+                "krun-cuda-eval",
+                "Beacon · libkrun KVM · offline net",
                 "acme/models · eval/int4-quant",
                 "Auto-paused",
                 0.18_f32,
@@ -2880,15 +2884,15 @@ impl KStudioApp {
                                     .text_color(ink)
                                     .child(tr(
                                         zh,
-                                        "kbox 容器与轻量微虚拟机",
-                                        "kbox Containers & MicroVMs",
+                                        "KRun 硬件隔离微虚拟机沙箱",
+                                        "KRun Hardware MicroVM Sandboxes",
                                     )),
                             )
                             .child(
                                 div().text_size(px(11.5)).text_color(sub).child(tr(
                                     zh,
-                                    "独立文件树与内核级网络隔离；静默后自动冻结内存快照，19ms 瞬时唤醒恢复",
-                                    "Isolated git worktrees in libkrun MicroVMs; instant 19ms CoW wake from pause",
+                                    "基于 WHP / HVF / KVM 与 16 槽位 cgroup2 暖池；1.2 ms 隔离调度与 FUSE-over-vsock 工作区挂载",
+                                    "Hardware-isolated libkrun MicroVMs on WHP / HVF / KVM; 1.2ms warm pool & FUSE-over-vsock",
                                 )),
                             ),
                     )
@@ -3148,7 +3152,7 @@ impl KStudioApp {
             ),
             (
                 "forge-03",
-                "Forge · macOS-arm64, kbox",
+                "Forge · macOS-arm64, krun",
                 "Idle · awaiting workflow_dispatch",
                 0.38_f32,
                 0usize,
@@ -3209,8 +3213,8 @@ impl KStudioApp {
                             )
                             .child(div().text_size(px(11.5)).text_color(sub).child(tr(
                                 zh,
-                                "跨 macOS 与 Linux 裸金属节点的低延迟 CI 执行池，每次构建在全新一次性 KBox 环境隔离运行",
-                                "Ephemeral KBox CI runners across macOS & Linux fleet nodes",
+                                "跨 macOS 与 Linux 裸金属节点的低延迟 CI 执行池，每次构建在全新一次性 KRun 微虚拟机隔离运行",
+                                "Ephemeral KRun MicroVM CI runners across macOS & Linux fleet nodes",
                             ))),
                     )
                     .child(

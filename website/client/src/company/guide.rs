@@ -209,6 +209,8 @@ impl KenseGuide {
             6 => "clay-rust",
             7 => "studio",
             8 => "klang",
+            9 => "krun",
+            10 => "kfik",
             _ => return None,
         };
         let el = self

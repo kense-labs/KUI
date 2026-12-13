@@ -207,12 +207,14 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
         <a class="kense-mega-item kense-mega-item--has-sub" href="{prefix}/#products-kstack" data-mega-entry>{l_kstack}<div class="kense-mega-copy"><span class="kense-mega-title">KStack</span><span class="kense-mega-desc">{d_kstack}</span></div></a>
         <div class="kense-mega-sub">
           <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/docs/#kstack" data-mega-entry><span class="kense-mega-title">{s_kstack_doc}</span></a>
-          <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/#experience" data-mega-entry><span class="kense-mega-title">{s_kstack_demo}</span></a>
+        </div>
+        <a class="kense-mega-item kense-mega-item--has-sub" href="{prefix}/#products-kfik" data-mega-entry>{l_kfik}<div class="kense-mega-copy"><span class="kense-mega-title">Kfik</span><span class="kense-mega-desc">{d_kfik}</span></div></a>
+        <div class="kense-mega-sub">
+          <a class="kense-mega-item kense-mega-item--sub" href="https://kense-labs.github.io/kfik/" data-mega-entry><span class="kense-mega-title">{s_kfik_site}</span></a>
         </div>
         <a class="kense-mega-item kense-mega-item--has-sub" href="{klang_site}" data-mega-entry>{l_klang}<div class="kense-mega-copy"><span class="kense-mega-title">{n_klang}</span><span class="kense-mega-desc">{d_klang}</span></div></a>
         <div class="kense-mega-sub">
           <a class="kense-mega-item kense-mega-item--sub" href="{klang_tutorial}" data-mega-entry><span class="kense-mega-title">{s_klang_doc}</span></a>
-          <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/#experience-klang" data-mega-entry><span class="kense-mega-title">{s_klang_demo}</span></a>
         </div>
       </div>
       <p class="kense-mega-label">{c1_lbl}</p>
@@ -235,6 +237,11 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
     <div class="kense-mega-col" data-mega-col>
       <div class="kense-mega-highlight" aria-hidden="true"></div>
       <div class="kense-mega-list">
+        <a class="kense-mega-item kense-mega-item--has-sub" href="{prefix}/#products-krun" data-mega-entry>{l_krun}<div class="kense-mega-copy"><span class="kense-mega-title">KRun</span><span class="kense-mega-desc">{d_krun}</span></div></a>
+        <div class="kense-mega-sub">
+          <a class="kense-mega-item kense-mega-item--sub" href="https://github.com/kense-labs/krun" target="_blank" rel="noreferrer" data-mega-entry><span class="kense-mega-title">{s_krun_repo}</span></a>
+          <a class="kense-mega-item kense-mega-item--sub" href="https://kense-labs.github.io/krun/" data-mega-entry><span class="kense-mega-title">{s_krun_docs}</span></a>
+        </div>
         <a class="kense-mega-item kense-mega-item--has-sub" href="{prefix}/kui/" data-mega-entry>{l_kui}<div class="kense-mega-copy"><span class="kense-mega-title">KUI</span><span class="kense-mega-desc">{kui_desc}</span></div></a>
         <div class="kense-mega-sub">
           <a class="kense-mega-item kense-mega-item--sub" href="{prefix}/kui/components/button/" data-mega-entry><span class="kense-mega-title">{comp_label}</span></a>
@@ -271,8 +278,8 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
     <div class="kense-mega-col" data-mega-col>
       <div class="kense-mega-highlight" aria-hidden="true"></div>
       <div class="kense-mega-list">
-        <a class="kense-mega-item" href="{prefix}/docs/#middleware" data-mega-entry>{l_kbox}<div class="kense-mega-copy"><span class="kense-mega-title">KBox</span><span class="kense-mega-desc">{dv_kbox_d}</span></div></a>
-        <a class="kense-mega-item" href="{prefix}/docs/#middleware" data-mega-entry>{l_ksb}<div class="kense-mega-copy"><span class="kense-mega-title">KSandbox</span><span class="kense-mega-desc">{dv_ksb_d}</span></div></a>
+        <a class="kense-mega-item" href="https://github.com/kense-labs/krun" target="_blank" rel="noreferrer" data-mega-entry>{l_krun_dev}<div class="kense-mega-copy"><span class="kense-mega-title">KRun</span><span class="kense-mega-desc">{dv_krun_d}</span></div></a>
+        <a class="kense-mega-item" href="https://github.com/kense-labs/kfik" target="_blank" rel="noreferrer" data-mega-entry>{l_kfik_dev}<div class="kense-mega-copy"><span class="kense-mega-title">Kfik</span><span class="kense-mega-desc">{dv_kfik_d}</span></div></a>
         <a class="kense-mega-item" href="https://github.com/kense-labs/klang" target="_blank" rel="noreferrer" data-mega-entry>{l_klang_repo}<div class="kense-mega-copy"><span class="kense-mega-title">klang GitHub</span><span class="kense-mega-desc">{dv_klang_repo_d}</span></div></a>
       </div>
       <p class="kense-mega-label">{dc3_lbl}</p>
@@ -282,8 +289,8 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
         prod_region = tr(en, "Kense products", "Kense 核心产品"),
         prod_overview = tr(
             en,
-            "Browse KStack, KStudio, KWork, KUI, and K",
-            "查看 KStack、KStudio、KWork、KUI 与 K 语言五款核心产品"
+            "Browse KStack, Kfik, KStudio, KWork, KRun, KUI, and K",
+            "查看 KStack、Kfik、KStudio、KWork、KRun、KUI 与 K 语言七款核心产品"
         ),
         l_kstack = mega_logo("kstack"),
         d_kstack = tr(
@@ -292,28 +299,33 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
             "40 MB 异构 GPU 算力池调度与一键模型推理服务"
         ),
         s_kstack_doc = tr(en, "Product overview & specs", "架构说明与支持范围"),
-        s_kstack_demo = tr(en, "Try live placement panel", "在线体验选卡调度面板"),
+        l_kfik = mega_logo("kfik"),
+        d_kfik = tr(
+            en,
+            "Public traffic & AI gateway with mTLS and MCP routing",
+            "Kense OS 公共流量与 AI 网关，支持 mTLS 与多协议路由"
+        ),
+        s_kfik_site = tr(en, "Kfik site & Linux installer", "Kfik 官网与 Linux 安装"),
         l_klang = mega_logo("klang"),
         n_klang = tr(en, "K Language", "K 语言"),
         d_klang = tr(
             en,
-            "Memory-safe systems language with C, WASI & TinyCC targets",
-            "编译期生命周期检查与数据栈内存安全的系统编程语言"
+            "100% self-hosted (0 C++) memory-safe systems language",
+            "100% K 自举、全仓零 C++ 的内存安全系统编程语言"
         ),
         s_klang_doc = tr(
             en,
             "Tutorial, spec & benchmarks",
             "语法教程、规范与性能基准"
         ),
-        s_klang_demo = tr(en, "Try live compiler panel", "在线体验编译验证面板"),
-        c1_lbl = tr(en, "Compute & Systems", "算力与系统"),
+        c1_lbl = tr(en, "Compute, Gateway & K", "算力、网关与语言"),
         l_kstudio = mega_logo("kstudio"),
         d_kstudio = tr(
             en,
-            "One native GPUI app for all your machines & agents",
-            "在一个窗口里连上名下所有机器、终端与 18 种编程 Agent"
+            "Native Rust + GPUI desktop code editor & K Language IDE",
+            "Rust + GPUI 原生桌面代码编辑器与 K 语言 IDE"
         ),
-        s_kstudio_doc = tr(en, "Multi-machine workflow", "多机连接与后台常驻说明"),
+        s_kstudio_doc = tr(en, "KStudio overview & releases", "功能说明与下载发行版"),
         l_kwork = mega_logo("kwork"),
         d_kwork = tr(
             en,
@@ -326,18 +338,30 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
             "下载 macOS 客户端与 Kar CLI"
         ),
         s_kwork_demo = tr(en, "Try live GPUI workbench", "在线体验实时 GPUI 工作台"),
-        c2_lbl = tr(en, "Machines & Desktop", "机器与工作台"),
+        c2_lbl = tr(en, "IDE & Agent Desktop", "编辑器与工作台"),
+        l_krun = mega_logo("krun"),
+        d_krun = tr(
+            en,
+            "Hardware-isolated Linux microVM sandbox (WHP / HVF / KVM)",
+            "跨平台硬件隔离 Linux 微虚拟机沙箱（v1.4.0，1.2 ms 暖池）"
+        ),
+        s_krun_repo = tr(
+            en,
+            "GitHub & v1.4.0 releases",
+            "GitHub 仓库与 v1.4.0 发行版"
+        ),
+        s_krun_docs = tr(en, "Online integration docs", "在线接入文档"),
         l_kui = mega_logo("kui"),
         s_ai = tr(en, "CLI & coding-agent guide", "kui CLI 与编程 Agent 接入"),
-        c3_lbl = tr(en, "UI System", "跨端界面"),
+        c3_lbl = tr(en, "Sandbox & UI", "沙箱与界面"),
         dev_region = tr(en, "Developer docs", "开发者文档"),
         dev_overview = tr(en, "Open Documentation Hub", "进入产品与技术文档中心"),
         l_docs = mega_logo("docs"),
         dv_hub = tr(en, "Product Documentation", "产品文档总览"),
         dv_hub_d = tr(
             en,
-            "Guides for K, KStack, KStudio, KWork, and KUI",
-            "K 语言、KStack、KStudio、KWork 与 KUI 功能说明"
+            "Guides for KStack, Kfik, KStudio, KWork, KRun, KUI, and K",
+            "KStack、Kfik、KStudio、KWork、KRun、KUI 与 K 语言说明"
         ),
         l_klang_dev = mega_logo("klang"),
         dv_klang = tr(en, "K Language Docs", "K 语言教程与参考"),
@@ -352,11 +376,11 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
             "Add the crate or copy component source with kui add",
             "按 Cargo 依赖引入或用 kui add 拷贝组件源码"
         ),
-        dv_arch = tr(en, "How Products Fit Together", "五款产品怎么配合"),
+        dv_arch = tr(en, "How Products Fit Together", "七款产品怎么配合"),
         dv_arch_d = tr(
             en,
-            "How desktop tools, KStack, K, and runtimes connect",
-            "桌面端、模型算力池、K 语言与底层运行环境的配合方式"
+            "How desktop apps, Kfik, KStack, KRun, and K connect",
+            "桌面端、Kfik 网关、KStack 算力池、KRun 与 K 语言的配合方式"
         ),
         dc1_lbl = tr(en, "Documentation", "文档与架构"),
         l_cli = mega_logo("cli"),
@@ -371,17 +395,17 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
             "供编程工具直接读取的纯文本组件目录"
         ),
         dc2_lbl = tr(en, "UI & Tooling", "组件与工具"),
-        l_kbox = mega_logo("kbox"),
-        dv_kbox_d = tr(
+        l_krun_dev = mega_logo("krun"),
+        dv_krun_d = tr(
             en,
-            "Container and libkrun MicroVM runtime middleware",
-            "容器与轻量 MicroVM 运行时中间件（含 KRun 桥接）"
+            "Hardware microVM sandbox runtime (WHP / HVF / KVM)",
+            "跨平台硬件隔离微虚拟机沙箱运行时（WHP / HVF / KVM）"
         ),
-        l_ksb = mega_logo("ksandbox"),
-        dv_ksb_d = tr(
+        l_kfik_dev = mega_logo("kfik"),
+        dv_kfik_d = tr(
             en,
-            "OS-level process sandbox for tool subprocesses",
-            "限制工具子进程文件与网络边界的轻量沙箱中间件"
+            "Public traffic & AI gateway for Kense OS and KStack MaaS",
+            "Kense OS 公共流量与 AI 网关（HTTP / gRPC / WS / MCP）"
         ),
         l_klang_repo = mega_logo("klang"),
         dv_klang_repo_d = tr(
@@ -389,7 +413,7 @@ fn company_mega_menus(en: bool, prefix: &str) -> String {
             "k compiler, k lsp, Cordis & benchmark suite source",
             "k 编译器、k lsp 语言服务器与基准测试源码"
         ),
-        dc3_lbl = tr(en, "Runtime & Source", "中间件与源码"),
+        dc3_lbl = tr(en, "Runtimes & Source", "运行时与源码"),
     )
 }
 
@@ -406,8 +430,8 @@ fn header(en: bool, kind: SiteKind, landing: bool) -> String {
             r#"class="company-nav-trigger" data-kense-menu-toggle="products" aria-expanded="false" aria-controls="kense-mega-products" data-kense-hint="{}""#,
             tr(
                 en,
-                "Browse KStack, KStudio, KWork, KUI, and K",
-                "查看 KStack、KStudio、KWork、KUI 与 K 语言"
+                "Browse KStack, Kfik, KStudio, KWork, KRun, KUI, and K",
+                "查看 KStack、Kfik、KStudio、KWork、KRun、KUI 与 K 语言"
             )
         ),
         &format!(
@@ -421,8 +445,8 @@ fn header(en: bool, kind: SiteKind, landing: bool) -> String {
             r#"class="company-nav-trigger" data-kense-menu-toggle="developers" aria-expanded="false" aria-controls="kense-mega-developers" data-kense-hint="{}""#,
             tr(
                 en,
-                "Product docs, K language, KUI components, and runtime middleware",
-                "查看文档中心、K 语言、KUI 组件索引与底层中间件说明"
+                "Product docs, K language, KRun, Kfik, and KUI components",
+                "查看文档中心、K 语言、KRun、Kfik 与 KUI 组件索引"
             )
         ),
         &format!(
@@ -438,8 +462,8 @@ fn header(en: bool, kind: SiteKind, landing: bool) -> String {
     );
     let arch_hint = tr(
         en,
-        "See how K, KStack, KStudio, KWork, and KUI work together",
-        "查看五款核心产品如何分工配合",
+        "See how KStack, Kfik, KStudio, KWork, KRun, KUI, and K work together",
+        "查看七款核心产品如何分工配合",
     );
     let gh_hint = tr(
         en,
@@ -529,29 +553,22 @@ fn footer(en: bool, kind: SiteKind) -> String {
             } else {
                 "https://kense-labs.github.io/klang/README.zh-CN.html"
             };
-            let klang_tutorial = if en {
-                "https://kense-labs.github.io/klang/docs/tutorial.html"
-            } else {
-                "https://kense-labs.github.io/klang/docs/zh/tutorial.html"
-            };
             format!(
-                r#"<footer class="footer-company-shell"><div class="footer-closing-card"><div class="footer-company-grid"><div class="footer-company-brand"><a class="footer-company-lockup" href="{prefix}/">{mark}<span>Kense</span></a><p class="footer-company-tagline">{tagline}</p></div><div class="footer-company-col"><h2>{c1}</h2><ul><li><a href="{prefix}/#products-kstack">KStack</a></li><li><a href="{prefix}/#products-kstudio">KStudio</a></li><li><a href="{prefix}/kwork/">KWork</a></li><li><a href="{prefix}/kui/">KUI</a></li><li><a href="{klang_site}">{klang_name}</a></li></ul></div><div class="footer-company-col"><h2>{c2}</h2><ul><li><a href="{prefix}/kui/components/button/">{components}</a></li><li><a href="{prefix}/kui/docs/installation/">{install}</a></li><li><a href="{prefix}/kui/ai/">{ai}</a></li><li><a href="/llms.txt">llms.txt</a></li></ul></div><div class="footer-company-col"><h2>{c3}</h2><ul><li><a href="{prefix}/docs/">{docs}</a></li><li><a href="{klang_tutorial}">{klang_docs}</a></li><li><a href="{prefix}/docs/#middleware">KBox &amp; KSandbox</a></li><li><a href="https://kense-labs.github.io/krun/">{krun}</a></li></ul></div></div><div class="footer-company-legal"><span>© Kense</span><a href="{prefix}/docs/">{docs}</a></div></div></footer>"#,
+                r#"<footer class="footer-company-shell"><div class="footer-closing-card"><div class="footer-company-grid"><div class="footer-company-brand"><a class="footer-company-lockup" href="{prefix}/">{mark}<span>Kense</span></a><p class="footer-company-tagline">{tagline}</p></div><div class="footer-company-col"><h2>{c1}</h2><ul><li><a href="{prefix}/#products-kstack">KStack</a></li><li><a href="{prefix}/#products-kstudio">KStudio</a></li><li><a href="{prefix}/kwork/">KWork</a></li><li><a href="{prefix}/kui/">KUI</a></li></ul></div><div class="footer-company-col"><h2>{c2}</h2><ul><li><a href="{klang_site}">{klang_name}</a></li><li><a href="{prefix}/#products-krun">KRun</a></li><li><a href="https://kense-labs.github.io/kfik/">Kfik</a></li><li><a href="{prefix}/docs/">{docs}</a></li></ul></div><div class="footer-company-col"><h2>{c3}</h2><ul><li><a href="{prefix}/kui/components/button/">{components}</a></li><li><a href="{prefix}/kui/docs/installation/">{install}</a></li><li><a href="{prefix}/kui/ai/">{ai}</a></li><li><a href="/llms.txt">llms.txt</a></li></ul></div></div><div class="footer-company-legal"><span>© Kense</span><a href="{prefix}/docs/">{docs}</a></div></div></footer>"#,
                 mark = mark(),
                 tagline = tr(
                     en,
-                    "Systems programming language, GPU scheduling, multi-machine development, desktop agents, and cross-platform UI.",
-                    "做系统编程语言、算力调度、多机连接、桌面 Agent 与跨端 UI 软件。"
+                    "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, desktop agents, and cross-platform UI.",
+                    "做系统编程语言、算力调度、AI 流量网关、微虚拟机沙箱、桌面 Agent 与跨端 UI 软件。"
                 ),
                 c1 = tr(en, "Core Products", "核心产品"),
-                c2 = tr(en, "KUI & Tooling", "界面与工具"),
-                c3 = tr(en, "Docs & Middleware", "文档与中间件"),
+                c2 = tr(en, "Systems & Runtime", "语言、网关与沙箱"),
+                c3 = tr(en, "KUI & Developers", "界面与开发者"),
                 docs = tr(en, "Documentation", "产品文档中心"),
                 klang_name = tr(en, "K Language", "K 语言"),
-                klang_docs = tr(en, "K Language Docs", "K 语言技术文档"),
                 install = tr(en, "KUI Installation", "KUI 安装指南"),
                 components = components,
                 ai = tr(en, "Coding-Agent Guide", "Agent 接入说明"),
-                krun = tr(en, "KRun Local Bridge", "KRun 宿主桥接说明"),
             )
         }
         SiteKind::Kwork => {

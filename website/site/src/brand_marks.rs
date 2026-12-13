@@ -15,11 +15,8 @@ pub fn silhouette_paths(kind: &str) -> &'static str {
         "kui" => {
             r##"<path fill="currentColor" fill-opacity="0.44" fill-rule="evenodd" d="M18 8h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H18A10 10 0 0 1 8 34V18A10 10 0 0 1 18 8Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V19a2 2 0 0 0-2-2H19Z"/><path fill="currentColor" fill-opacity="0.88" fill-rule="evenodd" d="M30 20h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V31a2 2 0 0 0-2-2H31Z"/>"##
         }
-        "kbox" => {
-            r##"<path fill="currentColor" fill-opacity="0.42" d="M32 6 54 18.8 44.2 24.5 32 17.4 19.8 24.5 10 18.8Z"/><path fill="currentColor" fill-opacity="0.68" d="M10 18.8 19.8 24.5v15L32 46.6V58L10 45.2Z"/><path fill="currentColor" fill-opacity="0.92" d="M54 18.8v26.4L32 58V46.6L44.2 39.5v-15Z"/><path fill="currentColor" d="m32 23.5 7.6 4.4v8.8L32 41.1l-7.6-4.4v-8.8Z"/>"##
-        }
-        "ksandbox" => {
-            r##"<path fill="currentColor" fill-opacity="0.52" d="M32 6C22 9.5 12 12 10 14.2V30c0 13.5 9.5 23.2 22 28V39.6c-5.2-1.3-8.6-5.7-8.6-11.1 0-5.8 3.7-10.1 8.6-11.1Z"/><path fill="currentColor" fill-opacity="0.9" d="M32 6c10 3.5 20 6 22 8.2V30c0 13.5-9.5 23.2-22 28V39.6c5.2-1.3 8.6-5.7 8.6-11.1 0-5.8-3.7-10.1-8.6-11.1Z"/><path fill="currentColor" d="m32 23 4.8 5.5L32 34l-4.8-5.5Z"/>"##
+        "kfik" => {
+            r##"<path fill="currentColor" fill-opacity="0.54" d="M9 17 24 9l4.2 6.8L17.5 22v20l10.7 6.2L24 55 9 47Z"/><path fill="currentColor" fill-opacity="0.9" d="M55 17 40 9l-4.2 6.8L46.5 22v20l-10.7 6.2L40 55l15-8Z"/><path fill="currentColor" d="m32 21 10.5 11L32 43 21.5 32Z"/>"##
         }
         "kwork" => {
             r##"<path fill="currentColor" fill-opacity="0.52" fill-rule="evenodd" d="M16 9h32a6 6 0 0 1 6 6v22H10V15a6 6 0 0 1 6-6Zm4 9h11v4.5H20V18Zm0 8h20v4.5H20V26Z"/><path fill="currentColor" fill-opacity="0.9" d="M10 40h44l5 11.5A3.5 3.5 0 0 1 55.8 56H8.2A3.5 3.5 0 0 1 5 51.5Z"/>"##
@@ -63,13 +60,9 @@ pub fn detail_paths(kind: &str) -> &'static str {
             // Interlocking Sapphire & Sky-Cobalt Escher Ribbon Frames + Precision Core Spark
             r##"<path fill="#60A5FA" fill-rule="evenodd" d="M18 8h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H18A10 10 0 0 1 8 34V18A10 10 0 0 1 18 8Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V19a2 2 0 0 0-2-2H19Z"/><path fill="#2563EB" fill-rule="evenodd" d="M30 20h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V31a2 2 0 0 0-2-2H31Z"/><path fill="#1E3A8A" d="M35 20h9v9h-9z" opacity="0.32"/><path fill="#93C5FD" d="M35 16h9v15h-9z"/><path fill="#1D4ED8" d="M20 35h9v9h-9z"/><path fill="#DBEAFE" d="m32 27.2 4.8 4.8-4.8 4.8-4.8-4.8Z"/>"##
         }
-        "kbox" => {
-            // 3-Wing Origami Emerald Hex-Vault + Floating 3-Facet MicroVM Die
-            r##"<path fill="#6EE7B7" d="M32 6 54 18.8 44.2 24.5 32 17.4 19.8 24.5 10 18.8Z"/><path fill="#10B981" d="M10 18.8 19.8 24.5v15L32 46.6V58L10 45.2Z"/><path fill="#047857" d="M54 18.8v26.4L32 58V46.6L44.2 39.5v-15Z"/><path fill="#A7F3D0" d="m32 22.8 8.2 4.7-8.2 4.7-8.2-4.7Z"/><path fill="#34D399" d="m23.8 27.5 8.2 4.7v9.4l-8.2-4.7Z"/><path fill="#059669" d="m40.2 27.5-8.2 4.7v9.4l8.2-4.7Z"/>"##
-        }
-        "ksandbox" => {
-            // Aerodynamic Split-Blade Cobalt Aegis + Luminous Crown & Lock Core
-            r##"<path fill="#38BDF8" d="M32 6C22 9.5 12 12 10 14.2V30c0 13.5 9.5 23.2 22 28V39.6c-5.2-1.3-8.6-5.7-8.6-11.1 0-5.8 3.7-10.1 8.6-11.1Z"/><path fill="#0284C7" d="M32 6c10 3.5 20 6 22 8.2V30c0 13.5-9.5 23.2-22 28V39.6c5.2-1.3 8.6-5.7 8.6-11.1 0-5.8-3.7-10.1-8.6-11.1Z"/><path fill="#BAE6FD" d="M32 6 47 11.4 32 17.4 17 11.4Z"/><path fill="#E0F2FE" d="m32 22.8 5.2 5.7-5.2 5.7-5.2-5.7Z"/><path fill="#0369A1" d="m32 22.8 5.2 5.7-5.2 5.7Z" opacity="0.45"/>"##
+        "kfik" => {
+            // Faceted Emerald Edge-Traffic Gateway Portals + Luminous Routing Prism
+            r##"<path fill="#6EE7B7" d="M9 17 24 9l4.2 6.8L17.5 22v10H9Z"/><path fill="#10B981" d="M9 32h8.5v10l10.7 6.2L24 55 9 47Z"/><path fill="#34D399" d="M55 17 40 9l-4.2 6.8L46.5 22v10H55Z"/><path fill="#047857" d="M55 32h-8.5v10l-10.7 6.2L40 55l15-8Z"/><path fill="#059669" d="m32 21 10.5 11L32 43 21.5 32Z"/><path fill="#A7F3D0" d="m32 21 10.5 11H21.5Z"/><path fill="#ECFDF5" d="m32 26.8 5.2 5.2-5.2 5.2-5.2-5.2Z"/>"##
         }
         "kwork" => {
             // Cantilevered Burnished-Amber Studio Display + Keyboard Fold

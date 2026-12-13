@@ -555,10 +555,10 @@ html[lang^="en"] .kense-home {
 }
 
 :is(
-    [data-domain="kbox"],
-    [data-belt-item="kbox"],
-    [data-hint-domain="kbox"],
-    [data-pop-domain="kbox"]
+    [data-domain="kfik"],
+    [data-belt-item="kfik"],
+    [data-hint-domain="kfik"],
+    [data-pop-domain="kfik"]
   ) {
   --domain-bg: #e6f5ee;
   --domain-ink: #064834;
@@ -566,14 +566,14 @@ html[lang^="en"] .kense-home {
 }
 
 :is(
-    [data-domain="ksandbox"],
-    [data-belt-item="ksandbox"],
-    [data-hint-domain="ksandbox"],
-    [data-pop-domain="ksandbox"]
+    [data-domain="krun"],
+    [data-belt-item="krun"],
+    [data-hint-domain="krun"],
+    [data-pop-domain="krun"]
   ) {
-  --domain-bg: #fcf0e3;
-  --domain-ink: #662907;
-  --domain-rim: #ea580c;
+  --domain-bg: #fff0f3;
+  --domain-ink: #881337;
+  --domain-rim: #e11d48;
 }
 
 :is(
@@ -607,12 +607,6 @@ html[lang^="en"] .kense-home {
   --domain-bg: #f1f1f3;
   --domain-ink: #111113;
   --domain-rim: #27272a;
-}
-
-:is([data-pop-domain="krun"]) {
-  --domain-bg: #e6f4f8;
-  --domain-ink: #0a4558;
-  --domain-rim: #0891b2;
 }
 
 :is([data-pop-domain="dsh-acp"], [data-pop-domain="kcl"]) {
@@ -654,10 +648,10 @@ html[data-theme="dark"]
 
 html[data-theme="dark"]
   :is(
-    [data-domain="kbox"],
-    [data-belt-item="kbox"],
-    [data-hint-domain="kbox"],
-    [data-pop-domain="kbox"]
+    [data-domain="kfik"],
+    [data-belt-item="kfik"],
+    [data-hint-domain="kfik"],
+    [data-pop-domain="kfik"]
   ) {
   --domain-bg: #132c23;
   --domain-ink: #88e8c8;
@@ -666,14 +660,14 @@ html[data-theme="dark"]
 
 html[data-theme="dark"]
   :is(
-    [data-domain="ksandbox"],
-    [data-belt-item="ksandbox"],
-    [data-hint-domain="ksandbox"],
-    [data-pop-domain="ksandbox"]
+    [data-domain="krun"],
+    [data-belt-item="krun"],
+    [data-hint-domain="krun"],
+    [data-pop-domain="krun"]
   ) {
-  --domain-bg: #2e1e13;
-  --domain-ink: #fdba74;
-  --domain-rim: #fb923c;
+  --domain-bg: #311420;
+  --domain-ink: #fda4af;
+  --domain-rim: #fb7185;
 }
 
 html[data-theme="dark"]
@@ -710,12 +704,6 @@ html[data-theme="dark"]
   --domain-bg: #1f2024;
   --domain-ink: #f4f4f5;
   --domain-rim: #a1a1aa;
-}
-
-html[data-theme="dark"] :is([data-pop-domain="krun"]) {
-  --domain-bg: #132b34;
-  --domain-ink: #8be2f8;
-  --domain-rim: #22d3ee;
 }
 
 html[data-theme="dark"] :is([data-pop-domain="dsh-acp"], [data-pop-domain="kcl"]) {
@@ -1910,7 +1898,7 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
 }
 
 .kense-eco-supply {
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
 }
 
 .kense-eco-card {
@@ -3412,83 +3400,10 @@ html[data-theme="dark"] .footer-company-legal {
   color: var(--muted);
 }
 
-/* Understated runtime middleware note strip (secondary to core products) */
-.kense-middleware {
-  max-width: 1080px;
-  margin: clamp(56px, 6vw, 84px) auto 0;
-  padding: 22px 26px;
-  border-radius: 16px;
-  background: var(--plinth-bg);
-}
-
-.kense-middleware-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.kense-middleware-head h3 {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 620;
-  color: var(--ink);
-}
-
-.kense-middleware-head p {
-  margin: 0;
-  font-size: 0.84rem;
-  color: var(--muted);
-}
-
-.kense-middleware-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px 28px;
-  padding-top: 16px;
-}
-
-.kense-middleware-item h4 {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 6px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.kense-middleware-item p {
-  margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.68;
-  color: var(--text-secondary);
-}
-
-.kense-middleware-item a {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .kense-docs-group-title {
   margin: 0 0 16px;
   font-size: 1.05rem;
   font-weight: 620;
   letter-spacing: -0.02em;
   color: var(--ink);
-}
-
-.kense-docs-middleware {
-  margin-top: 44px;
-  padding-top: 32px;
-  border-top: 1px solid var(--hairline);
-}
-
-@media (max-width: 720px) {
-  .kense-middleware-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

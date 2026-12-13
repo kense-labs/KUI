@@ -202,9 +202,9 @@ fn main() -> Result<()> {
             company::page(en, &kense_base),
             "Kense",
             if en {
-                "Kense builds K, KStack, KStudio, KWork, and KUI: a memory-safe systems language, heterogeneous GPU scheduling, multi-machine development, desktop agents, and cross-platform GPUI interfaces."
+                "Kense builds K, KStack, Kfik, KRun, KStudio, KWork, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, hardware microVM sandbox, native K IDE, coding-agent desktop, and cross-platform GPUI interfaces."
             } else {
-                "Kense 开发 K 语言、KStack、KStudio、KWork 与 KUI：涵盖内存安全系统编程、异构 GPU 调度、多机远程开发、桌面 Agent 工作台与跨端 GPUI 组件库。"
+                "Kense 开发 K 语言、KStack、Kfik、KRun、KStudio、KWork 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、硬件微虚拟机沙箱、原生代码编辑器、桌面 Agent 工作台及跨端 GPUI 组件库。"
             },
             shell::SiteKind::Company,
         )?;
@@ -217,9 +217,9 @@ fn main() -> Result<()> {
                 "文档 · Kense"
             },
             if en {
-                "Product documentation for K, KStack, KStudio, KWork, and KUI, plus KBox and KSandbox runtime middleware notes."
+                "Product documentation for KStack, KStudio, KWork, KUI, K, KRun, and Kfik."
             } else {
-                "Kense 产品文档中心：K 语言、KStack、KStudio、KWork、KUI 功能说明，以及 KBox 与 KSandbox 运行时中间件介绍。"
+                "Kense 产品文档中心：KStack、KStudio、KWork、KUI、K 语言、KRun 与 Kfik 功能说明与文档入口。"
             },
             shell::SiteKind::Company,
         )?;
