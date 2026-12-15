@@ -330,3 +330,87 @@
 - 对齐响应式计划对比实际甘特图（齐平双色分段计划/实际条、超时琥珀段、`Plan 2:55`/`ETA 3:21` 竖标尺、修正计划总成本计算与移动端紧凑行）。
 - 补齐悬停/点击任务行绘制紫色依赖折线（`Draft the copy → Build the layout`）、时间轴刷选与底部展开详情条（`PLANNED`/`ACTUAL / ETA`/`COST`/`DEPENDS ON`）及 `Replay` 重播。
 - 实机浏览器 `1280×760`、`390×760` 与点击 `Build the layout` 亮起紫色依赖连线并展开底部详细对比栏全部通过。
+
+## rate-limit-planner
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/rate_limit_planner.rs#L1-L1827) · [K 实现](../../registry/components/rate_limit_planner.k) · [回归测试](../../tests/rate_limit_planner_test.k)
+- 补齐完整可复用 API（`LimitHealth`/`PlannedRun`/`LoadSummary`/`compute_load_summary`/`RateLimitPlanner`、`loading`/`empty` 与动态无限增删）、响应式宽度与 390px 移动端步长刻度、`linear_gradient` 垂直渐变负荷填充与红色 `-45°` 细斜线超限填充。
+- 补齐真实鼠标拖拽调时（10 分钟吸附与 `0.01s`/`0.38s` 弹簧）、图表悬停刷选准星与 `pro_popover_presence` 浮窗、泳道悬停聚光、键盘 `Left`/`Right`（±15m / Shift ±60m）与 `Delete` 移除、`pro_rolling_value`/`pro_check_draw`/悬浮 `pro_timed_toast`。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Spread out` 平滑错峰重排 3 条可移动任务至 `✓ Under limit · peak 67%`（`Peak 80k · 15:50`）并弹出暗底吐司全部通过。
+
+## reasoning-summary
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/reasoning_summary.rs#L1-L1701) · [K 实现](../../registry/components/reasoning_summary.k) · [回归测试](../../tests/reasoning_summary_test.k)
+- 补齐完整公开类型与构建器（`ReasonKind`/`EffortLevel`/`ReasonStep`/`ReasonModel`/`ReasonSource`/`ReasoningSummary`）、428px 响应式卡片与比例认知条、模型首字母回退与 Steps 抽屉内 12px `pro_app_artwork` 模型标及 `fmt_tok` 百万级 `M` 格式。
+- 补齐认知条/分类药丸/模型行三向悬停联动高亮、`pro_shimmer_text`、`pro_rolling_value`、`pro_check_draw`、`pro_fold` 模型与 Sources/Steps 抽屉折叠、修复间隙与 `extra > 0` 边界及 `loading`/`empty`。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Claude Opus 4.6` 展开模型明细抽屉（`Anthropic · medium effort · 18.4k in · 1.9k out · $0.086`）并同步聚光认知条全部通过。
+
+## repo-map
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/repo_map.rs#L1-L1908) · [K 实现](../../registry/components/repo_map.k) · [回归测试](../../tests/repo_map_test.k)
+- 补齐多编辑记录 `RepoFile`（单文件多 `RepoEdit`）、`with_depth`/响应式 `756px` 矩形树图、`agent_avatar` 实况脉冲徽章与 22px 浮动图钉、已落定瓦片 12px `pro_check_draw` 及文件夹标题联动淡出。
+- 以零布局跳动的双向悬浮 `264px` 暗色检视浮窗替换静态底框，补齐逐文件 `hop_timestamps` 自底向上填色、`routes[idx % 3]` 通用多步模拟、修复双轴最小圆角计算、悬停预览与完整方向键/`Home`/`End`/`Escape` 导航。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Step agents` 推进变更（`10 of 23 files changed`）再点击 `session.ts` 弹出不透明 `264px` 悬浮详情卡（`src/lib/session.ts · 240 LOC`）全部通过。
+
+## response-stream
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/response_stream.rs#L1-L1546) · [K 实现](../../registry/components/response_stream.k) · [回归测试](../../tests/response_stream_test.k)
+- 补齐真实 Markdown/段落/围栏代码块解析器 `parse_stream_segments`、默认状态严格对齐 Rust（`interactive_controls: false`、`chips: []`）、`540px` 卡片与 `< 380px` 移动端缩进、等宽代码块及 `shadow_xs` 对话气泡。
+- 修复闪烁蓝光标内联紧随末词（不再漂移至右边缘）、修复减动效下不冻结流式输出、接入真实 `primitives/clipboard.k` 1.8s 复制回执、`Escape` 停止、多条动态 `ResponseBend`/芯片折叠与悬浮 `pro_timed_toast`。
+- 实机浏览器 `1280×760`、`390×760` 实机验证流式推进穿越等宽 `ts` 代码块并保持内联光标紧随 `"Second, ramp |"` 与 Rust 像素对齐全部通过。
+
+## review-center
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/review_center.rs#L1-L3266) · [K 实现](../../registry/components/review_center.k) · [回归测试](../../tests/review_center_test.k)
+- 补齐完整双栏高通量审查工作台（桌面 `296px` 风险排序队列 + `564px` 双滚动舞台、`< 640px` 堆叠与 `< 440px` 紧凑断点）、`High risk` 标签、全部多项存疑标记（`1/2 flagged`）、第 2 来源 `queue/worker.ts`、仅着重 `"28m"` 与 SLA `>= 23` 琥珀阈值。
+- 彻底替换假编辑框，接入真实持久多行 `kui::Editor` + `primitives/clipboard.k`（按当前项 `editable_seed` 初始化并支持 `⌘↵` 保存批准与 `Esc` 取消）、多级 LIFO 撤销栈、`StampGhost` 360ms 盖章退场与全套单键快捷键（`A/E/R/1..4/S/J/K/F/Z`）。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Edit` 打开真实多行编辑器并键入 `" // verified"` 实时切换 `✓ Save & approve` / `Cancel` 全部通过。
+
+## root-cause-tree
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/root_cause_tree.rs#L1-L2009) · [K 实现](../../registry/components/root_cause_tree.k) · [回归测试](../../tests/root_cause_tree_test.k)
+- 补齐通用递归 Arena OR/AND 因果故障树评估与布局、对齐默认 `demo_step = 0`（`Investigating`）、`720px` 桌面树图与 `< 580px` 窄屏缩进列表、真实 Stripe/GitHub `pro_app_artwork`（排除态 `0.55` 退化图标）、多文件芯片与完整 4 行等宽折行 Diff。
+- 补齐圆角 `pro_connector_pulse`（8px 圆角 + 上行高亮彗尾 + 排除虚线）、关联因果链悬停聚光弹簧、`Escape` 清除选中、悬浮 `pro_timed_toast`、`loading`/`empty` 及准确中文计数（`12 项中 4 项失败`）。
+- 实机浏览器 `1280×760`、`390×760` 与连续点击 `Step check` 排除 `Stripe errors`/`Stale fixtures`、点亮 `Coupon ignored → Sent as amount` 并展开完整 4 行等宽 Diff 全部通过。
+
+## run-controls
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/run_controls.rs#L1-L1846) · [K 实现](../../registry/components/run_controls.k) · [回归测试](../../tests/run_controls_test.k)
+- 彻底替换静态假输入框，接入真实 `kui::Editor` + `primitives/clipboard.k`（运行中回车实时纠偏、`⌥↵` 入队、空闲态发送新轮、执行排队消息使用其真实文案），补齐 `520px` 卡片、`< 420px` 移动端紧凑底栏与 `340px` 滚动日志区。
+- 补齐紧随末词的内联 7×14 块状光标及 Stopped/Error 2×14 截断竖标、零高度跳动 `.overlay()` 权限悬浮菜单（`Ask first` / `Auto edits` / `Full access`）、`Chat | Act` `pro_pill_indicator` 与方向键切换、`Escape` 停流及减动效继续流式推进。
+- 实机浏览器 `1280×760`、`390×760` 与点击真实输入框键入 `"Add a pastry stop in Belem"` 回车即时在流式正文内联注入蓝色纠偏胶囊全部通过。
+
+## running-now
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/running_now.rs#L1-L1276) · [K 实现](../../registry/components/running_now.k) · [回归测试](../../tests/running_now_test.k)
+- 补齐完整动态任务 API（移除 5 项位图上限）、`RunningNowAlign.Start/End`、`header_chrome` 开关、`< 380px` 超窄屏胶囊压缩（`3 · 1 ^`）与 `292px` 滚动列表、28px 触发药丸与 8px 空心指示环、全完成态 `"No tasks running"` 及单复数 `"needs you"/"need you"`。
+- 补齐 15px `pro_progress_ring`（0.34s 弹簧）、`pro_popover_presence` 与 `404↔64` 舞台弹簧、`pro_fold` 子步骤、`any_done` 才显 Reset、减动效下仍推进 `live_tick` 与吐司到期及完整键盘 `Up`/`Down`/`Return`/`Escape` 导航。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Refund review` 的 `Open` 实机推进至 `2/3 · Issue stripe credit` 并刷新顶栏胶囊为 `3 running ^` 全部通过。
+
+## scheduled-runs
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/scheduled_runs.rs#L1-L2050) · [K 实现](../../registry/components/scheduled_runs.k) · [回归测试](../../tests/scheduled_runs_test.k)
+- 补齐任意 `days × sessions` 动态装箱算法 `plan_week`、修正正反单元格底色（未来 `well_bg` / 过去透明）、边框胶囊日头（`TUE 27 / WED 28 / THU 29`）、满宽 `-45°` 禁用斜线画布、左侧 `220×510` 滚动栈、详情副标题与 `{where_s}` 拆分检视栏及精确 Rust 示例任务（无第 4 次点击重置 Bug）。
+- 修复 `can_drop` 容量判据（`cap - used >= min_piece`）与单元格点击前置守卫（杜绝向满格/过去格投放），补齐 `dx=-16, dy=-5` 封顶 `0.45s` 交错飞入、目标格悬停蓝光、切手动无冗余吐司及 `pro_timed_toast`。
+- 实机浏览器 `1280×760`、`390×760` 核对落定后 9 卡满不透明度与 Rust 一致，并点击 `Manual` + `Add task` 实机退回 8 项至左侧滚动栈且入队 `"Harden webhook signature check (35%)"` 吐司全部通过。
+
+## tool-access-map
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/tool_access_map.rs#L1-L2362) · [K 实现](../../registry/components/tool_access_map.k) · [回归测试](../../tests/tool_access_map_test.k)
+- 统一左右 9 枚工具卡为对称 `46px` 高 / `58px` 步距（连线严格对准卡片中心）、补齐 `Last call` / 旋转 `Running` / 红色 `Failed` / `{n} ×` 徽章与 `< 540px` 移动端纵向堆叠，修正圆角 `pro_connector_pulse` 彗尾方向为 **Hub → Tool** 且无权限侧呈现关闭态。
+- 在调用详情抽屉接入真实多行 `kui::Editor` + `primitives/clipboard.k`（`INPUT (EDITABLE)`、`Reset`、`Run modified`、`⌘↵`），并修复 5 项严重缺陷：返回不清空重放记录、重放克隆当前选中调用而非 `#0`、打开工具默认选中最新调用、减动效立即完结重放、单数 `"1 call"`。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `GitHub` 打开完整调用抽屉（自动选中最新 `520ms` `@ 0:34`、展示真实可编辑输入区与 `OUTPUT` / `▷ Replay`）全部通过。
+
+## trace-waterfall
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/trace_waterfall.rs#L1-L2637) · [K 实现](../../registry/components/trace_waterfall.k) · [回归测试](../../tests/trace_waterfall_test.k)
+- 彻底移除写死 11 跨度与固定统计，实现通用 3 遍动态追踪树汇总（动态计算总耗时/费用/Token/最慢节点/折叠子节点微标），并补齐 `< 560px` 堆叠 + 3×2 指标折行与 `< 360px` 紧凑断点。
+- 修复横轴与条形对齐缺陷：将耗时/费用/Token 标注及 `15px` `SLOWEST` 胶囊内联渲染于共享测量宽度的时间轴轨道内，整行悬停包含缩进箭头，补齐 18px 水平渐变条端辉光、带卡片描边顶点的 `now` 线、`span.model` 与条件 I/O 列、`>= 60s` 与 `$0.0020` 格式及完整键盘折叠导航。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Tokens` 切换 Token 视图核对全部条形与 `SLOWEST` 胶囊沿 `0s..12s` 横轴严格齐平全部通过。
+
+## voice-session
+
+- [Rust 实现](https://github.com/kense-labs/KUI/blob/1bc549e/registry/src/components/voice_session.rs#L1-L1798) · [K 实现](../../registry/components/voice_session.k) · [回归测试](../../tests/voice_session_test.k)
+- 对齐 `480px` 卡片与 `< 400px` 移动端紧凑模式（隐藏副标题、左侧 22px 纯图标、隐藏 `"voice to voice"` 与底栏图标），以零布局跳动 `.overlay()` 浮层替换内联设置菜单（`210px`）与反色静音间隔提示框（`186px`），并将静音徽章与预算竖线改为精确比例定位。
+- 以真实 52 格 90ms 滚动环形缓冲波形与 `find_silence_gap` 替换静态假波形，彻底修复暂停重置 `01:39` 与恢复时钟跳变、修复打断写死 7 词，补齐减动效继续推进 90ms 采样与吐司到期、双级 `Escape` 及 `200..=3000ms` 预算钳位。
+- 实机浏览器 `1280×760`、`390×760` 与点击 `Barge in` 实机切换至 `Turn 6 · Thinking` 并保留已播报词数与内联 `Interrupted` 标记全部通过。
