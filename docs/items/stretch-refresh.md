@@ -8,8 +8,8 @@ kui add stretch-refresh
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.stretch_refresh;
 

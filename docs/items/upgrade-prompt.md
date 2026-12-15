@@ -5,8 +5,8 @@ Explain a usage limit and offer one next plan with monthly and yearly billing.
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Call `kui::init(cx)` before opening a window. To copy the source, run `kui init` and `kui add upgrade-prompt`, then replace `kui::` with `ui::` in the example.
@@ -15,8 +15,8 @@ Call `kui::init(cx)` before opening a window. To copy the source, run `kui init`
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.upgrade_prompt;
 

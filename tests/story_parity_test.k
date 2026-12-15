@@ -1,11 +1,11 @@
 // Regression cases for Rust FamilyStory, WorkspaceStory and EmbeddedStory.
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.mod;
-import kui_story from "../apps/story";
+import kui_story;
 import kui_story.host;
 
 fn frame(ui: kui_ui::Ui&, dl: kui_ui::DrawList&, id: const u8[:], w: f32, h: f32) {

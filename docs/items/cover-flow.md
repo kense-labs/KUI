@@ -5,8 +5,8 @@ Browse a short photo collection on a perspective rail.
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy the source, run `kui init` and `kui add cover-flow`, then use `ui::` imports in the example.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy the source,
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.cover_flow;
 

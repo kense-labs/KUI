@@ -1,7 +1,7 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
-import kui from "../registry";
+import kgpui;
+import kui;
 import kui.components.chat_composer;
 
 fn composer_frame(

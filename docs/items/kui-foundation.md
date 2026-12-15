@@ -5,8 +5,8 @@ Theme tokens, motion presets, and `init` for every KUI app.
 ## Install
 
 ```bash
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.

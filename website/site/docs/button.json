@@ -5,7 +5,7 @@
     "zh": "按钮"
   },
   "rustType": "Button",
-  "usageRust": "import kgpui from \"./kui/vendor/kgpui\";\nimport kui from \"./kui/registry\";\nimport kui.components.button.button;\n\nkui::button(\"save\")\n    .primary()\n    .label(\"Save\")\n    .with_size(kui::Size.Md)\n    .render(ui)",
+  "usageRust": "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\nimport kui from \"./kui/registry\";\nimport kui.components.button.button;\n\nkui::button(\"save\")\n    .primary()\n    .label(\"Save\")\n    .with_size(kui::Size.Md)\n    .render(ui)",
   "lead": {
     "en": "Small, medium and large buttons use the host theme’s radius.md (8px by default). The medium button is 44px high.",
     "zh": "小、中、大三种尺寸都使用宿主主题的 radius.md，默认圆角为 8px。中号按钮高 44px。"

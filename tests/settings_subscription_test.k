@@ -10,9 +10,9 @@
 //   - AppShell Settings preset (`< Settings`, Billing active, custom workspace/user), `standalone()`, desktop/tablet/mobile (<760px & <680px) stacking, dark mode, Chinese i18n, and `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_subscription;
 
 fn ss_frame(

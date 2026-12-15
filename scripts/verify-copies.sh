@@ -2,11 +2,11 @@
 # Check what a consumer actually receives. A shared app can hide missing imports.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$PATH:$HOME/.local/bin"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 CLI="$TMP/kui"
-k build "$ROOT/tools/cli/main.k" -o "$CLI"
+(cd "$ROOT" && k build --locked tools/cli/main.k -o "$CLI")
 if (( $# )); then
     printf '%s\n' "$@" > "$TMP/items"
 else
@@ -26,9 +26,9 @@ verify_copy() {
     esac
     cat > "$dest/main.k" <<KAPP
 import std;
-import kgpui from "./vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "./ui";
+import kui;
 
 fn main() {
     var ui = kui_ui::Ui { .. };
@@ -40,7 +40,7 @@ fn main() {
     assert(kui_ui::kg_tree.nodes.len > 0);
 }
 KAPP
-    k run "$dest/main.k"
+    (cd "$dest" && k lock && k run --locked main.k)
 }
 count=0
 failures=0

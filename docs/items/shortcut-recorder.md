@@ -5,8 +5,8 @@ Capture and review a keyboard shortcut. The field shows the current combination 
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
@@ -26,8 +26,8 @@ For copied source, replace `kui::` imports with `ui::`.
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.shortcut_recorder;
 

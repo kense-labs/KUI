@@ -2,12 +2,12 @@
 // A changed frame is an observation, never an assertion of Rust parity.
 import std;
 import os;
-import kgpui from "../../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../../registry";
+import kui;
 import kui.components.mod;
 import kui.engine.wasm_bridge;
-import kui_story from "../../apps/story";
+import kui_story;
 import kui_story.gallery;
 import kui_story.host;
 

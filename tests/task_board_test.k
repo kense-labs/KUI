@@ -1,9 +1,9 @@
 // Behavior and geometry from Rust TaskBoardBlock and the 894px / 390px WASM previews.
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.task_board;
 
 fn draw_board(st: kui_task_board::TaskBoardBlock&, ui: kui_ui::Ui&, dl: kui_ui::DrawList&, width: f32 = 894.0) {

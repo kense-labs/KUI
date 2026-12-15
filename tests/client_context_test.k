@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.client_context;
 
 fn test_client_entries_mentions_filter_and_isolation() {

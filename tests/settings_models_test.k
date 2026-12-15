@@ -10,9 +10,9 @@
 //   9. AppShell Settings preset (`< Settings` back, `Models` active, user footer, `<680px` mobile drawer), container-measured `<600px` stacking & mobile hiding, Chinese i18n, toast lifecycle & `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_models;
 
 fn sm_frame(

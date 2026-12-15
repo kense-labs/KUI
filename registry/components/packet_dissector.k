@@ -445,14 +445,25 @@ fn has_frame_with_id(frames: const PacketFrame[:], target_id: const u8[:]) -> bo
 
 // Replace all captured frames, preserving selection when still present else defaulting to first frame.
 fn set_frames(pd: PacketDissector&, frames: const PacketFrame[:]) {
-    pd.frames.resize(0);
     let count = min(frames.len, 24);
+    pd.frames.resize(count);
     var i: i64 = 0;
     while i < count {
-        pd.frames.push(frames[i]);
+        pd.frames[i] = frames[i];
         i += 1;
     }
-    if !pd.has_selected || !has_frame_with_id(pd.frames, pd.selected_frame) {
+    var found_sel = false;
+    if pd.has_selected {
+        var j: i64 = 0;
+        while j < pd.frames.len {
+            if pd.frames[j].id == pd.selected_frame {
+                found_sel = true;
+                break;
+            }
+            j += 1;
+        }
+    }
+    if !found_sel {
         if pd.frames.len > 0 {
             pd.has_selected = true;
             pd.selected_frame = pd.frames[0].id;

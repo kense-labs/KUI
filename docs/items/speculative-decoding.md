@@ -5,8 +5,8 @@ Show a draft model proposing tokens and a target model verifying them in one pas
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this component, run `kui init` and `kui add speculative-decoding`. Replace `kui::` with `ui::` in the example.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy this compon
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.speculative_decoding;
 

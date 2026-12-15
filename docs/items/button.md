@@ -13,8 +13,8 @@ Do not use for navigation that should be a link. Do not build a parallel button 
 ## Install
 
 ```bash
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
@@ -34,8 +34,8 @@ For copied source, replace `kui::` imports with `ui::`.
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.button.button;
 

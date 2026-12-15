@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.integration_flow;
 
 fn flow_frame(flow: kui_integration_flow::IntegrationFlow&, ui: kui_ui::Ui&, dl: kui_ui::DrawList&, w: f32 = 760.0) {

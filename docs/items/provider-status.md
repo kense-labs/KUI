@@ -5,8 +5,8 @@ Show host-provided provider health and incident history.
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add provider-status`; replace `kui::` imports below with `ui::`.
@@ -17,8 +17,8 @@ Use `with_open_incident(id)` to show an incident from the initial snapshot. The 
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.provider_status;
 

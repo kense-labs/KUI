@@ -4,10 +4,10 @@
 
 import std;
 import os;
-import kgpui from "../../vendor/kgpui";
+import kgpui;
 import kgpui.desktop;
 import kgpui.browser;
-import kui from "../../registry";
+import kui;
 import kui.components.mod;
 import kui.engine.gpu;
 import .gallery;

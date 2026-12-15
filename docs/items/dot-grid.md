@@ -4,14 +4,14 @@ Draw a lens that follows the pointer across a decorative dot field, with click a
 
 ## Installation
 
-Initialize KUI with `kui::init(cx)`. Use `import kui from "./kui/registry";` or run `kui init` and `kui add dot-grid`. With the CLI, change the import prefix to `ui::`.
+Initialize KUI with `kui::init(cx)`. Use `import kui;` or run `kui init` and `kui add dot-grid`. With the CLI, change the import prefix to `ui::`.
 
 ## Usage
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.dot_grid;
 

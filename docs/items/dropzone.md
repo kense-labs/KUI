@@ -5,8 +5,8 @@ Upload multiple documents and assets with a fanning three-sheet drop target, col
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add dropzone`; replace `kui::` imports below with `ui::`.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy this item i
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.dropzone;
 

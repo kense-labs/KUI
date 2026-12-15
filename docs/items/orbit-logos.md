@@ -5,8 +5,8 @@ Browse integrations on two moving rings, filter by category, and open a card wit
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To install source, run `kui init` and `kui add orbit-logos`, then replace `kui::` with `ui::` in the example.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To install source, 
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.orbit_logos;
 

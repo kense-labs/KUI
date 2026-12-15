@@ -11,9 +11,9 @@
 //  10. Builders, Loading skeleton grid, Empty folder state, reduced motion, Chinese i18n, and `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.folder;
 
 fn folder_frame(

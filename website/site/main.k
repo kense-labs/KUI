@@ -4,14 +4,13 @@
 import std;
 import os;
 import json;
-import kgpui from "../../vendor/kgpui";
-import kui from "../../registry";
+import kgpui;
+import kui;
 import kui.html;
-import kui_catalog from "../../tools/catalog";
+import kui_catalog;
 import kui_catalog.catalog;
 import kui_catalog.sha256;
-import kui_web from "..";
-import kui_web.syntax;
+import .syntax;
 import .util;
 import .controls;
 import .brand_marks;

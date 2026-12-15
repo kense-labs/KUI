@@ -1,9 +1,9 @@
 // Reference: PricingPlansBlock, ProRollingNumber and ProFold in Rust GPUI.
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.pricing_plans;
 
 fn draw_plans(st: kui_pricing_plans::PricingPlansBlock&, ui: kui_ui::Ui&, dl: kui_ui::DrawList&, w: f32 = 894.0) {

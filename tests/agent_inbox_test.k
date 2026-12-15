@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.agent_inbox;
 fn queue_frame(ai: kui_agent_inbox::AgentInbox&, ui: kui_ui::Ui&, dl: kui_ui::DrawList&, w: f32 = 960.0) {
     if ui.events.len > 0 { kui_ui::dispatch_events(ui); }

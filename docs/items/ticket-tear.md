@@ -5,8 +5,8 @@ Redeem a ticket by pulling the paper stub along its perforation.
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI before opening a window. To copy the component source, run `kui init` and `kui add ticket-tear`. Use `ui::` for the copied imports.
@@ -15,8 +15,8 @@ Initialize KUI before opening a window. To copy the component source, run `kui i
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.ticket_tear;
 

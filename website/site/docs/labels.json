@@ -320,8 +320,8 @@
     "en": "Component library · K module"
   },
   "docs.install.library.body": {
-    "zh": "直接在 K 源码中通过 import kgpui from \"./kui/vendor/kgpui\"; 与 import kui from \"./kui/registry\"; 引入官方 KGPUI 与整个组件库，并在首帧渲染前初始化主题与 UI 上下文。",
-    "en": "Import official kense-labs/KGPUI (`import kgpui from \"./kui/vendor/kgpui\";`) and the full library (`import kui from \"./kui/registry\";`), then initialize the theme and UI context before rendering."
+    "zh": "直接在 K 源码中通过 import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\"; 与 import kui from \"./kui/registry\"; 引入官方 KGPUI 与整个组件库，并在首帧渲染前初始化主题与 UI 上下文。",
+    "en": "Import official kense-labs/KGPUI (`import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";`) and the full library (`import kui from \"./kui/registry\";`), then initialize the theme and UI context before rendering."
   },
   "docs.install.features": {
     "zh": "渲染后端与平台",

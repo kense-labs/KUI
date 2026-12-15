@@ -4,7 +4,7 @@ namespace kui_site;
 
 import std;
 import os;
-import kui_web.syntax;
+import .syntax;
 
 fn esc(s: const u8[:]) -> u8[>..] {
     var out: u8[>..] = [];

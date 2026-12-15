@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.theme_switch;
 import kui.components.theme_switch_eclipse;
 import kui.components.theme_switch_split;

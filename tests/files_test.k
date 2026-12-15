@@ -18,9 +18,9 @@
 //      and `preview_slot` session isolation in `demo(ui)`.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.files;
 
 fn files_frame(

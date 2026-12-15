@@ -5,8 +5,8 @@ Break down monthly AI model spend in chat with stacked provider columns, interac
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add ai-chat-spend`; replace `kui::` imports below with `ui::`.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy this item i
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.ai_chat_spend;
 

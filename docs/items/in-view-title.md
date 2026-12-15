@@ -5,8 +5,8 @@ Reveal a heading when at least 45% is visible.
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add in-view-title`; replace `kui::` imports below with `ui::`.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy this compon
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.in_view_title;
 

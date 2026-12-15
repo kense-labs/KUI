@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.inbox;
 fn test_inbox_defaults() {
     let items = kui_inbox::default_inbox_items();

@@ -254,8 +254,8 @@ fn render_library_sections(en: bool, base: const u8[:], tabs_out: u8[>..]&, pane
 fn render_spotlight_cards(en: bool) -> u8[>..] {
     let plus = cover_icon("plus", 16);
     let t0 = tr(en, "One pure K source across GPU & Web", "一套纯 K 源码，原生运行于桌面 GPU 与浏览器");
-    let d0 = tr(en, "Built directly on official KGPUI v1.0.0. The exact same component tree, spring physics, and theme tokens render natively on Metal, Vulkan, D3D12, and browser Canvas2D.", "直接构建于官方 KGPUI v1.0.0 之上。同一套组件树、布局引擎、弹簧动效与主题令牌，无缝直出 Metal / Vulkan / D3D12 与浏览器 Canvas2D。");
-    let tag0 = tr(en, "KGPUI v1.0.0", "KGPUI v1.0.0");
+    let d0 = tr(en, "Built directly on official KGPUI v1.1.2. The exact same component tree, spring physics, and theme tokens render natively on Metal, Vulkan, D3D12, and browser Canvas2D.", "直接构建于官方 KGPUI v1.1.2 之上。同一套组件树、布局引擎、弹簧动效与主题令牌，无缝直出 Metal / Vulkan / D3D12 与浏览器 Canvas2D。");
+    let tag0 = tr(en, "KGPUI v1.1.2", "KGPUI v1.1.2");
 
     let t1 = tr(en, "Source you own with one CLI command", "一条命令拉入源码，完全归你所有");
     let d1 = tr(en, "Run kui add to copy crisp pure K files straight into your workspace. Zero opaque runtime black boxes, zero lock-in — read, edit, and evolve every control.", "执行 kui add 直接将纯 K 组件源码与依赖复制到工程目录。没有黑盒运行时绑定，每一行渲染与交互逻辑都可读、可改、可长期演进。");
@@ -438,13 +438,13 @@ fn render_bento_theme_card(en: bool) -> u8[>..] {
 fn render_faq_items(en: bool, count: i64) -> u8[>..] {
     let q0 = tr(en, "What is KUI?", "KUI 是什么？");
     let a0 = if en {
-        str("A pure K UI library of ", count, " components, complete screens, charts, and motion scenes built on official KGPUI v1.0.0. Copy any piece into your project and own the source.")
+        str("A pure K UI library of ", count, " components, complete screens, charts, and motion scenes built on official KGPUI v1.1.2. Copy any piece into your project and own the source.")
     } else {
-        str("一套基于官方 KGPUI v1.0.0 的纯 K 组件库，包含 ", count, " 个组件、完整应用大屏、图表与动态插画。你可以直接引入模块，或用 CLI 将单个组件源码装入工程并完全拥有它。")
+        str("一套基于官方 KGPUI v1.1.2 的纯 K 组件库，包含 ", count, " 个组件、完整应用大屏、图表与动态插画。你可以直接引入模块，或用 CLI 将单个组件源码装入工程并完全拥有它。")
     };
 
     let q1 = tr(en, "Do I need React, Tailwind, or another UI framework?", "需要依赖 React、Tailwind 或其他 UI 框架吗？");
-    let a1 = tr(en, "No. KUI is written 100% in K on top of official KGPUI v1.0.0. The same source renders natively on macOS Metal, Windows D3D12, Linux Vulkan, and browser Canvas2D.", "不需要。KUI 100% 使用 K 语言编写并直接运行于官方 KGPUI v1.0.0 之上，同一份源码即可在 macOS Metal、Windows D3D12、Linux Vulkan 与浏览器 Canvas2D 中原生渲染。");
+    let a1 = tr(en, "No. KUI is written 100% in K on top of official KGPUI v1.1.2. The same source renders natively on macOS Metal, Windows D3D12, Linux Vulkan, and browser Canvas2D.", "不需要。KUI 100% 使用 K 语言编写并直接运行于官方 KGPUI v1.1.2 之上，同一份源码即可在 macOS Metal、Windows D3D12、Linux Vulkan 与浏览器 Canvas2D 中原生渲染。");
 
     let q2 = tr(en, "How do I install a component?", "如何将组件安装到我的项目？");
     let a2 = tr(en, "Run kui init once in your K workspace, then run kui add <name> (for example kui add approval-card). You can also import kui/registry directly as a K module.", "在 K 工程目录执行一次 kui init，随后运行 kui add <组件名>（例如 kui add approval-card）即可复制源码；也可以直接通过 import kui from \"./kui/registry\" 引用完整组件库。");
@@ -494,7 +494,7 @@ fn cover_page(site_root: const u8[:], en: bool, revision: const u8[:]) -> u8[>..
 
     // Quiet monochrome platform strip
     let strip_vals: (const u8[:])[6] = [
-        "macOS Metal", "Windows D3D12", "Linux Vulkan", "Web Canvas", "KGPUI v1.0.0", "kui CLI",
+        "macOS Metal", "Windows D3D12", "Linux Vulkan", "Web Canvas", "KGPUI v1.1.2", "kui CLI",
     ];
     var strip_items: u8[>..] = [];
     for i in 0..6 {

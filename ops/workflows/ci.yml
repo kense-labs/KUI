@@ -18,22 +18,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check out K compiler (v0.4.1)
+      - name: Check out K compiler (v0.8.1)
         uses: actions/checkout@v4
         with:
           repository: kense-labs/klang
-          ref: v0.4.1
+          ref: v0.8.1
           path: _klang
 
-      - name: Build K compiler (v0.4.1)
+      - name: Build K compiler (v0.8.1)
         run: |
           mv _klang "$RUNNER_TEMP/klang"
-          cmake -S "$RUNNER_TEMP/klang" -B "$RUNNER_TEMP/klang/build" -DCMAKE_BUILD_TYPE=Release
+          cmake -S "$RUNNER_TEMP/klang" -B "$RUNNER_TEMP/klang/build" -DCMAKE_BUILD_TYPE=Release -DK_VERSION=0.8.1
           cmake --build "$RUNNER_TEMP/klang/build" --target k -j "$(nproc)"
           mkdir -p "$HOME/.local/bin"
           ln -sf "$RUNNER_TEMP/klang/build/k" "$HOME/.local/bin/k"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/k" --version
+
+      - name: Fetch locked KGPUI dependency via k.kcl
+        run: k install --locked
 
       - name: Run full KUI pure-K verification gates
         run: ./scripts/verify-all.sh

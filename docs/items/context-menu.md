@@ -5,8 +5,8 @@ Right-click a project to open its commands at the pointer, or tap the project to
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
@@ -26,8 +26,8 @@ For copied source, replace `kui::` imports with `ui::`.
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.context_menu;
 

@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.tool_call;
 
 fn inspector_frame(st:kui_tool_call::InvocationInspector&,ui:kui_ui::Ui&,dl:kui_ui::DrawList&,width:f32=390.0,feedback:i32=0) {

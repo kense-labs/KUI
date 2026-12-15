@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.context_window;
 
 fn capacity_frame(s:kui_context_window::CapacityBands&,ui:kui_ui::Ui&,dl:kui_ui::DrawList&,delta:f64=0.0) {

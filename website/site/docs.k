@@ -7,7 +7,7 @@ import std;
 import os;
 import json;
 import kui_catalog.catalog;
-import kui_web.syntax;
+import .syntax;
 import .util;
 import .controls;
 
@@ -595,7 +595,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     if id == "button" {
         return str(
             "import std;\n",
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.button.button;\n\n",
             "fn view(ui: kui_ui::Ui&) -> kui_ui::El {\n",
@@ -614,7 +614,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     let ns = str("kui_", stem);
     if id == "agent-status" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_status;\n",
             "\n",
@@ -633,7 +633,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-timeline" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_timeline;\n",
             "\n",
@@ -656,7 +656,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-plan" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_plan;\n",
             "\n",
@@ -680,7 +680,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "tool-call" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.tool_call;\n",
             "\n",
@@ -708,7 +708,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "context-window" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.context_window;\n",
             "\n",
@@ -738,7 +738,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-run-detail" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_run_detail;\n",
             "\n",
@@ -761,7 +761,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-permissions" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_permissions;\n",
             "\n",
@@ -783,7 +783,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-memory" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_memory;\n\n",
             "fn init_state() -> kui_agent_memory::AgentMemoryScreen {\n",
@@ -800,7 +800,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-inbox-board" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_inbox_board;\n\n",
             "fn init_state() -> kui_agent_inbox_board::AgentInboxBoardScreen {\n",
@@ -817,7 +817,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-inbox" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_inbox;\n\n",
             "fn init_state() -> kui_agent_inbox::AgentInbox {\n",
@@ -831,7 +831,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "inbox" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.inbox;\n\n",
             "fn init_state() -> kui_inbox::AgentInboxScreen {\n",
@@ -848,7 +848,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "agent-activity" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.agent_activity;\n\n",
             "fn init_state() -> kui_agent_activity::AgentActivityScreen {\n",
@@ -863,7 +863,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "glow-keyboard" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.glow_keyboard;\n\n",
             "fn init_state() -> kui_glow_keyboard::GlowKeyboard {\n",
@@ -879,7 +879,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "integration-flow" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.integration_flow;\n\n",
             "fn init_state() -> kui_integration_flow::IntegrationFlow {\n",
@@ -899,7 +899,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
             else if id == "password-field" { "new(\"access\", \"Access key\").with_description(\"Use at least 8 characters.\")" }
             else { "new(\"password\", \"New password\")" };
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.",stem,";\n\n",
             if en { "// Keep the control between frames to preserve the selection and undo history.\n" }
@@ -912,7 +912,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "user-menu" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.user_menu;\n",
             "\n",
@@ -933,7 +933,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "dropdown-menu" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.dropdown_menu;\n",
             "\n",
@@ -949,7 +949,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "context-menu" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.context_menu;\n",
             "\n",
@@ -965,7 +965,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "swipe-actions" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.swipe_actions;\n",
             "\n",
@@ -985,7 +985,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "reactions" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.reactions;\n",
             "\n",
@@ -1008,7 +1008,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
         let mode = if id == "theme-switch-split" { "Split" } else if id == "theme-switch-eclipse" { "Eclipse" }
             else if id == "theme-switch-rise" { "Rise" } else { "Reveal" };
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.theme_switch;\n\n",
             "fn init_state() -> kui_theme_switch::ThemeSwitch {\n",
@@ -1028,7 +1028,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
             else if confirm { "::new(\"remove\", \"Delete project\", \"Delete project?\")" }
             else { "::new(\"remove\", \"Hold to delete\")\n        .with_duration(1.2).with_done_label(\"Deleted\")" };
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.",stem,";\n\n",
             if en { "// Keep this state across frames.\n" } else { "// 每个实例只初始化一次。\n" },
@@ -1051,7 +1051,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     if id == "split-button" || id == "copy-button" {
         let split = id == "split-button";
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.",stem,";\n\n",
             if en { "// Initialize once per control.\n" } else { "// 每个实例只初始化一次。\n" },
@@ -1066,7 +1066,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
         let floating = id == "floating-button-group";
         let method = if joined { "render_group" } else if floating { "render_tray" } else { "render_strip" };
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.",stem,";\n\n",
             "fn view(ui: kui_ui::Ui&) -> kui_ui::El, i64 {\n",
@@ -1080,7 +1080,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     if id == "action-button" || id == "action-swap" {
         return str(
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.", stem, ";\n\n",
             if en { "// Keep the same state across frames.\n" } else { "// 每个实例只初始化一次。\n" },
@@ -1099,7 +1099,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
         || id == "task-board" || id == "pricing-plans" {
         return str(
             "import std;\n",
-            "import kgpui from \"./kui/vendor/kgpui\";\n",
+            "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
             "import kui from \"./kui/registry\";\n",
             "import kui.components.", stem, ";\n\n",
             if en { "// Initialize once per instance and keep the state between frames.\n" }
@@ -1114,7 +1114,7 @@ fn docs_k_usage_snippet(id: const u8[:], stem: const u8[:], rtype: const u8[:], 
     }
     str(
         "import std;\n",
-        "import kgpui from \"./kui/vendor/kgpui\";\n",
+        "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\n",
         "import kui from \"./kui/registry\";\n",
         "import kui.components.", stem, ";\n\n",
         "// ", rtype, " — pure K component powered by official kense-labs/KGPUI\n",
@@ -1255,7 +1255,7 @@ fn docs_component_article(db: const DocsDb&, e: DocEntry, en: bool, revision: co
         }
     }
 
-    let lib_install = "import kgpui from \"./kui/vendor/kgpui\";\nimport kui from \"./kui/registry\";";
+    let lib_install = "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\nimport kui from \"./kui/registry\";";
     let cli_install = if id == "button" { str("kui init\nkui add button") } else { str("kui add ", id) };
     let api_lead = if e.has_copy {
         if en { db_str(db, e.copy_api_lead_en) } else { db_str(db, e.copy_api_lead_zh) }
@@ -1354,7 +1354,7 @@ fn docs_guide_article(db: const DocsDb&, id: const u8[:], en: bool) -> u8[>..] {
         docs_label(db, "docs.crumb", en), "</p><h1>", docs_title(db, id, en),
         "</h1><p class=\"muted lead\">", docs_description(db, id, en), "</p>"
     ));
-    let lib_install = "import kgpui from \"./kui/vendor/kgpui\";\nimport kui from \"./kui/registry\";";
+    let lib_install = "import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";\nimport kui from \"./kui/registry\";";
     let cli_install = "kui init\nkui add button";
     if id == "docs" {
         html.append(str("<h2>", docs_label(db, "docs.intro.what", en), "</h2><p>", docs_label(db, "docs.intro.what.body", en), "</p><h2>", docs_label(db, "docs.intro.org", en), "</h2><ul>"));

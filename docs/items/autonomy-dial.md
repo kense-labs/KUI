@@ -5,8 +5,8 @@ Configure how much an agent may do without asking via a three-stop dial while re
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add autonomy-dial`; replace `kui::` imports below with `ui::`.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy this item i
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.autonomy_dial;
 

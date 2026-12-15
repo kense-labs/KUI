@@ -4,14 +4,14 @@ Inspect a short commit history and see how merge, rebase, or squash would change
 
 ## Installation
 
-Initialize KUI with `kui::init(cx)`. Use `import kui from "./kui/registry";` or run `kui init` and `kui add branch-graph`. With the CLI, change the import prefix to `ui::`.
+Initialize KUI with `kui::init(cx)`. Use `import kui;` or run `kui init` and `kui add branch-graph`. With the CLI, change the import prefix to `ui::`.
 
 ## Usage
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.branch_graph;
 

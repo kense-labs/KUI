@@ -3,9 +3,9 @@
 
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 
 fn test_surface_radius_and_capsule_tokens() {
     let radius = kui::radius_tokens_default();

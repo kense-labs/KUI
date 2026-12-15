@@ -5,8 +5,8 @@ Daily usage metering bars painted with soft blue-to-lilac gradients, a live grow
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add metering-chart`; replace `kui::` imports below with `ui::`.
@@ -15,8 +15,8 @@ Initialize KUI with `kui::init(cx)` before opening a window. To copy this item i
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.metering_chart;
 

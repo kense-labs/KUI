@@ -1,0 +1,13 @@
+package {
+    name = "kui_web"
+    version = "0.1.0"
+    license = "MIT"
+    edition = "2026"
+}
+dependencies {
+    kgpui = { git = "kense-labs/KGPUI" version = "^1.1.2" }
+    kui = { path = "../registry" }
+    kui_catalog = { path = "../tools/catalog" }
+}
+dev_dependencies {}
+build { entry = "site/main.k" output = "build" }

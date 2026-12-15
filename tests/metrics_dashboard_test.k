@@ -1,9 +1,9 @@
 // Reference data, period grouping, hover and chart controls in MetricsDashboardBlock.
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.metrics_dashboard;
 
 fn draw_metrics(st: kui_metrics_dashboard::MetricsDashboardBlock&, ui: kui_ui::Ui&, dl: kui_ui::DrawList&, w: f32 = 894.0) {

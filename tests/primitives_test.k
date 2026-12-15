@@ -2,9 +2,9 @@
 
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 
 fn test_icons_glyphs_brands_emojis_flags() {
     assert(kui::pro_icon_svg(kui::ProIcon.Search).len > 40);

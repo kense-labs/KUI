@@ -14,9 +14,9 @@
 //     narrow layout adaptations, dark mode, Chinese i18n, and `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_privacy;
 
 fn sp_frame(

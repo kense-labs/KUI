@@ -8,9 +8,9 @@ import std;
 import os;
 import net;
 import json;
-import kgpui from "../../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../../registry";
+import kui;
 import kui.engine.color;
 import kui.engine.text;
 import kui.engine.style;
@@ -21,7 +21,7 @@ import kui.engine.wasm_bridge;
 import kui.foundation.theme;
 import kui.foundation.init;
 import kui.components.mod;
-import kui_story from "../story";
+import kui_story;
 import kui_story.host;
 
 fn parse_i64_str(s: const u8[:], fallback: i64) -> i64 {

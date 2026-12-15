@@ -5,8 +5,8 @@ Expand a responsive story card into a scrollable article and return it to its gr
 ## Install
 
 ```k
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 ```
 
 Call `kui::init(cx)` before opening a window. For a local source copy, run `kui init` followed by `kui add card-to-article` and replace `kui::` with `ui::` in the example.
@@ -15,8 +15,8 @@ Call `kui::init(cx)` before opening a window. For a local source copy, run `kui 
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.card_to_article;
 

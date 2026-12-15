@@ -1,11 +1,15 @@
-package {
-    name = "kui"
-    version = "0.4.1"
-    license = "MIT"
+workspace {
+    members = [
+        "registry",
+        "apps/story",
+        "apps/web",
+        "tools/catalog",
+        "tools/cli",
+        "tools/registry-build",
+        "tools/site-check",
+        "tools/interaction-probe",
+        "website",
+        "templates/app",
+        "tests",
+    ]
 }
-dependencies {
-    kgpui = { git = "https://github.com/kense-labs/KGPUI", tag = "v1.0.0", rev = "eb3455f", path = "vendor/kgpui" }
-}
-dev_dependencies {}
-build { entry = "registry/kui.k" output = "build" }
-test { directory = "tests" }

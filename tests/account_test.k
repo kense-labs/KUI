@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.user_menu;
 
 fn account_frame(ui: kui_ui::Ui&, dl: kui_ui::DrawList&, width: f32 = 760.0) {

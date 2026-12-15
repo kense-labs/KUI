@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.agent_chat;
 
 fn has_eid(ui: const kui_ui::Ui&, id: u64) -> bool {

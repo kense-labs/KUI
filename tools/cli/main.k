@@ -9,7 +9,7 @@
 
 import std;
 import os;
-import kui_catalog from "../catalog";
+import kui_catalog;
 import kui_catalog.catalog;
 
 fn println(msg: const u8[:]) {
@@ -47,7 +47,7 @@ fn parse_kui_toml(path: const u8[:], cfg: KuiConfig&) -> bool {
     cfg.ui_install_dir.append("ui");
     cfg.local_registry.resize(0);
     cfg.klang_version.resize(0);
-    cfg.klang_version.append(">=0.4.1");
+    cfg.klang_version.append(">=0.8.0");
 
     var start: i64 = 0;
     for i in 0..(raw.len + 1) {
@@ -86,7 +86,7 @@ fn resolve_registry_root(app_path: const u8[:], cfg: const KuiConfig&) -> u8[>..
         let joined = kui_catalog::path_join(app_path, cfg.local_registry);
         if is_dir(joined) { return joined; }
     }
-    let cands: (const u8[:])[4] = ["registry", "../registry", "../../registry", "/Users/leon/Documents/klang/kui/registry"];
+    let cands: (const u8[:])[3] = ["registry", "../registry", "../../registry"];
     for c in cands {
         if c[0] == '/' {
             if is_dir(c) { return str(c); }
@@ -139,71 +139,53 @@ fn ends_with_k(s: const u8[:]) -> bool {
     s.len > 2 && s[s.len - 2] == '.' && s[s.len - 1] == 'k'
 }
 
-fn copy_dir_recursive(src_root: const u8[:], dst_root: const u8[:]) -> bool {
-    if !is_dir(src_root) { return false; }
-    let _ = kui_catalog::ensure_dir_all(dst_root);
-
-    // Breadth-first iterative directory copy (avoids resizable-array-across-recursion §7.8)
-    var queue: u8[>..] = [];
-    queue.push('\n'); // empty relative path = root
-    var q_pos: i64 = 0;
-    var listing: u8[>..] = [];
-    var fbuf: u8[>..] = [];
-
-    while q_pos < queue.len {
-        var q_end = q_pos;
-        while q_end < queue.len && queue[q_end] != '\n' { q_end += 1; }
-        var rel: u8[..512] = [];
-        let rlen = min(q_end - q_pos, 512);
-        if rlen > 0 { rel.append(queue[q_pos..(q_pos + rlen)]); }
-        q_pos = q_end + 1;
-
-        let cur_src = if rel.len == 0 { str(src_root) } else { kui_catalog::path_join(src_root, rel) };
-        let cur_dst = if rel.len == 0 { str(dst_root) } else { kui_catalog::path_join(dst_root, rel) };
-        let _ = kui_catalog::ensure_dir_all(cur_dst);
-
-        listing.resize(0);
-        if !list_dir(cur_src, listing) { return false; }
-
-        var start: i64 = 0;
-        for i in 0..listing.len {
-            if listing[i] == '\n' {
-                let name = listing[start..i];
-                start = i + 1;
-                if name.len == 0 { continue; }
-                let sp = kui_catalog::path_join(cur_src, name);
-                let dp = kui_catalog::path_join(cur_dst, name);
-                if is_dir(sp) {
-                    if rel.len > 0 {
-                        queue.append(rel);
-                        queue.push('/');
-                    }
-                    queue.append(name);
-                    queue.push('\n');
-                } else {
-                    fbuf.resize(0);
-                    if !read_file(sp, fbuf) || !write_file(dp, fbuf) { return false; }
-                }
-            }
-        }
-    }
-    true
-}
-
-fn copy_kgpui_vendor(reg_root: const u8[:], app_path: const u8[:]) -> bool {
-    let kui_root = kui_catalog::parent_dir(reg_root);
-    let src_kgpui = kui_catalog::path_join(kui_root, "vendor/kgpui");
-    if !is_dir(src_kgpui) {
-        let fallback = "/Users/leon/Documents/klang/kui/vendor/kgpui";
-        if !is_dir(fallback) {
-            write_stderr("error: missing official vendor/kgpui directory\n");
+fn write_kcl_manifests(app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: const u8[:]) -> bool {
+    let app_kcl_path = kui_catalog::path_join(app_path, "k.kcl");
+    if !file_exists(app_kcl_path) {
+        let app_kcl = str(
+            "package {\n",
+            "    name = \"app\"\n",
+            "    version = \"0.1.0\"\n",
+            "    license = \"MIT\"\n",
+            "    edition = \"2026\"\n",
+            "}\n",
+            "toolchain { version = \">=0.8.0\" }\n",
+            "dependencies {\n",
+            "    kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }\n",
+            "    kui = { path = \"", ui_dir_rel, "\" }\n",
+            "}\n",
+            "dev_dependencies {}\n",
+            "build { entry = \"main.k\" output = \"build\" }\n"
+        );
+        if !write_file(app_kcl_path, app_kcl) {
+            write_stderr("error: failed to write k.kcl\n");
             return false;
         }
-        let dst = kui_catalog::path_join(app_path, "vendor/kgpui");
-        return copy_dir_recursive(fallback, dst);
+        println(str("wrote ", app_kcl_path));
     }
-    let dst = kui_catalog::path_join(app_path, "vendor/kgpui");
-    copy_dir_recursive(src_kgpui, dst)
+    let ui_kcl_path = kui_catalog::path_join(ui_root, "k.kcl");
+    let _ = kui_catalog::ensure_dir_all(ui_root);
+    if !file_exists(ui_kcl_path) {
+        let ui_kcl = str(
+            "package {\n",
+            "    name = \"kui\"\n",
+            "    version = \"0.1.0\"\n",
+            "    license = \"MIT\"\n",
+            "    edition = \"2026\"\n",
+            "}\n",
+            "dependencies {\n",
+            "    kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }\n",
+            "}\n",
+            "dev_dependencies {}\n",
+            "build { entry = \"kui.k\" output = \"build\" }\n"
+        );
+        if !write_file(ui_kcl_path, ui_kcl) {
+            write_stderr("error: failed to write ui/k.kcl\n");
+            return false;
+        }
+        println(str("wrote ", ui_kcl_path));
+    }
+    true
 }
 
 fn sync_mod(ui_root: const u8[:]) -> bool {
@@ -254,7 +236,7 @@ fn sync_mod(ui_root: const u8[:]) -> bool {
     let mod_path = kui_catalog::path_join(ui_root, "mod.k");
     if !write_file(mod_path, out) { return false; }
 
-    // Write ui/kui.k so the app simply writes `import kgpui from "./vendor/kgpui"; import kui from "./ui";`
+    // Write ui/kui.k so the app simply writes `import kgpui; import kui;`
     let pkg_path = kui_catalog::path_join(ui_root, "kui.k");
     let pkg_body = "// KUI local installed UI package entry point (owned by this application).\n\nnamespace kui;\n\nimport kgpui;\nimport .mod;\n";
     let _ = write_file(pkg_path, pkg_body);
@@ -269,8 +251,6 @@ fn cmd_init(path: const u8[:], registry_override: const u8[:]) -> i32 {
         reg_str.append(registry_override);
     } else if is_dir(kui_catalog::path_join(path, "../../registry")) {
         reg_str.append("../../registry");
-    } else if is_dir("/Users/leon/Documents/klang/kui/registry") {
-        reg_str.append("/Users/leon/Documents/klang/kui/registry");
     } else {
         reg_str.append("registry");
     }
@@ -279,10 +259,10 @@ fn cmd_init(path: const u8[:], registry_override: const u8[:]) -> i32 {
         let toml = str(
             "name = \"app\"\n",
             "namespace = \"@kui\"\n",
-            "klang_version = \">=0.4.1\"\n",
+            "klang_version = \">=0.8.0\"\n",
             "kgpui_repo = \"https://github.com/kense-labs/KGPUI\"\n",
-            "kgpui_version = \"1.0.0\"\n",
-            "kgpui_rev = \"eb3455f\"\n",
+            "kgpui_version = \"1.1.2\"\n",
+            "kgpui_rev = \"f61ea79\"\n",
             "ui_install_dir = \"ui\"\n",
             "registry_url = \"https://kense-labs.github.io/r/{name}.json\"\n",
             "local_registry = \"", reg_str, "\"\n"
@@ -301,10 +281,10 @@ fn cmd_init(path: const u8[:], registry_override: const u8[:]) -> i32 {
     }
     let reg_root = resolve_registry_root(path, cfg);
     let ui_root = kui_catalog::path_join(path, cfg.ui_install_dir);
-    if !copy_kgpui_vendor(reg_root, path) { return 1; }
+    if !write_kcl_manifests(path, cfg.ui_install_dir, ui_root) { return 1; }
     if !install_item_files(reg_root, ui_root, "kui-foundation", true) { return 1; }
     if !sync_mod(ui_root) { return 1; }
-    println(str("initialized KUI ui tree + official kgpui at ", path));
+    println(str("initialized KUI ui tree + k.kcl (kgpui ^1.1.2) at ", path));
     0
 }
 
@@ -394,10 +374,10 @@ fn cmd_doctor(path: const u8[:]) -> i32 {
     let ui_root = kui_catalog::path_join(path, cfg.ui_install_dir);
     let foundation = kui_catalog::path_join(ui_root, "foundation/theme.k");
     let engine = kui_catalog::path_join(ui_root, "engine/element.k");
-    let kgpui_entry = kui_catalog::path_join(path, "vendor/kgpui/kgpui.k");
+    let kcl_file = kui_catalog::path_join(path, "k.kcl");
     let mod_file = kui_catalog::path_join(ui_root, "mod.k");
-    if !file_exists(kgpui_entry) {
-        write_stderr(str("error: missing official kgpui at ", kgpui_entry, " — run `kui init`\n"));
+    if !file_exists(kcl_file) {
+        write_stderr(str("error: missing k.kcl at ", kcl_file, " — run `kui init`\n"));
         return 1;
     }
     if !file_exists(foundation) {
@@ -413,7 +393,7 @@ fn cmd_doctor(path: const u8[:]) -> i32 {
         return 1;
     }
     println(str("ok: KUI klang_version ", cfg.klang_version, " configured"));
-    println(str("ok: official kense-labs/KGPUI at ", kui_catalog::path_join(path, "vendor/kgpui")));
+    println(str("ok: k.kcl manifest at ", kcl_file, " (kgpui via kense-labs/KGPUI)"));
     println(str("ok: foundation at ", kui_catalog::path_join(ui_root, "foundation")));
     println(str("ok: kui_ui engine bridge at ", kui_catalog::path_join(ui_root, "engine")));
     0

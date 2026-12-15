@@ -13,9 +13,9 @@
 
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.trend_chart;
 
 fn tc_frame(

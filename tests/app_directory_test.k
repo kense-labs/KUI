@@ -1,9 +1,9 @@
 // Source scenarios from AppDirectoryBlock and the independently built Rust Web gallery.
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.app_directory;
 
 fn draw_directory(st: kui_app_directory::AppDirectoryBlock&, ui: kui_ui::Ui&, dl: kui_ui::DrawList&, w: f32 = 894.0) {

@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.reasoning_block;
 
 fn is_mounted(ui: const kui_ui::Ui&, eid: u64) -> bool {

@@ -8,7 +8,7 @@
 import std;
 import os;
 import json;
-import kui_catalog from "../catalog";
+import kui_catalog;
 import kui_catalog.catalog;
 import kui_catalog.sha256;
 
@@ -99,12 +99,12 @@ fn cmd_build(root: const u8[:]) -> i32 {
     // Write llms.txt & website/public/llms.txt
     var llms: u8[>..] = [];
     llms.append("# KUI\n\n");
-    llms.append("> KUI is K-language UI powered by official kense-labs/KGPUI v1.0.0 (https://github.com/kense-labs/KGPUI, rev eb3455f) for desktop (Metal/Vulkan/D3D12) and WebAssembly, as a library or copied source. From Kense.\n\n");
+    llms.append("> KUI is K-language UI powered by official kense-labs/KGPUI v1.1.2 (https://github.com/kense-labs/KGPUI, rev f61ea79) via k.kcl for desktop (Metal/Vulkan/D3D12) and WebAssembly, as a library or copied source. From Kense.\n\n");
     llms.append("Product: KUI. K language library/CLI: `kui`. Engine: official `kgpui`. License: MIT.\n");
     llms.append("Theme: pure black `#000000` / white `#ffffff` by default. Brand ink `#171717` only for important moments.\n\n");
     llms.append("## For agents\n\n");
     llms.append("- [AI guide](./kui/ai/)\n");
-    llms.append("- Library: `import kgpui from \"./kui/vendor/kgpui\"; import kui from \"./kui/registry\";` and call `kui::init(ui)` before rendering\n");
+    llms.append("- Library: declare `kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }` in `k.kcl`, write `import kgpui; import kui;` and call `kui::init(ui)` before rendering\n");
     llms.append("- Copy source: `kui init` and `kui add button`; source lives directly in `ui/`\n");
     llms.append("- Design: repository DESIGN.md\n");
     llms.append("- Platforms: repository docs/PLATFORMS.md\n\n");
@@ -181,15 +181,29 @@ fn collect_k_files_in_dir(base_root: const u8[:], rel_prefix: const u8[:], paths
 }
 
 fn cmd_verify_preview(root: const u8[:]) -> i32 {
-    // 1. Verify preview = source: apps/story imports live registry
+    // 1. Verify preview = source: apps/story and apps/web import live registry via k.kcl
     var story_src: u8[>..] = [];
     let story_path = kui_catalog::path_join(root, "apps/story/main.k");
     if !read_file(story_path, story_src) {
         print_err(str("missing ", story_path, " (apps/story must import registry directly)"));
         return 1;
     }
-    if !contains_str(story_src, "import kui from") {
-        print_err("apps/story/main.k must import kui directly from registry (preview=source)");
+    var story_kcl: u8[>..] = [];
+    let story_kcl_path = kui_catalog::path_join(root, "apps/story/k.kcl");
+    if !read_file(story_kcl_path, story_kcl) {
+        print_err(str("missing ", story_kcl_path, " (apps/story must declare kui dependency in k.kcl)"));
+        return 1;
+    }
+    if (!contains_str(story_src, "import kui;") && !contains_str(story_src, "import kui from")) || !contains_str(story_kcl, "../../registry") {
+        print_err("apps/story/main.k must import kui directly from registry via k.kcl (preview=source)");
+        return 1;
+    }
+    var web_src: u8[>..] = [];
+    let web_path = kui_catalog::path_join(root, "apps/web/main.k");
+    var web_kcl: u8[>..] = [];
+    let web_kcl_path = kui_catalog::path_join(root, "apps/web/k.kcl");
+    if !read_file(web_path, web_src) || !read_file(web_kcl_path, web_kcl) || (!contains_str(web_src, "import kui;") && !contains_str(web_src, "import kui from")) || !contains_str(web_kcl, "../../registry") {
+        print_err("apps/web/main.k must import kui directly from registry via k.kcl (preview=source)");
         return 1;
     }
 

@@ -1,9 +1,9 @@
 // Mirrors the example data and adjustment tests in invoice_credit.rs.
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.invoice_credit;
 
 fn test_billed_lines_and_credit_note() {

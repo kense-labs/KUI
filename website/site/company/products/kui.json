@@ -1,8 +1,8 @@
 {
   "id": "kui",
   "name": { "zh": "KUI", "en": "KUI" },
-  "tagline": { "zh": "纯 K 语言 + 官方 KGPUI v1.0.0 跨端 GPU 原生组件库", "en": "Pure-K Cross-Platform GPU-Native UI Library on Official KGPUI v1.0.0" },
-  "version": "KGPUI v1.0.0",
+  "tagline": { "zh": "纯 K 语言 + 官方 KGPUI v1.1.2 跨端 GPU 原生组件库", "en": "Pure-K Cross-Platform GPU-Native UI Library on Official KGPUI v1.1.2" },
+  "version": "KGPUI v1.1.2",
   "repo": "https://github.com/kense-labs/KUI",
   "homeUrl": "{prefix}/kui/",
   "groups": [
@@ -29,15 +29,15 @@
       "navTitle": { "zh": "概述", "en": "Overview" },
       "title": { "zh": "概述", "en": "Overview" },
       "lead": {
-        "zh": "KUI 是 **100% 使用 K 语言（`k v0.4.1`）**并基于官方 **`kense-labs/KGPUI v1.0.0`** 构建的跨端 GPU 原生界面组件库：同一份组件源码覆盖 macOS Metal、Windows Direct3D 12、Linux Vulkan 原生桌面与浏览器实时交互预览，内置 **397 个组件**、**37 大分类**与 **46 套完整整屏模板**。",
-        "en": "KUI is a cross-platform GPU-native UI library written **100% in pure K (`k v0.4.1`)** on top of official **`kense-labs/KGPUI v1.0.0`**. One K codebase ships to macOS Metal, Windows Direct3D 12, Linux Vulkan, and live browser previews with **397 controls**, **37 categories**, and **46 full-screen templates**."
+        "zh": "KUI 是 **100% 使用 K 语言（`k v0.4.1`）**并基于官方 **`kense-labs/KGPUI v1.1.2`** 构建的跨端 GPU 原生界面组件库：同一份组件源码覆盖 macOS Metal、Windows Direct3D 12、Linux Vulkan 原生桌面与浏览器实时交互预览，内置 **397 个组件**、**37 大分类**与 **46 套完整整屏模板**。",
+        "en": "KUI is a cross-platform GPU-native UI library written **100% in pure K (`k v0.4.1`)** on top of official **`kense-labs/KGPUI v1.1.2`**. One K codebase ships to macOS Metal, Windows Direct3D 12, Linux Vulkan, and live browser previews with **397 controls**, **37 categories**, and **46 full-screen templates**."
       },
       "blocks": [
         {
           "type": "p",
           "text": {
-            "zh": "底层官方 `KGPUI v1.0.0` 由 **217 个纯 K 模块**按严格 4 层 DDD 架构组织，并经 **84 份 TLA+ 模型**与 **19 项 Z3 SMT 证明**机械验证。所有组件同时提供实时交互预览与源码一致的 SHA-256 校验（`preview=source`）。",
-            "en": "Official `KGPUI v1.0.0` comprises **217 pure-K modules** in a strict 4-layer DDD architecture backed by **84 TLA+ formal models** and **19 Z3 SMT proofs**. Every KUI control enforces `preview=source` SHA-256 verification."
+            "zh": "底层官方 `KGPUI v1.1.2` 由 **218 个纯 K 模块**按严格 4 层 DDD 架构组织，并经 **90 份 TLA+ 模型**与 **25 项 Z3 SMT 证明**机械验证。所有组件同时提供实时交互预览与源码一致的 SHA-256 校验（`preview=source`）。",
+            "en": "Official `KGPUI v1.1.2` comprises **218 pure-K modules** in a strict 4-layer DDD architecture backed by **90 TLA+ formal models** and **25 Z3 SMT proofs**. Every KUI control enforces `preview=source` SHA-256 verification."
           }
         },
         {
@@ -61,7 +61,7 @@
               "blocks": [
                 {
                   "type": "p",
-                  "text": { "zh": "像 shadcn 一样把官方 `vendor/kgpui`、主题令牌与所需组件源码直接拷贝进你的 K 工程，拥有 100% 代码控制权并自动解析组件间依赖：", "en": "Copy official `vendor/kgpui`, theme tokens, and selected components directly into your repository with automatic dependency resolution and full code ownership:" }
+                  "text": { "zh": "像 shadcn 一样把官方 `k.kcl (`kense-labs/KGPUI`)`、主题令牌与所需组件源码直接拷贝进你的 K 工程，拥有 100% 代码控制权并自动解析组件间依赖：", "en": "Copy official `k.kcl (`kense-labs/KGPUI`)`, theme tokens, and selected components directly into your repository with automatic dependency resolution and full code ownership:" }
                 },
                 {
                   "type": "code",
@@ -85,8 +85,8 @@
                   "lang": "toml",
                   "title": { "zh": "k.kcl", "en": "k.kcl" },
                   "code": {
-                    "zh": "dependencies {\n    kgpui = { path = \"vendor/kgpui\" }\n    kui   = { path = \"registry\" }\n}",
-                    "en": "dependencies {\n    kgpui = { path = \"vendor/kgpui\" }\n    kui   = { path = \"registry\" }\n}"
+                    "zh": "dependencies {\n    kgpui = { path = \"k.kcl (`kense-labs/KGPUI`)\" }\n    kui   = { path = \"registry\" }\n}",
+                    "en": "dependencies {\n    kgpui = { path = \"k.kcl (`kense-labs/KGPUI`)\" }\n    kui   = { path = \"registry\" }\n}"
                   }
                 },
                 {
@@ -110,8 +110,8 @@
                   "type": "code",
                   "lang": "bash",
                   "code": {
-                    "zh": "Read https://kense-labs.github.io/llms.txt to inspect KUI (pure-K KGPUI v1.0.0 desktop & Web components) and integrate the required controls.",
-                    "en": "Read https://kense-labs.github.io/llms.txt to inspect KUI (pure-K KGPUI v1.0.0 desktop & Web components) and integrate the required controls."
+                    "zh": "Read https://kense-labs.github.io/llms.txt to inspect KUI (pure-K KGPUI v1.1.2 desktop & Web components) and integrate the required controls.",
+                    "en": "Read https://kense-labs.github.io/llms.txt to inspect KUI (pure-K KGPUI v1.1.2 desktop & Web components) and integrate the required controls."
                   }
                 }
               ]
@@ -135,7 +135,7 @@
             },
             {
               "icon": "sparkles",
-              "title": { "zh": "KGPUI v1.0.0 延迟浮层与窗口贴边锚定（`deferred` / `anchored`）", "en": "KGPUI v1.0.0 deferred & viewport-snapped overlays (`deferred` / `anchored`)" },
+              "title": { "zh": "KGPUI v1.1.2 延迟浮层与窗口贴边锚定（`deferred` / `anchored`）", "en": "KGPUI v1.1.2 deferred & viewport-snapped overlays (`deferred` / `anchored`)" },
               "blocks": [
                 {
                   "type": "code",
@@ -177,8 +177,8 @@
           "rows": [
             [{ "zh": "用 `kui init` + `kui add` 在 3 分钟内跑起首个纯 K + KGPUI 桌面窗口", "en": "Build and run your first pure-K + KGPUI app with `kui init` & `kui add`" }, { "zh": "[快速入门]({prefix}/docs/kui/quickstart/)", "en": "[Quickstart]({prefix}/docs/kui/quickstart/)" }],
             [{ "zh": "在线点按预览全部 396 个组件并复制逐组件 K 源码", "en": "Interact live with all 396 controls and copy per-component K source" }, { "zh": "[396 组件实时画廊]({prefix}/kui/components/button/)", "en": "[396-Component Live Gallery]({prefix}/kui/components/button/)" }],
-            [{ "zh": "深入 KGPUI v1.0.0 4 层 DDD 内核、键控状态与动作分发机制", "en": "Deep dive into KGPUI v1.0.0 4-layer DDD, keyed state & action routing" }, { "zh": "[工作原理与架构]({prefix}/docs/kui/architecture/)", "en": "[How KUI & KGPUI work]({prefix}/docs/kui/architecture/)" }],
-            [{ "zh": "查询 `kui` CLI 命令、KGPUI v1.0.0 原语 API 与 37 大分类速查", "en": "Look up `kui` CLI commands, KGPUI v1.0.0 primitives & category map" }, { "zh": "[CLI 与原语参考]({prefix}/docs/kui/reference/)", "en": "[CLI & primitives reference]({prefix}/docs/kui/reference/)" }],
+            [{ "zh": "深入 KGPUI v1.1.2 4 层 DDD 内核、键控状态与动作分发机制", "en": "Deep dive into KGPUI v1.1.2 4-layer DDD, keyed state & action routing" }, { "zh": "[工作原理与架构]({prefix}/docs/kui/architecture/)", "en": "[How KUI & KGPUI work]({prefix}/docs/kui/architecture/)" }],
+            [{ "zh": "查询 `kui` CLI 命令、KGPUI v1.1.2 原语 API 与 37 大分类速查", "en": "Look up `kui` CLI commands, KGPUI v1.1.2 primitives & category map" }, { "zh": "[CLI 与原语参考]({prefix}/docs/kui/reference/)", "en": "[CLI & primitives reference]({prefix}/docs/kui/reference/)" }],
             [{ "zh": "排查帧回滚、键控 ID 冲突与 `verify-all.sh` 门禁验证", "en": "Debug rejected frames, duplicate keyed IDs & `verify-all.sh` gates" }, { "zh": "[排障与测试验证]({prefix}/docs/kui/troubleshooting/)", "en": "[Troubleshooting & testing]({prefix}/docs/kui/troubleshooting/)" }]
           ]
         }
@@ -198,7 +198,7 @@
           "type": "steps",
           "items": [
             {
-              "title": { "zh": "初始化 `kui.toml` 与官方 `vendor/kgpui`", "en": "Initialize `kui.toml` and official `vendor/kgpui`" },
+              "title": { "zh": "初始化 `kui.toml` 与官方 `k.kcl (`kense-labs/KGPUI`)`", "en": "Initialize `kui.toml` and official `k.kcl (`kense-labs/KGPUI`)`" },
               "blocks": [
                 {
                   "type": "code",
@@ -247,23 +247,23 @@
       "navTitle": { "zh": "工作原理与架构", "en": "How KUI & KGPUI work" },
       "title": { "zh": "工作原理与架构", "en": "How KUI & KGPUI work" },
       "lead": {
-        "zh": "理解 KUI 如何建立在官方 `KGPUI v1.0.0` 四层 DDD 内核之上，用一份纯 K 源码同时驱动三端原生 GPU 与浏览器预览。",
-        "en": "How KUI layers 397 components on official `KGPUI v1.0.0`'s strict 4-layer DDD engine to drive native GPU desktops and Web previews from one K codebase."
+        "zh": "理解 KUI 如何建立在官方 `KGPUI v1.1.2` 四层 DDD 内核之上，用一份纯 K 源码同时驱动三端原生 GPU 与浏览器预览。",
+        "en": "How KUI layers 397 components on official `KGPUI v1.1.2`'s strict 4-layer DDD engine to drive native GPU desktops and Web previews from one K codebase."
       },
       "blocks": [
         {
           "type": "diagram",
-          "title": { "zh": "KUI + 官方 KGPUI v1.0.0 四层架构与双端输出", "en": "KUI + Official KGPUI v1.0.0 Layered Pipeline" },
+          "title": { "zh": "KUI + 官方 KGPUI v1.1.2 四层架构与双端输出", "en": "KUI + Official KGPUI v1.1.2 Layered Pipeline" },
           "steps": [
             { "label": { "zh": "KUI 397 组件库", "en": "KUI 397 Registry" }, "sub": { "zh": "30 原语 · 46 模板 · SHA-256", "en": "30 Primitives · 46 Screens" }, "accent": true },
-            { "label": { "zh": "KGPUI v1.0.0 内核", "en": "KGPUI v1.0.0 Core" }, "sub": { "zh": "217 模块 · 84 TLA+ · 19 Z3", "en": "217 Modules · 84 TLA+ · 19 Z3" }, "accent": false },
+            { "label": { "zh": "KGPUI v1.1.2 内核", "en": "KGPUI v1.1.2 Core" }, "sub": { "zh": "218 模块 · 90 TLA+ · 25 Z3", "en": "218 Modules · 90 TLA+ · 25 Z3" }, "accent": false },
             { "label": { "zh": "原生桌面 GPU", "en": "Native Desktop GPU" }, "sub": { "zh": "Metal · Direct3D 12 · Vulkan", "en": "Metal · Direct3D 12 · Vulkan" }, "accent": false },
             { "label": { "zh": "Web 实时预览", "en": "Web Story Host" }, "sub": { "zh": "804 帧亮/暗交互故事", "en": "804 Light/Dark Live Frames" }, "accent": false }
           ]
         },
         {
           "type": "p",
-          "text": { "zh": "`kui/vendor/kgpui/` 完整保留官方 `namespace kgpui;` 的 4 层 DDD 架构（`domain` → `application` / `presentation` → 可选 `infrastructure`，由 `verification/layers.k` 机械强制），`kui_ui` 样式桥接与 397 个组件直接调用 `kgpui::Elements`、`kgpui::Tree`、`kgpui::Scene`、`kgpui::Semantics`、`kgpui::Spring` 与 Unicode 17 / UAX #14 文本换行。", "en": "`kui/vendor/kgpui/` preserves official `namespace kgpui;` in its 4-layer DDD structure (`domain` → `application` / `presentation` → opt-in `infrastructure`), mechanically checked by `verification/layers.k`, while all 397 KUI controls build directly on `kgpui::Elements`, `Tree`, `Scene`, `Semantics`, `Spring`, and Unicode 17 shaping." }
+          "text": { "zh": "`kui/k.kcl (`kense-labs/KGPUI`)/` 完整保留官方 `namespace kgpui;` 的 4 层 DDD 架构（`domain` → `application` / `presentation` → 可选 `infrastructure`，由 `verification/layers.k` 机械强制），`kui_ui` 样式桥接与 397 个组件直接调用 `kgpui::Elements`、`kgpui::Tree`、`kgpui::Scene`、`kgpui::Semantics`、`kgpui::Spring` 与 Unicode 17 / UAX #14 文本换行。", "en": "`kui/k.kcl (`kense-labs/KGPUI`)/` preserves official `namespace kgpui;` in its 4-layer DDD structure (`domain` → `application` / `presentation` → opt-in `infrastructure`), mechanically checked by `verification/layers.k`, while all 397 KUI controls build directly on `kgpui::Elements`, `Tree`, `Scene`, `Semantics`, `Spring`, and Unicode 17 shaping." }
         }
       ]
     },
@@ -273,8 +273,8 @@
       "navTitle": { "zh": "CLI 与原语参考", "en": "CLI & primitives reference" },
       "title": { "zh": "CLI 与原语参考", "en": "CLI & primitives reference" },
       "lead": {
-        "zh": "纯 K `kui` CLI 命令速查与官方 `KGPUI v1.0.0` 核心原语（键控状态、浮层、动作路由、拖拽、富文本与全局状态）对照表。",
-        "en": "Pure-K `kui` CLI reference and official `KGPUI v1.0.0` parity primitives table."
+        "zh": "纯 K `kui` CLI 命令速查与官方 `KGPUI v1.1.2` 核心原语（键控状态、浮层、动作路由、拖拽、富文本与全局状态）对照表。",
+        "en": "Pure-K `kui` CLI reference and official `KGPUI v1.1.2` parity primitives table."
       },
       "blocks": [
         {
@@ -289,16 +289,16 @@
             { "zh": "说明", "en": "Description" }
           ],
           "rows": [
-            ["`kui init`", { "zh": "写入 `kui.toml`、官方 `vendor/kgpui/` 与基础 `ui/{engine,foundation}` 文件", "en": "Scaffold `kui.toml`, official `vendor/kgpui/`, and base `ui/{engine,foundation}`" }],
+            ["`kui init`", { "zh": "写入 `kui.toml`、官方 `k.kcl (`kense-labs/KGPUI`)/` 与基础 `ui/{engine,foundation}` 文件", "en": "Scaffold `kui.toml`, official `k.kcl (`kense-labs/KGPUI`)/`, and base `ui/{engine,foundation}`" }],
             ["`kui add <id...>`", { "zh": "自动解析并拷贝组件及共享原语源码（已有文件默认跳过，加 `--force` 覆写）", "en": "Copy components with automatic dependency resolution (`--force` to overwrite)" }],
             ["`kui list`", { "zh": "列出注册表中全部 397 个组件与整屏模板", "en": "List all 397 registered controls and screen templates" }],
-            ["`kui doctor`", { "zh": "校验 `klang_version >=0.4.1`、`vendor/kgpui`、`ui/foundation` 与引擎桥接完整性", "en": "Verify `klang_version >=0.4.1`, official `kgpui`, foundation & engine bridge" }]
+            ["`kui doctor`", { "zh": "校验 `klang_version >=0.4.1`、`k.kcl (`kense-labs/KGPUI`)`、`ui/foundation` 与引擎桥接完整性", "en": "Verify `klang_version >=0.4.1`, official `kgpui`, foundation & engine bridge" }]
           ]
         },
         {
           "type": "h2",
           "id": "kgpui-primitives",
-          "text": { "zh": "官方 `KGPUI v1.0.0` 核心原语速查", "en": "Official `KGPUI v1.0.0` core primitives" }
+          "text": { "zh": "官方 `KGPUI v1.1.2` 核心原语速查", "en": "Official `KGPUI v1.1.2` core primitives" }
         },
         {
           "type": "table",

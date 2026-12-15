@@ -13,7 +13,7 @@ import std;
 import os;
 import json;
 import kui_catalog.catalog;
-import kui_web.syntax;
+import .syntax;
 import .util;
 import .brand_marks;
 import .shell;

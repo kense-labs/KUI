@@ -2,9 +2,9 @@
 
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 
 fn test_color_and_wcag_contrast() {
     let w = kgpui::white();

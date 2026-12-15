@@ -10,9 +10,9 @@
 //   9. `AppShellPreset.Settings`, desktop vs container-measured narrow (<600px) & mobile (390px) breakpoints, dark mode, Chinese i18n, & `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_security;
 
 fn ss_frame(

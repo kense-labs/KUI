@@ -1,0 +1,36 @@
+KLOCK	1
+project		.		f1c5bd1db387b509a4a60a59f47cc778fab1516b16302932e2d641c7e84292b8
+project	kui	registry	0.1.0	bb60c54a55c4a4d2d4897a82b6a01ed6d31622ca96ad36983b01ea258bf7513b
+project	kui_story	apps/story	0.1.0	6182dbacf458ce5f4e875b8de47b470fefa40509a47c1855bf6fda5a17d0695b
+project	kui_web_app	apps/web	0.1.0	7d213c3c14f7d5404420269c75a0dda46792f59a3a20e2b9bb7cda2da4a02da9
+project	kui_catalog	tools/catalog	0.1.0	ba0747925d4f8ecc5157688c0c61ffee92d8af058b7fca0b841c93dc8ab29c99
+project	kui_cli	tools/cli	0.1.0	9c023d9fdc77ddee3ff100a08db7fbf933976dd4bf048616d3defaa619d27afa
+project	kui_registry_build	tools/registry-build	0.1.0	c7bca9e077039ef7016b4743785b6853e032b642e31ffbf1ca845525b1053185
+project	kui_site_check	tools/site-check	0.1.0	119ec2ce14375e4ca193b65e1b9a60d9a099099671260bc1c7ff70aae25e678d
+project	kui_interaction_probe	tools/interaction-probe	0.1.0	57223ac3bee3bdfa4cc215865857150919b7fa9a55ea81612e20ec8428757549
+project	kui_web	website	0.1.0	7036f81fcc6f23a08de99abaa8cc26f8d2c02e8cb22c76e54e9392697fe1b3cb
+project	kui_app_template	templates/app	0.1.0	3b8e04a8eea371750faf270ea8cd5c170e2f4ccbffba07353799149803727a77
+project	kui_tests	tests	0.1.0	efa2daa181c74f2c184bb9faa0f6f3ac506dd47fe2bb4cc85a2a01fd2b6af1d1
+git	kgpui	https://github.com/kense-labs/KGPUI	1.1.2	f61ea792c8bf672283e64e98170b00bacf19c476	903585ca643e148f2a28fbef6bc84ee26a30baad641117647b4fce828c308801	^1.1.2
+edge	1	12	run	^1.1.2
+edge	2	12	run	^1.1.2
+edge	2	1	run	
+edge	3	12	run	^1.1.2
+edge	3	1	run	
+edge	3	2	run	
+edge	5	4	run	
+edge	6	4	run	
+edge	7	4	run	
+edge	8	12	run	^1.1.2
+edge	8	1	run	
+edge	8	2	run	
+edge	9	12	run	^1.1.2
+edge	9	1	run	
+edge	9	4	run	
+edge	10	12	run	^1.1.2
+edge	10	1	run	
+edge	11	12	run	^1.1.2
+edge	11	1	run	
+edge	11	2	run	
+edge	11	4	run	
+checksum	e1c3d8021a62764381a027cf6022b5460927fac5a4928bb96f6f9f18b348adbd

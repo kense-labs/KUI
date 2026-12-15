@@ -8,9 +8,9 @@
 //   - AppShell Settings preset (`< Settings` back -> `Navigate("Back to app")`, Personal/Workspace groups, custom user footer), desktop vs mobile (<600px) row stacking, Chinese i18n, and `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_general;
 
 fn sg_frame(

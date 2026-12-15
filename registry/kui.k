@@ -4,7 +4,7 @@
 
 namespace kui;
 
-// Official kense-labs/KGPUI v1.0.0 engine (`https://github.com/kense-labs/KGPUI`, rev `eb3455f`)
+// Official kense-labs/KGPUI v1.1.2 engine (`https://github.com/kense-labs/KGPUI`, rev `f61ea79`)
 import kgpui;
 
 // Layer 0: KUI-to-KGPUI Engine Bridge (`kui_ui`)

@@ -1,9 +1,9 @@
 // Phase 4 All-397-Components Compile, Render, Layout & Interaction Verification Test.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.mod;
 
 fn test_flagship_interactive_components() {

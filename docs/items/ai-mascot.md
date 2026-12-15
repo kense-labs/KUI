@@ -14,8 +14,8 @@ Use `kui::` with the `kui` (K language) crate and `ui::` with copied source. Cal
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.ai_mascot;
 

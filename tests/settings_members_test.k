@@ -10,9 +10,9 @@
 //   9. AppShell Settings preset (`< Settings`, `Members` active, `<680px` mobile drawer), `standalone()`, container-measured `<720px` narrow layout hiding `Plan` & `Usage`, dark mode, Chinese i18n, and `preview_slot` session isolation.
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_members;
 
 fn sm_frame(

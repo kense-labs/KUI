@@ -4,7 +4,7 @@
 import std;
 import os;
 import json;
-import kui_catalog from "../catalog";
+import kui_catalog;
 import kui_catalog.catalog;
 
 fn str_contains(hay: const u8[:], needle: const u8[:]) -> bool {

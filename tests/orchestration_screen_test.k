@@ -1,8 +1,8 @@
 import std;
 import math;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.agent_orchestration;
 
 fn click_pt(ui: kui_ui::Ui&, x: f32, y: f32) {

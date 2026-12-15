@@ -4,14 +4,14 @@ Browse square thumbnails, switch album density, and view or favorite individual 
 
 ## Install
 
-Run `import kui from "./kui/registry";` and call `kui::init(cx)` before opening a window. To copy source, run `kui init` and `kui add photo-grid`, then import from `crate::ui`.
+Run `import kui;` and call `kui::init(cx)` before opening a window. To copy source, run `kui init` and `kui add photo-grid`, then import from `crate::ui`.
 
 ## Usage
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.photo_grid;
 

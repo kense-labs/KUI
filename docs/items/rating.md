@@ -4,12 +4,12 @@
 
 ## 安装与使用
 
-初始化 `kui::init(cx)`。库依赖使用 `import kui from "./kui/registry";`；复制源码使用 `kui init`、`kui add rating`，并将示例导入改为 `ui::`。
+初始化 `kui::init(cx)`。库依赖使用 `import kui;`；复制源码使用 `kui init`、`kui add rating`，并将示例导入改为 `ui::`。
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.rating;
 

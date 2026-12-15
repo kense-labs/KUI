@@ -4,12 +4,12 @@
 
 ## 安装与使用
 
-先调用 `kui::init(cx)`。库使用 `import kui from "./kui/registry";`；复制源码使用 `kui init`、`kui add radio-cards`，将导入改为 `ui::`。
+先调用 `kui::init(cx)`。库使用 `import kui;`；复制源码使用 `kui init`、`kui add radio-cards`，将导入改为 `ui::`。
 
 ```k
 import std;
-import kgpui from "./kui/vendor/kgpui";
-import kui from "./kui/registry";
+import kgpui;
+import kui;
 import engine.element;
 import components.radio_cards;
 

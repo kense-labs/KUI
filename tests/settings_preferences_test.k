@@ -12,9 +12,9 @@
 //      narrow, loading skeleton, empty mode, timed toast auto-dismiss + hover pause, ZH i18n, previews[16] isolation
 
 import std;
-import kgpui from "../vendor/kgpui";
+import kgpui;
 import kgpui.browser;
-import kui from "../registry";
+import kui;
 import kui.components.settings_preferences;
 
 fn sp_frame(

@@ -1,0 +1,9 @@
+package {
+    name = "kui_catalog"
+    version = "0.1.0"
+    license = "MIT"
+    edition = "2026"
+}
+dependencies {}
+dev_dependencies {}
+build { entry = "kui_catalog.k" output = "build" }
