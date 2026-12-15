@@ -4,31 +4,37 @@ Change list order with a pointer or keyboard.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add reorderable-list
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::reorderable_list::{ReorderableList, OrderedItem};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.reorderable_list;
 
-let control = cx.new(|cx| ReorderableList::new(vec![OrderedItem::new("a","Review changes","Product brief"),OrderedItem::new("b","Ship","Release")],cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_reorderable_list::new("reorderable-list");
+    kui_reorderable_list::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Drag a handle onto a row or use Up/Down while focused.
 
 ## API
 
-`move_to` · `(&mut self, from: usize, to: usize, &mut Context<Self>)`
+`move_to` · `(&mut self, from: usize, to: usize, kui_ui::Ui&)`
 
 Use unique row IDs. Subscribe to the complete new order.
 
@@ -47,4 +53,4 @@ Event: `OrderChanged`.
 
 Crossing a slot shifts neighbors before release. Drop commits once; reversing or leaving restores the slot.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -4,26 +4,26 @@ Work alongside a team of agents in real time with a live conversation stream, st
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add live-session`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add live-session`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::live_session::{LiveSessionBlock, LiveSessionEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.live_session;
 
-let session = cx.new(|cx| {
-    LiveSessionBlock::new("pricing-live-session", cx)
-        .with_task("Launch the new pricing page")
-        .with_live(true)
-});
-cx.subscribe(&session, |_, event: &LiveSessionEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_live_session::new("live-session");
+    kui_live_session::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Select any agent chip at the top (`Orchestrator`, `Researcher`, `Writer`, or `Yo
 
 ## API
 
-Primary GPUI type: `LiveSessionBlock` (`kui::components::live_session::LiveSessionBlock`).
+Primary KUI type: `LiveSessionBlock` (`kui::components::live_session::LiveSessionBlock`).
 Event type: `LiveSessionEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation (`894px` down to `390px`).
@@ -41,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Twinkling 3x3 pixel avatars (`pro_agent_avatar`), sliding filter pills (`pro_pill_indicator`), active-step text shimmer (`pro_shimmer_text`), and rolling context token counts (`pro_rolling_number`) follow KUI motion curves and respect `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

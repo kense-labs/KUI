@@ -4,20 +4,26 @@ Navigate grouped destinations from a shared animated menu.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add mega-menu-morph`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add mega-menu-morph`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::mega_menu_morph::{MegaMenuGroup, MegaMenuLink, MegaMenuMorph, MegaMenuSection};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.mega_menu_morph;
 
-let sections = vec![MegaMenuSection::new("products", "Products").with_groups(vec![MegaMenuGroup::new("Build", vec![MegaMenuLink::new("components", "Components")])])];
-let control = cx.new(|cx| MegaMenuMorph::new("Kense", sections, cx).with_primary("start", "Get started"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_mega_menu_morph::new("mega-menu-morph");
+    kui_mega_menu_morph::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Hover or activate a section. Use arrow keys to navigate, Enter to choose and Esc
 
 ## API
 
-`with_primary` · `(impl Into<SharedString>, impl Into<SharedString>) -> Self`
+`with_primary` · `(impl const u8[:], impl const u8[:]) -> Self`
 
 Provide sections, groups and stable link IDs; optionally configure a brand destination, primary action and feature card. MegaMenuNavigate reports the chosen ID and the host performs navigation.
 
@@ -38,4 +44,4 @@ Event: `MegaMenuNavigate`.
 
 One panel moves and changes size on springs while menu contents crossfade; reduced motion suppresses movement.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

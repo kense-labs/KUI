@@ -4,26 +4,26 @@ Render a Git branch commit feed on a vertical blue trail with tinted checks, col
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add commit-trail`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add commit-trail`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::commit_trail::{CommitTrail, CommitTrailEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.commit_trail;
 
-let history = cx.new(|cx| {
-    CommitTrail::new("main-commits", cx)
-        .with_branches(["main", "invoice-pdf", "tax-rates"])
-        .with_has_more(true)
-});
-cx.subscribe(&history, |_, ev: &CommitTrailEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_commit_trail::new("commit-trail");
+    kui_commit_trail::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,9 +32,9 @@ Click the header branch name (`main`) to switch branches via an animated popover
 
 ## API
 
-Primary GPUI type: `CommitTrail` (`kui::components::commit_trail::CommitTrail`).
+Primary KUI type: `CommitTrail` (`kui::components::commit_trail::CommitTrail`).
 Supporting types: `TrailCommit`, `CommitAuthor`, `CommitKind`.
-Event type: `CommitTrailEvent` (`BranchChanged(SharedString)`, `OpenCommitChanged(Option<SharedString>)`, `ToggleMerge { commit_id, expanded }`, `CopiedHash(SharedString)`).
+Event type: `CommitTrailEvent` (`BranchChanged(const u8[:])`, `OpenCommitChanged(Option<const u8[:]>)`, `ToggleMerge { commit_id, expanded }`, `CopiedHash(const u8[:])`).
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_max_height(...)`, `with_loading(true)` skeleton rows, and `with_empty(true)` empty states.
 
@@ -42,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 While a commit is `pending`, its marker arc spins, `"Committing"` shimmers, and an upward fading blue light pulse runs from the newest check into the spinning ring; `pro_fold` smoothly expands merge curves and commit details while `Theme::reduced_motion` freezes continuous animations cleanly.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

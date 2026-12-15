@@ -4,20 +4,26 @@ Show dismissible announcements and actions.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add announcement-bar`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add announcement-bar`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::announcement_bar::{Announcement, AnnouncementBar};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.announcement_bar;
 
-let messages = vec![Announcement::new("launch", "New components are available").with_action("Learn more")];
-let control = cx.new(|cx| AnnouncementBar::new(messages, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_announcement_bar::new("announcement-bar");
+    kui_announcement_bar::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Messages rotate every six seconds and pause while hovered or focused. Close the 
 
 ## API
 
-`reopen` · `(&mut Context<Self>)`
+`reopen` · `(kui_ui::Ui&)`
 
 Provide message IDs, optional action labels and countdown durations. The default tone is `Surface`; use `with_tone(AnnouncementTone::Inverted)` for high contrast. AnnouncementEvent reports actions and dismissal. The host persists dismissal and handles navigation.
 
@@ -36,4 +42,4 @@ Event: `AnnouncementEvent`.
 
 Messages crossfade. On narrow containers the message wraps, and dismissal collapses from the measured height of the wrapped bar. Reduced motion applies changes immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

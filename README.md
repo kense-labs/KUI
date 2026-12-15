@@ -1,132 +1,66 @@
-# KUI
+# KUI (K Language Edition)
 
-**KUI** is a **Kense** product — a Rust UI kit for [GPUI](https://gpui.rs) that runs on **native desktop** and **WASM web** from one control source. Install the [`kense-kui`](https://crates.io/crates/kense-kui) component library, or copy selected controls into a local `ui/` tree with the `kui` CLI.
+> Native GPU UI for Desktop (Metal / Vulkan / D3D12) and Web, written 100% in the [K programming language (`klang`)](https://github.com/kense-labs/klang). From **Kense**.
 
-This repository ships foundation tokens and individually installable components, covering input, navigation, overlays, data visualization, collaboration and AI workflows. Browse the component families on the bilingual component site.
+**KUI** is a complete 1-to-1 K-language reconstruction of [kense-labs/KUI](https://github.com/kense-labs/KUI), built directly on the **official Kense Labs pure-K GUI engine [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI)** (`kgpui` `v1.0.0`, rev `eb3455f`), providing the KUI design foundation, 30 shared primitives, **397 finished components** across 37 categories, copy-source CLI (`kui`), deterministic registry builder (`kui-build`), native Metal/Vulkan/D3D12 story host (`kui-story`), Web preview host (`kui-web`), and bilingual EN/ZH static documentation site generator (`kui-site`).
 
-## Why KUI
+## Highlights
 
-- **Dual runtime** — macOS / Windows / Linux desktop and `wasm32-unknown-unknown` web
-- **GPUI** — GPU UI, pinned `gpui-pre =0.3.10`
-- **Two installation paths** — depend on the component library or own selected component source
-- **Behavior vs presentation** — primitives stay unstyled; components ship finished defaults
-- **Preview = install source** — story hosts depend on the same `registry/` tree
+- **Official `kense-labs/KGPUI` Engine (`vendor/kgpui/` + `registry/engine/`)**: Formal-verified Flexbox/Grid/Position/Scroll layout (`kgpui::Tree`), declarative element pipeline (`kgpui::Elements`), hit-testing & focus/tab traversal (`kgpui::State`, `kgpui::dispatch`), W3C ARIA / macOS Accessibility semantics (`kgpui::Semantics`), critically damped spring motion (`kgpui::Slide`, `kgpui::Spring`), desktop & browser adapters (`kgpui.desktop`, `kgpui.browser`), plus high-speed Metal/Vulkan/D3D12 SDF/Shadow/Vector/TrueType GPU shaders (`Inter`, `Fira Code`, CJK) and pure-CPU headless `TestApp`.
+- **Exact Design Fidelity (`DESIGN.md`)**: Pure `#ffffff` / `#000000` default chrome, `#171717` reserved for Kense brand moments, 6 accent presets (`Neutral`, `Blue`, `Violet`, `Teal`, `Rose`, `Amber`) + custom color WCAG `>= 4.5:1` contrast solver, `8px` unified surface radius with the capsule (`radius.full`) exception preserved on `Switch`, `BillingToggle`, and `GlassSegmented`, plus full `Theme.reduced_motion` support.
+- **30 Primitives + 397 Components**: All 70 Hugeicons SVGs, 62 vector glyphs, 28 brand marks, 1,870 bilingual emoji catalog entries, 49 country flags, monotone cubic spline plots, full Pro screens (`Kanban`, `AgentChat`, `AppShell`), and all 397 catalog items.
+- **Two Consumption Modes — Preview = Source**:
+  - **Library import**: `import kgpui from "./kui/vendor/kgpui"; import kui from "./kui/registry";`
+  - **Owned copy-source**: `kui init && kui add button switch tabs kanban` installs official `vendor/kgpui/` and copies editable `.k` source directly into `ui/`.
 
-## Quick start
-
-```bash
-cargo add kense-kui --rename kui --no-default-features
-```
-
-The crates.io package is `kense-kui`; the Rust library and dependency name remain `kui`:
-
-```rust
-use kui::components::button::Button;
-
-let button = Button::new("save").primary().label("Save");
-```
-
-Call `kui::init(cx)` once before opening windows and use `button.into_themed(cx)`
-in your GPUI render method. Keep `gpui-pre` pinned to `=0.3.10`.
-Default `test-support` is for host smoke tests; disable it for application builds
-and WASM. The optional `native` feature provides GPUI platform hooks, and `web`
-exposes semantic HTML document controls. Your app supplies its native or WASM host.
-See the [crate guide](registry/README.md), [Rust API](https://docs.rs/kense-kui),
-and [platform guide](docs/PLATFORMS.md).
-
-## Develop this repository
+## Quick Start
 
 ```bash
-# Check the KUI registry library (host CI; no Xcode Metal required)
-cargo check -p kense-kui
+# Run all headless unit, foundation, primitive, and all-397 component tests
+k test tests/
 
-# Same library for WASM
-cargo check -p kense-kui --target wasm32-unknown-unknown --no-default-features
+# Build & verify the 397-item registry JSONs + SHA-256 preview=source hashes
+k run tools/registry-build/main.k -- build --root .
+k run tools/registry-build/main.k -- verify-preview --root .
 
-# Story smoke (headless)
-cargo run -p kui-story
+# Copy-source CLI workflow
+k run tools/cli/main.k -- init --path ./my-app --registry ./registry
+k run tools/cli/main.k -- add button switch tabs kanban --path ./my-app
+k run tools/cli/main.k -- doctor --path ./my-app
 
-# Native desktop window (needs GPUI platform / Xcode Metal on macOS)
-cargo run -p kui-story --features native
+# Launch native Metal/Vulkan desktop story window (or export @2x PNG screenshot)
+k run apps/story/main.k -- --native gallery
+k run apps/story/main.k -- --screenshot kanban /tmp/kanban.png --dark
 
-# WASM web gallery
+# Build the bilingual DrawList frames and documentation site
 ./scripts/build-web.sh
-python3 -m http.server -d apps/web/www 8080
-
-# CLI
-cargo install --path tools/cli
-kui init
-kui add button
-kui doctor
-```
-
-Platform details: [`docs/PLATFORMS.md`](./docs/PLATFORMS.md).
-
-## Website
-
-[Kense](https://kense-labs.github.io/) is the organization home; [KUI](https://kense-labs.github.io/kui/) is its component product. Both languages, all page templates, and the website client live in this repository. The Rust generator renders indexable HTML, KUI supplies semantic document controls, and live stories use the same GPUI code as installed components. The small Rust/WASM website client handles navigation separately from the GPU runtime.
-
-Build and serve locally:
-
-```sh
 ./scripts/build-site.sh
-python3 scripts/check-site.py website/dist
-python3 -m http.server 4321 --bind 127.0.0.1 --directory website/dist
+k run tools/site-check/main.k -- website/dist
+
+# Open http://127.0.0.1:4173/kui/components/button/ for live interactions
+k run apps/web/server.k -- --root . --port 4173
 ```
 
-Open [the local site](http://127.0.0.1:4321/kui/). Building needs the Rust toolchain and wasm32 target, Python 3 and rsync; the build script installs the matching wasm-bindgen CLI if needed. No Node or TypeScript build is involved. On macOS, run `./scripts/check-webkit-navigation.sh` against the local server to check first navigation, canvas reuse, browser history, loading completion, Shell highlighting, and installed source file switching in the system WebKit.
+The K server renders each preview through the same StoryHost and registry source as
+the desktop app. Restart it after changing K code. On a static host without
+`POST /api/story`, the browser displays the exported frame for the selected
+language, color scheme and viewport. Rebuild both the frames and site to refresh
+these snapshots. The mobile stories listed in `apps/web/www/frames/mobile.txt`
+have separate 390px layouts.
 
-## GitHub Pages
+## Repository Layout
 
-A push to `main` builds and checks the site once. The existing KUI project Pages deployment keeps old links working and hosts the release archive, its source commit and SHA-256 checksum at `/KUI/release.json`. The [organization publishing workflow](https://github.com/kense-labs/kense-labs.github.io/actions/workflows/publish.yml) checks for new releases every five minutes and deploys the verified archive to the organization root. GitHub may delay scheduled runs; **Run workflow** publishes on demand. Neither repository has credentials to write to the other. The canonical workflow for the hosting repository is in [ops/pages/publish.yml](ops/pages/publish.yml); select **GitHub Actions** as the Pages source in both repositories.
-
-## Install a button into your app
-
-To own the source instead of depending on the component library, install the CLI
-from GitHub. The CLI is not published to crates.io.
-
-```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
-kui init
-kui add button
-```
-
-```rust
-use crate::ui::components::button::Button;
-
-Button::new("save").primary().label("Save")
-```
-
-The installed `ui/` source is host-agnostic. Use `crate::ui::` imports for copied
-source and `kui::` imports for the published library. Your app Cargo.toml selects
-desktop `gpui_platform` or a WASM cdylib host.
-
-## Layout
-
-```text
-registry/           # authoritative source (package: kense-kui, library: kui)
-apps/story/         # shared gallery + desktop/smoke host
-apps/web/     # WASM web host + www/
-tools/cli/          # kui init | add | doctor | sync-mod
-tools/registry-build/
-website/public/r/   # registry JSON
-skills/kui/         # agent skills
-docs/               # contracts + per-item markdown
-```
-
-## Brand
-
-**Kense** is the company (more products will follow). **KUI** is this product. Its
-crates.io package is **`kense-kui`**; the Rust library, CLI, modules, and paths use
-**`kui`**. See [`website/public/assets/BRAND.md`](./website/public/assets/BRAND.md).
-
-## Engineering
-
-- [`AGENTS.md`](./AGENTS.md) — agent and contributor rules (Microsoft Pragmatic Rust Guidelines)
-- [`DESIGN.md`](./DESIGN.md) — chrome tokens, Button metrics, interaction
-- [`docs/PLATFORMS.md`](./docs/PLATFORMS.md) — native + WASM matrix
-- [`docs/PUBLISHING.md`](./docs/PUBLISHING.md) — crates.io release, organization ownership, and documentation checks
+- `vendor/kgpui/` — Verbatim official [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI) (`v1.0.0`, `eb3455f`) pure-K GUI engine
+- `registry/` — `kui_ui` bridge to official `kgpui`, `foundation/`, `primitives/` (30), `components/` (397), and semantic `html.k`
+- `tools/` — Pure-K `catalog/`, `cli/` (`kui`), and `registry-build/` (`kui-build` with pure-K SHA-256)
+- `apps/story/` — `ButtonGallery`, `StoryHost` for all 397 stories, native desktop window & GPU PNG screenshots
+- `apps/web/` — Web/Canvas2D DrawList preview host sharing the exact `registry/` source
+- `website/` — Pure-K syntax highlighter (`syntax.k`), bilingual EN/ZH static site generator (`site/main.k`), client runtime (`client/site.js`)
+- `docs/` — Platform, primitive, brand mark, publishing guides, and all 397 `docs/items/<id>.md` pages
+- `templates/app/` — Minimal starter KUI application template
+- `skills/kui/` — Agent skill instructions for AI coding assistants
+- `tests/` — Headless verification suites covering engine, foundation, primitives, and all 397x2 component renders
 
 ## License
 
-MIT.
+MIT — Kense.

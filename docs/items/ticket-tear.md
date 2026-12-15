@@ -4,41 +4,40 @@ Redeem a ticket by pulling the paper stub along its perforation.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI before opening a window. To copy the component source, run `kui init` and `kui add ticket-tear`. Use `crate::ui::` for the copied imports.
+Initialize KUI before opening a window. To copy the component source, run `kui init` and `kui add ticket-tear`. Use `ui::` for the copied imports.
 
 ## Usage
 
-```rust
-use gpui::{div, prelude::*, px};
-use kui::components::ticket_tear::TicketTear;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ticket_tear;
 
-let ticket = cx.new(|cx| {
-    TicketTear::new(
-        |_, _| div().p_5().h(px(211.)).child("Kense Day").into_any_element(),
-        |_, _| div().size_full().flex().items_center().justify_center().child("Seat 12").into_any_element(),
-        cx,
-    )
-    .with_stub_width(px(96.))
-    .with_label("Tear off stub to check in")
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ticket_tear::new("ticket-tear");
+    kui_ticket_tear::render(state, ui)
+}
 ```
 
 ## API
 
 | Input or event | Type | Default |
 | --- | --- | --- |
-| Body and stub | Each `impl Fn(&mut Window, &mut App) -> AnyElement + 'static` | Required |
+| Body and stub | Each `impl Fn(kui_ui::Ui&) -> kui_ui::El + 'static` | Required |
 | `with_default_torn` | `bool` | `false` |
 | `with_stub_width` | `Pixels` | 104px. The demo uses 96px plus a 5px seam overlap. |
-| `with_label` | `impl Into<SharedString>` | Tear off stub, localized to the current KUI language |
+| `with_label` | `impl const u8[:]` | Tear off stub, localized to the current KUI language |
 | `with_paper` | `impl Into<Hsla>` | Current light or dark paper color |
 | `with_style` | `impl Fn(Div) -> Div + 'static` | Fill available width. Content determines height. |
 | `with_id` | `impl Into<ElementId>` | `ticket-tear` |
-| `set_torn` | `(bool, &mut Context<Self>)` | `true` animates detachment. `false` replaces the stub and cancels in-flight motion. |
+| `set_torn` | `(bool, kui_ui::Ui&)` | `true` animates detachment. `false` replaces the stub and cancels in-flight motion. |
 | `is_torn` | `() -> bool` | Becomes true at detachment. |
 | `TicketTornChanged` | `TicketTornChanged(pub bool)` | User detachment emits `true` once. Host state changes are silent. |
 

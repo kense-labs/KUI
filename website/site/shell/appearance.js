@@ -8,7 +8,10 @@
   } catch {}
   const dark = theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
   root.dataset.theme = dark ? "dark" : "light";
-  document.querySelector('meta[name="theme-color"]').content = dark ? "#000000" : "#ffffff";
+  root.style.colorScheme = dark ? "dark" : "light";
+  root.style.backgroundColor = dark ? "#000000" : "#ffffff";
+  const tc = document.querySelector('meta[name="theme-color"]');
+  if (tc) tc.content = dark ? "#000000" : "#ffffff";
   if (/^#[0-9a-f]{6}$/i.test(accent)) {
     root.style.setProperty("--custom-accent", accent);
     const [r, g, b] = [1, 3, 5].map(i => {

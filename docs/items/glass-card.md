@@ -10,25 +10,17 @@ kui add glass-card
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::glass_card::{GlassCard, GlassCardOpenChanged};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.glass_card;
 
-let card = cx.new(|cx| {
-    GlassCard::new("images/jasmine.jpg", "Portrait of Jasmine Brooks", "Jasmine Brooks", cx)
-        .with_id("featured-profile")
-        .with_subtitle(Box::new(|_, _| gpui::div().child("Design lead, Lisbon").into_any_element()))
-        .with_aside(Box::new(|_, _| gpui::div().child("★ 4.9").into_any_element()))
-        .with_body(Box::new(|_, _| {
-            gpui::div().child("Design systems and motion.").into_any_element()
-        }))
-        .with_open(false)
-});
-window
-    .subscribe(&card, cx, |card, event: &GlassCardOpenChanged, w, cx| {
-        card.update(cx, |card, cx| card.set_open(event.0, w, cx));
-    })
-    .detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_glass_card::new("glass-card");
+    kui_glass_card::render(state, ui)
+}
 ```
 
 Register the referenced image path with the host asset source. A file path, URL, or loaded `ImageSource` works when supported by the host asset loader.
@@ -41,7 +33,7 @@ Register the referenced image path with the host asset source. A file path, URL,
 | `with_subtitle(Content)`, `with_aside(Content)` | None | Optional summary and trailing slots. |
 | `with_body(Content)` | None | Optional detail content built only while expanded. Actions inside can handle their own events. |
 | `with_width(f32)` | 360px | Preferred width clamped by the available layout. Height follows 4:5. |
-| `with_style(Fn(Div) -> Div)` | None | GPUI refinement of the outer layout. |
+| `with_style(Fn(Div) -> Div)` | None | KUI refinement of the outer layout. |
 | `with_tilt(f32)` | 6° | Controls the amount of pointer-driven artwork parallax. Zero removes parallax. |
 | `with_solid_panel(bool)` | `false` | Use an opaque panel for hosts honoring reduced transparency. |
 | `with_default_open(bool)` | `false` | Initial state for an uncontrolled card. |

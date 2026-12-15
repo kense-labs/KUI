@@ -4,31 +4,37 @@ Explain an empty view and offer a next action.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add empty-state
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::empty_state::{EmptyState, EmptyContent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.empty_state;
 
-let control = cx.new(|_| EmptyState::new("saved", EmptyContent::new("No saved views", "Save a view to reuse your filters.").with_action("Create view")));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_empty_state::new("empty-state");
+    kui_empty_state::render(state, ui)
+}
 ```
 
 Keep the entity mounted and call set_content to change its message. Subscribe to EmptyAction to handle its optional button.

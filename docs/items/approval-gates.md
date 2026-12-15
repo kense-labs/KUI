@@ -4,26 +4,26 @@ Review pending approval requests across an active agent run as a physical card s
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add approval-gates`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add approval-gates`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::approval_gates::{ApprovalGates, ApprovalGatesEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.approval_gates;
 
-let gates = cx.new(|cx| {
-    ApprovalGates::new("run-approval-gates", cx)
-        .with_task(Some("Launch the new pricing page".into()))
-        .with_live(true)
-});
-cx.subscribe(&gates, |_, event: &ApprovalGatesEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_approval_gates::new("approval-gates");
+    kui_approval_gates::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ The top card in the deck shows the requesting agent (`pro_agent_avatar`), exact 
 
 ## API
 
-Primary GPUI type: `ApprovalGates` (`kui::components::approval_gates::ApprovalGates`).
+Primary KUI type: `ApprovalGates` (`kui::components::approval_gates::ApprovalGates`).
 Event type: `ApprovalGatesEvent`.
 
 Supports `GateKind` (`Tool`, `File`, `Agent`, `Message`), `GateFileDiff` (`Add`, `Del`, `Context`), `holds` step tracking, light/dark `Theme` modes, and bilingual `UiLanguage`.
@@ -41,4 +41,4 @@ Supports `GateKind` (`Tool`, `File`, `Agent`, `Message`), `GateFileDiff` (`Add`,
 
 Deciding a card drops it into the `Decided` list while the next queued card rises smoothly via `Slide` springs (`deck_rise`), rolling counters update `Waiting on you`, and `pro_fold` animates context and decided-row disclosures while respecting `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

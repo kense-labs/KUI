@@ -4,19 +4,26 @@ Choose a monthly or yearly billing period.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add billing-toggle`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add billing-toggle`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::billing_toggle::BillingToggle;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.billing_toggle;
 
-let control = cx.new(|cx| BillingToggle::new("Billing period", cx).with_savings("Save 20%"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_billing_toggle::new("billing-toggle");
+    kui_billing_toggle::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ Use arrow keys to choose a period. Selecting the current period emits no event.
 
 ## API
 
-`with_savings` · `(impl Into<SharedString>) -> Self`
+`with_savings` · `(impl const u8[:]) -> Self`
 
 Configure labels, the yearly savings note and the initial period. The host owns pricing and checkout.
 
@@ -35,7 +42,7 @@ Event: `BillingChanged`.
 
 The selected surface slides between periods; reduced motion jumps to the selection.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.
 
 ## Shape
 

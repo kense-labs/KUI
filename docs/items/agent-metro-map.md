@@ -4,22 +4,26 @@ Draw a multi-agent workflow as a transit metro map—with straight rails and cri
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-metro-map`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-metro-map`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_metro_map::{AgentMetroMap, AgentMetroMapEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_metro_map;
 
-let metro = cx.new(|cx| AgentMetroMap::new("agent-metro-map", cx));
-cx.subscribe(&metro, |_, event: &AgentMetroMapEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_metro_map::new("agent-metro-map");
+    kui_agent_metro_map::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Hover any line chip in the top legend or any station ring on the map to bring it
 
 ## API
 
-Primary GPUI type: `AgentMetroMap` (`kui::components::agent_metro_map::AgentMetroMap`).
+Primary KUI type: `AgentMetroMap` (`kui::components::agent_metro_map::AgentMetroMap`).
 Event type: `AgentMetroMapEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_stations(...)`, `with_lines(...)`, `advance_trains(...)`, `resolve_station(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Active agents ride their rails as elevated train chips with diagonal twinkling 3×3 pixel marks, filling the rail solid behind them while sending a short traveling light pulse ahead. Trains glide between stops via `Slide` springs and `Sign-off` breathes softly in amber; `Theme::reduced_motion` jumps trains cleanly without continuous animation.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,31 +4,33 @@ Expand a responsive story card into a scrollable article and return it to its gr
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Call `kui::init(cx)` before opening a window. For a local source copy, run `kui init` followed by `kui add card-to-article` and replace `kui::` with `crate::ui::` in the example.
+Call `kui::init(cx)` before opening a window. For a local source copy, run `kui init` followed by `kui add card-to-article` and replace `kui::` with `ui::` in the example.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::card_to_article::{ArticleItem, CardToArticle};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.card_to_article;
 
-let item = ArticleItem::new("journal", "The journal", "story.jpg".to_owned(), "An open notebook", |_, _| {
-    gpui::div().child("A first paragraph.").into_any_element()
-})
-.with_tag("Journal")
-.with_meta("3 min read");
-let control = cx.new(|cx| CardToArticle::new(vec![item], cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_card_to_article::new("card-to-article");
+    kui_card_to_article::render(state, ui)
+}
 ```
 
 ## API
 
 | Item | Behavior |
 | --- | --- |
-| `ArticleItem` | Supply a stable ID, title, image, alt text, and a callback returning the GPUI body. Tag and metadata are optional. |
+| `ArticleItem` | Supply a stable ID, title, image, alt text, and a callback returning the KUI body. Tag and metadata are optional. |
 | `with_default_value` | Initially open the article matching the ID. Defaults to closed. |
 | `with_value` and `set_value` | Accept host-controlled state. The event carries the requested article ID or `None` when closing. An unknown ID resolves to closed. |
 | `with_aspect_ratio` | Use the same ratio on both heroes. Defaults to 4:3. |

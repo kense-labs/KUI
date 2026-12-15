@@ -17,16 +17,16 @@
       "zh": "按住空格或 Enter 1.2 秒；提前松开或移走焦点会取消。点击还原可再次体验。"
     },
     "api": {
-      "en": "The default duration is 1200ms. Holding(bool) starts and stops hints; Confirmed fires once until reset.",
-      "zh": "默认 1200ms；Holding(bool) 驱动提示，Confirmed 只触发一次，reset 后可再次提交。"
+      "zh": "with_duration 以秒为单位，默认 1.2 秒。用 holding 控制提示。render 仅在按满的那一帧返回 true，调用 reset(ui) 后可再次提交。",
+      "en": "Pass seconds to with_duration. The default is 1.2 seconds. Read holding for the hint. The second return value of render is true once per confirmation until reset(ui)."
     },
     "motion": {
       "en": "The advancing fill is linear. Release reverses the fill on a spring; a quick re-press continues from the visible edge. Reduced motion preserves the hold duration.",
       "zh": "按住时进度匀速前进；松手后弹簧回退，快速重按从可见边缘继续。减少动效不缩短确认时间。"
     },
     "method": "with_duration",
-    "signature": "Duration",
-    "event": "HoldEvent"
+    "signature": "(f32) -> HoldToConfirm",
+    "event": "event: HoldEvent"
   },
   {
     "id": "swipe-actions",
@@ -46,15 +46,15 @@
       "zh": "横拖展开操作，继续滑动可提交。Tab 聚焦更多菜单，方向键选择，Enter 执行；撤销后消息回到原位。"
     },
     "api": {
-      "en": "Supply stable row and action IDs. Removing actions collapse the row; keep_row actions leave it visible. Restore by row ID.",
-      "zh": "提供稳定的行和操作 ID。移除操作折叠该行；keep_row 保留它；按行 ID 还原。"
+      "en": "Add up to 64 rows with four actions per side. Supply bodies in insertion order, including removed rows. Use keep_row to leave a row visible or restore to bring it back by ID. SwipeSelection carries both IDs.",
+      "zh": "每个列表最多 64 行，每侧最多 4 个操作。按添加顺序传入行内容，含已移除的行。用 keep_row 保留行，用 restore 按 ID 还原。SwipeSelection 返回行和操作 ID。"
     },
     "motion": {
       "en": "The front follows the drag. Release projects velocity into a resting stop or full commit; dismissal slides out and closes the gap.",
       "zh": "消息随指针横移。释放时根据距离和速度停靠或提交；移除时滑出，后续消息合拢。"
     },
     "method": "restore",
-    "signature": "(&str, &mut Context<Self>)",
+    "signature": "(id: const u8[:], rm: bool = false) -> bool",
     "event": "SwipeSelection"
   },
   {
@@ -75,15 +75,15 @@
       "zh": "Enter 或空格切换回应。展开添加面板后，方向键或 Home、End 定位，Enter 选择，Esc 回到添加按钮。"
     },
     "api": {
-      "en": "Supply picker options and initial counts. ReactionChanged supplies the changed ID, count and personal selection.",
-      "zh": "提供可选项和初始计数。ReactionChanged 返回改变项的 ID、计数及个人选中状态。"
+      "en": "Supply up to 16 options and the initial votes. values returns nonzero counts in display order. When has_change is true, the second result of render contains the ID, count and personal selection.",
+      "zh": "传入最多 16 个选项和初始票数。values 按显示顺序返回非零项。render 的第二个返回值在 has_change 为真时给出 ID、票数和当前用户是否选中。"
     },
     "motion": {
       "en": "Digits roll up or down with the count. New pills expand, and the picker highlight follows its active option. A thin ring marks your own reactions. The moving highlight only indicates the current option; its caption has a check when you have already reacted.",
       "zh": "数字随增减上下滚动。新回应展开，选择器高亮跟随当前项。 细框标记你已添加的回应；移动的底色只标记当前项。当前项已选时，名称前显示勾。"
     },
     "method": "values",
-    "signature": "() → Vec<Reaction>",
+    "signature": "() -> Reaction[..16]",
     "event": "ReactionChanged"
   },
   {
@@ -104,15 +104,15 @@
       "zh": "Enter、空格或下方向键展开。方向键循环选择可用项；Home、End 或首字母定位。Esc 关闭并返回焦点。"
     },
     "api": {
-      "en": "Construct with a label and MenuItem list; subscribe to MenuSelection for the stable command ID.",
-      "zh": "使用标签和 MenuItem 列表构造，订阅 MenuSelection 接收稳定的命令 ID。"
+      "en": "Configure the trigger with with_icon and with_align. Pass items to render each frame. MenuSelection returns the command ID and index, or index −1 when idle.",
+      "zh": "用 with_icon 和 with_align 定制触发按钮。每帧向 render 传入菜单项。选择时 MenuSelection 返回命令 ID 和下标，未选择时下标为 -1。"
     },
     "motion": {
       "en": "A short stagger reveals the rows. One highlight glides between pointer targets and lands directly on keyboard targets.",
       "zh": "各行依次显现；鼠标移动时共享高亮滑动，键盘选择时直接定位。"
     },
     "method": "set_label",
-    "signature": "(impl Into<SharedString>, &mut Context<Self>)",
+    "signature": "(label: const u8[:])",
     "event": "MenuSelection"
   },
   {
@@ -133,15 +133,15 @@
       "zh": "右键、轻点或在目标上按 Shift+F10 打开；方向键、Home、End 定位，Enter 选择，Esc 关闭。"
     },
     "api": {
-      "en": "Provide a target renderer and MenuItem list. Pointer placement and keyboard navigation share the same selection event.",
-      "zh": "提供目标绘制函数和 MenuItem 列表。指针、键盘激活都发送同一选择事件。"
+      "en": "Pass items and the target element to render. Right-click opens at the pointer. Click or Shift+F10 anchors to the target. Handle the command with MenuSelection.id.",
+      "zh": "向 render 传入菜单项和目标元素。右键在指针处打开，点击和 Shift+F10 以目标定位。使用 MenuSelection.id 处理命令。"
     },
     "motion": {
       "en": "The panel opens at the pointer and stays inside the viewport. Destructive commands retain a distinct highlight.",
       "zh": "面板从指针处展开，保持在视口内；危险命令拥有独立的高亮颜色。"
     },
     "method": "is_open",
-    "signature": "() → bool",
+    "signature": "() -> bool",
     "event": "MenuSelection"
   },
   {
@@ -162,15 +162,15 @@
       "zh": "Enter 打开账户菜单。上下键切换行；左右键更改当前偏好且保持菜单打开。Esc 关闭。"
     },
     "api": {
-      "en": "Handle Navigate, Appearance, Presence and SignOut in the host. After sign-out resolves call finish_sign_out; false leaves the menu ready to retry.",
-      "zh": "由宿主处理导航、主题、状态和退出请求。退出请求结束后调用 finish_sign_out，传 false 保留菜单供重试。"
+      "zh": "可提供最多 61 个链接。用 set_appearance 同步宿主主题。收到 SignOutStarted 后等待退出结果，再调用 finish_sign_out。传入 false 会保留菜单，允许重试。",
+      "en": "Pass up to 61 links. Mirror host preferences with set_appearance. After SignOutStarted, wait for the host result and call finish_sign_out. Passing false keeps the menu available for retry."
     },
     "motion": {
       "en": "The account panel opens from the avatar. On small screens the same commands rise in a bottom sheet.",
       "zh": "账户面板从头像处展开；小屏下同一组命令从底部升起。"
     },
     "method": "finish_sign_out",
-    "signature": "(bool, &mut Window, &mut Context<Self>)",
+    "signature": "(ui: kui_ui::Ui&, ok: bool)",
     "event": "AccountEvent"
   }
 ]

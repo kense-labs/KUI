@@ -4,31 +4,37 @@ Inspect how different parts of a conversation consume its context budget.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add context-window
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::context_window::{CapacityBands, Band};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.context_window;
 
-let control = cx.new(|_| CapacityBands::new("context", "Assistant", 128000, vec![Band { label: "Messages".into(), tokens: 24000, color: gpui::rgb(0x628995).into() }]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_context_window::new("context-window");
+    kui_context_window::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,4 +53,4 @@ Event: `CapacityAction`.
 
 After the host commits a smaller allocation, the first affected grid cell dims immediately. Subsequent cells start 6ms apart; over 720ms each reaches 0.35 opacity at 55%, then lands on the new allocation. A fresh compaction keeps the currently painted alpha and colour. Reduced motion settles on the first frame.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

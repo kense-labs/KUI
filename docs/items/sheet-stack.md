@@ -4,20 +4,26 @@ Navigate a short stack of related sheets.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add sheet-stack`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add sheet-stack`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::sheet_stack::{SheetStack, SheetPage, SheetLink};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.sheet_stack;
 
-let pages = vec![SheetPage::new("settings", "Settings", "Manage preferences").with_links(vec![SheetLink::new("privacy", "Privacy")]), SheetPage::new("privacy", "Privacy", "Review privacy settings")];
-let control = cx.new(|cx| SheetStack::new("Open settings", pages, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_sheet_stack::new("sheet-stack");
+    kui_sheet_stack::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Open pages with push; pop returns one level and Escape closes the top layer.
 
 ## API
 
-`push` · `(&str, &mut Window, &mut Context<Self>) -> bool`
+`push` · `(&str, kui_ui::Ui&) -> bool`
 
 SheetStackChanged carries the currently open page IDs. Existing IDs return to that page.
 
@@ -38,4 +44,4 @@ Event: `SheetStackChanged`.
 
 The top panel follows dragging; background layers move with depth. Reduced motion removes depth movement.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

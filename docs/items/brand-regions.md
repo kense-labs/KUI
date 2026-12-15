@@ -4,23 +4,26 @@ Inspect where a brand appears in AI answers country by country on a zoomable cho
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add brand-regions`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add brand-regions`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::brand_regions::{BrandRegionsEvent, BrandRegionsScreen};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.brand_regions;
 
-let screen = cx.new(|cx| BrandRegionsScreen::new("brand-regions", cx));
-cx.subscribe(&screen, |_, event: &BrandRegionsEvent, _| {
-    let _ = event;
-})
-.detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_brand_regions::new("brand-regions");
+    kui_brand_regions::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -29,7 +32,7 @@ Use Left/Right to move across brand insight tabs, time windows (`7d`, `15d`, `30
 
 ## API
 
-Primary GPUI type: `BrandRegionsScreen` (`kui::components::brand_regions::BrandRegionsScreen`).
+Primary KUI type: `BrandRegionsScreen` (`kui::components::brand_regions::BrandRegionsScreen`).
 Event type: `BrandRegionsEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` breathing map and row skeletons, `with_empty(true)` empty states, `with_zoom(...)` continental viewports (`World`, `Americas`, `Europe`, `Asia`), and responsive desktop-to-mobile adaptation.
@@ -38,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Sliding tab underlines, segmented pill indicators, country hover dimming, and loading map breathing follow KUI motion curves and respect `Theme::reduced_motion`. Responsive breakpoints stack the ranked list cleanly beneath the world map on narrower viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

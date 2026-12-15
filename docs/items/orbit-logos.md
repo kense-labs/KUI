@@ -4,28 +4,26 @@ Browse integrations on two moving rings, filter by category, and open a card wit
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To install source, run `kui init` and `kui add orbit-logos`, then replace `kui::` with `crate::ui::` in the example.
+Initialize KUI with `kui::init(cx)` before opening a window. To install source, run `kui init` and `kui add orbit-logos`, then replace `kui::` with `ui::` in the example.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::orbit_logos::{OrbitLogo, OrbitLogos};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.orbit_logos;
 
-let logos = vec![
-    OrbitLogo::new("issues", "Issues")
-        .with_category("Development")
-        .with_description("Sync issue updates with your workspace."),
-    OrbitLogo::new("messages", "Messages")
-        .with_category("Communication")
-        .with_description("Send status updates to your team.")
-        .with_connected(true),
-];
-let orbit = cx.new(|cx| OrbitLogos::new(logos, cx).with_host_connections());
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_orbit_logos::new("orbit-logos");
+    kui_orbit_logos::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,11 +35,11 @@ let orbit = cx.new(|cx| OrbitLogos::new(logos, cx).with_host_connections());
 
 ## API
 
-| Rust API | Behavior and defaults |
+| K API | Behavior and defaults |
 | --- | --- |
 | `OrbitLogo::new(id, name)` | Supply unique, stable IDs. Selection also accepts a matching name when no ID matches. |
 | `with_path(path, color)` | Paint 24×24 SVG path data. `None` follows light and dark ink. |
-| `with_image(source)`, `with_mark(render)` | Provide an image source or a GPUI render function. The default shows the first letter. |
+| `with_image(source)`, `with_mark(render)` | Provide an image source or a KUI render function. The default shows the first letter. |
 | `with_category(category)`, `with_description(text)` | Opt into a filter and supply card text. Both are optional. |
 | `with_connected(bool)`, `with_docs(url)` | The default is disconnected. An HTTP or HTTPS URL adds the Docs link. |
 | `OrbitLogos::new(logos, cx)` | Starts with All and no card. |

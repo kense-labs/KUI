@@ -11,28 +11,17 @@ kui add orbit-menu
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::orbit_menu::{OrbitAction, OrbitIcon, OrbitInvoked, OrbitMenu, OrbitTone};
-use kui::primitives::glyph::Glyph;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.orbit_menu;
 
-let menu = cx.new(|cx| {
-    OrbitMenu::new(
-        vec![
-            OrbitAction::new("pin", "Pin", Glyph::Pin).with_done("Pinned"),
-            OrbitAction::new("share", "Share", OrbitIcon::Share),
-            OrbitAction::new("remove", "Remove", Glyph::Trash).with_tone(OrbitTone::Danger),
-        ],
-        window,
-        cx,
-    )
-    .with_label("Note actions")
-});
-cx.subscribe(&menu, |_, event: &OrbitInvoked, _| {
-    // Dispatch event.0 to the host's action handler.
-    let action = &event.0;
-    debug_assert!(matches!(action.as_ref(), "pin" | "share" | "remove"));
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_orbit_menu::new("orbit-menu");
+    kui_orbit_menu::render(state, ui)
+}
 ```
 
 Use `crate::ui` as the import root when installing source. The host owns each action's effect and any confirmation required by that effect.

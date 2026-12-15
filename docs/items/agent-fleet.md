@@ -4,22 +4,26 @@ Compare several parallel lead agents in a compact column where each card summari
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-fleet`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-fleet`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_fleet::{AgentFleet, AgentFleetEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_fleet;
 
-let fleet = cx.new(|cx| AgentFleet::new("agent-fleet", cx));
-cx.subscribe(&fleet, |_, event: &AgentFleetEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_fleet::new("agent-fleet");
+    kui_agent_fleet::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Click any lead agent card (or navigate with `Up`/`Down` and press `Enter`) to un
 
 ## API
 
-Primary GPUI type: `AgentFleet` (`kui::components::agent_fleet::AgentFleet`).
+Primary KUI type: `AgentFleet` (`kui::components::agent_fleet::AgentFleet`).
 Event type: `AgentFleetEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_agents(...)`, `with_default_open(...)`, `set_open(...)`, `resolve_sub_agent(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Unselected lead cards dim smoothly via `Slide` springs (`0.50` resting, `0.86` hovered), sub-agent cards stagger in from the left as rounded orthogonal connectors draw out from the active lead card, rolled-up costs animate via `pro_rolling_number`, and sub-agent task drawers expand with `pro_fold`. Respects `Theme::reduced_motion` and adapts to narrow viewports by unfolding trees beneath their lead card.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,22 +4,26 @@ Collect company website, docs, and help-center domains as chips on the left whil
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add onboarding-website`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add onboarding-website`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::onboarding_website::{OnboardingWebsiteScreen, OnboardingWebsiteEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.onboarding_website;
 
-let screen = cx.new(|cx| OnboardingWebsiteScreen::new("onboarding-website", cx));
-cx.subscribe(&screen, |_, event: &OnboardingWebsiteEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_onboarding_website::new("onboarding-website");
+    kui_onboarding_website::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Enter, comma, or space normalizes and adds a domain chip, Backspace on an empty 
 
 ## API
 
-Primary GPUI type: `OnboardingWebsiteScreen` (`kui::components::onboarding_website::OnboardingWebsiteScreen`).
+Primary KUI type: `OnboardingWebsiteScreen` (`kui::components::onboarding_website::OnboardingWebsiteScreen`).
 Event type: `OnboardingWebsiteEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

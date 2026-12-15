@@ -4,31 +4,37 @@ Read a conversation and append a new message in sequence.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add chat-thread
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::chat_thread::{ChatThread, Message};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.chat_thread;
 
-let control = cx.new(|cx| ChatThread::new("thread", "Release review", vec![Message { author: "Maya".into(), time: "09:18".into(), text: "Ready for review.".into(), own: false, attachment: None, reactions: 0 }], window, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_chat_thread::new("chat-thread");
+    kui_chat_thread::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,4 +53,4 @@ Event: `ChatEvent`.
 
 Counts crossfade their old and new values over 100/160ms. New messages enter from 4px and follow the bottom only if the reader is already there.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -8,19 +8,21 @@ Open the new theme from a horizontal center seam.
 kui add theme-switch-split
 ```
 
-Use `kui::` imports with the crate or `crate::ui::` imports with copied source. Initialize KUI with `kui::init(cx)` before opening the window.
+Use `kui::` imports with the crate or `ui::` imports with copied source. Initialize KUI with `kui::init(cx)` before opening the window.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::theme_switch::{ThemeChange, ThemeSwitch, Transition};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.theme_switch_split;
 
-let control = cx.new(|_| ThemeSwitch::new("appearance").with_mode(Transition::Split));
-cx.subscribe(&control, |_, request: &ThemeChange, cx| {
-    kui::foundation::Theme::global_mut(cx).set_mode(request.next);
-    cx.refresh_windows();
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_theme_switch_split::new("theme-switch-split");
+    kui_theme_switch_split::render(state, ui)
+}
 ```
 
 The subscription above applies the theme. Animate the containing surface in the host when needed. `ThemeChange` carries `next`, `mode` and `trigger` bounds in window coordinates.

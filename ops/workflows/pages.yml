@@ -1,0 +1,109 @@
+name: Build the Kense website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kense-site-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out K compiler (v0.4.1)
+        uses: actions/checkout@v4
+        with:
+          repository: kense-labs/klang
+          ref: v0.4.1
+          path: _klang
+
+      - name: Build K compiler (v0.4.1)
+        run: |
+          mv _klang "$RUNNER_TEMP/klang"
+          cmake -S "$RUNNER_TEMP/klang" -B "$RUNNER_TEMP/klang/build" -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/klang/build" --target k -j "$(nproc)"
+          mkdir -p "$HOME/.local/bin"
+          ln -sf "$RUNNER_TEMP/klang/build/k" "$HOME/.local/bin/k"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/k" --version
+
+      - name: Materialize installable source from the preview checkout
+        run: |
+          BUILD_BIN="${TMPDIR:-/tmp}/kui-registry-build"
+          k build tools/registry-build/main.k -o "$BUILD_BIN"
+          "$BUILD_BIN" build --root "$PWD"
+          "$BUILD_BIN" verify-preview --root "$PWD"
+          rm -f "$BUILD_BIN"
+
+      - name: Build pure-K KGPUI web previews and bilingual site
+        run: |
+          ./scripts/build-web.sh
+          ./scripts/build-site.sh
+          CHECK_BIN="${TMPDIR:-/tmp}/kui-site-check"
+          k build tools/site-check/main.k -o "$CHECK_BIN"
+          "$CHECK_BIN" "$PWD/website/dist"
+          rm -f "$CHECK_BIN"
+
+      - name: Publish verified Pages release channel
+        run: |
+          printf '%s\n' "$GITHUB_SHA" > website/dist/site-release.txt
+          python3 - "$PWD/website/dist" "$RUNNER_TEMP/channel" <<'PY'
+          from pathlib import Path
+          import html, json, shutil, sys
+
+          site, out = map(Path, sys.argv[1:])
+          host = "https://kense-labs.github.io"
+          out.mkdir(parents=True, exist_ok=True)
+          for name in ("md", "r"):
+              shutil.copytree(site / name, out / name, dirs_exist_ok=True)
+          for name in ("llms.txt", ".nojekyll"):
+              shutil.copy2(site / name, out / name)
+          for page in site.rglob("index.html"):
+              path = page.relative_to(site)
+              if any(x in path.parts for x in ("assets", "stories")):
+                  continue
+              route = "/" + path.parent.as_posix().strip("./") + "/"
+              route = {"//": "/kui/", "/en/": "/en/kui/"}.get(route, route)
+              target = host + route
+              dest = out / path
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_text(
+                  f'<!doctype html><meta charset="utf-8"><title>Kense</title>'
+                  f'<link rel="canonical" href="{html.escape(target)}">'
+                  f'<script>location.replace({json.dumps(target)}+location.search+location.hash)</script>'
+                  f'<meta http-equiv="refresh" content="0;url={html.escape(target)}">'
+                  f'<a href="{html.escape(target)}">Kense →</a>\n'
+              )
+          PY
+          mkdir -p "$RUNNER_TEMP/channel/releases/$GITHUB_SHA"
+          tar -czf "$RUNNER_TEMP/channel/releases/$GITHUB_SHA/site.tar.gz" -C website/dist .
+          digest=$(sha256sum "$RUNNER_TEMP/channel/releases/$GITHUB_SHA/site.tar.gz" | cut -d ' ' -f 1)
+          jq -n --arg sha "$GITHUB_SHA" --arg digest "$digest" '{revision:$sha, sha256:$digest}' > "$RUNNER_TEMP/channel/release.json"
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/channel
+
+  publish-release:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: https://kense-labs.github.io/kui/
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@v4

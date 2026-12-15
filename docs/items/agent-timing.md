@@ -4,41 +4,26 @@ Render an autonomous multi-agent run as a hardware-logic-style timing diagram—
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-timing`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-timing`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_timing::{
-    AgentTiming, AgentTimingEvent, TimingHandoff, TimingParticipant, TimingSegment, TimingState,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_timing;
 
-let timing = cx.new(|cx| {
-    AgentTiming::new("cart-timing", cx)
-        .with_title("Fix the cart total")
-        .with_participants(vec![
-            TimingParticipant::person("you", "You"),
-            TimingParticipant::agent("lead", "Lead"),
-            TimingParticipant::agent("coder", "Coder"),
-        ])
-        .with_segments(vec![
-            TimingSegment::new("lead", TimingState::Thinking, 0.5).with_end(4.0).with_label("Planning the fix"),
-            TimingSegment::new("lead", TimingState::Tool, 4.0).with_end(8.5).with_label("search_code"),
-            TimingSegment::new("coder", TimingState::Tool, 9.0).with_label("edit_file"),
-        ])
-        .with_handoffs(vec![
-            TimingHandoff::new("you", "lead", 0.4).with_label("Fix the cart total bug"),
-            TimingHandoff::new("lead", "coder", 8.8).with_label("Fix rounding in cart.ts"),
-        ])
-});
-cx.subscribe(&timing, |_, ev: &AgentTimingEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_timing::new("agent-timing");
+    kui_agent_timing::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,7 +32,7 @@ Hover or click any waveform step or vertical handoff wire (or focus the plot and
 
 ## API
 
-Primary GPUI type: `AgentTiming` (`kui::components::agent_timing::AgentTiming`).
+Primary KUI type: `AgentTiming` (`kui::components::agent_timing::AgentTiming`).
 Supporting types: `TimingParticipant`, `TimingParticipantKind`, `TimingSegment`, `TimingState`, `TimingHandoff`, `TimingInspection`.
 Event type: `AgentTimingEvent` (`Inspect(Option<TimingInspection>)`, `ReplayStarted`).
 
@@ -57,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `PathBuilder` draws rounded cubic step transitions with soft vertical gradient fills underneath, running steps grow smoothly to the `"now"` cursor with pulsing endpoint halos, active agent 3x3 pixel marks twinkle, and vertical handoff wires draw in as `"now"` crosses them; `Theme::reduced_motion` disables pulses and twinkle cleanly.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

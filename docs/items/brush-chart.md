@@ -4,20 +4,26 @@ Inspect a time series and drag an overview window to zoom.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add brush-chart`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add brush-chart`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::brush_chart::{BrushChart, BrushPoint, BrushPreset};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.brush_chart;
 
-let data = vec![BrushPoint::new("Day 1", 24.0), BrushPoint::new("Day 2", 32.0).with_event("Release")];
-let control = cx.new(|_| BrushChart::new("Activity", data).with_presets(vec![BrushPreset::new("All", None)]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_brush_chart::new("brush-chart");
+    kui_brush_chart::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Points are ordered by time. Window endpoints are inclusive indices.
 
 ## API
 
-`set_window` · `(usize, usize, &mut Context<Self>)`
+`set_window` · `(usize, usize, kui_ui::Ui&)`
 
 Drag the window or handles; keyboard users can pan and resize. Optional presets select the most recent points.
 
@@ -36,4 +42,4 @@ Event: `BrushChange, BrushInspect`.
 
 The line reveals on entry; controlled window changes and axis range use springs. Reduced motion updates directly.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

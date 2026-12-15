@@ -4,27 +4,26 @@ Two-line project summary card that unfolds quietly on hover or click — pairing
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add project-card`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add project-card`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::project_card::{ProjectCard, ProjectCardEvent, ProjectStatus};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.project_card;
 
-let card = cx.new(|cx| {
-    ProjectCard::new("onboarding-project", cx)
-        .with_title("Onboarding flow")
-        .with_status(ProjectStatus::OnTrack)
-        .with_due("Oct 24")
-});
-cx.subscribe(&card, |_, event: &ProjectCardEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_project_card::new("project-card");
+    kui_project_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -33,7 +32,7 @@ Hover the card (or press `Enter` / `Space`) to unfold its subtasks and footer tr
 
 ## API
 
-Primary GPUI type: `ProjectCard` (`kui::components::project_card::ProjectCard`).
+Primary KUI type: `ProjectCard` (`kui::components::project_card::ProjectCard`).
 Event type: `ProjectCardEvent`.
 
 Configure project metadata with `with_title`, `with_due`, `with_status`, `with_members`, `with_tasks(Vec<ProjectSubtask>)`, `with_action_label`, `with_trigger(ProjectCardTrigger)`, and `with_default_open(bool)`. Supports light and dark `Theme` modes, bilingual `UiLanguage`, narrow `<290px` responsive adaptation, `with_loading(true)`, and `with_empty(true)`.
@@ -42,4 +41,4 @@ Configure project metadata with `with_title`, `with_due`, `with_status`, `with_m
 
 The two-line header stays anchored while `pro_fold` smoothly reveals the inline status strip, subtask list, and footer tray. Hovering a subtask or ring segment thickens its `PathBuilder` arc from `3px` to `4.25px` and glides in the assignee's avatar, while center completion counts roll smoothly. `Theme::reduced_motion` completes transitions immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

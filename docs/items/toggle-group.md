@@ -4,20 +4,26 @@ Choose one or several compact toolbar options.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add toggle-group`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add toggle-group`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::toggle_group::{ToggleGroup, ToggleMode, ToggleOption};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.toggle_group;
 
-let items = vec![ToggleOption::new("left", "Left"), ToggleOption::new("center", "Center")];
-let control = cx.new(|cx| ToggleGroup::new("Alignment", items, ToggleMode::Single, cx).with_selected(&["left"]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_toggle_group::new("toggle-group");
+    kui_toggle_group::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -36,7 +42,7 @@ Event: `ToggleChanged`.
 
 The selected indicator moves in single mode; multiple fills transition independently.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.
 
 ## Verification
 

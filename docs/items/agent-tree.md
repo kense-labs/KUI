@@ -4,22 +4,26 @@ Trace who started whom across an autonomous orchestrator run—showing live stat
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-tree`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-tree`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_tree::{AgentTree, AgentTreeEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_tree;
 
-let tree = cx.new(|cx| AgentTree::new("agent-tree", cx));
-cx.subscribe(&tree, |_, event: &AgentTreeEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_tree::new("agent-tree");
+    kui_agent_tree::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Click the descendant count chevron (`3 ▾` / `2 ▾`) on any branch card to fol
 
 ## API
 
-Primary GPUI type: `AgentTree` (`kui::components::agent_tree::AgentTree`).
+Primary KUI type: `AgentTree` (`kui::components::agent_tree::AgentTree`).
 Event type: `AgentTreeEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_root(...)`, `with_default_collapsed(...)`, `toggle_branch(...)`, `resolve_agent(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Sub-agent branches fold and unfold smoothly via `pro_fold` while measured `pro_connector_pulse` links follow card bounds frame-by-frame, and branch costs interpolate upward with `pro_rolling_number`. Respects `Theme::reduced_motion` and adapts to narrow viewports by indenting levels vertically.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

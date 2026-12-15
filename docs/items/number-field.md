@@ -4,31 +4,37 @@ Enter a quantity directly or move it by one permitted step.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add number-field
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::number_field::NumberField;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.number_field;
 
-let control = cx.new(|cx| NumberField::new("Seats", 8.0, 1.0..=50.0, 1.0, window, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_number_field::new("number-field");
+    kui_number_field::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,4 +53,4 @@ Event: `f64`.
 
 Direct typing remains an editor. The clipped number rolls during stepper changes, with a bounded-limit nudge.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

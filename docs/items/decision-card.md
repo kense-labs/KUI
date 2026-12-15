@@ -4,24 +4,26 @@ Ask a blocking agent question right above the chat composer—with numbered opti
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add decision-card`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add decision-card`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::decision_card::{DecisionCard, DecisionCardEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.decision_card;
 
-let card = cx.new(|cx| {
-    DecisionCard::new("composer-decision-card", cx)
-});
-cx.subscribe(&card, |_, event: &DecisionCardEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_decision_card::new("decision-card");
+    kui_decision_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -30,7 +32,7 @@ Press `1`–`4` or click any row or preview tile to answer immediately; press th
 
 ## API
 
-Primary GPUI type: `DecisionCard` (`kui::components::decision_card::DecisionCard`).
+Primary KUI type: `DecisionCard` (`kui::components::decision_card::DecisionCard`).
 Event type: `DecisionCardEvent`.
 
 Supports `DecisionKind` (`Choice`, `Pick` visual wireframe tiles, `Approval` structured facts), `with_composer_chrome(bool)` for standalone embedding, light/dark `Theme` modes, and bilingual `UiLanguage`.
@@ -39,4 +41,4 @@ Supports `DecisionKind` (`Choice`, `Pick` visual wireframe tiles, `Approval` str
 
 `pro_step_transition` glides horizontally between queued questions, `pro_fold` collapses the card smoothly into the `"Later"` summary bar (or folds away completely once the last decision is answered), and `Theme::reduced_motion` snaps transitions cleanly.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

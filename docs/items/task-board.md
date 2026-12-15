@@ -4,22 +4,26 @@ Organize engineering sprint work across Kanban columns with live search, label f
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add task-board`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add task-board`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::task_board::{TaskBoardBlock, TaskBoardEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.task_board;
 
-let block = cx.new(|cx| TaskBoardBlock::new("task-board", cx));
-cx.subscribe(&block, |_, event: &TaskBoardEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_task_board::new("task-board");
+    kui_task_board::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Drag any task card across Backlog, Todo, In Progress, and Done (or use the inlin
 
 ## API
 
-Primary GPUI type: `TaskBoardBlock` (`kui::components::task_board::TaskBoardBlock`).
+Primary KUI type: `TaskBoardBlock` (`kui::components::task_board::TaskBoardBlock`).
 Event type: `TaskBoardEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile horizontal board scrolling.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Drop indicator lines highlight landing positions during pointer drag, inline quick-add cards fold smoothly, and the task detail drawer slides in with presence physics while respecting Theme::reduced_motion.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,22 +4,26 @@ Review current Pro plan, upcoming bill breakdown, 4 usage meters, capsule Monthl
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-subscription`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-subscription`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::settings_subscription::{SettingsSubscriptionScreen, SettingsSubscriptionEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.settings_subscription;
 
-let screen = cx.new(|cx| SettingsSubscriptionScreen::new("settings-subscription", cx));
-cx.subscribe(&screen, |_, event: &SettingsSubscriptionEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_settings_subscription::new("settings-subscription");
+    kui_settings_subscription::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Toggle Monthly and Yearly -20% capsule pills, expand Compare plans or Upcoming b
 
 ## API
 
-Primary GPUI type: `SettingsSubscriptionScreen` (`kui::components::settings_subscription::SettingsSubscriptionScreen`).
+Primary KUI type: `SettingsSubscriptionScreen` (`kui::components::settings_subscription::SettingsSubscriptionScreen`).
 Event type: `SettingsSubscriptionEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

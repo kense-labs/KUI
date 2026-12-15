@@ -4,42 +4,46 @@ Spaced controls in a tray; examples include a vertical toolbar and a compact mes
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add floating-button-group
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::floating_button_group::FloatingButtonGroup;
-use kui::primitives::glyph::Glyph;
-use kui::primitives::strip::{Segment};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.floating_button_group;
 
-let control = cx.new(|cx| FloatingButtonGroup::new("canvas", vec![Segment::new("zoom", "Zoom in", Some(Glyph::ZoomIn), 36.).icon_only(), Segment::new("lock", "Lock", Some(Glyph::Lock), 36.).icon_only().divider()], cx).vertical());
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_floating_button_group::new("floating-button-group");
+    kui_floating_button_group::render(state, ui)
+}
 ```
 
-Mount the entity as a GPUI child. Arrows skip disabled tools. Undo initially enables Redo. The highlight travels without moving the controls.
+Mount the entity as a KUI child. Arrows skip disabled tools. Undo initially enables Redo. The highlight travels without moving the controls.
 
 ## Interface
 
 The control, its nested actions and their highlights use the theme’s `radius.md` (8px by default).
 
-- Event: `Activated(SharedString)`.
+- Event: `Activated(const u8[:])`.
 - API: `vertical() / set_disabled(id, disabled, cx)`.
 - Implementation: `registry/src/components/floating_button_group.rs`.
 - Preview: [English](/en/kui/components/floating-button-group/) · [中文](/kui/components/floating-button-group/).

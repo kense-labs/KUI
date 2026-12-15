@@ -4,22 +4,26 @@ Configure workspace default and fallback models, EU and Global provider catalogs
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-models`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-models`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::settings_models::{SettingsModelsScreen, SettingsModelsEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.settings_models;
 
-let screen = cx.new(|cx| SettingsModelsScreen::new("settings-models", cx));
-cx.subscribe(&screen, |_, event: &SettingsModelsEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_settings_models::new("settings-models");
+    kui_settings_models::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Filter All, Chat, Image, and Custom models, toggle provider availability with ca
 
 ## API
 
-Primary GPUI type: `SettingsModelsScreen` (`kui::components::settings_models::SettingsModelsScreen`).
+Primary KUI type: `SettingsModelsScreen` (`kui::components::settings_models::SettingsModelsScreen`).
 Event type: `SettingsModelsEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

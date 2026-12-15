@@ -4,19 +4,26 @@ Explain the stages of an illustrative model training run.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add model-training`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add model-training`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::model_training::{ModelTraining, TrainingConfig};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.model_training;
 
-let control = cx.new(|_| ModelTraining::new(TrainingConfig::default()));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_model_training::new("model-training");
+    kui_model_training::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ Values are illustrative and must not be presented as actual training metrics. Th
 
 ## API
 
-`set_config` · `(TrainingConfig, &mut Context<Self>)`
+`set_config` · `(TrainingConfig, kui_ui::Ui&)`
 
 Configure data counts, classes, epochs, loss and target through TrainingConfig. Use stage buttons or set_step to inspect and set_paused for playback.
 
@@ -35,4 +42,4 @@ Event: `TrainingStepChanged, TrainingPlaybackChanged`.
 
 A 21-second sequence shows signal travel, learning, loss and evaluation. Signals travel along the curved links between layers. Training and held-out data sit beside the network on wider layouts and above it on narrow layouts. Loss and epoch appear below the network. Reduced motion shows a still frame.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

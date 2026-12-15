@@ -4,35 +4,26 @@ Supervise one working agent in a compact card showing its live clock and rolling
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-monitor`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-monitor`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_monitor::{
-    AgentMonitor, AgentMonitorEvent, MonitorAsk, MonitoredAgent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_monitor;
 
-let monitor = cx.new(|cx| {
-    AgentMonitor::new("release-monitor", cx)
-        .with_agent(
-            MonitoredAgent::new("Claude Opus 5.5")
-                .with_role("Release agent · web-app v3.2", "发布智能体 · web-app v3.2")
-                .with_provider("claude"),
-        )
-        .with_ask(Some(
-            MonitorAsk::new("Ready to ship", "gh release create v3.2.0 --latest")
-                .with_app("github"),
-        ))
-});
-cx.subscribe(&monitor, |_, ev: &AgentMonitorEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_monitor::new("agent-monitor");
+    kui_agent_monitor::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -43,7 +34,7 @@ cx.subscribe(&monitor, |_, ev: &AgentMonitorEvent, _| {
 
 ## API
 
-Primary GPUI type: `AgentMonitor` (`kui::components::agent_monitor::AgentMonitor`).
+Primary KUI type: `AgentMonitor` (`kui::components::agent_monitor::AgentMonitor`).
 Supporting types: `MonitoredAgent`, `MonitorState`, `MonitorStep`, `MonitorStepKind`, `MonitorStepState`, `MonitorAsk`, `MonitorOutcome`, `format_step_duration`, `format_live_clock`.
 Event type: `AgentMonitorEvent` (`Approved`, `Denied`, `Paused`, `Resumed`, `Cancelled`, `Retried`, `OpenLog`, `FoldChanged`, `StepInspected`).
 
@@ -53,4 +44,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `pro_rolling_number` updates running USD spend, `pro_shimmer_text` sweeps across active step titles, and `pro_fold` drives both step input/output drawers and card collapse; `Theme::reduced_motion` disables continuous loops and transitions.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

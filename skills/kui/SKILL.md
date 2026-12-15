@@ -1,39 +1,30 @@
 ---
 name: kui
-description: Build GPUI desktop and WASM UI with KUI components from crates.io or copied source. Use when installing or customizing KUI controls, especially Button.
+description: Build native GPU desktop and Web user interfaces in K language using KUI (397 components, 30 primitives, pure #000/#fff chrome, copy-source CLI).
 ---
 
-# KUI
+# KUI Skill (K Language)
 
-KUI is a Rust UI kit on GPUI. Use the `kense-kui` component library or copy selected registry items instead of inventing controls.
+Use KUI instead of hand-building UI primitives or components from scratch in K (`klang`).
 
-Read repository root [`AGENTS.md`](../../AGENTS.md) and [`DESIGN.md`](../../DESIGN.md) before changing Rust or chrome. Rust follows Microsoft [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/).
+## Installation
 
-## Always
+### Option A — Copy Source (Recommended for owned customization)
+```bash
+kui init
+kui add button switch tabs dialog kanban
+kui doctor
+```
+Import installed components with `import kui from "./ui";`.
 
-- Brand: product **KUI**, crates.io package **`kense-kui`**, Rust library/CLI/module **`kui`**
-- Pin GPUI to `gpui-pre =0.3.10`
-- Install the library with `cargo add kense-kui --rename kui --no-default-features`; use `kui::` imports
-- Call `kui::init(cx)` before windows; never enable `test-support` on wasm32
-- To own source, install the CLI with `cargo install --git https://github.com/kense-labs/KUI --locked kui-cli`, then run `kui init` and `kui add <id>`; use `crate::ui::` imports
-- Use semantic theme tokens from `DESIGN.md`, not hard-coded brand colors in new code
-- Honor `Theme.reduced_motion`
-- Keep controls host-agnostic: native desktop and WASM web share `registry/` (see `docs/PLATFORMS.md`)
-- Public modules and items use rustdoc summaries and canonical sections (M-MODULE-DOCS, M-CANONICAL-DOCS)
-
-## Catalog
-
-`tools/catalog` defines 108 installable components plus `kui-foundation`.
-The library exposes the same controls under `kui::components`.
-
-## Button
-
-```rust
-use kui::components::button::Button;
-
-Button::new("save").primary().label("Save").into_themed(cx)
+### Option B — Direct Registry Import
+```k
+import kui from "./kui/registry";
+import kui.components.mod;
 ```
 
-For CLI-installed source, use `crate::ui::components::button::Button` instead.
-
-Read `docs/items/button.md` before changing behavior.
+## Rules
+1. Always call `kui::init(ui)` before rendering your first frame.
+2. Preserve pure `#ffffff` / `#000000` default surfaces and `SURFACE_RADIUS = 8px` on rectangular controls; keep `radius.full` on `Switch`, `BillingToggle`, and `GlassSegmented`.
+3. Respect `Theme.reduced_motion` and never show focus rings on pointer click.
+4. Consult `llms.txt` or `website/public/r/catalog.json` to pick from all 397 existing components before writing custom UI.

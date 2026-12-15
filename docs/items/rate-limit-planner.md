@@ -4,32 +4,26 @@ Schedule recurring agent runs across a 24-hour API token-per-minute (`TPM`) ceil
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add rate-limit-planner`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add rate-limit-planner`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::rate_limit_planner::{
-    PlannedRun, RateLimitPlanner, RateLimitPlannerEvent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.rate_limit_planner;
 
-let planner = cx.new(|cx| {
-    RateLimitPlanner::new("org-tpm-planner", cx)
-        .with_limit(120_000.0)
-        .with_runs(vec![
-            PlannedRun::new("triage", "Inbox triage", 8 * 60, 46_000.0).with_pinned_running(true),
-            PlannedRun::new("research", "Lead research", 11 * 60, 82_000.0).with_color_idx(1),
-            PlannedRun::new("report", "Report writer", 11 * 60 + 30, 74_000.0).with_color_idx(2),
-        ])
-});
-cx.subscribe(&planner, |_, ev: &RateLimitPlannerEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_rate_limit_planner::new("rate-limit-planner");
+    kui_rate_limit_planner::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -38,7 +32,7 @@ Drag any movable horizontal schedule bar left or right (or focus a bar and press
 
 ## API
 
-Primary GPUI type: `RateLimitPlanner` (`kui::components::rate_limit_planner::RateLimitPlanner`).
+Primary KUI type: `RateLimitPlanner` (`kui::components::rate_limit_planner::RateLimitPlanner`).
 Supporting types: `PlannedRun`, `LimitHealth`, `LoadSummary`, `compute_load_summary`, `format_clock_hhmm`.
 Event type: `RateLimitPlannerEvent` (`RunsChanged`, `SelectedChanged`, `SpreadOut`).
 
@@ -48,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `Spread out` and keyboard shifts glide schedule bars and morph the 24-hour curve via `pro_spring_f32`, pointer drags track directly without lag, and pinned running agent marks twinkle; `Theme::reduced_motion` settles changes immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

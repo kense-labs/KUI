@@ -4,20 +4,26 @@ A host-driven, read-only document and review cursor.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add agent-cursor`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add agent-cursor`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_cursor::{AgentCursor, DocBlock, DocBlockKind};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_cursor;
 
-let blocks = vec![DocBlock::new("body", DocBlockKind::Paragraph, "A short draft.")];
-let control = cx.new(|_| AgentCursor::new("Document", blocks));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_cursor::new("agent-cursor");
+    kui_agent_cursor::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ The host supplies document blocks, target positions, run results and persistence
 
 ## API
 
-`set_target_for` · `(u64, impl Into<SharedString>, &mut Context<Self>) -> bool`
+`set_target_for` · `(u64, impl const u8[:], kui_ui::Ui&) -> bool`
 
 Handle `Run` using its ticket with `set_target_for`, `set_position_for`, `set_status_for` and `set_blocks_for`. Call `select_target_for` to highlight a block before streaming its replacement. Finish or fail the same ticket. Stop invalidates it and restores the original. Review exposes Accept and Undo events. `set_position` uses local logical pixels. `with_meta` adds an optional byline, and `is_visible` combines viewport and host visibility for scheduling playback.
 
@@ -40,4 +46,4 @@ Event: `AgentCursorEvent`.
 
 The agent cursor follows measured text positions. It follows the selection endpoint directly and otherwise travels with a spring. New text fades in over 140 ms. A correction can underline a valid UTF-8 range. The review strip fades and slides up 8 px over 200 ms. Reduced motion applies the final state without these transitions.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

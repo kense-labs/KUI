@@ -4,25 +4,26 @@ Compose rich AI prompts with a multiline editor, provider-branded model popover,
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add chat-composer`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add chat-composer`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::chat_composer::{ChatComposer, ChatComposerEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.chat_composer;
 
-let composer = cx.new(|cx| {
-    ChatComposer::new("assistant-composer", cx)
-        .with_placeholder("Ask anything, attach files, or run connected tools…")
-});
-cx.subscribe(&composer, |_, event: &ChatComposerEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_chat_composer::new("chat-composer");
+    kui_chat_composer::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Type multiline prompts (`Enter` or `Cmd+Enter` to send, `Shift+Enter` for a newl
 
 ## API
 
-Primary GPUI type: `ChatComposer` (`kui::components::chat_composer::ChatComposer`).
+Primary KUI type: `ChatComposer` (`kui::components::chat_composer::ChatComposer`).
 Event type: `ChatComposerEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Popover presence (`pro_presence`), inline tool-approval and attachment disclosures (`pro_fold`), capsule app switches (`pro_switch`), approval elevation shimmer (`pro_shimmer_text`), and 14-bar voice dictation waveforms respect `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

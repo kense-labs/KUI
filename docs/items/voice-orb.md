@@ -4,19 +4,26 @@ Voice orb with a host-controlled audio adapter.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add voice-orb`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add voice-orb`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::voice_orb::VoiceOrb;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.voice_orb;
 
-let control = cx.new(|cx| VoiceOrb::new(cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_voice_orb::new("voice-orb");
+    kui_voice_orb::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ The host provides the device or audio playback adapter.
 
 ## API
 
-`set_state` · `(VoiceState, &mut Context<Self>)`
+`set_state` · `(VoiceState, kui_ui::Ui&)`
 
 Subscribe to requests and provide actual state from the host.
 
@@ -35,4 +42,4 @@ Event: `VoiceOrbEvent`.
 
 The visual follows state and respects reduced motion.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

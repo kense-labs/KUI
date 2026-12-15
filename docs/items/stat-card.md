@@ -4,36 +4,26 @@ KPI metric card with a rolling figure, directional delta badge (`lower_is_better
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add stat-card`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add stat-card`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::stat_card::{
-    StatCard, StatCardEvent, StatSparkKind, StatSparkSpec,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.stat_card;
 
-let spend = cx.new(|cx| {
-    StatCard::single("spend-stat", "Spend", 2_741.0, cx)
-        .with_format(1_000.0, 1, "$", "k")
-        .with_change(16.5, "vs last week")
-        .with_spark(
-            StatSparkSpec::new(
-                StatSparkKind::Area,
-                ["Mar 3", "Mar 4", "Mar 5", "Mar 6"],
-                vec![412., 455., 398., 470.],
-            )
-            .with_format(1.0, 0, "$", ""),
-        )
-});
-cx.subscribe(&spend, |_, ev: &StatCardEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_stat_card::new("stat-card");
+    kui_stat_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -42,7 +32,7 @@ Switch 7D and 30D in the default 4-card Usage showcase (`Spend`, `Tokens`, `Avg.
 
 ## API
 
-Primary GPUI type: `StatCard` (`kui::components::stat_card::StatCard`).
+Primary KUI type: `StatCard` (`kui::components::stat_card::StatCard`).
 Event type: `StatCardEvent`.
 
 Supports `StatCardLayout::Stacked` and `StatCardLayout::Inline`, `with_lower_is_better(true)` for latency/error metrics, `with_href(...)`, `with_selected(Option<bool>)`, light and dark `Theme` modes, bilingual `UiLanguage`, `with_loading(true)` placeholders, and `with_empty(true)` empty states.
@@ -51,4 +41,4 @@ Supports `StatCardLayout::Stacked` and `StatCardLayout::Inline`, `with_lower_is_
 
 Figures roll smoothly via `pro_rolling_number`, sparklines and bars resample and morph across periods via `PhaseClock`, and sibling cards dim smoothly via `pro_spring_f32` when one card is spotlighted. Reduced motion disables rolling offsets and curve interpolation.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

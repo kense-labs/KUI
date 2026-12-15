@@ -11,34 +11,20 @@ kui add liquid-tab-bar
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::liquid_tab_bar::{
-    LiquidTabBar, LiquidTabChanged, LiquidTabIcon, LiquidTabItem, liquid_panel_id,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.liquid_tab_bar;
 
-let control = cx.new(|cx| {
-    LiquidTabBar::new(
-        vec![
-            LiquidTabItem::new("home", "Home", LiquidTabIcon::Home),
-            LiquidTabItem::new("saved", "Saved", LiquidTabIcon::Bookmark),
-            LiquidTabItem::new("inbox", "Inbox", LiquidTabIcon::Inbox)
-                .with_badge(2)
-                .with_badge_label("2 unread"),
-        ],
-        "home",
-        cx,
-    )
-    .with_id("main-sections")
-});
-cx.subscribe(&control, |bar, event: &LiquidTabChanged, cx| {
-    // Update the corresponding host panel as part of accepting the new section.
-    bar.update(cx, |bar, cx| bar.set_value(event.0.clone(), cx));
-}).detach();
-let home_panel_id = liquid_panel_id("main-sections", "home");
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_liquid_tab_bar::new("liquid-tab-bar");
+    kui_liquid_tab_bar::render(state, ui)
+}
 ```
 
-Use `crate::ui` as the import root when installing source. The host mounts the panel for the current value. Use `liquid_panel_id` for its ID and accessibility identifier, and supply the panel's name and `TabPanel` role. `liquid_tab_id` identifies its tab. GPUI exposes each identifier independently.
+Use `crate::ui` as the import root when installing source. The host mounts the panel for the current value. Use `liquid_panel_id` for its ID and accessibility identifier, and supply the panel's name and `TabPanel` role. `liquid_tab_id` identifies its tab. KUI exposes each identifier independently.
 
 | API | Default and behavior |
 | --- | --- |

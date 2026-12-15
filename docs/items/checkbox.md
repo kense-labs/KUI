@@ -4,31 +4,37 @@ Mark one option as checked, unchecked or partially selected.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add checkbox
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::checkbox::{Checkbox, CheckValue};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.checkbox;
 
-let control = cx.new(|_| Checkbox::new("Archive", CheckValue::Off));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_checkbox::new("checkbox");
+    kui_checkbox::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Mixed activates to On. A disabled box is inert.
 
 ## API
 
-`set_value` · `(CheckValue, &mut Context<Self>)`
+`set_value` · `(CheckValue, kui_ui::Ui&)`
 
 Mixed activates to On. A disabled box is inert.
 
@@ -47,4 +53,4 @@ Event: `CheckValue`.
 
 The mark and fill retain spring position on reversal.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -433,72 +433,36 @@ html.is-client-nav .motion-fade-up-delay-3 {
 }
 .kense-agent-badge {
   position: relative;
-  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  gap: 5.5px;
-  height: 22px;
-  padding: 0 9px;
-  border: 0;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
   background: transparent;
-  color: var(--on-brand);
-  font: 600 10.5px/1 var(--mono);
-  letter-spacing: 0.05em;
+  color: var(--muted);
+  font: 460 11px/1 var(--mono);
+  letter-spacing: 0.01em;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
-.kense-agent-badge::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: 4px;
-  background: var(--brand);
-  transform: skew(-7.6deg);
-  transition: filter 0.16s ease, transform 0.2s var(--ease-standard);
-}
-.kense-agent-sheen {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: 4px;
-  transform: skew(-7.6deg);
-  background: linear-gradient(120deg, transparent 15%, rgb(255 255 255 / 0.18) 50%, transparent 85%);
-  opacity: 0;
-  transition: opacity 0.16s ease;
-  pointer-events: none;
-}
-.kense-agent-spark,
-.kense-agent-label,
-.kense-agent-eyes {
+.kense-agent-label {
   position: relative;
   z-index: 1;
   pointer-events: none;
 }
-.kense-agent-spark {
-  transition: transform 0.36s var(--ease-standard), opacity 0.16s ease;
-}
-.kense-agent-eyes {
-  width: 11px;
-  height: 8px;
-  opacity: 0.85;
-  transform-origin: center;
-  animation: kense-agent-blink 5.4s ease-in-out infinite;
-}
-@keyframes kense-agent-blink {
-  0%, 46%, 50%, 100% { transform: scaleY(1); }
-  48% { transform: scaleY(0.1); }
-}
 @media (hover: hover) and (pointer: fine) {
-  .kense-agent-badge:hover .kense-agent-sheen {
-    opacity: 1;
-  }
-  .kense-agent-badge:hover .kense-agent-spark {
-    transform: rotate(90deg) scale(1.08);
+  .kense-agent-badge:hover {
+    color: var(--ink);
+    border-color: var(--border-strong);
+    background: var(--surface-muted);
   }
 }
-.kense-agent-badge[data-copied]::before {
-  filter: brightness(1.22);
+.kense-agent-badge[data-copied] {
+  color: var(--ink);
+  border-color: var(--ink);
 }
 
 .kense-nav-veil {

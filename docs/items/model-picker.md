@@ -4,27 +4,26 @@ Compare and select LLMs with spring-animated `Speed`, `Quality`, and `Cost` mete
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add model-picker`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add model-picker`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::model_picker::{ModelPicker, ModelPickerEvent, ThinkingEffort};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.model_picker;
 
-let picker = cx.new(|cx| {
-    ModelPicker::new("composer-model-picker", cx)
-        .with_value("claude-sonnet")
-        .with_thinking(true)
-        .with_effort(ThinkingEffort::Medium)
-});
-cx.subscribe(&picker, |_, event: &ModelPickerEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_model_picker::new("model-picker");
+    kui_model_picker::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -33,7 +32,7 @@ Hover or use `Up` and `Down` arrow keys across `Claude`, `GPT`, `Gemini`, `DeepS
 
 ## API
 
-Primary GPUI type: `ModelPicker` (`kui::components::model_picker::ModelPicker`).
+Primary KUI type: `ModelPicker` (`kui::components::model_picker::ModelPicker`).
 Event type: `ModelPickerEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive adaptation down to narrow viewports.
@@ -42,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Capability meters (`pro_spring_bar`), capsule switches (`pro_switch`), unfolding effort disclosure (`pro_fold`), sliding effort thumb (`pro_pill_indicator`), and rolling latency/price readouts (`pro_rolling_number`) respect `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

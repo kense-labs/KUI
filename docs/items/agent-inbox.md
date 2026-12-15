@@ -4,28 +4,26 @@ Triage all your background agent tasks in one calm list or kanban board—with r
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-inbox`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-inbox`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_inbox::{
-    AgentInbox, AgentInboxEvent, AgentInboxFilter, AgentInboxView,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_inbox;
 
-let inbox = cx.new(|cx| {
-    AgentInbox::new("background-agent-inbox", cx)
-        .with_default_filter(AgentInboxFilter::All)
-        .with_default_view(AgentInboxView::List)
-});
-cx.subscribe(&inbox, |_, ev: &AgentInboxEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_inbox::new("agent-inbox");
+    kui_agent_inbox::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -34,7 +32,7 @@ Switch filter tabs (`All`, `Needs you`, `Running`, `Done`) or toggle `List` and 
 
 ## API
 
-Primary GPUI type: `AgentInbox` (`kui::components::agent_inbox::AgentInbox`).
+Primary KUI type: `AgentInbox` (`kui::components::agent_inbox::AgentInbox`).
 Event type: `AgentInboxEvent`.
 
 Supports `AgentTaskStatus` (`Running`, `Waiting`, `Failed`, `Done`), `AgentInboxFilter`, `AgentInboxView`, `with_header_action`, light/dark `Theme`, bilingual `UiLanguage`, `with_loading(true)`, and `with_empty(true)`.
@@ -43,4 +41,4 @@ Supports `AgentTaskStatus` (`Running`, `Waiting`, `Failed`, `Done`), `AgentInbox
 
 Filter and layout pills slide via `pro_pill_indicator`, tab and group badges roll via `pro_rolling_number`, task details unfold via `pro_fold`, and approving or retrying a task glides its card smoothly into its new group (FLIP). Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

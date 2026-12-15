@@ -4,20 +4,26 @@ Illustrate a beam search over host-supplied thoughts.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add reasoning-tree`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add reasoning-tree`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::reasoning_tree::{ReasoningTree, Thought};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.reasoning_tree;
 
-let thoughts = vec![Thought::new("first", "Reduce scope").score(0.8)];
-let control = cx.new(|cx| ReasoningTree::new("Choose a plan", thoughts, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_reasoning_tree::new("reasoning-tree");
+    kui_reasoning_tree::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +34,7 @@ The host supplies unique stable IDs, thoughts and illustrative scores; no model 
 
 `with_model(model)` adds the model attribution to the tree header.
 
-`set_thoughts` · `(Vec<Thought>, &mut Context<Self>)`
+`set_thoughts` · `(Vec<Thought>, kui_ui::Ui&)`
 
 Use set_beam_width (1–3), set_playing, step and restart. set_error reports a host failure; Retry asks the host to recover. Arrow keys navigate and expand the visible tree.
 
@@ -38,4 +44,4 @@ Event: `ReasoningTreeEvent`.
 
 Stages fade in with score growth; wide containers show connected tree nodes and narrow containers use an outline. Continuous-motion and input verification remain pending.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

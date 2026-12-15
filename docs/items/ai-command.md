@@ -4,31 +4,37 @@ Choose and run an assistant command against a selection.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add ai-command
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::ai_command::{CommandDesk, Command};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ai_command;
 
-let control = cx.new(|cx| CommandDesk::new("desk",vec![Command{id:"inbox".into(),label:"Inbox".into(),section:"Pages".into(),hint:"G I".into()}],window,cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ai_command::new("ai-command");
+    kui_ai_command::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -49,4 +55,4 @@ Event: `CommandEvent`.
 
 Search and answer views share a fixed results area, crossfading with 2px travel. New streamed text ranges fade independently for 140ms.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

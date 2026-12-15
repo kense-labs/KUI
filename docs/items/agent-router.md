@@ -4,22 +4,26 @@ Sort incoming customer requests through a central router agent to specialist que
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-router`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-router`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_router::{AgentRouter, AgentRouterEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_router;
 
-let router = cx.new(|cx| AgentRouter::new("agent-router", cx));
-cx.subscribe(&router, |_, event: &AgentRouterEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_router::new("agent-router");
+    kui_agent_router::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Click `+ New request` to watch a new message travel down into `Router`, compute 
 
 ## API
 
-Primary GPUI type: `AgentRouter` (`kui::components::agent_router::AgentRouter`).
+Primary KUI type: `AgentRouter` (`kui::components::agent_router::AgentRouter`).
 Event type: `AgentRouterEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_router(...)`, `with_agents(...)`, `with_requests(...)`, `reroute_request(...)`, `simulate_incoming(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Light pulses run from the incoming card into `Router` and onward along `pro_connector_pulse` S-bends to wash the chosen specialist card with a directional `linear_gradient` glow; `Router` twinkles its pixel mark and shimmers its reading status while confidence meters glide via `pro_spring_bar`. Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,31 +4,37 @@ Open a larger image and navigate the rest of the gallery.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add lightbox-gallery
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::lightbox_gallery::{GalleryPhoto, PhotoExhibit};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.lightbox_gallery;
 
-let control = cx.new(|cx| PhotoExhibit::new(vec![GalleryPhoto::new("photos/harbor.jpg","Harbor","Dawn on the coast",1.5)],cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_lightbox_gallery::new("lightbox-gallery");
+    kui_lightbox_gallery::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Open a tile, use Left/Right, swipe or zoom. Escape and vertical drag close the v
 
 ## API
 
-`open` · `(&mut self, index: usize, &mut Window, &mut Context<Self>)`
+`open` · `(&mut self, index: usize, kui_ui::Ui&)`
 
 Supply ImageSource, title, caption and thumbnail aspect ratio per photo.
 
@@ -47,4 +53,4 @@ Event: `GallerySelection`.
 
 The photo flies from its current thumbnail with a stable corner radius. Directional changes slide through adjacent photos; reduced motion fades the viewer in place.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

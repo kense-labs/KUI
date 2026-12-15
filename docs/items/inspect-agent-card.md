@@ -4,23 +4,26 @@ Render an autonomous agent card tilted in 3D perspective with Figma-style `#0190
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add inspect-agent-card`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add inspect-agent-card`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::inspect_agent_card::InspectAgentCard;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.inspect_agent_card;
 
-let inspect = cx.new(|cx| {
-    InspectAgentCard::new("hero-agent-inspect", cx)
-        .with_hold(1600)
-        .with_delay(600)
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_inspect_agent_card::new("inspect-agent-card");
+    kui_inspect_agent_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -29,7 +32,7 @@ Automatically walks the pixel-inspection frame through `Header` (`16px`), `Task`
 
 ## API
 
-Primary GPUI type: `InspectAgentCard` (`kui::components::inspect_agent_card::InspectAgentCard`).
+Primary KUI type: `InspectAgentCard` (`kui::components::inspect_agent_card::InspectAgentCard`).
 Supporting types: `InspectAgent`, `InspectAgentStatus`, `InspectAgentRow`.
 Event type: `InspectAgentCardEvent` (`PinRow(Option<InspectAgentRow>)`, `PlayingChanged(bool)`).
 
@@ -39,4 +42,4 @@ Supports light and dark `Theme` modes, `with_mirror(true)` left-tilted layout, `
 
 `Slide` springs glide the `#0190fe` selection frame and diagonal padding hatch across rows while staggered reveal curves sequence the hand cursor, 4 corner resize handles, layer tag, `10` padding pills, `#ff3b30` spacing guide, and `W Fill 236 px` badge; `Theme::reduced_motion` holds inspection steady on `Header`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

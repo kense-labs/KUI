@@ -9,25 +9,21 @@ kui init
 kui add dock
 ```
 
-Use `kui::` for the crate API and `crate::ui::` for copied source. Mount the entity after calling `kui::init(cx)`.
+Use `kui::` for the crate API and `ui::` for copied source. Mount the entity after calling `kui::init(cx)`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::dock::{Dock, DockIcon, DockItem, DockSelected};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.dock;
 
-let items = vec![
-    DockItem::new("move", "Move", DockIcon::Pointer).with_shortcut("V"),
-    DockItem::new("shapes", "Shapes", DockIcon::Rectangle).with_items(vec![
-        DockItem::new("rectangle", "Rectangle", DockIcon::Rectangle).with_shortcut("R"),
-        DockItem::new("ellipse", "Ellipse", DockIcon::Ellipse).with_shortcut("O"),
-    ]),
-];
-let control = cx.new(|cx| Dock::new(items, cx).with_value("move", cx));
-cx.subscribe(&control, |control, event: &DockSelected, cx| {
-    control.update(cx, |dock, cx| dock.set_value(Some(event.0.clone()), cx));
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_dock::new("dock");
+    kui_dock::render(state, ui)
+}
 ```
 
 | API | Default or behavior |
@@ -44,4 +40,4 @@ Arrow Left and Right move focus within the toolbar or tray. Home and End jump to
 
 Mouse hover displays the shared label after a short delay. Keyboard focus shows it immediately. Horizontal drags move tools while vertical touch gestures stay available to the surrounding page. Shortcut hints describe host commands. The host binds the shortcuts.
 
-Selection, reorder and the tray retarget from their current positions. Reduced motion settles their positions immediately. Desktop and Web render the same GPUI control.
+Selection, reorder and the tray retarget from their current positions. Reduced motion settles their positions immediately. Desktop and Web render the same KUI control.

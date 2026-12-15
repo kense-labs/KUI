@@ -4,31 +4,37 @@ Invite collaborators and manage access to a shared resource.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add share-access
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::share_access::{AccessEditor, Person, AccessRole};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.share_access;
 
-let control = cx.new(|cx| AccessEditor::new("share","Release plan","https://workspace.example/release",vec![Person{name:"Maya".into(),email:"maya@example.com".into(),role:AccessRole::Owner}],window,cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_share_access::new("share-access");
+    kui_share_access::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,4 +53,4 @@ Event: `AccessEvent`.
 
 The panel and role menu have separate measured disclosures. Their leading gaps shrink with their height instead of jumping on mount/unmount.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

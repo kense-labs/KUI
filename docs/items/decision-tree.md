@@ -4,24 +4,26 @@ Lay out an agent's operational or architectural dilemma as an interactive branch
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add decision-tree`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add decision-tree`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::decision_tree::{DecisionTree, DecisionTreeEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.decision_tree;
 
-let tree = cx.new(|cx| {
-    DecisionTree::new("incident-decision-tree", cx)
-});
-cx.subscribe(&tree, |_, event: &DecisionTreeEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_decision_tree::new("decision-tree");
+    kui_decision_tree::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -30,7 +32,7 @@ Hover any branch to light its connector path and dim competing branches; click a
 
 ## API
 
-Primary GPUI type: `DecisionTree` (`kui::components::decision_tree::DecisionTree`).
+Primary KUI type: `DecisionTree` (`kui::components::decision_tree::DecisionTree`).
 Event type: `DecisionTreeEvent`.
 
 Supports `TreeDecision`, `DecisionBranch`, `DecisionSubOption`, `BranchConsequence` (plain or flagged with source notes), responsive top-to-bottom rail layout below `640px`, light/dark `Theme` modes, and bilingual `UiLanguage`.
@@ -39,4 +41,4 @@ Supports `TreeDecision`, `DecisionBranch`, `DecisionSubOption`, `BranchConsequen
 
 `pro_connector_pulse` (`PathBuilder`) paints rounded orthogonal S-bend curves with traveling light pulses along `Agent's pick` and hovered/confirmed paths, `pro_step_transition` glides between queued decisions, and `Theme::reduced_motion` disables continuous pulses.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

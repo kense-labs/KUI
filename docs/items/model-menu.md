@@ -4,24 +4,26 @@ Render a frontier model picker product scene with provider marks, a gliding rose
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add model-menu`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add model-menu`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::model_menu::ModelMenu;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.model_menu;
 
-let menu = cx.new(|cx| {
-    ModelMenu::new("hero-models", cx)
-        .with_selected(1)
-        .with_hold(2200)
-        .with_walk(3)
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_model_menu::new("model-menu");
+    kui_model_menu::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -30,7 +32,7 @@ Auto-walks the warm rose highlight band across the top `walk` models by default;
 
 ## API
 
-Primary GPUI type: `ModelMenu` (`kui::components::model_menu::ModelMenu`).
+Primary KUI type: `ModelMenu` (`kui::components::model_menu::ModelMenu`).
 Supporting item type: `MenuModel`.
 Event type: `ModelMenuEvent` (`Select { index, name }`).
 
@@ -40,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 A `0.52s` `Slide` spring glides both the horizontal rose gradient band and its checkmark from row to row while true alpha edge masks dissolve the card's right border and lower rows into any host background; `Theme::reduced_motion` holds the band steady on the selected row.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

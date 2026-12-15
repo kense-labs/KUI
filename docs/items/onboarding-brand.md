@@ -4,22 +4,26 @@ Capture company name and short aliases on Step 2 while updating the live assista
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add onboarding-brand`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add onboarding-brand`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::onboarding_brand::{OnboardingBrandScreen, OnboardingBrandEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.onboarding_brand;
 
-let screen = cx.new(|cx| OnboardingBrandScreen::new("onboarding-brand", cx));
-cx.subscribe(&screen, |_, event: &OnboardingBrandEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_onboarding_brand::new("onboarding-brand");
+    kui_onboarding_brand::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Type a company name or comma-separated aliases and press Enter to add, Backspace
 
 ## API
 
-Primary GPUI type: `OnboardingBrandScreen` (`kui::components::onboarding_brand::OnboardingBrandScreen`).
+Primary KUI type: `OnboardingBrandScreen` (`kui::components::onboarding_brand::OnboardingBrandScreen`).
 Event type: `OnboardingBrandEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

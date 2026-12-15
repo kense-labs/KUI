@@ -4,19 +4,26 @@ Request dictation and insert a recognized draft.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add dictation-button`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add dictation-button`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::dictation_button::DictationButton;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.dictation_button;
 
-let control = cx.new(|_| DictationButton::new());
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_dictation_button::new("dictation-button");
+    kui_dictation_button::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ The host owns microphone permission, recognition and editor insertion. A changed
 
 ## API
 
-`set_transcript` · `(impl Into<SharedString>, impl Into<SharedString>, &mut Context<Self>)`
+`set_transcript` · `(impl const u8[:], impl const u8[:], kui_ui::Ui&)`
 
 Capture session_id on Start or Retry and use set_phase_for, set_transcript_for, set_level_for and finish_recognition_for. Confirm Insert then set Idle with the same ID. Old unscoped methods are compatible but require host-side stale-callback filtering.
 
@@ -35,4 +42,4 @@ Event: `DictationEvent`.
 
 The control grows into a compact listening row; reduced motion updates immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

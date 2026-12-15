@@ -4,25 +4,26 @@ Review AI prose edits inline inside a natural paragraph—struck red deletions b
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add inline-diff`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add inline-diff`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::inline_diff::{InlineDiff, InlineDiffEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.inline_diff;
 
-let review = cx.new(|cx| {
-    InlineDiff::new("prose-inline-diff", cx)
-        .with_label(Some("Suggested by AI · Make it shorter".into()))
-});
-cx.subscribe(&review, |_, event: &InlineDiffEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_inline_diff::new("inline-diff");
+    kui_inline_diff::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Hover or click any change—or press `Tab`, `Shift+Tab`, `←`, or `→`—to mo
 
 ## API
 
-Primary GPUI type: `InlineDiff` (`kui::components::inline_diff::InlineDiff`).
+Primary KUI type: `InlineDiff` (`kui::components::inline_diff::InlineDiff`).
 Event type: `InlineDiffEvent`.
 Helper function: `diff_words(original, suggested) -> Vec<DiffSegment>`.
 
@@ -41,4 +42,4 @@ Supports light/dark `Theme` modes, bilingual `UiLanguage`, loading skeletons, em
 
 Accepting shrinks struck deletions away while the green tint fades into normal prose; rejecting collapses green insertions while original words settle back. The review popover glides across changes via `pro_spring_f32` and the completion checkmark draws itself smoothly; `Theme::reduced_motion` resolves immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

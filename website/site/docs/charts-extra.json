@@ -600,8 +600,8 @@
       "zh": "金额以主货币单位传入。示意图模拟刷卡流程，无需连接支付服务。"
     },
     "api": {
-      "en": "Set the amount, fee, balance, currency, locale, authorization duration, node overrides, labels, accent and playback in PaymentFlowOptions. Use with_mark for custom GPUI art and with_money_formatter for other locale formats.",
-      "zh": "通过 PaymentFlowOptions 配置金额、手续费、余额、货币、区域、授权耗时、节点、文案、强调色和播放。用 with_mark 提供自定义 GPUI 图形，with_money_formatter 接入其他区域格式。"
+      "en": "Set the amount, fee, balance, currency, locale, authorization duration, node overrides, labels, accent and playback in PaymentFlowOptions. Use with_mark for custom KUI art and with_money_formatter for other locale formats.",
+      "zh": "通过 PaymentFlowOptions 配置金额、手续费、余额、货币、区域、授权耗时、节点、文案、强调色和播放。用 with_mark 提供自定义 KUI 图形，with_money_formatter 接入其他区域格式。"
     },
     "motion": {
       "en": "The chip returns with approval, then the settlement rail deducts the fee. The balance accumulates payouts. Under 700px the diagram is vertical. Reduced motion shows the net payout in transit.",

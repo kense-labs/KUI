@@ -4,40 +4,26 @@ Render a multi-agent run as an interactive UML sequence diagram with participant
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-sequence`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-sequence`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_sequence::{
-    AgentSequence, AgentSequenceEvent, SeqMessage, SeqParticipant,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_sequence;
 
-let diagram = cx.new(|cx| {
-    AgentSequence::new("checkout-sequence", cx)
-        .with_title("Fix the checkout crash")
-        .with_participants(vec![
-            SeqParticipant::person("you", "You"),
-            SeqParticipant::agent("lead", "Lead").with_model("Claude Opus"),
-            SeqParticipant::agent("research", "Researcher").with_model("Claude Sonnet"),
-            SeqParticipant::tool("github", "GitHub", "github"),
-        ])
-        .with_messages(vec![
-            SeqMessage::call("m1", "you", "lead", "Fix the checkout crash").with_at_ms(0),
-            SeqMessage::call("m2", "lead", "research", "Find the cause").with_at_ms(3_000),
-            SeqMessage::call("m3", "research", "github", "search_code(\"emptyCart\")").with_at_ms(5_000),
-            SeqMessage::reply("m4", "github", "research", "m3", "3 matches").with_at_ms(6_200),
-            SeqMessage::reply("m5", "research", "lead", "m2", "Null total at cart.ts:142").with_at_ms(9_600),
-        ])
-});
-cx.subscribe(&diagram, |_, ev: &AgentSequenceEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_sequence::new("agent-sequence");
+    kui_agent_sequence::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -46,7 +32,7 @@ Click (or focus via `Tab` and press `Enter` / `Space`) any participant chip on t
 
 ## API
 
-Primary GPUI type: `AgentSequence` (`kui::components::agent_sequence::AgentSequence`).
+Primary KUI type: `AgentSequence` (`kui::components::agent_sequence::AgentSequence`).
 Supporting types: `SeqParticipant`, `SeqParticipantKind`, `SeqMessage`, `SeqMessageKind`, `SeqMessageStatus`, `SequenceSelection`.
 Event type: `AgentSequenceEvent` (`SelectionChanged(Option<SequenceSelection>)`, `ReplayStarted`).
 
@@ -56,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 New messages draw across lifelines with a glowing tip streak and bloom a landing ripple at the target lifeline, open activation bars sweep a soft vertical glint while working agent 3x3 marks twinkle, and inspection cards settle via `pro_presence`; `Theme::reduced_motion` disables continuous motion cleanly.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,23 +4,26 @@ Render an AI chat composer tilted in 3D perspective with Figma-style `#0190fe` s
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add inspect-composer`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add inspect-composer`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::inspect_composer::InspectComposer;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.inspect_composer;
 
-let composer = cx.new(|cx| {
-    InspectComposer::new("hero-composer-inspect", cx)
-        .with_mode("Auto")
-        .with_hold(1600)
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_inspect_composer::new("inspect-composer");
+    kui_inspect_composer::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -29,7 +32,7 @@ Automatically steps the pixel-inspection frame through `Message` (`14px`), `Tool
 
 ## API
 
-Primary GPUI type: `InspectComposer` (`kui::components::inspect_composer::InspectComposer`).
+Primary KUI type: `InspectComposer` (`kui::components::inspect_composer::InspectComposer`).
 Supporting enum: `InspectComposerRegion`.
 Event type: `InspectComposerEvent` (`PinRegion(Option<InspectComposerRegion>)`, `PlayingChanged(bool)`).
 
@@ -39,4 +42,4 @@ Supports light and dark `Theme` modes, `with_mirror(true)` left-fading default (
 
 `Slide` springs morph all four coordinates `(x, y, width, height)` of the `#0190fe` selection frame in 3D perspective while staggered reveal curves sequence the hand cursor, diagonal padding hatch, corner handles, layer tag, padding badges, `#ff3b30` spacing guide, and dimension pill; `Theme::reduced_motion` holds inspection steady on `Message`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

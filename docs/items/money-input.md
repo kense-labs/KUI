@@ -4,19 +4,26 @@ Enter an amount with a fixed currency symbol and quick-add amounts.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add money-input`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add money-input`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::money_input::MoneyInput;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.money_input;
 
-let control = cx.new(|cx| MoneyInput::new("Amount", 12500, 0..=1000000, window, cx).with_symbol("$").with_quick_add(vec![1000, 5000]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_money_input::new("money-input");
+    kui_money_input::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -35,4 +42,4 @@ Event: `MoneyChanged`.
 
 Typing stays direct so the input caret remains stable. A refused step strains the amount toward the pressed direction on a critically damped spring and returns to rest, and the range note flashes to the warning token. Reduced motion applies the refusal with no strain and no flash.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

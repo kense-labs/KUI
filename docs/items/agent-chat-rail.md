@@ -4,22 +4,26 @@ Pair a 52px primary icon rail and project-scoped chat list with web-grounded con
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-chat-rail`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-chat-rail`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_chat_rail::{AgentChatRailScreen, AgentChatRailEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_chat_rail;
 
-let screen = cx.new(|cx| AgentChatRailScreen::new("agent-chat-rail", cx));
-cx.subscribe(&screen, |_, event: &AgentChatRailEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_chat_rail::new("agent-chat-rail");
+    kui_agent_chat_rail::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Cmd+K opens search, / focuses the composer, arrow keys navigate spreadsheet cell
 
 ## API
 
-Primary GPUI type: `AgentChatRailScreen` (`kui::components::agent_chat_rail::AgentChatRailScreen`).
+Primary KUI type: `AgentChatRailScreen` (`kui::components::agent_chat_rail::AgentChatRailScreen`).
 Event type: `AgentChatRailEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

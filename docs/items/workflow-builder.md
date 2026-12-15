@@ -4,22 +4,26 @@ Author branching AI automations on a zoomable dot-grid canvas with floating Node
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add workflow-builder`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add workflow-builder`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::workflow_builder::{WorkflowBuilderScreen, WorkflowBuilderEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.workflow_builder;
 
-let screen = cx.new(|cx| WorkflowBuilderScreen::new("workflow-builder", cx));
-cx.subscribe(&screen, |_, event: &WorkflowBuilderEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_workflow_builder::new("workflow-builder");
+    kui_workflow_builder::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Press V/C for Select/Comment tools, A to toggle the Nodes palette, + / - / Shift
 
 ## API
 
-Primary GPUI type: `WorkflowBuilderScreen` (`kui::components::workflow_builder::WorkflowBuilderScreen`).
+Primary KUI type: `WorkflowBuilderScreen` (`kui::components::workflow_builder::WorkflowBuilderScreen`).
 Event type: `WorkflowBuilderEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

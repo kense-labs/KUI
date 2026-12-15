@@ -4,26 +4,26 @@ Display an operation as a loading shape that transitions into success or failure
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component, use `kui init` and `kui add morph-loader`, then replace `kui::` imports with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component, use `kui init` and `kui add morph-loader`, then replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::morph_loader::{LoaderStatus, LoaderVariant, MorphLoader};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.morph_loader;
 
-let loader = cx.new(|_| MorphLoader::new("publish-status")
-    .with_size(24.)
-    .with_stroke_width(2.5)
-    .with_tone(true)
-    .with_labels(["Publishing", "Published", "Publish failed"]));
-loader.update(cx, |view, cx| view.set_variant(LoaderVariant::Ring, cx));
-// Call only after the host operation has completed.
-loader.update(cx, |view, cx| view.set_status(LoaderStatus::Success, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_morph_loader::new("morph-loader");
+    kui_morph_loader::render(state, ui)
+}
 ```
 
 ## API
@@ -57,4 +57,4 @@ Only a visible loading or settling control requests another frame. A completed s
 
 The story uses a 72px loader centered in a 220px stage; shape choices and result actions sit below it. Result actions are disabled after one activation, and the demo returns to loading after 1700ms. This timer is story data and is absent from the installable component. Arrow keys, Home and End select a shape; Enter and Space activate result actions. Rectangular controls use the KUI radius token.
 
-Desktop and web use the same GPUI implementation.
+Desktop and web use the same KUI implementation.

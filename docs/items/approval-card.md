@@ -4,32 +4,26 @@ Ask a person before an agent executes a consequential action, with a risk badge,
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add approval-card`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add approval-card`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::approval_card::{ApprovalCard, ApprovalCardEvent, ApprovalDetail, ApprovalRisk};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.approval_card;
 
-let card = cx.new(|cx| {
-    ApprovalCard::new("send-campaign-approval", cx)
-        .with_title("Send campaign email")
-        .with_description(Some("October product update · Newsletter".into()))
-        .with_risk(Some(ApprovalRisk::Medium))
-        .with_details(vec![
-            ApprovalDetail::new("Subject", "What's new in October"),
-            ApprovalDetail::new("Send", "Today, 9:00 AM"),
-        ])
-        .with_expires_in(Some(45))
-});
-cx.subscribe(&card, |_, event: &ApprovalCardEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_approval_card::new("approval-card");
+    kui_approval_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -38,7 +32,7 @@ Hovering or focusing anywhere on the card pauses the live expiration countdown a
 
 ## API
 
-Primary GPUI type: `ApprovalCard` (`kui::components::approval_card::ApprovalCard`).
+Primary KUI type: `ApprovalCard` (`kui::components::approval_card::ApprovalCard`).
 Event type: `ApprovalCardEvent`.
 
 Supports `ApprovalRisk` (`Low`, `Medium`, `High`), `ApprovalActionsPlacement` (`Tray`, `Card`), optional `with_editable(true)` inline field editing, light/dark `Theme` modes, bilingual `UiLanguage`, and responsive layouts down to `320px`.
@@ -47,4 +41,4 @@ Supports `ApprovalRisk` (`Low`, `Medium`, `High`), `ApprovalActionsPlacement` (`
 
 On `Approve`, `Deny`, or countdown expiration, `pro_fold` smoothly collapses the pending surface into a compact `48px` resolved status row while `Theme::reduced_motion` switches states cleanly without sweep overhead.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

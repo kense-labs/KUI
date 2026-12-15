@@ -4,31 +4,37 @@ Identify one person with a portrait or an initials fallback.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add avatar
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::avatar::{Avatar, Person};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.avatar;
 
-let control = cx.new(|_| Avatar::new(Person::new("Ari Singh"), 36.0));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_avatar::new("avatar");
+    kui_avatar::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -45,4 +51,4 @@ Use a profile name for the accessible image label and fallback initials.
 
 An already decoded image appears directly. A newly decoded image fades in from soft focus over its initials. Presence appears with a short scale change.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

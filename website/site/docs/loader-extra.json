@@ -20,8 +20,8 @@
       "zh": "拉过进度线后松手，或在刷新键上按 Enter 或空格。给父容器设置高度，列表在内部独立滚动。"
     },
     "api": {
-      "en": "Supply rows, stable keys, a GPUI row renderer and an asynchronous refresh operation. The default threshold is 72px after resistance.",
-      "zh": "提供行数据、稳定键、GPUI 行渲染函数和异步刷新操作。默认阈值为阻尼后的 72px。"
+      "en": "Supply rows, stable keys, a KUI row renderer and an asynchronous refresh operation. The default threshold is 72px after resistance.",
+      "zh": "提供行数据、稳定键、KUI 行渲染函数和异步刷新操作。默认阈值为阻尼后的 72px。"
     },
     "motion": {
       "en": "A short pull settles back. While refreshing, the line runs above the feed; new rows enter by expanding their measured height. Reduced motion keeps the feed stationary.",
@@ -205,8 +205,8 @@
     },
     "rustType": "SkeletonMorph",
     "lead": {
-      "en": "Resolve keyed placeholder blocks into measured GPUI content.",
-      "zh": "把占位块依次过渡到实测尺寸的 GPUI 内容。"
+      "en": "Resolve keyed placeholder blocks into measured KUI content.",
+      "zh": "把占位块依次过渡到实测尺寸的 KUI 内容。"
     },
     "usageRust": "use gpui::{div, prelude::*, px};\nuse kui::components::skeleton_morph::{MorphBlock, SkeletonMorph};\n\nlet profile = cx.new(|cx| SkeletonMorph::new(\n    \"profile-loading\",\n    true,\n    |layout| div().child(layout.block(\n        MorphBlock::new(\"profile-name\").with_width(px(120.)).with_lines(1),\n        |_, _| div().line_height(px(20.)).child(\"Riley Morgan\").into_any_element(),\n    )).into_any_element(),\n    cx,\n));",
     "method": "set_loading",
@@ -275,8 +275,8 @@
       "zh": "向右或向下拉票根。短拖松手会留下撕痕。聚焦票根后按 Enter 或空格可撕完，再选「换一张票」重置。"
     },
     "api": {
-      "en": "Supply two GPUI render functions. The default stub width is 104px and the sample uses 96px. Use with_paper to override the paper color, and set_torn to set or reset the state. TicketTornChanged(true) is emitted once on a user detachment.",
-      "zh": "传入两个 GPUI 渲染函数。票根默认宽 104px，示例用 96px。with_paper 可改票面颜色，set_torn 可设置或重置状态。用户撕下票根时仅发出一次 TicketTornChanged(true)。"
+      "en": "Supply two KUI render functions. The default stub width is 104px and the sample uses 96px. Use with_paper to override the paper color, and set_torn to set or reset the state. TicketTornChanged(true) is emitted once on a user detachment.",
+      "zh": "传入两个 KUI 渲染函数。票根默认宽 104px，示例用 96px。with_paper 可改票面颜色，set_torn 可设置或重置状态。用户撕下票根时仅发出一次 TicketTornChanged(true)。"
     },
     "motion": {
       "en": "The tear moves through the holes while the paper bends. After release the detached stub drops and fades in about half a second. Reduced motion uses a stationary 160ms fade.",
@@ -308,7 +308,7 @@
         "not": [
           "Use progress for known completion percentages."
         ],
-        "apiLead": "One Rust/GPUI control on desktop and Web. No action callback.",
+        "apiLead": "One pure-K KUI control on desktop and Web. No action callback.",
         "props": [
           {
             "name": "with_status / set_status",
@@ -427,7 +427,7 @@
         ],
         "ai": [
           "Keep a stable ID. set_status disables autoplay even when the value is unchanged.",
-          "Demo Pause stops the state cycle, not the artwork. GPUI 0.3.10 lacks independent public aria-busy/live builders; screen-reader parity needs separate verification."
+          "Demo Pause stops the state cycle, not the artwork. KUI DrawList exposes structured state semantics; screen-reader parity can be verified in the host adapter."
         ]
       },
       "zh": {
@@ -437,7 +437,7 @@
         "not": [
           "已知完成百分比时使用进度组件。"
         ],
-        "apiLead": "桌面与 Web 共用 Rust/GPUI 控件。Writing 表示生成阶段；没有动作回调。",
+        "apiLead": "桌面与 Web 共用纯 K KUI 控件。Writing 表示生成阶段；没有动作回调。",
         "props": [
           {
             "name": "with_status / set_status",
@@ -556,7 +556,7 @@
         ],
         "ai": [
           "保持稳定 ID。set_status 即使收到相同值，也退出自动轮播。",
-          "演示暂停只停止状态轮播。GPUI 0.3.10 没有独立 aria-busy/live 公开构建器，屏幕阅读器等价性需另验。"
+          "演示暂停只停止状态轮播。KUI DrawList 提供结构化状态语义，屏幕阅读器等价性可在宿主适配层验证。"
         ]
       }
     }

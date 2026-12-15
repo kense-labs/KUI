@@ -4,31 +4,37 @@ Edit a telephone number with a separate country dialing code.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add phone-input
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::phone_input::PhoneInput;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.phone_input;
 
-let control = cx.new(|cx| PhoneInput::new("Mobile number", "US", window, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_phone_input::new("phone-input");
+    kui_phone_input::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,7 +53,7 @@ Event: `PhoneValue`.
 
 Measured height and animated width drive reveal. Roving selection glides down the list, dialing-code digits roll.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.
 
 ## Country picker
 
@@ -58,7 +64,7 @@ Desktop and web use the same GPUI view.
 - Search accepts an English or Chinese country name, ISO code, or calling code. Changing the query resets scroll to the first result. Empty results cannot be committed. Choosing a filtered country and reopening returns to that country's position in the complete list.
 - Highlight motion uses a 0.28s zero-bounce spring. The existing expanding panel uses 0.4s open / 0.32s close; reduced motion applies the target directly. Hover moves the shared highlight without adding a second background.
 
-The embedded Web host uses the existing `EditorScrollRegion` bridge for current list bounds and available scroll directions. Standalone desktop apps use GPUI's normal scroll input. No second HTML country selector is introduced.
+The embedded Web host uses the existing `EditorScrollRegion` bridge for current list bounds and available scroll directions. Standalone desktop apps use KUI's normal scroll input. No second HTML country selector is introduced.
 
 ### Flag artwork
 

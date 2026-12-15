@@ -4,22 +4,26 @@ Converse with an orchestrator agent through streaming tool traces, task progress
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-thread`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-thread`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_thread::{AgentThreadScreen, AgentThreadEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_thread;
 
-let screen = cx.new(|cx| AgentThreadScreen::new("agent-thread", cx));
-cx.subscribe(&screen, |_, event: &AgentThreadEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_thread::new("agent-thread");
+    kui_agent_thread::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Enter sends messages, Shift+Enter adds a newline, collapsible tool groups toggle
 
 ## API
 
-Primary GPUI type: `AgentThreadScreen` (`kui::components::agent_thread::AgentThreadScreen`).
+Primary KUI type: `AgentThreadScreen` (`kui::components::agent_thread::AgentThreadScreen`).
 Event type: `AgentThreadEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

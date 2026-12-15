@@ -4,21 +4,26 @@ Build and test a short host-driven automation with a branch.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add ai-workflow`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add ai-workflow`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::ai_workflow::{AiWorkflow, WorkflowKind, WorkflowPath, WorkflowStep};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ai_workflow;
 
-let steps = vec![WorkflowStep::new("trigger", "Receive request", "Inbox", WorkflowKind::Trigger)];
-let paths: Vec<WorkflowPath> = vec![];
-let control = cx.new(|_| AiWorkflow::new("Request triage", "Review incoming requests", steps, paths));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ai_workflow::new("ai-workflow");
+    kui_ai_workflow::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -27,7 +32,7 @@ The host executes steps and resolves matching request IDs. Stop emits Cancel and
 
 ## API
 
-`resolve` · `(u64, Result<WorkflowResult, SharedString>, &mut Context<Self>)`
+`resolve` · `(u64, Result<WorkflowResult, const u8[:]>, kui_ui::Ui&)`
 
 Subscribe to RunStep (which contains Box<WorkflowStep>) and Cancel; call resolve with an output, duration and branch path when applicable. Changed reports editor updates. Provide stable unique step and path IDs.
 
@@ -39,4 +44,4 @@ Event: `WorkflowEvent`.
 
 A 240 ms marker traces the incoming connector as a step starts. Completed results expand to their measured height and fade in under their step over 240 ms. Reduced motion shows each state immediately. The branch list switches immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

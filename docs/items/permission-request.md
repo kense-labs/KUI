@@ -4,30 +4,26 @@ Ask for one specific agent scope—who asks, target app, reason, and concrete im
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add permission-request`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add permission-request`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::permission_request::{
-    PermissionRequest, PermissionRequestEvent, PermissionRisk, PermissionScope,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.permission_request;
 
-let request = cx.new(|cx| {
-    PermissionRequest::new("coder-push-request", cx)
-        .with_action("push to main")
-        .with_target("acme/web", "github")
-        .with_risk(PermissionRisk::Risky)
-        .with_scope(PermissionScope::Timed)
-});
-cx.subscribe(&request, |_, event: &PermissionRequestEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_permission_request::new("permission-request");
+    kui_permission_request::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -36,7 +32,7 @@ Switch between `Once`, `1 hour`, and `Always` using clicks or `Left` / `Right` a
 
 ## API
 
-Primary GPUI type: `PermissionRequest` (`kui::components::permission_request::PermissionRequest`).
+Primary KUI type: `PermissionRequest` (`kui::components::permission_request::PermissionRequest`).
 Event type: `PermissionRequestEvent`.
 
 Supports `PermissionScope` (`Once`, `Timed`, `Always`), `PermissionRisk` (`Safe`, `Risky`, `Destructive`), `pro_agent_avatar` + `pro_app_tile`, light/dark `Theme` modes, and bilingual `UiLanguage`.
@@ -45,4 +41,4 @@ Supports `PermissionScope` (`Once`, `Timed`, `Always`), `PermissionRisk` (`Safe`
 
 `pro_pill_indicator` glides across the scope options, `pro_fold` transitions smoothly between the full scope card and the `58px` status line, and the timed grant progress bar drains continuously while respecting `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,26 +4,26 @@ Configure how much an agent may do without asking via a three-stop dial while re
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add autonomy-dial`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add autonomy-dial`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::autonomy_dial::{AutonomyDial, AutonomyDialEvent, AutonomyLevel};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.autonomy_dial;
 
-let dial = cx.new(|cx| {
-    AutonomyDial::new("sales-agent-autonomy", cx)
-        .with_title("Sales agent")
-        .with_level(AutonomyLevel::IfRisky)
-});
-cx.subscribe(&dial, |_, event: &AutonomyDialEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_autonomy_dial::new("autonomy-dial");
+    kui_autonomy_dial::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,9 +32,9 @@ Select `Always ask`, `If risky`, or `Full auto` (or press `Left` / `Right` arrow
 
 ## API
 
-Primary GPUI type: `AutonomyDial` (`kui::components::autonomy_dial::AutonomyDial`).
+Primary KUI type: `AutonomyDial` (`kui::components::autonomy_dial::AutonomyDial`).
 Event type: `AutonomyDialEvent`.
-Helper function: `asks_first(&AutonomyAction, AutonomyLevel, &HashSet<SharedString>) -> bool`.
+Helper function: `asks_first(&AutonomyAction, AutonomyLevel, &HashSet<const u8[:]>) -> bool`.
 
 Supports `AutonomyActionRisk` (`Safe`, `Risky`, `Destructive`), multicolor app logos (`pro_app_artwork`), light/dark `Theme` modes, and bilingual `UiLanguage`.
 
@@ -42,4 +42,4 @@ Supports `AutonomyActionRisk` (`Safe`, `Risky`, `Destructive`), multicolor app l
 
 `pro_pill_indicator` glides the raised selection pill across the three levels, `pro_fold` and directional `PhaseClock` slides animate rows crossing between groups, and `pro_rolling_number` updates group counts while respecting `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

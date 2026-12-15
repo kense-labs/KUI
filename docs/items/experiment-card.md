@@ -4,30 +4,26 @@ An A/B test card in two lines that quietly unfolds on hover—variants cross-lin
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add experiment-card`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add experiment-card`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::experiment_card::{
-    ExperimentCard, ExperimentCardEvent, ExperimentTone,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.experiment_card;
 
-let card = cx.new(|cx| {
-    ExperimentCard::new("signup-copy-test", cx)
-        .with_title("Signup button copy")
-        .with_status("Running", ExperimentTone::Green)
-        .with_note("Day 9 of 14")
-        .with_action_prefix("Ship")
-});
-cx.subscribe(&card, |_, ev: &ExperimentCardEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_experiment_card::new("experiment-card");
+    kui_experiment_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -36,7 +32,7 @@ Hover or click the header to unfold the variant comparison, switch between Conve
 
 ## API
 
-Primary GPUI type: `ExperimentCard` (`kui::components::experiment_card::ExperimentCard`).
+Primary KUI type: `ExperimentCard` (`kui::components::experiment_card::ExperimentCard`).
 Event type: `ExperimentCardEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `lower_is_better` metrics, `with_loading(true)` skeleton placeholders, and `with_empty(true)` empty states.
@@ -45,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Unfolds in place with `pro_fold`, slides metric pills via `pro_pill_indicator`, rolls every variant value and percentage lift via `pro_rolling_number`, and springs comparison bars via `pro_spring_f32`. Reduced motion switches values and heights instantaneously.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

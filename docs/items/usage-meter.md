@@ -4,31 +4,37 @@ Compare named allocations with a fixed capacity.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add usage-meter
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::usage_meter::{UsageMeter, Allocation};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.usage_meter;
 
-let control = cx.new(|_| UsageMeter::new("Storage", "GB", 15.0, vec![Allocation::new("Photos", 4.0, gpui::rgb(0x7195ca).into())]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_usage_meter::new("usage-meter");
+    kui_usage_meter::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -45,4 +51,4 @@ Specify capacity, units and labeled allocations. Selecting a legend item emphasi
 
 On first paint the segments grow with 70ms offsets. Quota and amount changes retarget the displayed values and their widths together.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

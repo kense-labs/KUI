@@ -4,31 +4,37 @@ Acknowledge a short-lived outcome with an optional follow-up action.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add toast
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::toast::Toast;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.toast;
 
-let control = cx.new(|_| Toast::new());
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_toast::new("toast");
+    kui_toast::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Call show on the entity. Hover pauses dismissal. Undo and dismiss are distinct e
 
 ## API
 
-`show` · `(message, Option<SharedString>, Duration)`
+`show` · `(message, Option<const u8[:]>, Duration)`
 
 Call show on the entity. Hover pauses dismissal. Undo and dismiss are distinct events.
 
@@ -47,4 +53,4 @@ Event: `ToastEvent`.
 
 The notification rises 16px, draws its check and fades out while dropping 8px. Drag can dismiss it and hover pauses its timeout.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

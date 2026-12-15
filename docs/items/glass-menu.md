@@ -4,20 +4,26 @@ Show contextual actions on a translucent menu.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add glass-menu`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add glass-menu`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::glass_menu::{GlassMenu, GlassMenuGroup, GlassMenuItem};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.glass_menu;
 
-let items = vec![GlassMenuGroup::new(vec![GlassMenuItem::new("copy", "Copy"), GlassMenuItem::new("move", "Move to").with_children(vec![GlassMenuItem::new("archive", "Archive")])])];
-let control = cx.new(|cx| GlassMenu::new("photo-actions", "Photo actions", items, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_glass_menu::new("glass-menu");
+    kui_glass_menu::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Use arrows, Home and End to move. Right or Enter opens one submenu; Left returns
 
 ## API
 
-`set_checked` · `(&str, bool, &mut Context<Self>)`
+`set_checked` · `(&str, bool, kui_ui::Ui&)`
 
 Provide groups of actions with stable IDs. GlassMenuSelected reports the ID and a proposed checked value; use set_checked to reflect host state. The surface is translucent; true background blur is not available.
 
@@ -36,4 +42,4 @@ Event: `GlassMenuSelected`.
 
 The panel springs from the trigger while submenu rows slide in. Reduced motion removes movement.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

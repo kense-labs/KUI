@@ -4,25 +4,26 @@ Fault-tree diagnostic explorer placing the failure symptom on top and branching 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add root-cause-tree`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add root-cause-tree`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::root_cause_tree::{RootCauseTree, RootCauseTreeEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.root_cause_tree;
 
-let tree = cx.new(|cx| {
-    RootCauseTree::new("root-cause-tree", cx)
-        .with_live(true)
-});
-cx.subscribe(&tree, |_, event: &RootCauseTreeEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_root_cause_tree::new("root-cause-tree");
+    kui_root_cause_tree::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Watch the agent verify candidate hypotheses automatically, or click `Step check`
 
 ## API
 
-Primary GPUI type: `RootCauseTree` (`kui::components::root_cause_tree::RootCauseTree`).
+Primary KUI type: `RootCauseTree` (`kui::components::root_cause_tree::RootCauseTree`).
 Event type: `RootCauseTreeEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_failure(...)`, `with_demo_step(...)`, `with_live(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Hypotheses under active verification shimmer via `pro_shimmer_text`; ruled-out branches dim in place with dashed orthogonal connectors so investigated dead ends remain visible; and once an `OR` or `AND` gate is satisfied, a blue `pro_connector_pulse` light runs upward from the confirmed leaf root cause(s) to the top failure symptom. Respects `Theme::reduced_motion` and switches to an indented list below `580px`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

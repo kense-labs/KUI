@@ -4,24 +4,26 @@ Inspect and compare changing data.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add race-bar-chart`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add race-bar-chart`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::race_bar_chart::{RaceBarChart, RaceEntry, RaceFrame};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.race_bar_chart;
 
-let entries = vec![RaceEntry::new("first", "First"), RaceEntry::new("second", "Second")];
-let frames = vec![
-    RaceFrame::new("Q1", vec![("first".into(), 68.0), ("second".into(), 32.0)]),
-    RaceFrame::new("Q2", vec![("first".into(), 54.0), ("second".into(), 72.0)]),
-];
-let control = cx.new(|_| RaceBarChart::new("Values", entries).with_frames(frames));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_race_bar_chart::new("race-bar-chart");
+    kui_race_bar_chart::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -30,7 +32,7 @@ Use stable unique IDs. Non-finite and negative values are treated as zero.
 
 ## API
 
-`set_entries` · `(Vec<RaceEntry>, &mut Context<Self>)`
+`set_entries` · `(Vec<RaceEntry>, kui_ui::Ui&)`
 
 The host supplies and updates values. Use the keyboard or pointer to inspect.
 
@@ -40,4 +42,4 @@ Event: `RaceInspect`, `RaceFrameChanged`, `RacePlaybackChanged`.
 
 Stable IDs animate from their current positions to updated values. Reduced motion updates immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -4,25 +4,26 @@ Hub map placing an active run agent in the center and every run tool around itâ€
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add tool-access-map`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add tool-access-map`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::tool_access_map::{ToolAccessMap, ToolAccessMapEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.tool_access_map;
 
-let map = cx.new(|cx| {
-    ToolAccessMap::new("tool-access-map", cx)
-        .with_default_agent("coder")
-});
-cx.subscribe(&map, |_, event: &ToolAccessMapEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_tool_access_map::new("tool-access-map");
+    kui_tool_access_map::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Switch agents using the top tab strip or Left/Right arrow keys to see each agent
 
 ## API
 
-Primary GPUI type: `ToolAccessMap` (`kui::components::tool_access_map::ToolAccessMap`).
+Primary KUI type: `ToolAccessMap` (`kui::components::tool_access_map::ToolAccessMap`).
 Event type: `ToolAccessMapEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_tools(...)`, `with_agents(...)`, `with_default_agent(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Granted tools connect to the hub card via solid blue `pro_connector_pulse` wires with a continuous glint beam while `Running` (or red wire when `Failed`), while ungranted tools fade to `0.45` opacity over dashed connectors. Switching agent tabs transitions the center card via `pro_view_transition`, and opening a tool glides the call inspector in via `pro_presence`. Respects `Theme::reduced_motion` and stacks below `540px`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

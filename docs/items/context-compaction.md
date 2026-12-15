@@ -4,28 +4,26 @@ Visualize an agent's context window filling up across `System`, `Tools`, `User`,
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add context-compaction`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add context-compaction`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::context_compaction::{ContextCompaction, ContextCompactionEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.context_compaction;
 
-let compaction = cx.new(|cx| {
-    ContextCompaction::new("cart-context", cx)
-        .with_title("Fix the cart total")
-        .with_model("Claude Sonnet")
-        .with_limit(200_000)
-        .with_threshold(0.80)
-});
-cx.subscribe(&compaction, |_, ev: &ContextCompactionEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_context_compaction::new("context-compaction");
+    kui_context_compaction::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -36,7 +34,7 @@ cx.subscribe(&compaction, |_, ev: &ContextCompactionEvent, _| {
 
 ## API
 
-Primary GPUI type: `ContextCompaction` (`kui::components::context_compaction::ContextCompaction`).
+Primary KUI type: `ContextCompaction` (`kui::components::context_compaction::ContextCompaction`).
 Supporting types: `ContextEntry`, `ContextEntryKind`, `format_tokens_compact`.
 Event type: `ContextCompactionEvent` (`CompactStarted`, `Compacted { summary_id, before_tokens, after_tokens, count }`, `TurnAppended`, `Reset`).
 
@@ -46,4 +44,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `pro_shimmer_text` sweeps across entries undergoing compaction before `pro_spring_f32` (`Slide`) squeezes retired bar slices into the summary slice and `pro_rolling_number` rolls token counts and usage percentage down; `Theme::reduced_motion` applies compaction immediately without shimmer loops.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

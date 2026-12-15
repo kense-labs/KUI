@@ -1,51 +1,49 @@
 # AiSpark
 
-以八道圆滑收尖光线表示助手的活动状态。原生与 Web 使用同一份 Rust + GPUI 控件。
+以八道圆滑收尖光线表示助手的活动状态。原生与 Web 使用同一份 pure-K KUI 控件。
 
 ## 接入
 
-```rust
-use gpui::prelude::*;
-use kui::components::ai_spark::{AiSpark, SparkStatus, SparkVariant};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ai_spark;
 
-// 宿主控制实际任务状态；初次挂载不播放入场形变。
-let mark = cx.new(|_| AiSpark::new("assistant")
-    .with_status(SparkStatus::Thinking)
-    .with_size(24.));
-mark.update(cx, |mark, cx| mark.set_status(SparkStatus::Done, cx));
-
-let label = cx.new(|_| AiSpark::new("activity-label")
-    .with_variant(SparkVariant::Pill)
-    .with_status(SparkStatus::Writing));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ai_spark::new("ai-spark");
+    kui_ai_spark::render(state, ui)
+}
 ```
 
-先调用 `kui::init(cx)`。复制源码使用 `kui add ai-spark`，会同时安装 `text-shimmer` 及其依赖；导入前缀改为 `crate::ui::`。
+先调用 `kui::init(cx)`。复制源码使用 `kui add ai-spark`，会同时安装 `text-shimmer` 及其依赖；导入前缀改为 `ui::`。
 
 ## 参数与默认值
 
-| Rust API | 输入类型 | 默认值 / 行为 |
+| K API | 输入类型 | 默认值 / 行为 |
 | --- | --- | --- |
 | `new` | `impl Into<ElementId>` | 稳定 ID；没有显式状态时自动循环 Idle → Thinking → Writing → Done。 |
-| `with_status` / `set_status` | `SparkStatus` / `(SparkStatus, &mut Context<Self>)` | 未设置；显式调用即进入受控状态，重复值也会停止自动循环，但不重新触发形变。 |
+| `with_status` / `set_status` | `SparkStatus` / `(SparkStatus, kui_ui::Ui&)` | 未设置；显式调用即进入受控状态，重复值也会停止自动循环，但不重新触发形变。 |
 | `with_variant` | `SparkVariant` | `Mark`；另有 `Pill`、`Avatar`。 |
 | `with_size` | `f32` | Mark 24px、Pill 16px、Avatar 32px。正有限数，不限制为12–128px。Avatar 图形为 `round(size×.56)`。 |
 | `with_em_size` / `with_rem_size` | `f32` | 未设置；分别乘继承字号 / 根字号。相对尺寸的 Avatar 图形为 size×.56，光学提示使用实际图形像素的四舍五入值。 |
 | `with_tone` | `SparkTone` | `Accent`；另有 `Foreground`、`Muted`、`Inherit`。读取 KUI 语义色。 |
 | `with_color` | `Hsla` | 未设置；覆盖 tone。Error 始终采用 danger72% + text_muted28% 的 Oklab 混色。 |
-| `with_speed` / `set_speed` | `f64` / `(f64, &mut Context<Self>)` | 1；仅接受有限数；控制循环时间和旋转目标速度，不改变状态混合、成功收拢或失败抖动的时钟。 |
-| `with_twinkle` / `set_twinkle` | `bool` / `(bool, &mut Context<Self>)` | true；控制 Idle 的缓慢闪烁。 |
-| `with_paused` / `set_paused` | `bool` / `(bool, &mut Context<Self>)` | false；暂停图形与内置状态轮播，恢复时从当前姿态继续。Pill 的独立文字微光不受此值控制。 |
+| `with_speed` / `set_speed` | `f64` / `(f64, kui_ui::Ui&)` | 1；仅接受有限数；控制循环时间和旋转目标速度，不改变状态混合、成功收拢或失败抖动的时钟。 |
+| `with_twinkle` / `set_twinkle` | `bool` / `(bool, kui_ui::Ui&)` | true；控制 Idle 的缓慢闪烁。 |
+| `with_paused` / `set_paused` | `bool` / `(bool, kui_ui::Ui&)` | false；暂停图形与内置状态轮播，恢复时从当前姿态继续。Pill 的独立文字微光不受此值控制。 |
 | `with_announce` | `bool` | true：Status 角色；false：具名 Image 角色。 |
-| `with_aria_label` | `impl Into<SharedString>` | 未设置；覆盖可访问名称。 |
-| `with_label` | `impl Into<SharedString>` | 未设置；覆盖 Pill 文字，Mark / Avatar 不显示此文字。 |
-| `with_labels` | `[impl Into<SharedString>; 5]` | `Ready / Thinking / Writing / Done / Couldn't finish`。 |
-| `with_aria_labels` | `[impl Into<SharedString>; 5]` | `AI ready / AI is thinking / AI is writing / AI finished / AI couldn't finish`；KUI 本地化扩展。 |
+| `with_aria_label` | `impl const u8[:]` | 未设置；覆盖可访问名称。 |
+| `with_label` | `impl const u8[:]` | 未设置；覆盖 Pill 文字，Mark / Avatar 不显示此文字。 |
+| `with_labels` | `[impl const u8[:]; 5]` | `Ready / Thinking / Writing / Done / Couldn't finish`。 |
+| `with_aria_labels` | `[impl const u8[:]; 5]` | `AI ready / AI is thinking / AI is writing / AI finished / AI couldn't finish`；KUI 本地化扩展。 |
 | `decorative` | `bool` | false；true 移除根状态角色及名称，KUI 扩展。 |
-| `set_auto_play` | `(bool, &mut Context<Self>)` | true；恢复时使用内置轮播的当前索引。 |
-| `set_visible` | `(bool, &mut Context<Self>)` | true；宿主隐藏时冻结图形和文字微光；内置状态计时独立。 |
+| `set_auto_play` | `(bool, kui_ui::Ui&)` | true；恢复时使用内置轮播的当前索引。 |
+| `set_visible` | `(bool, kui_ui::Ui&)` | true；宿主隐藏时冻结图形和文字微光；内置状态计时独立。 |
 | `status` / `is_auto_playing` | `()` | 读取有效状态 / 是否启用内置轮播。 |
 
-状态名 `Writing` 对应参考实现的 `generating`，保留既有 KUI Rust 调用方式。Rust 输入使用强类型，不接收任意 CSS 长度或 CSS style / className；布局样式由 GPUI 宿主负责。尺寸非法时保留已有值。没有点击回调，完成状态由实际任务驱动。
+状态名 `Writing` 对应参考实现的 `generating`，保留既有 KUI K 调用方式。K 输入使用强类型，不接收任意 CSS 长度或 CSS style / className；布局样式由 KUI 宿主负责。尺寸非法时保留已有值。没有点击回调，完成状态由实际任务驱动。
 
 ## 布局
 
@@ -68,4 +66,4 @@ let label = cx.new(|_| AiSpark::new("activity-label")
 
 ## 验收与边界
 
-覆盖中途换状态连续性、旋转收尾、重复结果不重播、尺寸阈值、两次心跳、减少动效、Oklab透明色和实际 GPUI 暂停/轮播用例。GPUI 0.3.10 公开构建器没有独立 aria-busy / aria-live 设置，当前使用 Status / Image 与动态名称；尚未证明屏幕阅读器与 DOM 版本播报完全等价。未完成同尺寸60Hz逐帧误差验收。
+覆盖中途换状态连续性、旋转收尾、重复结果不重播、尺寸阈值、两次心跳、减少动效、Oklab透明色和实际 KUI 暂停/轮播用例。KUI 0.3.10 公开构建器没有独立 aria-busy / aria-live 设置，当前使用 Status / Image 与动态名称；尚未证明屏幕阅读器与 DOM 版本播报完全等价。未完成同尺寸60Hz逐帧误差验收。

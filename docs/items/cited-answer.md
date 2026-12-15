@@ -4,25 +4,26 @@ Inspect RAG answers wired two-way to their sources—hovering a citation or sour
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add cited-answer`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add cited-answer`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::cited_answer::{CitedAnswer, CitedAnswerEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.cited_answer;
 
-let answer = cx.new(|cx| {
-    CitedAnswer::new("rag-cited-answer", cx)
-        .with_pages_read(12)
-});
-cx.subscribe(&answer, |_, event: &CitedAnswerEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_cited_answer::new("cited-answer");
+    kui_cited_answer::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Hover or focus any inline `[1]` marker or sentence segment to tint that claim an
 
 ## API
 
-Primary GPUI type: `CitedAnswer` (`kui::components::cited_answer::CitedAnswer`).
+Primary KUI type: `CitedAnswer` (`kui::components::cited_answer::CitedAnswer`).
 Event type: `CitedAnswerEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Measured-height quote disclosures (`pro_fold`) and footer status crossfades (`pro_view_transition`) glide smoothly and snap immediately when `Theme::reduced_motion` is active.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,37 +4,26 @@ Display a parallel audit or verification swarm with calm per-agent progress bars
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-findings`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-findings`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_findings::{
-    AgentFindings, AgentFindingsEvent, Finding, FindingAgent, FindingSeverity,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_findings;
 
-let audit = cx.new(|cx| {
-    AgentFindings::new("security-verification", cx)
-        .with_title("Verification")
-        .with_agents(vec![
-            FindingAgent::new("auditor", "Auditor", 8, 24)
-                .with_step("Tracing calls in Vault.withdraw", "追踪 Vault.withdraw 调用链"),
-            FindingAgent::new("fuzzer", "Fuzzer", 7, 18)
-                .with_step("Fuzzing transfer with 10k inputs", "模糊测试 transfer"),
-        ])
-        .with_findings(vec![
-            Finding::new("f1", "auditor", FindingSeverity::Critical, "Reentrancy in withdraw()")
-                .with_location("Vault.sol:142"),
-        ])
-});
-cx.subscribe(&audit, |_, ev: &AgentFindingsEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_findings::new("agent-findings");
+    kui_agent_findings::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -45,7 +34,7 @@ cx.subscribe(&audit, |_, ev: &AgentFindingsEvent, _| {
 
 ## API
 
-Primary GPUI type: `AgentFindings` (`kui::components::agent_findings::AgentFindings`).
+Primary KUI type: `AgentFindings` (`kui::components::agent_findings::AgentFindings`).
 Supporting types: `FindingAgent`, `FindingAgentStatus`, `Finding`, `FindingSeverity`, `format_relative_age`.
 Event type: `AgentFindingsEvent` (`OpenFinding`, `FilterAgent`, `FindingDiscovered`, `ResetRun`).
 
@@ -55,4 +44,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `pro_spring_bar` smoothly advances each agent's check meter, `pro_rolling_number` rolls header severity counts, and newly discovered findings glide into the feed via `PhaseClock` + `pro_spring_f32`; `Theme::reduced_motion` disables continuous progression and transitions.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

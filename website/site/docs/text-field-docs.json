@@ -9,7 +9,7 @@
     "rustType": "Input",
     "usageRust": "use gpui::prelude::*;\nuse kui::components::input::Input;\n\nlet control = cx.new(|cx| Input::new(\"project\", \"Project name\", window, cx).with_description(\"A short descriptive name.\"));",
     "method": "set_error",
-    "signature": "(impl Into<SharedString>, &mut Context<Self>)",
+    "signature": "(text: const u8[:])",
     "event": "FieldEvent",
     "lead": {
       "en": "Edit a single line with a visible label, helper text and validation.",
@@ -20,8 +20,8 @@
       "zh": "Tab 或点击标签聚焦。支持选区、粘贴和输入法，Enter 提交。"
     },
     "api": {
-      "en": "FieldEvent reports changes as you type and when you submit. set_error accepts an empty string to clear validation.",
-      "zh": "FieldEvent 报告值的变化与提交。set_error 传空字符串即可清除错误。"
+      "zh": "render 返回输入框和 FieldEvent。收到 Changed 或 Submitted 后用 value() 读取内容。向 set_error 传空字符串可清除错误。",
+      "en": "Each render returns the field and a FieldEvent. Read value() on Changed or Submitted. Pass an empty string to set_error to clear the message."
     },
     "motion": {
       "en": "The border tracks focus; validation appears beneath the field.",
@@ -42,7 +42,7 @@
     "rustType": "Textarea",
     "usageRust": "use gpui::prelude::*;\nuse kui::components::textarea::Textarea;\n\nlet control = cx.new(|cx| Textarea::new(\"notes\", \"Project note\", window, cx).with_value(\"Ready for review.\", window, cx));",
     "method": "set_description",
-    "signature": "(impl Into<SharedString>, &mut Context<Self>)",
+    "signature": "(text: const u8[:])",
     "event": "FieldEvent",
     "lead": {
       "en": "Write a multiline project note, select text across lines and drag the bottom corner to resize.",
@@ -53,8 +53,8 @@
       "zh": "Enter 换行，Shift 配合方向键扩选，拖动右下角改变高度。"
     },
     "api": {
-      "en": "Textarea preserves line breaks. set_description can display a live count supplied by the host.",
-      "zh": "Textarea 保留换行。可通过 set_description 显示宿主计算的字数。"
+      "zh": "用 set_description 更新字数。value() 保留换行。拖动手柄可调整高度，下限为 110 像素，上限为视口高度减 100 像素，最高 640 像素。",
+      "en": "Use set_description for a live count. value() preserves line breaks. Drag the grip to resize between 110 px and the viewport height minus 100 px, capped at 640 px."
     },
     "motion": {
       "en": "Helper and error feedback stay below the editable area while resizing.",
@@ -74,8 +74,8 @@
     },
     "rustType": "PasswordField",
     "usageRust": "use gpui::prelude::*;\nuse kui::components::password_field::PasswordField;\n\nlet control = cx.new(|cx| PasswordField::new(\"access\", \"Access key\", window, cx));",
-    "method": "value",
-    "signature": "(&App) → &str",
+    "method": "set_disabled",
+    "signature": "(disabled: bool)",
     "event": "FieldEvent",
     "lead": {
       "en": "Reveal or mask an access key without losing the editing position.",
@@ -86,8 +86,8 @@
       "zh": "Tab 移到眼睛按钮，按 Enter 或空格切换明文与密文。"
     },
     "api": {
-      "en": "The initial value is masked. FieldEvent::Visibility reports whether it is revealed.",
-      "zh": "默认隐藏内容。FieldEvent::Visibility 通知宿主当前是否显示明文。"
+      "zh": "收到 FieldEvent.Visibility 后，从 state.field.revealed 读取显示状态。切换显隐会保留选区，显示明文时也禁止复制和剪切。",
+      "en": "On FieldEvent.Visibility, read state.field.revealed. Revealing preserves the selection. The field suppresses copy and cut even while revealed."
     },
     "motion": {
       "en": "A stroke travels across the eye while the value changes visibility in place.",
@@ -108,7 +108,7 @@
     "rustType": "PasswordStrength",
     "usageRust": "use gpui::prelude::*;\nuse kui::components::password_strength::PasswordStrength;\n\nlet control = cx.new(|cx| PasswordStrength::new(\"password\", \"New password\", window, cx));",
     "method": "with_policy",
-    "signature": "(Vec<PasswordRule>, usize, &mut Context<Self>)",
+    "signature": "(rules: PasswordRule[..16], short_length: i64) -> PasswordStrength",
     "event": "StrengthEvent",
     "lead": {
       "en": "Check a new password against a visible policy as you type.",
@@ -119,8 +119,8 @@
       "zh": "输入或粘贴后可查看明文、生成示例或保存。校验未通过时保留输入内容。"
     },
     "api": {
-      "en": "Strength gives the 0–4 level and each rule result. Supply custom rules with with_policy.",
-      "zh": "Strength 提供 0–4 级强度和各规则结果。可用 with_policy 配置自己的规则。"
+      "zh": "strength() 返回 0 到 4 级的得分和每条规则的结果。with_policy 接受最多 16 条规则。使用 Custom 时，向 render_with 传入接收规则下标和文本的判定函数。",
+      "en": "strength() reports a level from 0 to 4 and each rule result. Pass up to 16 rules to with_policy. For a Custom rule use render_with and a predicate that takes the rule index and text."
     },
     "motion": {
       "en": "Four segments fill in sequence and fulfilled rules draw checks. New errors shake once.",
@@ -140,8 +140,8 @@
     },
     "rustType": "SearchField",
     "usageRust": "use gpui::prelude::*;\nuse kui::components::search_field::SearchField;\n\nlet control = cx.new(|cx| SearchField::new(\"query\", \"Search projects\", window, cx).with_placeholder(\"Search by name\", cx));",
-    "method": "set_value",
-    "signature": "(impl Into<String>, &Window, &mut Context<Self>)",
+    "method": "with_placeholder",
+    "signature": "(text: const u8[:]) -> SearchField",
     "event": "FieldEvent",
     "lead": {
       "en": "Type a search query and clear it without shifting the toolbar.",
@@ -152,8 +152,8 @@
       "zh": "Esc 或清除按钮清空搜索词，焦点留在输入框。"
     },
     "api": {
-      "en": "FieldEvent::Changed supplies the query, including the empty string after clearing.",
-      "zh": "FieldEvent::Changed 提供最新搜索词，清除时值为空字符串。"
+      "zh": "收到 FieldEvent.Changed 后，用 value() 获取搜索词。点清除按钮或按 Escape 会清空查询并保留焦点。",
+      "en": "Read value() on FieldEvent.Changed. The clear action and Escape restore focus and return an empty query."
     },
     "motion": {
       "en": "The clear icon scales inside a reserved slot.",

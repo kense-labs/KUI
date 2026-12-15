@@ -4,26 +4,26 @@ Two-pane integrations page of a command menu — live search, a grouped list of 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add integration-picker`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add integration-picker`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::integration_picker::{IntegrationPicker, IntegrationPickerEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.integration_picker;
 
-let picker = cx.new(|cx| {
-    IntegrationPicker::new("cmd-integrations", cx)
-        .with_app_name("Kense")
-        .with_selected("linear")
-});
-cx.subscribe(&picker, |_, event: &IntegrationPickerEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_integration_picker::new("integration-picker");
+    kui_integration_picker::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Use `↑` / `↓` to move across `Connected` and `Available` services, `Enter` t
 
 ## API
 
-Primary GPUI type: `IntegrationPicker` (`kui::components::integration_picker::IntegrationPicker`).
+Primary KUI type: `IntegrationPicker` (`kui::components::integration_picker::IntegrationPicker`).
 Event type: `IntegrationPickerEvent`.
 
 Customize services with `with_services(Vec<PickerService>)`, product branding with `with_app_name`, initial selection with `with_selected`, and navigation chrome with `with_back_button`. Supports light and dark `Theme` modes, bilingual `UiLanguage`, responsive stacking below `560px`, `with_loading(true)`, and `with_empty(true)`.
@@ -41,4 +41,4 @@ Customize services with `with_services(Vec<PickerService>)`, product branding wi
 
 A spring-driven selection pill glides across `Connected` and `Available` sections, detail swaps lift smoothly on selection changes, and connected services radiate a calm outward ring around the Kense + Brand tiles. `Theme::reduced_motion` freezes ambient rings and snaps transitions immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

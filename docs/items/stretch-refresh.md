@@ -1,39 +1,38 @@
 # StretchRefresh
 
-A scrollable GPUI feed that refreshes after a pull from the top or an explicit refresh action.
+A scrollable KUI feed that refreshes after a pull from the top or an explicit refresh action.
 
 ```sh
 kui add stretch-refresh
 ```
 
-```rust
-use gpui::{div, prelude::*, px, SharedString, Task};
-use kui::components::stretch_refresh::StretchRefresh;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.stretch_refresh;
 
-let feed = cx.new(|cx| StretchRefresh::new(
-    "Activity",
-    vec![SharedString::from("Build passed")],
-    |item| item.clone(),
-    |item, _, _| div().p(px(12.)).child(item.clone()).into_any_element(),
-    |_, _| Task::ready(Ok(None)),
-    cx,
-).with_subtitle("Updated just now"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_stretch_refresh::new("stretch-refresh");
+    kui_stretch_refresh::render(state, ui)
+}
 ```
 
-Place the view in a sized parent. For copied source, use `crate::ui::components::stretch_refresh`.
+Place the view in a sized parent. For copied source, use `components.stretch_refresh`.
 
-| Input | Rust type | Default |
+| Input | K type | Default |
 | --- | --- | --- |
-| Title | `Into<SharedString>` | Required |
+| Title | `const u8[:]` | Required |
 | Items | `Vec<T>` | Required |
-| Key | `Fn(&T) -> SharedString` | Required, stable for each row |
-| Row renderer | `Fn(&T, &mut Window, &mut App) -> AnyElement` | Required |
-| Refresh | `Fn(&mut Window, &mut Context<Self>) -> Task<StretchRefreshResult>` | Required |
-| `with_subtitle` | `Into<SharedString>` | Empty |
+| Key | `Fn(&T) -> const u8[:]` | Required, stable for each row |
+| Row renderer | `Fn(&T, kui_ui::Ui&) -> kui_ui::El` | Required |
+| Refresh | `Fn(kui_ui::Ui&) -> Task<StretchRefreshResult>` | Required |
+| `with_subtitle` | `const u8[:]` | Empty |
 | `with_threshold` | `Pixels` | 72px after resistance |
-| `with_done_label` | `Into<SharedString>` | Up to date |
-| `with_error_label` | `Into<SharedString>` | Couldn’t refresh |
-| `with_refresh_label` | `Into<SharedString>` | Refresh |
+| `with_done_label` | `const u8[:]` | Up to date |
+| `with_error_label` | `const u8[:]` | Couldn’t refresh |
+| `with_refresh_label` | `const u8[:]` | Refresh |
 | `with_style` | `Fn(Div) -> Div` | Theme defaults |
 
 Use `set_items` and `set_subtitle` before resolving the refresh task to update the view. Return `Ok(Some(label))` for a custom result, `Ok(None)` for the default or `Err(StretchRefreshError)` for the configured failure text. Calls to `refresh` while a task is active are coalesced. Existing keys retain identity. Duplicate keys keep their first item.

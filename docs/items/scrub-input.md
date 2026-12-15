@@ -4,19 +4,26 @@ Edit a numeric value or drag its label to adjust it.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add scrub-input`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add scrub-input`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::scrub_input::ScrubInput;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.scrub_input;
 
-let control = cx.new(|cx| ScrubInput::new("Width", 0.0..=1000.0, 1.0, 176.0, "px", window, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_scrub_input::new("scrub-input");
+    kui_scrub_input::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -35,4 +42,4 @@ Event: `ScrubChanged / ScrubCommitted / ScrubUnitChanged`.
 
 Dragging past a non-wrapping limit strains the field and springs back on release. Reduced motion skips the strain.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

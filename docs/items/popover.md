@@ -4,32 +4,37 @@ Keep contextual information beside the control that opened it.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add popover
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::popover::Popover;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.popover;
 
-let control = cx.new(|cx| Popover::new("checks", "Why this status?", "Ready for review", cx)
-        .with_description("All required checks passed.").with_cancel("Got it"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_popover::new("popover");
+    kui_popover::render(state, ui)
+}
 ```
 
 with_cancel adds a dismiss action. with_body mounts interactive host content.

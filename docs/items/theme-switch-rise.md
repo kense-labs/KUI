@@ -8,19 +8,21 @@ Reveal the new theme from the bottom.
 kui add theme-switch-rise
 ```
 
-Use `kui::` imports with the crate or `crate::ui::` imports with copied source. Initialize KUI with `kui::init(cx)` before opening the window.
+Use `kui::` imports with the crate or `ui::` imports with copied source. Initialize KUI with `kui::init(cx)` before opening the window.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::theme_switch::{ThemeChange, ThemeSwitch, Transition};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.theme_switch_rise;
 
-let control = cx.new(|_| ThemeSwitch::new("appearance").with_mode(Transition::Rise).with_icon_only(true));
-cx.subscribe(&control, |_, request: &ThemeChange, cx| {
-    kui::foundation::Theme::global_mut(cx).set_mode(request.next);
-    cx.refresh_windows();
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_theme_switch_rise::new("theme-switch-rise");
+    kui_theme_switch_rise::render(state, ui)
+}
 ```
 
 The subscription above applies the theme. Animate the containing surface in the host when needed. `ThemeChange` carries `next`, `mode` and `trigger` bounds in window coordinates.

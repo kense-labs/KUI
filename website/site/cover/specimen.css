@@ -5,7 +5,7 @@
     height: 145px;
     overflow: hidden;
     color: var(--sample-ink);
-    background: radial-gradient(ellipse at center, var(--sample-tint), transparent 75%),var(--surface-muted);
+    background: radial-gradient(ellipse at center, var(--sample-tint), transparent 72%), color-mix(in srgb, var(--ink) 2.2%, var(--bg));
   }
   .print svg {
     width: min(100%, 320px);

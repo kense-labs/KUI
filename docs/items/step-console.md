@@ -4,38 +4,37 @@ Follow multi-stage execution steps beside a docked, filterable step log console.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add step-console
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::step_console::{StepConsole, StepStage, StepStatus};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.step_console;
 
-let control = cx.new(|_| {
-    StepConsole::new(
-        "pipeline",
-        "Pipeline execution",
-        vec![StepStage::new("boot", "Runtime boot", StepStatus::Running)],
-        vec![],
-    )
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_step_console::new("step-console");
+    kui_step_console::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -50,4 +49,4 @@ Select any stage on the left to inspect its summary, diagnostic note, metrics, a
 
 Event: `StepSelected`.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

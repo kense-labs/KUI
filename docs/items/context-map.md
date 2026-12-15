@@ -4,35 +4,26 @@ Render an agent's context window as a living 2D squarified treemap where `System
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add context-map`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add context-map`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::context_map::{
-    ContextBlock, ContextBlockKind, ContextMap, ContextMapEvent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.context_map;
 
-let map = cx.new(|cx| {
-    ContextMap::new("session-treemap", cx)
-        .with_blocks(
-            vec![
-                ContextBlock::new("sys", "System prompt", ContextBlockKind::System, 6_400),
-                ContextBlock::new("tools", "Tool definitions", ContextBlockKind::Tools, 14_800),
-                ContextBlock::new("cart", "src/cart/cart.ts", ContextBlockKind::File, 22_400),
-                ContextBlock::new("chat", "Chat", ContextBlockKind::Chat, 41_000),
-            ],
-            200_000,
-        )
-});
-cx.subscribe(&map, |_, ev: &ContextMapEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_context_map::new("context-map");
+    kui_context_map::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -44,7 +35,7 @@ cx.subscribe(&map, |_, ev: &ContextMapEvent, _| {
 
 ## API
 
-Primary GPUI type: `ContextMap` (`kui::components::context_map::ContextMap`).
+Primary KUI type: `ContextMap` (`kui::components::context_map::ContextMap`).
 Supporting types: `ContextBlock`, `ContextBlockKind`, `ContextAgentProfile`, `CompactionView`, `BlockFate`, `TreemapRect`, `compute_squarified_treemap`.
 Event type: `ContextMapEvent` (`TileSelected`, `AgentChanged`, `ViewChanged`, `TurnAdded`, `Compacted`, `Reset`).
 
@@ -54,4 +45,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `Slide` springs interpolate every tile's `(x, y, w, h)` bounds across squarified treemap updates, `PathBuilder` draws the diagonal hatch and dashed inner outline on `Free space`, and `pro_rolling_number` rolls used token totals; `Theme::reduced_motion` snaps tile bounds immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

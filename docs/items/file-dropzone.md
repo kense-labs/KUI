@@ -4,31 +4,37 @@ Select or drop local files and track each upload attempt.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add file-dropzone
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::file_dropzone::FileDropzone;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.file_dropzone;
 
-let control = cx.new(|cx| FileDropzone::new("Add files", 10 * 1024 * 1024, 6, cx).with_extensions(&["pdf", "png"]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_file_dropzone::new("file-dropzone");
+    kui_file_dropzone::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,4 +53,4 @@ Event: `FileEvent`.
 
 Retains outgoing row until the spring ends and retargets file hover on the native and browser paths.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

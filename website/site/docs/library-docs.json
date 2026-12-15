@@ -169,7 +169,7 @@
       "zh": "点击或按方向键切换单一视图。"
     },
     "motion": {
-      "en": "Rapidly selecting a different segment keeps current position and velocity. GPUI regression samples 64ms and switchback.",
+      "en": "Rapidly selecting a different segment keeps current position and velocity. KUI regression samples 64ms and switchback.",
       "zh": "共享选中底片在目标段之间移动。连续换段会保留当前速度，减少动效时直接定位。"
     }
   },
@@ -488,8 +488,8 @@
       "zh": "搜索区号或国家名称；标准号码和格式检查均不代表号码已验证。"
     },
     "motion": {
-      "en": "Country rows are 36px high with 2px gaps in a viewport capped at 280px; flags use a 20px slot. The highlight uses a 0.28s spring, panel open/close 0.4s/0.32s. The same Rust view handles desktop and Web; reduced motion places the target directly.",
-      "zh": "国家列表最大高 280px，每行 36px、间隔 2px，国旗占位 20px。高亮弹簧 0.28s，面板展开/收起 0.4s/0.32s。桌面和网页共用 Rust 控件；减少动效时直接定位。"
+      "en": "Country rows are 36px high with 2px gaps in a viewport capped at 280px; flags use a 20px slot. The highlight uses a 0.28s spring, panel open/close 0.4s/0.32s. The same pure-K view handles desktop and Web; reduced motion places the target directly.",
+      "zh": "国家列表最大高 280px，每行 36px、间隔 2px，国旗占位 20px。高亮弹簧 0.28s，面板展开/收起 0.4s/0.32s。桌面和网页共用纯 K 控件；减少动效时直接定位。"
     }
   },
   {
@@ -680,15 +680,15 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::agent_timeline::{RunLanes, Span};\n\nlet control = cx.new(|_| RunLanes::new(\"run\",\"Release review\",vec![\"Planner\".into()],vec![Span {lane:0,start:0.,end:4.,detail:\"Read changes\".into(),kind:0,parent:None}]));",
     "method": "new",
-    "signature": "(id, title, lanes, Vec<Span>)",
+    "signature": "(id, title, lanes, Span[..512])",
     "event": "SpanSelected",
     "rule": {
       "en": "Place work on a shared time axis. Selecting a span highlights its direct handoff. Drag or use the arrow keys to scrub. Home and End jump to the start and finish; seeking pauses playback.",
       "zh": "各泳道共用时间轴，选中片段会高亮其直接交接来源。 拖动或按方向键定位，Home 和 End 跳到首尾；定位会暂停播放。"
     },
     "api": {
-      "en": "Each Span specifies lane, start/end seconds, operation kind and an optional parent index. SpanSelected carries the activated index.",
-      "zh": "Span 包含泳道、起止秒数、类型及可选的上游索引。SpanSelected 携带被选片段的索引。"
+      "en": "Pass up to 128 lanes and 512 spans. Use with_models and with_totals for optional labels. Each SpanSelected in events carries the clicked index.",
+      "zh": "最多传入 128 条泳道和 512 个片段。可用 with_models 和 with_totals 设置模型和汇总文字。events 中的 SpanSelected 携带点击的片段索引。"
     },
     "motion": {
       "en": "Bars and the playhead share the elapsed time. Each dependency elbow draws into the next lane during the first 360ms of its destination span.",
@@ -709,15 +709,15 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::context_window::{CapacityBands, Band};\n\nlet control = cx.new(|_| CapacityBands::new(\"context\", \"Assistant\", 128000, vec![Band { label: \"Messages\".into(), tokens: 24000, color: gpui::rgb(0x628995).into() }]));",
     "method": "used",
-    "signature": "(&self) -> u64",
+    "signature": "(const CapacityBands&) -> i64",
     "event": "CapacityAction",
     "rule": {
       "en": "Allocate 200 cells across ordered token categories, free space and reserved output.",
       "zh": "按顺序将 200 个单元分配给上下文类别、剩余空间和预留输出。"
     },
     "api": {
-      "en": "Supply ordered Band totals, capacity, reserve and threshold. In response to CapacityAction, apply the host result. After a successful compaction call did_compact(previous_used, cx) with the pre-commit total.",
-      "zh": "提供有序的 Band 用量、容量、预留和阈值。宿主收到 CapacityAction 后提交实际结果；压缩成功后，向 did_compact(previous_used, cx) 传入提交前总量。"
+      "en": "Pass up to 64 ordered bands. Read events after render. Once the host updates the allocation, call did_compact(previous_used) with the previous token count.",
+      "zh": "可传入最多 64 个有序类别。渲染后读取 events，宿主提交压缩结果后，向 did_compact(previous_used) 传入压缩前的词元总量。"
     },
     "motion": {
       "en": "After the host commits a smaller allocation, the first affected grid cell dims immediately. Subsequent cells start 6ms apart; over 720ms each reaches 0.35 opacity at 55%, then lands on the new allocation. A fresh compaction keeps the currently painted alpha and colour. Reduced motion settles on the first frame.",
@@ -738,15 +738,15 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::agent_status::{WorkBadge, Step};\n\nlet control = cx.new(|_| WorkBadge::new(\"agent\",\"Assistant\",\"Ready\",vec![Step { label:\"Check files\".into(),result:String::new(),complete:false }]));",
     "method": "new",
-    "signature": "(id, agent, activity, Vec<Step>)",
+    "signature": "(id, agent, activity, Step[..128])",
     "event": "",
     "rule": {
       "en": "Keep the trigger compact. Display detailed progress only while expanded.",
       "zh": "状态触发器保持紧凑，展开后查看步骤详情。"
     },
     "api": {
-      "en": "The host updates activity, elapsed seconds and step results. WorkBadge owns the disclosure state.",
-      "zh": "宿主更新活动文案、已用秒数和步骤结果，由 WorkBadge 维护展开状态。"
+      "en": "Update activity, elapsed and up to 128 steps. The badge derives the running state from unfinished steps and owns its disclosure.",
+      "zh": "宿主更新活动文字、已用秒数和最多 128 个步骤。按钮根据未完成的步骤判断运行状态，自行维护展开状态。"
     },
     "motion": {
       "en": "The active label crossfades with 2px travel and its measured single-line width retargets on a 240ms spring. A rotating arc marks unfinished steps; reduced motion leaves the arc still, and completing the run replaces the centre glyph with a check.",
@@ -767,15 +767,15 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::tool_call::{InvocationInspector, Invocation, ToolState};\n\nlet control = cx.new(|_| InvocationInspector::new(\"calls\",vec![Invocation { name:\"Search\".into(),action:\"Find release issues\".into(),input:\"release\".into(),output:String::new(), state:ToolState::Approval }]));",
     "method": "new",
-    "signature": "(id, Vec<Invocation>)",
+    "signature": "(id, Invocation[..64])",
     "event": "ToolAction",
     "rule": {
       "en": "Open a call to inspect its input and output, and copy the input. Approve, deny or retry one call at a time; a running call rejects duplicates.",
       "zh": "展开调用查看输入输出并复制输入。批准、拒绝和重试针对单次调用，运行期间不重复提交。"
     },
     "api": {
-      "en": "Invocation binds its named tool, arguments, output and ToolState. Use durations for optional timing labels. Resolve actions by the index carried in ToolAction.",
-      "zh": "Invocation 提供工具名称、参数、输出和 ToolState。可用 durations 传入耗时；宿主按 ToolAction 的索引处理操作。"
+      "en": "Pass up to 64 calls with inputs, outputs and states. Add timing labels with durations. Read kind and index from each event and update the matching call after the host responds.",
+      "zh": "可传入最多 64 个调用及其参数、输出和状态。用 durations 设置耗时。宿主读取 events 中的 kind 和 index，操作结束后更新对应调用。"
     },
     "motion": {
       "en": "The group and detail panels fold to measured height over 260ms; rows enter with a 20ms stagger. Reduced motion keeps labels and status icons steady.",
@@ -796,15 +796,15 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::agent_plan::{TaskPlan};\n\nlet control = cx.new(|cx| TaskPlan::new(\"plan\", \"Review release\", vec![\"Check changes\".into(),\"Run tests\".into()], window, cx));",
     "method": "new",
-    "signature": "(id, goal, Vec<String>, window, cx)",
+    "signature": "(id, goal, steps)",
     "event": "PlanEvent",
     "rule": {
       "en": "Rename, drag, add or remove steps in draft. Alt plus the arrow keys reorder a step. Approve to run; pause, resume, retry or skip a failed step.",
       "zh": "草稿支持改名、拖动、添加和移除；Alt 加方向键排序。批准后执行，可暂停、继续、重试或跳过失败步骤。"
     },
     "api": {
-      "en": "TaskPlan takes a goal and ordered step titles. Set model for the named model mark. Listen for PlanEvent and update completed; fail_current exposes recovery for the current step.",
-      "zh": "TaskPlan 接收目标和有序步骤标题。model 设置模型名称及标志；监听 PlanEvent 并更新 completed，fail_current 显示当前步骤的恢复操作。"
+      "en": "Pass up to 64 step names of 4096 UTF-8 bytes each. Read events after render. The host updates completed, calls fail_current on error and sets visible when the page changes visibility.",
+      "zh": "最多传入 64 个步骤，每个名称最多 4096 个 UTF-8 字节。渲染后读取 events，由宿主更新 completed，失败时调用 fail_current，并随页面可见性更新 visible。"
     },
     "motion": {
       "en": "Completion moves the progress line over 260ms and draws a check over 220ms. Running uses a spinner and a changing title tone; reduced motion leaves both still.",

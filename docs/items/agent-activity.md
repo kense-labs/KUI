@@ -4,22 +4,26 @@ Audit every action an agent took across connected apps, why it was allowed, and 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-activity`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-activity`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_activity::{AgentActivityScreen, AgentActivityEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_activity;
 
-let screen = cx.new(|cx| AgentActivityScreen::new("agent-activity", cx));
-cx.subscribe(&screen, |_, event: &AgentActivityEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_activity::new("agent-activity");
+    kui_agent_activity::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Use J/K or Up/Down to step through rows, Enter to inspect on the right, U to und
 
 ## API
 
-Primary GPUI type: `AgentActivityScreen` (`kui::components::agent_activity::AgentActivityScreen`).
+Primary KUI type: `AgentActivityScreen` (`kui::components::agent_activity::AgentActivityScreen`).
 Event type: `AgentActivityEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

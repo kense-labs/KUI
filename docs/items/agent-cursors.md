@@ -4,25 +4,26 @@ Render a multiplayer document and table stage where collaborating AI agents glid
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-cursors`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-cursors`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_cursors::{AgentCursors, AgentCursorsEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_cursors;
 
-let stage = cx.new(|cx| {
-    AgentCursors::new("launch-brief-cursors", cx)
-        .with_title("Product / Launches")
-});
-cx.subscribe(&stage, |_, ev: &AgentCursorsEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_cursors::new("agent-cursors");
+    kui_agent_cursors::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -34,7 +35,7 @@ cx.subscribe(&stage, |_, ev: &AgentCursorsEvent, _| {
 
 ## API
 
-Primary GPUI type: `AgentCursors` (`kui::components::agent_cursors::AgentCursors`).
+Primary KUI type: `AgentCursors` (`kui::components::agent_cursors::AgentCursors`).
 Supporting types: `CursorAgent`, `DocBlock`, `DocBlockKind`, `ImageFloat`, `ImageAnchor`, `LiveCursor`, `DocSuggestion`, `DocComment`, `DocTab`, `TableCell`, `CellTone`, `accept_suggestion`.
 Event type: `AgentCursorsEvent` (`AcceptSuggestion`, `RejectSuggestion`, `AcceptAll`, `ResolveComment`, `ReplyComment`, `FollowChanged`, `TabChanged`, `RowAdded`).
 
@@ -44,4 +45,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `Slide` springs glide each `PathBuilder` cursor arrow and pill nametag across prose, table cells, and resizing image handles while active header badges rotate a live progress arc; `Theme::reduced_motion` snaps pointers immediately without continuous loops.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

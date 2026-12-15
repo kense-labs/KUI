@@ -4,31 +4,26 @@ Compare an autonomous agent's planned Gantt schedule against actual execution—
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add plan-vs-actual`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add plan-vs-actual`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::plan_vs_actual::{PlanStep, PlanVsActual, PlanVsActualEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.plan_vs_actual;
 
-let gantt = cx.new(|cx| {
-    PlanVsActual::new("pricing-gantt", cx)
-        .with_task("Ship the pricing page")
-        .with_steps(vec![
-            PlanStep::new("brief", "Read the brief", 20_000).with_icon("slack").with_actual(Some(0), Some(16_000)),
-            PlanStep::new("layout", "Build the layout", 60_000).with_deps(["brief"]).with_icon("figma").with_actual(Some(16_000), Some(84_000)),
-            PlanStep::new("stripe", "Wire up Stripe", 45_000).with_deps(["layout"]).with_icon("stripe").with_actual(Some(84_000), None),
-        ])
-        .with_now(136_000)
-});
-cx.subscribe(&gantt, |_, ev: &PlanVsActualEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_plan_vs_actual::new("plan-vs-actual");
+    kui_plan_vs_actual::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,9 +32,9 @@ Hovering, clicking, or focusing (`Tab`) any step dims unrelated rows and draws o
 
 ## API
 
-Primary GPUI type: `PlanVsActual` (`kui::components::plan_vs_actual::PlanVsActual`).
+Primary KUI type: `PlanVsActual` (`kui::components::plan_vs_actual::PlanVsActual`).
 Supporting types: `PlanStep`, `PlanStepStatus`, `format_plan_ms`.
-Event type: `PlanVsActualEvent` (`FocusStep(Option<SharedString>)`, `ReplayStarted`).
+Event type: `PlanVsActualEvent` (`FocusStep(Option<const u8[:]>)`, `ReplayStarted`).
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeletons, and `with_empty(true)` empty states.
 
@@ -47,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `Slide` springs smoothly glide waiting forecast bars and the horizontal time axis range when upstream steps overrun or finish early, while active steps spin a progress arc; `Theme::reduced_motion` disables continuous animations cleanly.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -4,39 +4,40 @@ Follow a person, save an article, or send an invitation and recover from a simul
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add action-swap
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::action_swap::ActionSwap;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.action_swap;
 
-let control = cx.new(|_| ActionSwap::new("follow", ["Follow", "Updating", "Following", "Retry"]));
-use kui::primitives::commit::Commit;
-cx.subscribe(&control, |control, request: &Commit, cx| {
-    // An in-memory success. Finish here only after the real operation returns.
-    control.update(cx, |view, cx| view.complete(request.ticket, true, cx));
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_action_swap::new("action-swap");
+    kui_action_swap::render(state, ui)
+}
 ```
 
-Mount the entity as a GPUI child. Keep selected state only after host acknowledgement. A failed invitation can be retried once the connection is restored.
+Mount the entity as a KUI child. Keep selected state only after host acknowledgement. A failed invitation can be retried once the connection is restored.
 
 Only changed letters move. Without a working label, the pending button narrows to a square with control-radius corners.
 

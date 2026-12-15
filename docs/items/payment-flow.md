@@ -1,38 +1,38 @@
 # PaymentFlow
 
-Illustrates a simulated card payment in one GPUI figure. The same component renders in desktop and Web.
+Illustrates a simulated card payment in one KUI figure. The same component renders in desktop and Web.
 
 ```sh
 kui add payment-flow
 ```
 
-```rust
-use gpui::prelude::*;
-use kui::components::payment_flow::{PaymentFlow, PaymentFlowOptions};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.payment_flow;
 
-let options = PaymentFlowOptions {
-    amount: 42.50,
-    fee: 1.53,
-    balance: 1284.10,
-    ..Default::default()
-};
-let control = cx.new(|cx| PaymentFlow::new(options, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_payment_flow::new("payment-flow");
+    kui_payment_flow::render(state, ui)
+}
 ```
 
-For installed source, import from `crate::ui::components::payment_flow`.
+For installed source, import from `components.payment_flow`.
 
-| Option | Rust type | Default |
+| Option | K type | Default |
 | --- | --- | --- |
 | `nodes` | `[PaymentFlowNode; 5]` | Checkout, Stripe, Mastercard, Bank, Your balance |
 | `amount`, `fee`, `balance` | `f64` each | `42.50`, `1.53`, `1284.10` in major units |
-| `currency`, `locale` | `SharedString` each | `"USD"`, `"en-US"` |
+| `currency`, `locale` | `const u8[:]` each | `"USD"`, `"en-US"` |
 | `authorization_ms` | `u32` | `1340`. Controls the step readout |
 | `labels` | `PaymentFlowLabels` | Authorization, Settlement, Next business day, Approved |
 | `hide_steps` | `bool` | `false` |
 | `speed` | `f32` | `1.0`. Zero holds the current phase |
 | `paused` | `bool` | `false` |
 | `accent` | `Option<Hsla>` | `None`, uses the theme accent |
-| `label` | `Option<SharedString>` | `None`, generated from amounts and stops |
+| `label` | `Option<const u8[:]>` | `None`, generated from amounts and stops |
 
 Override a stop with `options.with_node(PaymentFlowStop, PaymentFlowNode)`. Each override accepts an optional `label`, `meta`, `detail`, `icon` (`Glyph`), and `color`. Merchant metadata always shows the balance. Use `with_mark` for an image or a custom vector element and `with_style` to style the root `Div`. `with_id` gives each figure a stable host identifier. `with_caption` adds optional visible text.
 

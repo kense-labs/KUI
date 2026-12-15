@@ -4,23 +4,26 @@ Navigate a collection of images by dragging or using controls.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add carousel`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add carousel`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::carousel::{Carousel, CarouselSlide};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.carousel;
 
-let slides = vec![
-    CarouselSlide::new("https://images.unsplash.com/photo-1500530855697-b586d89ba3ee", "Landscape"),
-    CarouselSlide::new("https://images.unsplash.com/photo-1470770841072-f978cf4d019e", "Lake"),
-];
-let control = cx.new(|cx| Carousel::new("Gallery", slides, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_carousel::new("carousel");
+    kui_carousel::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -29,7 +32,7 @@ Drag horizontally or use the arrow keys, Home, End and navigation buttons.
 
 ## API
 
-`set_index` · `(usize, &mut Context<Self>)`
+`set_index` · `(usize, kui_ui::Ui&)`
 
 Supply images and labels as CarouselSlide values; with_action_labels localizes navigation.
 
@@ -39,4 +42,4 @@ Event: `CarouselChanged(usize)`.
 
 Dragging follows the pointer; release settles to a slide using a spring. Reduced motion changes immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

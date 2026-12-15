@@ -4,20 +4,26 @@ Choose one value from a surface that grows into an option list.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add morph-select`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add morph-select`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::morph_select::{MorphOption, MorphSelect};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.morph_select;
 
-let options = vec![MorphOption::new("todo", "To do").with_group("Open"), MorphOption::new("done", "Done").with_group("Closed")];
-let control = cx.new(|cx| MorphSelect::new("Status", options, window, cx).with_value("todo").with_searchable(true));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_morph_select::new("morph-select");
+    kui_morph_select::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -38,4 +44,4 @@ Event: `MorphSelectionChanged`.
 
 The surface changes width and height on springs below a fixed trigger anchor, the active highlight glides, and changed labels roll and fade. Reduced motion applies changes immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

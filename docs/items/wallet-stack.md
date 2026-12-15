@@ -10,55 +10,35 @@ kui add wallet-stack
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::wallet_stack::{
-    WalletStack, WalletStackCard, WalletStackSelected, WalletTransaction, WalletVariant,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.wallet_stack;
 
-let wallet = cx.new(|cx| {
-    WalletStack::new(
-        vec![
-            WalletStackCard::new(
-                "debit", "Fieldnote", "Everyday debit", "4821", "Jordan Hayes",
-                3248.60, "Available",
-            )
-            .with_expiration("09/29")
-            .with_transactions(vec![WalletTransaction::new(
-                "split", "Ryan Mitchell", "Dinner split · Today", 36.50,
-            )]),
-            WalletStackCard::new(
-                "credit", "Meridian", "Reserve credit", "0917", "Jordan Hayes",
-                1286.44, "Spent in September",
-            )
-            .with_variant(WalletVariant::Black),
-        ],
-        cx,
-    )
-    .with_label("Jordan’s cards")
-});
-cx.subscribe(&wallet, |_, event: &WalletStackSelected, _| {
-    let selected_id = event.0.as_ref().map(|card| card.id.as_ref());
-    println!("Opened card: {selected_id:?}");
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_wallet_stack::new("wallet-stack");
+    kui_wallet_stack::render(state, ui)
+}
 ```
 
 ## API
 
 | Input | Default | Behavior |
 | --- | --- | --- |
-| `new(Vec<WalletStackCard>, &mut Context<Self>)` | Required | Cards in source order. Starts closed with the first card in front. |
+| `new(Vec<WalletStackCard>, kui_ui::Ui&)` | Required | Cards in source order. Starts closed with the first card in front. |
 | `with_id(impl Into<ElementId>)` | Entity-derived ID | Stable root element identity. |
-| `with_label(impl Into<SharedString>)` | Wallet / 钱包 | Visible heading and accessible group name. |
-| `with_currency(impl Into<SharedString>)` | `USD` | ISO currency code used for balance and activity amounts. |
-| `with_locale(impl Into<SharedString>)` | `en-US` | Selects number separators and currency formatting for supported locales. |
+| `with_label(impl const u8[:])` | Wallet / 钱包 | Visible heading and accessible group name. |
+| `with_currency(impl const u8[:])` | `USD` | ISO currency code used for balance and activity amounts. |
+| `with_locale(impl const u8[:])` | `en-US` | Selects number separators and currency formatting for supported locales. |
 | `with_amount_formatter(impl Fn(f64, &str, &str) -> String + 'static)` | Built-in formatter | Host override. Arguments are amount, currency, and locale. |
 | `with_style(impl Fn(Div) -> Div + 'static)` | None | Refines the root layout. |
 | `front_card()`, `selected_card()` | First card, no selection | Return the visible front card or the currently open card. |
-| `set_device_light(Option<[f32; 2]>, &mut Context<Self>)` | Pointer light | Host can supply orientation axes normalized to −1 to 1. Passing `None` restores pointer tracking. |
+| `set_device_light(Option<[f32; 2]>, kui_ui::Ui&)` | Pointer light | Host can supply orientation axes normalized to −1 to 1. Passing `None` restores pointer tracking. |
 | `WalletStackSelected(Option<WalletStackCard>)` | No event on initialization | Emits the opened card, or `None` when it returns to the stack. Closed-stack browsing emits no selection event. |
 
-`WalletStackCard::new` takes ID, issuer, product, display suffix, holder, balance, and balance label. Supply only the display suffix. The component keeps at most its last four ASCII digits. `with_variant` selects `Metal` (default), `Black`, `Glass`, or `Color`. `with_finish` maps `Paper` to `Metal`, `Graphite` to `Black`, and `Clay` or `Photo` to `Color`. `with_tint` sets the color material’s base. `with_expiration`, `with_image`, and `with_transactions` add optional content. `with_network` accepts `Fictional` (default), `Hidden`, `Label(SharedString)`, or `Svg(SharedString)` with a registered SVG path.
+`WalletStackCard::new` takes ID, issuer, product, display suffix, holder, balance, and balance label. Supply only the display suffix. The component keeps at most its last four ASCII digits. `with_variant` selects `Metal` (default), `Black`, `Glass`, or `Color`. `with_finish` maps `Paper` to `Metal`, `Graphite` to `Black`, and `Clay` or `Photo` to `Color`. `with_tint` sets the color material’s base. `with_expiration`, `with_image`, and `with_transactions` add optional content. `with_network` accepts `Fictional` (default), `Hidden`, `Label(const u8[:])`, or `Svg(const u8[:])` with a registered SVG path.
 
 `WalletTransaction::new` takes ID, merchant, detail, and amount. Negative amounts are expenses. Positive amounts are credits. `with_icon` supplies a KUI glyph and `with_avatar` accepts an image that takes precedence over the glyph.
 

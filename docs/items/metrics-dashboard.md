@@ -4,30 +4,26 @@ Overview sales and commerce performance with metric-selecting KPI cards, an area
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add metrics-dashboard`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add metrics-dashboard`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::metrics_dashboard::{
-    DashboardMetric, DashboardRange, MetricsDashboardBlock, MetricsDashboardEvent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.metrics_dashboard;
 
-let dashboard = cx.new(|cx| {
-    MetricsDashboardBlock::new("sales-dashboard", cx)
-        .with_title("Sales")
-        .with_site("Northwind Store")
-        .with_default_range(DashboardRange::Month)
-        .with_default_metric(DashboardMetric::Revenue)
-});
-cx.subscribe(&dashboard, |_, event: &MetricsDashboardEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_metrics_dashboard::new("metrics-dashboard");
+    kui_metrics_dashboard::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -36,7 +32,7 @@ Switch between `Week`, `Month`, and `Quarter` to roll all KPI figures and ranked
 
 ## API
 
-Primary GPUI type: `MetricsDashboardBlock` (`kui::components::metrics_dashboard::MetricsDashboardBlock`).
+Primary KUI type: `MetricsDashboardBlock` (`kui::components::metrics_dashboard::MetricsDashboardBlock`).
 Event type: `MetricsDashboardEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation (`894px` down to `390px`).
@@ -45,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Selected KPI cards highlight crisply while inactive cards dim, rolling counters interpolate with tabular numerals, area lines and bars morph smoothly between series, and ranked breakdown bars spring to relative shares (`pro_spring_f32`). Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

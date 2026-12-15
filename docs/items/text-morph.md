@@ -4,19 +4,26 @@ Transition a short changing label while matching repeated characters by occurren
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add text-morph`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add text-morph`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::text_morph::TextMorph;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.text_morph;
 
-let control = cx.new(|_| TextMorph::new("Make it simple"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_text_morph::new("text-morph");
+    kui_text_morph::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ Call set_text with the next label; the width follows measured text.
 
 ## API
 
-`set_text` · `(impl Into<SharedString>, &mut Context<Self>)`
+`set_text` · `(impl const u8[:], kui_ui::Ui&)`
 
 Call set_text with the next label; the width follows measured text.
 
@@ -35,4 +42,4 @@ Event: `—`.
 
 Matched glyph positions and width use interruptible springs; reduced motion swaps immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

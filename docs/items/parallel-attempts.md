@@ -4,40 +4,26 @@ Race multiple models or solution strategies on the same task simultaneously — 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add parallel-attempts`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add parallel-attempts`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::parallel_attempts::{
-    AttemptStatus, ParallelAttempt, ParallelAttempts, ParallelAttemptsEvent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.parallel_attempts;
 
-let attempts = cx.new(|cx| {
-    ParallelAttempts::new("checkout-best-of-4", cx)
-        .with_task("Fix the flaky checkout test")
-        .with_attempts(vec![
-            ParallelAttempt::new("a", "Claude Opus 4.6", "Idempotency key + backoff")
-                .with_icon("claude")
-                .with_status(AttemptStatus::Done)
-                .with_score(96)
-                .with_note("20/20 stress runs green")
-                .with_cost(0.26),
-            ParallelAttempt::new("b", "GPT-5", "Deterministic mock clock")
-                .with_icon("openai")
-                .with_status(AttemptStatus::Running)
-                .with_progress(0.64)
-                .with_step("Running tests 13/20"),
-        ])
-});
-cx.subscribe(&attempts, |_, ev: &ParallelAttemptsEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_parallel_attempts::new("parallel-attempts");
+    kui_parallel_attempts::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -46,7 +32,7 @@ The highest-scoring `Done` attempt automatically receives the `Best` badge and s
 
 ## API
 
-Primary GPUI type: `ParallelAttempts` (`kui::components::parallel_attempts::ParallelAttempts`).
+Primary KUI type: `ParallelAttempts` (`kui::components::parallel_attempts::ParallelAttempts`).
 Supporting types: `ParallelAttempt`, `AttemptStatus`, `find_best_attempt_id`.
 Event type: `ParallelAttemptsEvent` (`Pick(ParallelAttempt)`, `Inspect(ParallelAttempt)`, `RaceRestarted`).
 
@@ -56,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `pro_spring_bar` grows smoothly with a sweeping specular shine on `Running` rows, rolling summary numbers interpolate completion and spend, and `pro_view_transition` cross-glides the code diff preview when switching attempts; `Theme::reduced_motion` settles races and transitions immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

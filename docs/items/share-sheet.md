@@ -1,50 +1,41 @@
 # ShareSheet
 
-A GPUI share surface with copy, link access, channels and a recent-recipient picker.
+A KUI share surface with copy, link access, channels and a recent-recipient picker.
 
 ```sh
 kui add share-sheet
 ```
 
-```rust
-use gpui::{Task, prelude::*};
-use kui::components::share_sheet::{ShareChannel, SharePerson, ShareSheet, ShareSheetAccess};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.share_sheet;
 
-let control = cx.new(|cx| ShareSheet::new(
-    "Release plan",
-    "https://example.com/docs/release-plan",
-    vec![SharePerson::new("riley", "Riley Morgan")],
-    vec![
-        ShareSheetAccess::new("team", "Workspace members").with_description("Can comment"),
-        ShareSheetAccess::new("link", "Anyone with the link").with_description("Can view"),
-    ],
-    cx,
-)
-.with_channels(vec![ShareChannel::new("email", "Email").with_done_label("Sent")])
-.on_send(|submission, _, _| {
-    // Pass the selected people and access value to the application's share service.
-    let _ = submission;
-    Task::ready(Ok(()))
-}));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_share_sheet::new("share-sheet");
+    kui_share_sheet::render(state, ui)
+}
 ```
 
-Copied-source imports start with `crate::ui`. Supply stable recipient IDs, access values and channel IDs. Recipients can provide an `ImageSource` via `with_avatar`, a gradient via `with_accent` or use the initials fallback. Access and channel icons accept a KUI `Glyph` or a decorative GPUI `AnyView`.
+Copied-source imports start with `crate::ui`. Supply stable recipient IDs, access values and channel IDs. Recipients can provide an `ImageSource` via `with_avatar`, a gradient via `with_accent` or use the initials fallback. Access and channel icons accept a KUI `Glyph` or a decorative KUI `AnyView`.
 
-| Option | Rust type | Default |
+| Option | K type | Default |
 | --- | --- | --- |
-| Title and link | `Into<SharedString>` | Required |
+| Title and link | `const u8[:]` | Required |
 | Recent recipients | `Vec<SharePerson>` | Required |
 | Access choices | `Vec<ShareSheetAccess>` | Required |
 | `with_channels` | `Vec<ShareChannel>` | Empty |
 | `with_default_access` | `&str` | First entry |
-| `with_label` | `Into<SharedString>` | Share, localized |
+| `with_label` | `const u8[:]` | Share, localized |
 | `with_align` | `ShareSheetAlign` | End |
 | `with_sheet_on_phones` | `bool` | true at 520px and below |
 | `with_width` | `f32` | 384px, clamped to available space |
 | `with_style` | `Fn(Div) -> Div` | No override |
-| `on_send` | `Fn(ShareSubmission, &mut Window, &mut App) -> Task<Result<(), SharedString>>` | No host handler |
-| `on_channel` | `Fn(SharedString, &mut Window, &mut App) -> Task<Result<(), SharedString>>` | No host handler |
-| `on_copy` | `Fn(SharedString, &mut Window, &mut App)` | No callback |
+| `on_send` | `Fn(ShareSubmission, kui_ui::Ui&) -> Task<Result<(), const u8[:]>>` | No host handler |
+| `on_channel` | `Fn(const u8[:], kui_ui::Ui&) -> Task<Result<(), const u8[:]>>` | No host handler |
+| `on_copy` | `Fn(const u8[:], kui_ui::Ui&)` | No callback |
 
 `on_send` receives a snapshot of selected people and access. Return a task that resolves when the server confirms the operation. Return an error message to retain the selections and allow retry. Channel callbacks receive the channel ID. The component copies the full supplied URL and calls `on_copy` only after a successful clipboard write. Supply callbacks to integrate a real delivery service. Undo returns to the editable panel with the selection intact.
 

@@ -4,31 +4,37 @@ Mark a status or category with a compact text label.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add badge
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::badge::{Badge, BadgeTone};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.badge;
 
-let control = cx.new(|_| Badge::new("In review", BadgeTone::Info));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_badge::new("badge");
+    kui_badge::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -45,4 +51,4 @@ Use a short label and tone to identify a status without relying solely on hue.
 
 Changed text crosses over in place with a short directional rise. The foreground, fill and border transition between severity colors.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

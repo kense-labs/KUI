@@ -1,111 +1,48 @@
-# KUI platforms
+# KUI Platforms Guide (K Language + Official `kense-labs/KGPUI`)
 
-KUI ships **one component source tree** for two runtimes:
+KUI runs from a single K codebase powered by official [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI) (`v1.0.0`, `eb3455f`) across three backends:
 
-| Runtime | Target | Host crate | Entry |
-| --- | --- | --- | --- |
-| Native desktop | macOS, Windows, Linux | `kui-story --features native` | `gpui_platform::application()` |
-| WASM web | `wasm32-unknown-unknown` | `kui-web` | `gpui_platform::web_init()` + `application()` |
-| Headless CI | host | `kui-story` (default) | `gpui::TestApp` |
+## 1. Native Desktop GPU (`vendor/kgpui/desktop.k` + `registry/engine/gpu.k` + `gfx` / SDL3)
+- Runs layout, focus/tab, hit-testing, scroll, cursor policy, and accessibility on official `kgpui::Tree`, `kgpui::Elements`, `kgpui::State`, `kgpui::Semantics`, and `kgpui.desktop` (`desktop::Host`, `desktop::Images`, `desktop::present`, `desktop::system_cursor`).
+- Compiles 4 GLSL 450 shaders via `embed_shader`: SDF RoundedRect + Border + Gradient, Analytical Gaussian Shadow, Vector Path Mesh, and TrueType Glyph Atlas (`Inter`, `Fira Code`, CJK).
+- Runs on Apple Metal (macOS), Vulkan (Linux/Windows), and D3D12 (Windows).
+- Headless GPU PNG rendering via `kui_ui::render_headless_png` (`kui-story --screenshot <id> <out.png>`) and official `kgpui.desktop` scene mode via `kui_ui::render_kgpui_desktop_scene_png` (`kui-story --kgpui-scene <id> <out.png>`).
+- Interactive windowed host via `kui_ui::run_native_window` (`kui-story --native [id]`).
 
-GPUI pins stay exact: `gpui-pre` / `gpui-pre-platform` / `gpui-pre-web` at `=0.3.10`.
+## 2. Pure-CPU Headless Engine (`vendor/kgpui/kgpui.k` + `registry/engine/host.k`)
+- Zero GPU / SDL dependency (`registry/kui.k` never imports `engine.gpu`).
+- Powers `k test tests/`, CI smoke sweeps (`kui-story --all-smoke`), official `kgpui::Semantics` inspection (`kui_ui::semantic_hit`), and deterministic click/key/text interaction tests via `kui_ui::click_id`, `kui_ui::press_key`, `kui_ui::type_text`.
 
-The workspace patches `gpui-pre-web` through `vendor/gpui-pre-web`. It validates
-physical pixel boxes against CSS bounds and `devicePixelRatio`, so emulated
-viewports keep layout and pointer coordinates aligned. The version stays
-`0.3.10`; Safari's CSS fallback and consistent pixel boxes retain their existing
-behavior. See the vendored `KUI-PATCH.md` and its five regression cases.
-Dependency consumers do not inherit workspace patches; a custom Web host that
-needs the same emulation fix must apply it in its own root manifest.
+## 3. Web & Semantic HTML (`vendor/kgpui/browser.k` + `registry/engine/wasm_bridge.k` + `apps/web/` + `registry/html.k`)
+- Supports both official `browser::present(kg_scene)` (`kui_ui::present_kgpui_browser`) and `kui_ui::drawlist_to_json` for browser Canvas2D rendering (`apps/web/www/preview.js`).
+- `registry/html.k` renders accessible native `<button data-kui-control="button">` and `<input/textarea data-kui-control="field">` elements for static docs and SSR.
 
-## Same source rule
+### Website previews
 
-- Controls live under `registry/` (package `kense-kui`, Rust library `kui`).
-- Story UI lives in `apps/story/src/`; the gesture and menu examples share `family_story/collections.rs`.
-- Desktop and web hosts choose the platform bootstrap and provide system services; controls draw the same chrome on both.
+Run `k run apps/web/server.k -- --root . --port 4173` after building the site.
+The browser forwards input to `POST /api/story` and draws the resulting KGPUI
+frame. Keep component state and layout in K. Use the browser adapter for canvas
+painting, device scale, system preferences, clipboard access and focus transfer.
+The development server holds up to 24 preview sessions in memory.
 
-## Native desktop
+On static hosting, the preview loads a snapshot from
+`/stories/v/kui-k/frames/`. Each story ships English and Chinese frames for both
+themes. The names in `mobile.txt` also have frames rendered at 390px. A snapshot
+can show the initial state only. Test clicks, typing and motion on the K server.
 
-```bash
-cargo run -p kui-story --features native
-```
+### Comparing a preview with Rust GPUI
 
-Pass a registry ID after `--` to open a single example. On macOS, the default build needs the Xcode Metal compiler. If only Command Line Tools are installed, GPUI can compile the shaders at runtime:
+The reference used for the website controls was `kense-labs/KUI` at `1bc549e`.
+Match the viewport, locale, theme and motion preference before comparing a story.
 
-```bash
-cargo run -p kui-story --no-default-features --features native,gpui_platform/runtime_shaders -- swipe-actions
-```
+| Behavior | Rust source | K source |
+| --- | --- | --- |
+| Scene size, padding, picker anchors and full-screen layouts | `apps/story/src/family_story.rs`, `apps/story/src/extra_story/pro_screens.rs` | `apps/story/host.k` |
+| Button sizing, pressed state and loading feedback | `registry/src/components/button/`, `apps/story/src/base_buttons.rs` | `registry/components/button/` |
+| Switches, single-choice controls and tab stops | `registry/src/primitives/form_choices.rs`, `apps/story/src/family_story/workspace.rs` | `registry/primitives/form_choices.k`, `registry/components/switch.k` |
+| Calendar focus, range drafts and date bounds | `registry/src/primitives/form_dates.rs`, `apps/story/src/family_story/forms.rs` | `registry/primitives/form_dates.k`, `registry/components/date_range_picker.k` |
+| Usage panel and independent scrolling | `registry/src/components/agent_usage.rs` | `registry/components/agent_usage.k`, `registry/engine/layout.k` |
 
-## WASM web
-
-```bash
-./scripts/build-web.sh
-python3 -m http.server -d apps/web/www 8080
-```
-
-Open `http://127.0.0.1:8080/`. The page loads `pkg/kui_web.js` produced by `wasm-bindgen`.
-
-Library check without a full bindgen pass:
-
-```bash
-cargo check -p kense-kui --target wasm32-unknown-unknown --no-default-features
-cargo check -p kui-web --target wasm32-unknown-unknown
-```
-
-## Feature matrix
-
-| Crate | `test-support` | `native` | `web` |
-| --- | --- | --- | --- |
-| `kense-kui` (lib `kui`) | default host smoke/CI; **off** for applications and wasm32 | optional platform hooks | semantic HTML controls |
-| `kui-story` | default smoke/CI | desktop window | — |
-| `kui-web` | never | — | wasm host |
-
-## Platform constraints for controls
-
-- Prefer GPUI APIs available on both native and web.
-- Gate host-only APIs with `cfg(not(target_family = "wasm"))` (filesystem pickers, OS speech, etc.).
-- Do not rely on `std::time::Instant` alone when web-time matters; follow GPUI’s timing helpers.
-- Keep AccessKit roles; web maps what the GPUI web backend supports.
-- Motion and `Theme.reduced_motion` apply on both hosts.
-
-## App authors
-
-Install the published component library with a stable `kui` dependency name:
-
-```bash
-cargo add kense-kui --rename kui --no-default-features
-```
-
-```toml
-kui = { package = "kense-kui", version = "0.1.0", default-features = false }
-```
-
-This dependency works for native and WASM applications. `native` enables optional
-GPUI platform hooks; `web` exposes KUI's semantic HTML backend. The shared GPUI
-controls compile without either feature. `test-support` is enabled by default
-for host smoke tests, so use `--no-default-features` in application dependencies
-and never enable it on wasm32.
-
-Alternatively, install the CLI with
-`cargo install --git https://github.com/kense-labs/KUI --locked kui-cli`, then run
-`kui init` and `kui add <id>` to own selected source. Only the component library is
-published to crates.io. Copied source uses `crate::ui::` imports in place of `kui::`.
-
-Both installation paths are host-agnostic. The application Cargo.toml chooses the host:
-
-```toml
-# Desktop
-gpui = { package = "gpui-pre", version = "=0.3.10", default-features = false }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.10", default-features = false, features = ["font-kit"] }
-
-# WASM cdylib also depends on gpui_platform (wasm cfg) + wasm-bindgen
-```
-
-Call `kui::init(cx)` once after the host `application()` starts, before opening
-windows. With copied source, call `crate::ui::foundation::init(cx)` instead.
-
-Embedded action previews take their language from the documentation route. Hosts may set
-`kui::primitives::control::UiLanguage` as a GPUI global; English remains the default.
-The web host bundles a small OFL-licensed Noto Sans SC subset named KUI Story Sans
-for Chinese and Latin labels. Regenerate it with `scripts/subset-story-font.py` and
-the upstream variable TTF after changing the preview vocabulary. The web build checks the shipped font against the Chinese characters used in the Rust stories and controls.
+Run `k test tests/story_parity_test.k` for the interaction checks. The registry
+hash check verifies that the packaged K sources match the preview sources.
+It does not compare the appearance of two renderers.

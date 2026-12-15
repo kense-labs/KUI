@@ -4,28 +4,26 @@ Every control a running agent needs in one composer—stop mid-sentence, resume 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add run-controls`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add run-controls`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::run_controls::{RunControls, RunControlsEvent, RunMode, RunPermission};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.run_controls;
 
-let controls = cx.new(|cx| {
-    RunControls::new("assistant-run-controls", cx)
-        .with_agent("travel", "Trip planner")
-        .with_mode(RunMode::Act)
-        .with_permission(RunPermission::AskFirst)
-        .with_context_used(0.44)
-});
-cx.subscribe(&controls, |_, event: &RunControlsEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_run_controls::new("run-controls");
+    kui_run_controls::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -34,7 +32,7 @@ Press `Esc` (or the Stop button) while the agent writes to pause at the exact wo
 
 ## API
 
-Primary GPUI type: `RunControls` (`kui::components::run_controls::RunControls`).
+Primary KUI type: `RunControls` (`kui::components::run_controls::RunControls`).
 Event type: `RunControlsEvent`.
 
 Supports light/dark `Theme` modes, bilingual `UiLanguage`, loading skeletons, empty states, and compact adaptation below `420px`.
@@ -43,4 +41,4 @@ Supports light/dark `Theme` modes, bilingual `UiLanguage`, loading skeletons, em
 
 The 3x3 pixel agent mark twinkles while writing, the `Chat` / `Act` pill glides with `pro_pill_indicator`, the permission menu opens with `pro_presence`, and the context ring sweeps smoothly via `pro_progress_ring`; `Theme::reduced_motion` disables continuous pulses.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

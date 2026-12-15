@@ -4,33 +4,26 @@ Dispatch unassigned tasks onto specialist AI agents by drag-and-drop, click, or 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add delegate-board`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add delegate-board`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::delegate_board::{
-    DelegateAgent, DelegateBoard, DelegateBoardEvent, DelegateTask,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.delegate_board;
 
-let board = cx.new(|cx| {
-    DelegateBoard::new("team-dispatch", cx)
-        .with_agents(vec![
-            DelegateAgent::new("coder", "Coder").with_model("GPT-6 Sol").with_provider("openai").with_rate(0.06),
-            DelegateAgent::new("ops", "Ops").with_model("Gemini 3.8 Flash").with_provider("gemini").with_rate(0.01),
-        ])
-        .with_tasks(vec![
-            DelegateTask::new("t1", "Fix flaky checkout test", 20),
-        ])
-});
-cx.subscribe(&board, |_, ev: &DelegateBoardEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_delegate_board::new("delegate-board");
+    kui_delegate_board::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -41,7 +34,7 @@ cx.subscribe(&board, |_, ev: &DelegateBoardEvent, _| {
 
 ## API
 
-Primary GPUI type: `DelegateBoard` (`kui::components::delegate_board::DelegateBoard`).
+Primary KUI type: `DelegateBoard` (`kui::components::delegate_board::DelegateBoard`).
 Supporting types: `DelegateAgent`, `DelegateTask`, `DelegateMode`, `DelegateSuggestion`, `agent_busy_minutes`, `earliest_free_agent_id`, `format_busy_clock`.
 Event type: `DelegateBoardEvent` (`Assigned { task_id, agent_id }`, `ModeChanged`, `TaskAdded`, `Reset`).
 
@@ -51,4 +44,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `pro_switch` animates the capsule `Auto` thumb, `pro_spring_f32` grows each agent's busy and previewed load timeline bar, `pro_rolling_number` rolls total queue spend, and running task chips spin a live `PathBuilder` arc; `Theme::reduced_motion` completes `Auto` routing immediately without continuous loops.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

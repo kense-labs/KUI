@@ -1,22 +1,24 @@
 # Dot grid
 
-Draw a lens that follows the pointer across a decorative dot field, with click and tap ripples. Place normal GPUI content above the field.
+Draw a lens that follows the pointer across a decorative dot field, with click and tap ripples. Place normal KUI content above the field.
 
 ## Installation
 
-Initialize KUI with `kui::init(cx)`. Use `cargo add kense-kui --rename kui --no-default-features` or run `kui init` and `kui add dot-grid`. With the CLI, change the import prefix to `crate::ui::`.
+Initialize KUI with `kui::init(cx)`. Use `import kui from "./kui/registry";` or run `kui init` and `kui add dot-grid`. With the CLI, change the import prefix to `ui::`.
 
 ## Usage
 
-```rust
-use gpui::{div, prelude::*, px};
-use kui::components::dot_grid::{DotGrid, DotGridOptions};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.dot_grid;
 
-let control = cx.new(|cx| {
-    DotGrid::new(DotGridOptions::default(), cx)
-        .with_style(|root| root.h(px(480.)).flex().items_center().justify_center())
-        .with_content(|_, _| div().child("Interfaces with a pulse"))
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_dot_grid::new("dot-grid");
+    kui_dot_grid::render(state, ui)
+}
 ```
 
 ## API
@@ -38,4 +40,4 @@ Use `with_content` for an overlay factory, `with_style` for sizing and chrome, `
 
 The decorative layer stays out of the keyboard and accessibility order. Overlay controls keep their own input handlers. A mouse click creates one ripple and moving away lets the dots settle. A contact on the exposed field moves the lens until release or cancellation. A tap on overlaid content keeps the content's tap behavior and adds a ripple. Touch dragging on the exposed field captures the direct contact.
 
-The field centers on resize. Ripples propagate at about 620 logical pixels per second, fade over 1.5 seconds and can overlap up to six at once. Dots settle on damped springs. Hidden and settled fields stop requesting frames. Reduced motion keeps the lens tint, holds every dot at its resting position and disables ripples. Desktop and Web use the same GPUI rendering and input state.
+The field centers on resize. Ripples propagate at about 620 logical pixels per second, fade over 1.5 seconds and can overlap up to six at once. Dots settle on damped springs. Hidden and settled fields stop requesting frames. Reduced motion keeps the lens tint, holds every dot at its resting position and disables ripples. Desktop and Web use the same KUI rendering and input state.

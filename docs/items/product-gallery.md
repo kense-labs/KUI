@@ -4,32 +4,26 @@ A product gallery with a hover magnifier, gliding highlights, and a fullscreen z
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add product-gallery`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add product-gallery`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::product_gallery::{ProductColor, ProductGallery, ProductPhoto, ProductSize};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.product_gallery;
 
-let colors = vec![ProductColor::new(
-    "olive",
-    "Olive",
-    gpui::rgb(0x6b6a4a).into(),
-    vec![
-        ProductPhoto::new("https://images.unsplash.com/photo-1", "Olive jacket, front"),
-        ProductPhoto::new("https://images.unsplash.com/photo-2", "Olive jacket, back"),
-    ],
-)];
-let sizes = vec![
-    ProductSize::new("s", "S"),
-    ProductSize::new("m", "M").unavailable_for(vec!["olive".into()]),
-];
-let control = cx.new(|cx| ProductGallery::new("Field jacket", colors, sizes, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_product_gallery::new("product-gallery");
+    kui_product_gallery::render(state, ui)
+}
 ```
 
 `with_header` and `with_footer` take closures for the name, price, and purchase area; `header` sits above the pickers and `footer` under them. A meta line under the footer lists sizes sold out in the color on show.
@@ -44,13 +38,13 @@ The gallery stacks the media and details at container widths of 680px or less. A
 
 ## API
 
-`set_color` · `(&str, &mut Context<Self>)` — switch color, resetting to its first photo.
+`set_color` · `(&str, kui_ui::Ui&)` — switch color, resetting to its first photo.
 
-`set_size` · `(&str, &mut Context<Self>)` — pick a size; sold-out entries refuse.
+`set_size` · `(&str, kui_ui::Ui&)` — pick a size; sold-out entries refuse.
 
-`set_index` · `(usize, &mut Context<Self>)` — step the photo track.
+`set_index` · `(usize, kui_ui::Ui&)` — step the photo track.
 
-`set_viewer` · `(bool, &mut Window, &mut Context<Self>)` — open or close the fullscreen viewer.
+`set_viewer` · `(bool, kui_ui::Ui&)` — open or close the fullscreen viewer.
 
 Events: `ProductGalleryEvent::{Color, Size, Index, Viewer}`.
 
@@ -58,4 +52,4 @@ Events: `ProductGalleryEvent::{Color, Size, Index, Viewer}`.
 
 The track springs to the photo on show (0.6s) and follows a drag one to one with rubber-band edges; one flick over 360 px/s moves one photo. The 176px hover lens rides a spring behind the pointer at 2.4×. Rail, swatch, and size highlights glide to the active option over 0.3s; color changes crossfade over 0.24s. The viewer grows out of the photo's own rectangle over 0.3s and returns to it on close; zoom scales on a spring over 0.42s. Reduced motion jumps every animation.
 
-Desktop and web use the same GPUI view. The reference blurs photos while crossfading and counter-scales the viewer corners; GPUI has neither blur nor FLIP corner scaling, so KUI crossfades without blur and keeps a constant corner radius.
+Desktop GPU and web use the exact same pure K KUI component. The reference blurs photos while crossfading and counter-scales the viewer corners; KUI has neither blur nor FLIP corner scaling, so KUI crossfades without blur and keeps a constant corner radius.

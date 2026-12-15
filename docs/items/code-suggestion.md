@@ -4,38 +4,37 @@ Review a proposed edit and accept or reject its changes.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add code-suggestion
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::code_suggestion::{Decision, Hunk, PatchReview};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.code_suggestion;
 
-let control = cx.new(|cx| {
-    PatchReview::new("patch", "release.rs", vec![Hunk {
-        line: 2,
-        before: vec!["    let attempts = 1;".into()],
-        after: vec!["    let attempts = 4;".into()],
-        decision: Decision::Pending,
-    }], cx).with_original("fn release() {\n    let attempts = 1;\n}\n")
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_code_suggestion::new("code-suggestion");
+    kui_code_suggestion::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -60,4 +59,4 @@ Event: `PatchEvent`.
 
 Streamed insertions open over 120ms per line. Review controls open with a 240ms disclosure. Accept or reject folds the superseded lines and controls over 260ms. The sample emits lines every 38ms while the preview is visible. Reduced motion keeps the source and decision states visible with immediate layout changes.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

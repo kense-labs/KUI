@@ -4,33 +4,26 @@ Render a multi-worker batch job as a dense live status matrix (`Queued`, `Runnin
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add fan-out-grid`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add fan-out-grid`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::fan_out_grid::{
-    FanOutGrid, FanOutGridEvent, FanOutStatus, FanOutTask,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.fan_out_grid;
 
-let grid = cx.new(|cx| {
-    FanOutGrid::new("lead-enrichment", cx)
-        .with_job("Enrich 240 leads")
-        .with_workers(16)
-        .with_tasks(vec![
-            FanOutTask::new("t1", "linear.app").with_status(FanOutStatus::Done).with_timing(0, 1_180).with_cost(0.014).with_result("Series B · ICP score 94%"),
-            FanOutTask::new("t2", "stripe.com").with_status(FanOutStatus::Running).with_start_ms(1_200).with_worker("worker-02"),
-            FanOutTask::new("t3", "vercel.com").with_status(FanOutStatus::Failed).with_attempts(3).with_error("429 rate_limit_exceeded"),
-        ])
-});
-cx.subscribe(&grid, |_, ev: &FanOutGridEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_fan_out_grid::new("fan-out-grid");
+    kui_fan_out_grid::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -39,7 +32,7 @@ Hovering any cell or navigating with `ArrowLeft`, `ArrowRight`, `ArrowUp`, `Arro
 
 ## API
 
-Primary GPUI type: `FanOutGrid` (`kui::components::fan_out_grid::FanOutGrid`).
+Primary KUI type: `FanOutGrid` (`kui::components::fan_out_grid::FanOutGrid`).
 Supporting types: `FanOutTask`, `FanOutStatus`, `FanOutCounts`, `compute_fan_out_counts`.
 Event type: `FanOutGridEvent` (`Select(Option<FanOutTask>)`, `Retry { ids }`, `FilterChanged(Option<FanOutStatus>)`).
 
@@ -49,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Cells enter in a quick diagonal wave, `Running` cells sweep an out-of-phase specular sheen, `Retrying` cells breathe in amber, and rolling numeric counters interpolate smoothly; `Theme::reduced_motion` renders static cells and instant updates.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

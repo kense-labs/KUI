@@ -4,37 +4,26 @@ Summarize how an agent spent its thinking time on a single answer — featuring 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add reasoning-summary`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add reasoning-summary`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::reasoning_summary::{
-    EffortLevel, ReasonKind, ReasonModel, ReasonStep, ReasoningSummary, ReasoningSummaryEvent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.reasoning_summary;
 
-let summary = cx.new(|cx| {
-    ReasoningSummary::new("answer-reasoning", cx)
-        .with_steps(vec![
-            ReasonStep::new("s1", ReasonKind::Search, "Searched API docs for 429 limits", 1_800).with_model("opus"),
-            ReasonStep::new("s2", ReasonKind::Read, "Compared token bucket headers", 2_100).with_model("grok"),
-            ReasonStep::new("s3", ReasonKind::Plan, "Designed adaptive backoff policy", 2_300).with_model("gpt"),
-            ReasonStep::new("s4", ReasonKind::Verify, "Verifying against sandbox burst", 1_900).with_model("gpt").with_running(true),
-        ])
-        .with_models(vec![
-            ReasonModel::new("opus", "Claude Opus 4.6", "claude", "Anthropic").with_effort(EffortLevel::Medium).with_cost(0.086),
-            ReasonModel::new("grok", "Grok 3", "xai", "xAI").with_effort(EffortLevel::High).with_cost(0.064),
-            ReasonModel::new("gpt", "GPT-5", "openai", "OpenAI").with_effort(EffortLevel::Max).with_cost(0.142),
-        ])
-});
-cx.subscribe(&summary, |_, ev: &ReasoningSummaryEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_reasoning_summary::new("reasoning-summary");
+    kui_reasoning_summary::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -43,7 +32,7 @@ Hovering any bar segment, cognitive kind pill, or model row highlights all assoc
 
 ## API
 
-Primary GPUI type: `ReasoningSummary` (`kui::components::reasoning_summary::ReasoningSummary`).
+Primary KUI type: `ReasoningSummary` (`kui::components::reasoning_summary::ReasoningSummary`).
 Supporting types: `ReasonStep`, `ReasonKind`, `ReasonModel`, `EffortLevel`, `ReasonSource`.
 Event type: `ReasoningSummaryEvent` (`ModelToggled`, `SourcesToggled`, `StepsToggled`).
 
@@ -53,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 While reasoning is active, `pro_agent_avatar` twinkles in a diagonal wave, the active bar segment grows with a sweeping specular shine, and `pro_fold` discloses model telemetry, sources, and step traces smoothly; `Theme::reduced_motion` disables continuous shimmers and twinkles.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

@@ -1,8 +1,8 @@
 # Kense + KUI brand
 
 - Mark / site brand: **Kense** (氪锶科技)
-- This product: **KUI** (Rust UI for GPUI, as a component library or copied source)
-- crates.io package: **`kense-kui`**; Rust library / dependency alias: **`kui`**
+- This product: **KUI** (Pure K GPU UI component library or copied source)
+- Pure K module: **`kui`** (`import kui from "./kui/registry";`)
 - Code / CLI: **`kui`**
 - License: **MIT**
 

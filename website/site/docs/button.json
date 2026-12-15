@@ -5,7 +5,7 @@
     "zh": "按钮"
   },
   "rustType": "Button",
-  "usageRust": "use kui::components::button::Button;\n\nButton::new(\"save\")\n    .primary()\n    .label(\"Save\")\n    .into_themed(cx);",
+  "usageRust": "import kgpui from \"./kui/vendor/kgpui\";\nimport kui from \"./kui/registry\";\nimport kui.components.button.button;\n\nkui::button(\"save\")\n    .primary()\n    .label(\"Save\")\n    .with_size(kui::Size.Md)\n    .render(ui)",
   "lead": {
     "en": "Small, medium and large buttons use the host theme’s radius.md (8px by default). The medium button is 44px high.",
     "zh": "小、中、大三种尺寸都使用宿主主题的 radius.md，默认圆角为 8px。中号按钮高 44px。"
@@ -30,56 +30,45 @@
         "Primary disabled uses 52% opacity; other variants keep shape and mute the label."
       ],
       "ai": [
-        "Use Button from kense-kui or copy it with `kui add button` instead of rewriting it.",
-        "Customize through theme tokens and public builders.",
-        "Keep ElementId stable; changing it resets focus."
+        "Import Button from kui/registry or copy it with `kui add button` instead of rewriting it.",
+        "Customize through KUI theme tokens and pure K builders.",
+        "Keep the element id stable; changing it resets focus."
       ],
-      "apiLead": "Chainable builders that consume self. Call into_themed(cx) to apply live KUI tokens.",
+      "apiLead": "Chainable pure K builders on `kui::button(id)` powered by official `kense-labs/KGPUI`. Call `.render(ui)` to emit a themed `kui_ui::El`.",
       "props": [
         {
-          "name": "new(id)",
-          "type": "impl Into<ElementId>",
-          "description": "Stable id; part of the public contract."
+          "name": "button(id)",
+          "type": "(const u8[:]) -> Button",
+          "description": "Creates a themed KUI button with a stable id."
         },
         {
-          "name": "label",
-          "type": "impl Into<SharedString>",
-          "description": "Visible text and accessible name.",
-          "default": "\"\""
-        },
-        {
-          "name": "primary / secondary / ghost / danger",
-          "type": "ButtonVariant",
-          "description": "Selects the variant.",
-          "default": "primary"
+          "name": "variant",
+          "type": "ButtonVariant · Primary | Secondary | Ghost | Danger",
+          "description": "Selects the visual surface and contrast tokens.",
+          "default": "Primary"
         },
         {
           "name": "with_size",
           "type": "Size · Sm | Md | Lg",
-          "description": "Control height and padding.",
+          "description": "Control height and horizontal padding.",
           "default": "Md"
         },
         {
           "name": "loading",
           "type": "bool",
-          "description": "Shows a spinner; keeps keyboard focus and blocks activation.",
+          "description": "Shows an animated spinner; keeps keyboard focus and blocks activation.",
           "default": "false"
         },
         {
           "name": "disabled",
           "type": "bool",
-          "description": "Blocks clicks.",
+          "description": "Blocks pointer and keyboard activation.",
           "default": "false"
         },
         {
-          "name": "on_click",
-          "type": "Fn(&ClickEvent, &mut Window, &mut App)",
-          "description": "Click handler."
-        },
-        {
-          "name": "into_themed(cx)",
-          "type": "&App → Stateful<Div>",
-          "description": "Applies KUI theme tokens."
+          "name": "render(ui)",
+          "type": "(kui_ui::Ui&) -> (kui_ui::El, bool)",
+          "description": "Emits the laid-out, theme-resolved element backed by official kgpui::Tree."
         }
       ]
     },
@@ -98,56 +87,45 @@
         "主要按钮禁用时为 52% 不透明度；其他变体保持形状并弱化文字。"
       ],
       "ai": [
-        "使用 kense-kui 中的 Button，或通过 `kui add button` 复制源码，不要重写该控件。",
-        "通过主题令牌和公开构建器定制。",
-        "保持 ElementId 稳定；更改会重置焦点。"
+        "直接从 kui/registry 导入 Button，或通过 `kui add button` 复制纯 K 源码，不要重写该控件。",
+        "通过 KUI 主题令牌与公开纯 K 构建器定制。",
+        "保持元素 id 稳定；更改会重置焦点。"
       ],
-      "apiLead": "链式构建器，按值消费 self。调用 into_themed(cx) 应用实时 KUI 令牌。",
+      "apiLead": "在 `kui::button(id)` 上链式配置，基于官方 `kense-labs/KGPUI`，调用 `.render(ui)` 输出应用实时主题令牌的 `kui_ui::El`。",
       "props": [
         {
-          "name": "new(id)",
-          "type": "impl Into<ElementId>",
-          "description": "稳定 id，属于公开契约。"
+          "name": "button(id)",
+          "type": "(const u8[:]) -> Button",
+          "description": "创建带有稳定 id 的纯 K 按钮。"
         },
         {
-          "name": "label",
-          "type": "impl Into<SharedString>",
-          "description": "可见文字，同时作为可访问名称。",
-          "default": "\"\""
-        },
-        {
-          "name": "primary / secondary / ghost / danger",
-          "type": "ButtonVariant",
-          "description": "选择变体。",
-          "default": "primary"
+          "name": "variant",
+          "type": "ButtonVariant · Primary | Secondary | Ghost | Danger",
+          "description": "选择按钮表面与对比度变体。",
+          "default": "Primary"
         },
         {
           "name": "with_size",
           "type": "Size · Sm | Md | Lg",
-          "description": "控件高度与内边距。",
+          "description": "控制高度与内边距。",
           "default": "Md"
         },
         {
           "name": "loading",
           "type": "bool",
-          "description": "显示加载指示器、保留焦点并阻止重复激活。",
+          "description": "显示旋转指示器，保持聚焦并阻止重复提交。",
           "default": "false"
         },
         {
           "name": "disabled",
           "type": "bool",
-          "description": "阻止点击。",
+          "description": "禁用点击与键盘触发。",
           "default": "false"
         },
         {
-          "name": "on_click",
-          "type": "Fn(&ClickEvent, &mut Window, &mut App)",
-          "description": "点击处理函数。"
-        },
-        {
-          "name": "into_themed(cx)",
-          "type": "&App → Stateful<Div>",
-          "description": "应用 KUI 主题令牌。"
+          "name": "render(ui)",
+          "type": "(kui_ui::Ui&) -> (kui_ui::El, bool)",
+          "description": "输出由官方 kgpui::Tree 布局、应用 KUI 主题令牌的渲染元素。"
         }
       ]
     }

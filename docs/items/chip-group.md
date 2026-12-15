@@ -4,31 +4,37 @@ Toggle compact filter choices in place.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add chip-group
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::chip_group::{ChipGroup, FormOption};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.chip_group;
 
-let control = cx.new(|cx| ChipGroup::new("Topics", vec![FormOption::new("motion", "Motion"), FormOption::new("color", "Color")], window, cx).with_selected(&["motion"]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_chip_group::new("chip-group");
+    kui_chip_group::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Filter by stable option keys. Expand the overflow row for additional filters.
 
 ## API
 
-`selected` · `() -> Vec<SharedString>`
+`selected` · `() -> Vec<const u8[:]>`
 
 Filter by stable option keys. Expand the overflow row for additional filters.
 
@@ -47,4 +53,4 @@ Event: `SelectionChanged`.
 
 Independent per-chip spring controls the drawing, check width, and selected fill.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

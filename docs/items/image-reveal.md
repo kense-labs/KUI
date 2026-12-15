@@ -4,19 +4,26 @@ Show host-controlled image generation progress.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add image-reveal`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add image-reveal`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::image_reveal::ImageReveal;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.image_reveal;
 
-let control = cx.new(|_| ImageReveal::new("Quiet room", 1.5));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_image_reveal::new("image-reveal");
+    kui_image_reveal::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ The host begins each run with a unique ID, optionally supplies a preview, and re
 
 ## API
 
-`set_progress` · `(u64, f32, &mut Context<Self>)`
+`set_progress` · `(u64, f32, kui_ui::Ui&)`
 
 `with_steps` · `(u32) -> Self`. An optional total for the progress label. Zero keeps percentage formatting, which is the default.
 
@@ -37,4 +44,4 @@ Event: `ImageRevealEvent`.
 
 Progress follows updates over 160 ms and reveals the preview from top to bottom with a feathered edge. Latent noise, a multi-resolution prediction sequence and tiled decoding remain to be verified against the reference.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

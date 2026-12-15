@@ -4,31 +4,37 @@ Read, reply to and resolve a discussion in context.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add comment-thread
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::comment_thread::{CommentThread, Comment};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.comment_thread;
 
-let control = cx.new(|cx| CommentThread::new("review","Release notes",vec![Comment{key:1,parent:None,author:"Maya".into(),text:"Check the date.".into(),age:"2h".into(),likes:0,mine:false}],window,cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_comment_thread::new("comment-thread");
+    kui_comment_thread::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -47,4 +53,4 @@ Event: `CommentEvent`.
 
 Each reply retains its content during exit and clips to its measured height. Rapid changes reverse from the displayed height and velocity.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

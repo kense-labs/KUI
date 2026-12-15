@@ -4,20 +4,26 @@ Filter a numeric range against a distribution.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add range-histogram-slider`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add range-histogram-slider`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::range_histogram_slider::RangeHistogramSlider;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.range_histogram_slider;
 
-let data = vec![30.0, 80.0, 180.0, 260.0, 400.0];
-let control = cx.new(|cx| RangeHistogramSlider::new("Price", data, 0.0..=500.0, 5.0, (80.0, 260.0), 32, window, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_range_histogram_slider::new("range-histogram-slider");
+    kui_range_histogram_slider::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -38,4 +44,4 @@ The shared slider provides elastic dragging and reduced-motion behavior. Bars up
 
 The header range is a static, right-aligned readout using tabular numerals and a fixed 20px line height. It updates directly with the selected values; it does not switch between rolling character cells and ordinary text. Equal-length amounts keep the same position while dragging and after release.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

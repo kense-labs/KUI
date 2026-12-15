@@ -10,24 +10,17 @@ kui add live-visitors
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::live_visitors::{
-    LivePage, LiveVisitors, LiveVisitorsPaused, LiveVisitorsSnapshot,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.live_visitors;
 
-let control = cx.new(|cx| {
-    LiveVisitors::new(cx)
-        .with_snapshot(LiveVisitorsSnapshot {
-            count: 128,
-            pages: vec![LivePage::new("/pricing", 31)],
-            ..Default::default()
-        })
-        .with_paused(false)
-});
-cx.subscribe(&control, |control, event: &LiveVisitorsPaused, cx| {
-    control.update(cx, |control, cx| control.set_paused(event.0, cx));
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_live_visitors::new("live-visitors");
+    kui_live_visitors::render(state, ui)
+}
 ```
 
 Desktop and Web use the same control. The app owns the analytics subscription. Pass a complete snapshot to `set_snapshot` when new data arrives. In the subscription above, the app can also pause or resume its own source after confirming the new state. The preview uses sample data and makes no network requests.
@@ -38,7 +31,7 @@ Desktop and Web use the same control. The app owns the analytics subscription. P
 | --- | --- | --- |
 | `LiveVisitors::new(&App)` | Local simulation | Starts at 128 visitors. Use `with_snapshot` to supply host data from the first frame. |
 | `with_snapshot(LiveVisitorsSnapshot)` | Simulation when omitted | Sets the initial host snapshot and disables the sample feed. The snapshot contains `count: u64`, `pages: Vec<LivePage>`, `visitors: Vec<LiveVisitorPing>` and `events: Vec<LiveVisitorEvent>`. Its own default is zero and three empty lists. |
-| `set_snapshot(LiveVisitorsSnapshot, &mut Context<Self>)` | No initial event | Switches to host data and replaces the snapshot. While paused or disconnected, retains the last display and keeps the most recent pending snapshot. |
+| `set_snapshot(LiveVisitorsSnapshot, kui_ui::Ui&)` | No initial event | Switches to host data and replaces the snapshot. While paused or disconnected, retains the last display and keeps the most recent pending snapshot. |
 | `snapshot() -> &LiveVisitorsSnapshot` | Current displayed data | Returns the normalized snapshot, including rows outside the display limits. |
 | `LivePage::new(path, visitors: u64)` | Required fields | Sorts by visitor count descending. For duplicate paths the highest count wins. Bars scale against the top page. |
 | `LiveVisitorPing::new(id, LiveLocation)` | Arrival | Stable ID and finite latitude and longitude in degrees. The same ID moves without replaying its ring. Removed IDs fade out. |
@@ -47,17 +40,17 @@ Desktop and Web use the same control. The app owns the analytics subscription. P
 | `LiveVisitorEvent::new(id, label, city, country, at: web_time::SystemTime)` | Required fields | Use an ISO alpha-2 country and a stable ID. Events are sorted newest first. Duplicate IDs keep the newest. Keep personal data out of the ticker. |
 | `LiveVisitorEvent::with_location(LiveLocation)` | None | The newest conversion may show a city label on the map for 2 seconds. |
 | `LiveVisitorEvent::with_flag(Arc<Image>)` | None | Overrides the flag. US, GB, DE, FR, NL, SE, CH, JP, IN and BR have built-in artwork. Other country codes use a neutral swatch when no image is provided. |
-| `with_connection(LiveConnection)` and `set_connection(LiveConnection, &mut Context<Self>)` | `Live` | `Connecting` shows placeholders within the same layout. `Reconnecting` preserves the last display. Resuming `Live` applies the pending snapshot. |
+| `with_connection(LiveConnection)` and `set_connection(LiveConnection, kui_ui::Ui&)` | `Live` | `Connecting` shows placeholders within the same layout. `Reconnecting` preserves the last display. Resuming `Live` applies the pending snapshot. |
 | `with_paused(bool)` | Uncontrolled | Switches to controlled mode. Confirm a button request with `set_paused`. |
 | `with_default_paused(bool)` | `false` | Sets the initial pause state in uncontrolled mode. |
-| `set_paused(bool, &mut Context<Self>)` and `is_paused() -> bool` | `false` | Applies or reads pause state. Applying state directly emits no extra button event. |
+| `set_paused(bool, kui_ui::Ui&)` and `is_paused() -> bool` | `false` | Applies or reads pause state. Applying state directly emits no extra button event. |
 | `LiveVisitorsPaused(bool)` | No initial event | Emitted after an uncontrolled toggle, or as a controlled request. |
 | `with_hide_pause(bool)` | `false` | Removes the pause button and its tab stop. |
-| `with_label(Fn(u64) -> SharedString)` | Localized “people on the site now” | Formats the words beside the count. |
+| `with_label(Fn(u64) -> const u8[:])` | Localized “people on the site now” | Formats the words beside the count. |
 | `with_limits(max_pages: usize, max_events: usize)` | `4, 4` | Sets the maximum visible row count for each list. A zero limit hides that list. |
-| `with_title(impl Into<SharedString>)` | Localized “Live visitors” | Names the accessible region. |
-| `with_id(impl Into<ElementId>)` and `with_style(Fn(Div) -> Div)` | `live-visitors` and no override | Sets GPUI identity and refines outer layout. The card fills available width up to 640px. |
-| `with_visibility(Fn(&App) -> bool)` | Local GPUI viewport | An embedding host may additionally suspend timers and animation when the viewport is hidden. |
+| `with_title(impl const u8[:])` | Localized “Live visitors” | Names the accessible region. |
+| `with_id(impl Into<ElementId>)` and `with_style(Fn(Div) -> Div)` | `live-visitors` and no override | Sets KUI identity and refines outer layout. The card fills available width up to 640px. |
+| `with_visibility(Fn(&App) -> bool)` | Local KUI viewport | An embedding host may additionally suspend timers and animation when the viewport is hidden. |
 | `LiveVisitorsSimulation::new(SystemTime)` | Active, 128 visitors | Optional deterministic feed for prototypes. `set_active` gates updates. `advance()` advances one 600ms step. `snapshot(UiLanguage)` reads it and `now()` gives its sample time. |
 
 ## Interaction and motion

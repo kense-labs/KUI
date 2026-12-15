@@ -4,26 +4,26 @@ Coordinate three headline trend cards, a period-over-period comparison chart, an
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add kpi-board`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add kpi-board`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::kpi_board::{KpiBoardBlock, KpiBoardEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.kpi_board;
 
-let board = cx.new(|cx| {
-    KpiBoardBlock::new("overview-kpi-board", cx)
-        .with_default_range("30d")
-        .with_compare_label("vs. last month")
-});
-cx.subscribe(&board, |_, event: &KpiBoardEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_kpi_board::new("kpi-board");
+    kui_kpi_board::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Click or tab through the `7d`, `30d`, `90d`, and `12m` range selector to roll ev
 
 ## API
 
-Primary GPUI type: `KpiBoardBlock` (`kui::components::kpi_board::KpiBoardBlock`).
+Primary KUI type: `KpiBoardBlock` (`kui::components::kpi_board::KpiBoardBlock`).
 Event type: `KpiBoardEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation (`894px` down to `390px`).
@@ -41,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Switching ranges rolls tabular figures (`pro_rolling_number`) while resampling and morphing sparklines and dashed/solid comparison curves smoothly. Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

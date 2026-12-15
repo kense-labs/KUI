@@ -4,26 +4,26 @@ Upload multiple documents and assets with a fanning three-sheet drop target, col
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add dropzone`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add dropzone`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::dropzone::{Dropzone, DropzoneEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.dropzone;
 
-let uploader = cx.new(|cx| {
-    Dropzone::new("attachments-dropzone", cx)
-        .with_accept([".pdf", ".csv", ".png", ".json"])
-        .with_max_size(25 * 1024 * 1024)
-});
-cx.subscribe(&uploader, |_, event: &DropzoneEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_dropzone::new("dropzone");
+    kui_dropzone::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Hover or preview-drag over the dashed drop target to fan the stacked document sh
 
 ## API
 
-Primary GPUI type: `Dropzone` (`kui::components::dropzone::Dropzone`).
+Primary KUI type: `Dropzone` (`kui::components::dropzone::Dropzone`).
 Event type: `DropzoneEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_accept(...)`, `with_max_size(...)`, `with_hint(...)`, `with_items(...)`, `with_autoplay(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -41,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Hovering or dragging drives a critically-damped `Slide` spring that fans the left `PDF` and right `PNG` document sheets outward while lifting the central upload sheet; per-row progress bars interpolate via `pro_spring_f32`, active transfers sweep a subtle highlight with `pro_shimmer_text`, failed rows play a brief damped shake, and `Theme::reduced_motion` completes changes instantaneously.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

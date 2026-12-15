@@ -150,7 +150,7 @@
             "name": "with_style",
             "type": "(impl Fn(Div) -> Div + 'static) -> Self",
             "default": "None",
-            "description": "Refine the root GPUI layout."
+            "description": "Refine the root KUI layout."
           },
           {
             "name": "front_card",
@@ -253,7 +253,7 @@
             "name": "with_style",
             "type": "(impl Fn(Div) -> Div + 'static) -> Self",
             "default": "无",
-            "description": "调整 GPUI 根布局。"
+            "description": "调整 KUI 根布局。"
           },
           {
             "name": "front_card",
@@ -349,7 +349,7 @@
             "name": "with_id",
             "type": "(impl Into<ElementId>) -> Self",
             "default": "Entity-derived",
-            "description": "Identify the panel in the GPUI tree."
+            "description": "Identify the panel in the KUI tree."
           },
           {
             "name": "with_people",
@@ -385,7 +385,7 @@
             "name": "with_style",
             "type": "(impl Fn(Div) -> Div + 'static) -> Self",
             "default": "None",
-            "description": "Refine the outer GPUI layout."
+            "description": "Refine the outer KUI layout."
           },
           {
             "name": "state",
@@ -428,7 +428,7 @@
             "name": "with_id",
             "type": "(impl Into<ElementId>) -> Self",
             "default": "由实体生成",
-            "description": "指定 GPUI 树中的面板标识。"
+            "description": "指定 KUI 树中的面板标识。"
           },
           {
             "name": "with_people",
@@ -464,7 +464,7 @@
             "name": "with_style",
             "type": "(impl Fn(Div) -> Div + 'static) -> Self",
             "default": "无",
-            "description": "调整外层 GPUI 布局。"
+            "description": "调整外层 KUI 布局。"
           },
           {
             "name": "state",
@@ -511,8 +511,8 @@
       "zh": "点击卡片或按 Enter、空格打开。Escape 关闭并恢复焦点。滚动阅读，在顶部下拉关闭。"
     },
     "api": {
-      "en": "Provide an image, alternate text and a GPUI article body for each stable ID. Use controlled or default selection, a 4:3 hero, and a customizable close label.",
-      "zh": "为稳定 ID 提供图片、替代文本和 GPUI 正文。支持受控或默认打开项，封面默认 4:3，关闭名称可配置。"
+      "en": "Provide an image, alternate text and a KUI article body for each stable ID. Use controlled or default selection, a 4:3 hero, and a customizable close label.",
+      "zh": "为稳定 ID 提供图片、替代文本和 KUI 正文。支持受控或默认打开项，封面默认 4:3，关闭名称可配置。"
     },
     "motion": {
       "en": "The shared hero and title expand to the sheet and close into the measured slot. A short pull returns without dismissing.",

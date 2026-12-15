@@ -258,7 +258,7 @@
       "en": {
         "when": [
           "Lay out the workspace sidebar, continuous top header, main canvas, and work area edge-to-edge with hairline dividers.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -287,7 +287,7 @@
             "name": "EventEmitter",
             "type": "AppShellFlatEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -302,7 +302,7 @@
       "zh": {
         "when": [
           "以通栏顶栏与细分割线平铺组织侧边栏、主画布与右侧工作区。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -366,7 +366,7 @@
       "en": {
         "when": [
           "Audit every action an agent took across connected apps, why it was allowed, and undo reversible steps.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -375,42 +375,84 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Construct AgentActivityScreen preloaded with canonical sample state and interactive workspace chrome."
+            "type": "(const u8[:]) -> AgentActivityScreen",
+            "default": "\"agent-activity\"",
+            "description": "Start with seven apps and nine activity records."
+          },
+          {
+            "name": "with_items",
+            "type": "(ActivityItem[..128]) -> AgentActivityScreen",
+            "default": "9",
+            "description": "Supply chronological records with stable IDs. Each record supports up to 16 details."
+          },
+          {
+            "name": "with_apps",
+            "type": "(ActivityApp[..32]) -> AgentActivityScreen",
+            "default": "7",
+            "description": "Look up connected accounts by ID or display name."
+          },
+          {
+            "name": "with_filter",
+            "type": "(ActivityFilter) -> AgentActivityScreen",
+            "default": "All",
+            "description": "Choose All, Auto, Approved or Undone."
+          },
+          {
+            "name": "with_selected",
+            "type": "(const u8[:]) -> AgentActivityScreen",
+            "default": "\"a1\"",
+            "description": "Set the initial step. An empty ID closes the inspector."
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentActivityScreen",
+            "default": "false",
+            "description": "Show the activity list without the app shell."
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentActivityScreen",
             "default": "false",
-            "description": "Render synchronized skeleton placeholders matching the exact screen geometry while host data loads."
+            "description": "Show synchronized placeholders in the list and inspector."
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentActivityScreen",
             "default": "false",
-            "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
+            "description": "Offer a shortcut to workspace permissions."
           },
           {
-            "name": "EventEmitter",
+            "name": "undo_item",
+            "type": "(const u8[:]) -> bool",
+            "default": "—",
+            "description": "Undo a reversible step and emit Undo with its ID."
+          },
+          {
+            "name": "revert_undo",
+            "type": "(const u8[:]) -> bool",
+            "default": "—",
+            "description": "Restore a record after an unsuccessful undo request."
+          },
+          {
+            "name": "event",
             "type": "AgentActivityEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "default": "None",
+            "description": "Read Select, OpenTask, Navigate or Undo and state.target after rendering."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "Undo draws a strike over 520 ms. Text fades after 220 ms and the label appears after 320 ms.",
+          "The inspector slides over 260 ms and hides below 860 px. Reduced motion applies the final states directly."
         ],
         "ai": [
-          "Import from kui::components::agent_activity::AgentActivityScreen (library) or crate::ui::components::agent_activity::AgentActivityScreen after running kui add agent-activity.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Import kui.components.agent_activity and keep the controller between frames.",
+          "Use stable IDs and call revert_undo with the original ID after an unsuccessful request."
         ]
       },
       "zh": {
         "when": [
           "按天审查智能体在已连接应用中的每一步操作、授权依据，并一键撤回可逆动作。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -419,36 +461,78 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "使用标准示例数据与完整交互壳层初始化 AgentActivityScreen。"
+            "type": "(const u8[:]) -> AgentActivityScreen",
+            "default": "\"agent-activity\"",
+            "description": "初始化七个应用和九条活动记录。"
+          },
+          {
+            "name": "with_items",
+            "type": "(ActivityItem[..128]) -> AgentActivityScreen",
+            "default": "9",
+            "description": "按时间顺序传入记录，使用稳定 ID，每条最多 16 项明细。"
+          },
+          {
+            "name": "with_apps",
+            "type": "(ActivityApp[..32]) -> AgentActivityScreen",
+            "default": "7",
+            "description": "按 ID 或显示名查找应用和关联账号。"
+          },
+          {
+            "name": "with_filter",
+            "type": "(ActivityFilter) -> AgentActivityScreen",
+            "default": "All",
+            "description": "选择全部、自动执行、你已批准或已撤销。"
+          },
+          {
+            "name": "with_selected",
+            "type": "(const u8[:]) -> AgentActivityScreen",
+            "default": "\"a1\"",
+            "description": "设置初始选中项。传入空字符串关闭检查器。"
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentActivityScreen",
+            "default": "false",
+            "description": "只显示活动列表。"
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentActivityScreen",
             "default": "false",
-            "description": "在宿主数据加载期间渲染与真实版式一致的同步骨架屏。"
+            "description": "在列表和详情中显示同步变化的骨架屏。"
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentActivityScreen",
             "default": "false",
-            "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
+            "description": "在空状态提供配置权限入口。"
           },
           {
-            "name": "EventEmitter",
+            "name": "undo_item",
+            "type": "(const u8[:]) -> bool",
+            "default": "—",
+            "description": "撤回可逆步骤，触发 Undo 并提供记录 ID。"
+          },
+          {
+            "name": "revert_undo",
+            "type": "(const u8[:]) -> bool",
+            "default": "—",
+            "description": "撤回请求失败时恢复记录。"
+          },
+          {
+            "name": "event",
             "type": "AgentActivityEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "default": "None",
+            "description": "绘制后读取 Select、OpenTask、Navigate 或 Undo 和对应的 state.target。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "撤销后划线持续 520 毫秒，文字从第 220 毫秒开始变淡，标签从第 320 毫秒开始出现。",
+          "检查器在 260 毫秒内滑入或收起。页面宽度低于 860 像素时隐藏检查器。减少动态效果时直接显示最终状态。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_activity::AgentActivityScreen 导入；执行 kui add agent-activity 复制源码后从 crate::ui::components::agent_activity::AgentActivityScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "导入 kui.components.agent_activity，跨帧保留页面状态。",
+          "活动记录使用稳定 ID。撤回操作失败后用原记录 ID 调用 revert_undo。"
         ]
       }
     }
@@ -474,7 +558,7 @@
       "en": {
         "when": [
           "Manage specialist agents with mirrored pixel marks, model assignments, connected apps, 14-day run charts, and creation modal.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -503,7 +587,7 @@
             "name": "EventEmitter",
             "type": "AgentsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -518,7 +602,7 @@
       "zh": {
         "when": [
           "集中管理专业智能体，展示对称像素头像、底层模型、已授权应用、14 天运行柱状图与新建向导。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -582,7 +666,7 @@
       "en": {
         "when": [
           "Triage decisions, layout picks, approvals, and clarifying questions waiting on human sign-off alongside task artifacts.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -591,42 +675,84 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Construct AgentInboxScreen preloaded with canonical sample state and interactive workspace chrome."
+            "type": "(const u8[:]) -> AgentInboxScreen",
+            "default": "\"inbox\"",
+            "description": "Start with five open and two completed decisions."
+          },
+          {
+            "name": "with_items",
+            "type": "(InboxItem[..32]) -> AgentInboxScreen",
+            "default": "7",
+            "description": "Supply prompts with stable IDs."
+          },
+          {
+            "name": "with_tasks",
+            "type": "(InboxTaskInfo[..16]) -> AgentInboxScreen",
+            "default": "5",
+            "description": "Match prompts to related tasks."
+          },
+          {
+            "name": "with_artifacts",
+            "type": "(InboxArtifact[..16]) -> AgentInboxScreen",
+            "default": "4",
+            "description": "Provide documents, tables, code and folders."
+          },
+          {
+            "name": "with_open_artifacts",
+            "type": "(const u8[:][..16]) -> AgentInboxScreen",
+            "default": "2",
+            "description": "Choose the initial file tabs by name."
+          },
+          {
+            "name": "with_tab",
+            "type": "(InboxTab) -> AgentInboxScreen",
+            "default": "Open",
+            "description": "Choose Open or Done."
+          },
+          {
+            "name": "with_selected",
+            "type": "(const u8[:]) -> AgentInboxScreen",
+            "default": "\"queue\"",
+            "description": "Open a specific prompt, including on narrow screens."
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentInboxScreen",
+            "default": "false",
+            "description": "Hide the shell and inspector."
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxScreen",
             "default": "false",
-            "description": "Render synchronized skeleton placeholders matching the exact screen geometry while host data loads."
+            "description": "Show loading placeholders."
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxScreen",
             "default": "false",
-            "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
+            "description": "Show the empty state."
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentInboxEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "events",
+            "type": "Event[..32]",
+            "default": "[]",
+            "description": "Read events in order after rendering. Decide precedes Select."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "Option details expand and collapse with a 240 ms spring.",
+          "Reduced motion applies the final state immediately."
         ],
         "ai": [
-          "Import from kui::components::inbox::AgentInboxScreen (library) or crate::ui::components::inbox::AgentInboxScreen after running kui add inbox.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Keep the controller between frames.",
+          "Use event.target to find the submitted decision. The next prompt may already be selected."
         ]
       },
       "zh": {
         "when": [
           "集中处理等待人工拍板的方案决策、版式挑选、外发审批与追问，并联动右侧任务产物。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -635,36 +761,78 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "使用标准示例数据与完整交互壳层初始化 AgentInboxScreen。"
+            "type": "(const u8[:]) -> AgentInboxScreen",
+            "default": "\"inbox\"",
+            "description": "初始化五条待处理和两条已处理记录。"
+          },
+          {
+            "name": "with_items",
+            "type": "(InboxItem[..32]) -> AgentInboxScreen",
+            "default": "7",
+            "description": "传入带稳定 ID 的待办记录。"
+          },
+          {
+            "name": "with_tasks",
+            "type": "(InboxTaskInfo[..16]) -> AgentInboxScreen",
+            "default": "5",
+            "description": "按任务关联待办。"
+          },
+          {
+            "name": "with_artifacts",
+            "type": "(InboxArtifact[..16]) -> AgentInboxScreen",
+            "default": "4",
+            "description": "提供文档、表格、代码和文件夹。"
+          },
+          {
+            "name": "with_open_artifacts",
+            "type": "(const u8[:][..16]) -> AgentInboxScreen",
+            "default": "2",
+            "description": "按文件名设置初始标签页。"
+          },
+          {
+            "name": "with_tab",
+            "type": "(InboxTab) -> AgentInboxScreen",
+            "default": "Open",
+            "description": "选择待办或已处理。"
+          },
+          {
+            "name": "with_selected",
+            "type": "(const u8[:]) -> AgentInboxScreen",
+            "default": "\"queue\"",
+            "description": "直接打开指定记录，窄屏也进入详情。"
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentInboxScreen",
+            "default": "false",
+            "description": "隐藏导航和检查器。"
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxScreen",
             "default": "false",
-            "description": "在宿主数据加载期间渲染与真实版式一致的同步骨架屏。"
+            "description": "展示加载骨架。"
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxScreen",
             "default": "false",
-            "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
+            "description": "展示空状态。"
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentInboxEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "events",
+            "type": "Event[..32]",
+            "default": "[]",
+            "description": "绘制后按顺序读取事件。Decide 先于 Select。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "选项详情通过 240 毫秒的弹簧动画展开和收起。",
+          "减少动态效果时直接显示最终状态。"
         ],
         "ai": [
-          "库模式从 kui::components::inbox::AgentInboxScreen 导入；执行 kui add inbox 复制源码后从 crate::ui::components::inbox::AgentInboxScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "跨帧保留控制器。",
+          "用 event.target 查找已提交的记录，当前选中项可能已改变。"
         ]
       }
     }
@@ -690,7 +858,7 @@
       "en": {
         "when": [
           "Track background agent tasks across Needs you, Running, and Done columns with live status rings and detail inspector.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -699,42 +867,72 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Construct AgentInboxBoardScreen preloaded with canonical sample state and interactive workspace chrome."
+            "type": "(const u8[:]) -> AgentInboxBoardScreen",
+            "default": "\"agent-inbox-board\"",
+            "description": "Start with seven tasks across three columns."
+          },
+          {
+            "name": "with_agents",
+            "type": "(BoardAgent[..32]) -> AgentInboxBoardScreen",
+            "default": "4",
+            "description": "Supply agents by ID, name and RGB color."
+          },
+          {
+            "name": "with_tasks",
+            "type": "(BoardTask[..64]) -> AgentInboxBoardScreen",
+            "default": "7",
+            "description": "Provide stable task IDs and up to 32 recent steps each."
+          },
+          {
+            "name": "with_view_mode",
+            "type": "(BoardViewMode) -> AgentInboxBoardScreen",
+            "default": "Board",
+            "description": "Choose Board or List."
+          },
+          {
+            "name": "with_open_task",
+            "type": "(const u8[:]) -> AgentInboxBoardScreen",
+            "default": "\"migrate\"",
+            "description": "Inspect a task by ID. An empty string folds the inspector."
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentInboxBoardScreen",
+            "default": "false",
+            "description": "Hide sidebar and inspector."
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxBoardScreen",
             "default": "false",
-            "description": "Render synchronized skeleton placeholders matching the exact screen geometry while host data loads."
+            "description": "Show loading placeholders."
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxBoardScreen",
             "default": "false",
-            "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
+            "description": "Show the empty board with a task creation action."
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentInboxBoardEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "events",
+            "type": "BoardEvent[..16]",
+            "default": "[]",
+            "description": "Handle Create before Select. Read tasks[event.index] during the same frame."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "The status ring rotates every 900 ms. Agent marks pulse every 1.2 seconds.",
+          "Changing scope or view triggers a 200 ms transition. The creation dialog opens in 220 ms."
         ],
         "ai": [
-          "Import from kui::components::agent_inbox_board::AgentInboxBoardScreen (library) or crate::ui::components::agent_inbox_board::AgentInboxBoardScreen after running kui add agent-inbox-board.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Import kui.components.agent_inbox_board and retain the screen between frames.",
+          "Read task_id(), task_title() and task_description() for both supplied and newly created tasks."
         ]
       },
       "zh": {
         "when": [
           "按需人工确认、运行中与已完成三列看板追踪后台智能体任务，配右侧步骤时间线详情。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -743,36 +941,66 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "使用标准示例数据与完整交互壳层初始化 AgentInboxBoardScreen。"
+            "type": "(const u8[:]) -> AgentInboxBoardScreen",
+            "default": "\"agent-inbox-board\"",
+            "description": "初始化三列共七条任务。"
+          },
+          {
+            "name": "with_agents",
+            "type": "(BoardAgent[..32]) -> AgentInboxBoardScreen",
+            "default": "4",
+            "description": "传入智能体 ID、名称和 RGB 颜色。"
+          },
+          {
+            "name": "with_tasks",
+            "type": "(BoardTask[..64]) -> AgentInboxBoardScreen",
+            "default": "7",
+            "description": "任务 ID 需稳定，每个任务最多保留 32 条最近执行步骤。"
+          },
+          {
+            "name": "with_view_mode",
+            "type": "(BoardViewMode) -> AgentInboxBoardScreen",
+            "default": "Board",
+            "description": "选择看板或列表。"
+          },
+          {
+            "name": "with_open_task",
+            "type": "(const u8[:]) -> AgentInboxBoardScreen",
+            "default": "\"migrate\"",
+            "description": "按任务 ID 展示详情，空字符串收起详情。"
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentInboxBoardScreen",
+            "default": "false",
+            "description": "只显示任务区。"
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxBoardScreen",
             "default": "false",
-            "description": "在宿主数据加载期间渲染与真实版式一致的同步骨架屏。"
+            "description": "展示加载骨架。"
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentInboxBoardScreen",
             "default": "false",
-            "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
+            "description": "在空看板展示新建任务入口。"
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentInboxBoardEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "events",
+            "type": "BoardEvent[..16]",
+            "default": "[]",
+            "description": "Create 先于 Select 触发。在当前帧通过 tasks[event.index] 获取任务。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "运行状态环每 900 毫秒旋转一周，智能体图标每 1.2 秒完成一次明暗变化。",
+          "切换筛选或布局时过渡 200 毫秒，新建弹窗在 220 毫秒内展开。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_inbox_board::AgentInboxBoardScreen 导入；执行 kui add agent-inbox-board 复制源码后从 crate::ui::components::agent_inbox_board::AgentInboxBoardScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "导入 kui.components.agent_inbox_board，跨帧保留页面状态。",
+          "已有任务和新任务均通过 task_id()、task_title()、task_description() 读取标识、标题和说明。"
         ]
       }
     }
@@ -798,7 +1026,7 @@
       "en": {
         "when": [
           "Inspect, edit, pin, review, and forget facts your agent learned across projects with full source provenance.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -807,42 +1035,84 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Construct AgentMemoryScreen preloaded with canonical sample state and interactive workspace chrome."
+            "type": "(const u8[:]) -> AgentMemoryScreen",
+            "default": "\"agent-memory\"",
+            "description": "Start with 11 saved memories and two suggestions."
+          },
+          {
+            "name": "with_memories",
+            "type": "(AgentMemoryItem[..64]) -> AgentMemoryScreen",
+            "default": "13",
+            "description": "Replace the examples with records using stable IDs."
+          },
+          {
+            "name": "with_projects",
+            "type": "(const u8[:][..32]) -> AgentMemoryScreen",
+            "default": "3",
+            "description": "Set project order. Unlisted projects follow in order of appearance."
+          },
+          {
+            "name": "with_default_tab",
+            "type": "(MemoryTab) -> AgentMemoryScreen",
+            "default": "Saved",
+            "description": "Choose Saved or Review."
+          },
+          {
+            "name": "with_selected",
+            "type": "(const u8[:]) -> AgentMemoryScreen",
+            "default": "\"friday\"",
+            "description": "Inspect one record or use an empty ID to close the inspector."
+          },
+          {
+            "name": "with_inbox_count",
+            "type": "(i64) -> AgentMemoryScreen",
+            "default": "5",
+            "description": "Set the inbox count in the workspace navigation."
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentMemoryScreen",
+            "default": "false",
+            "description": "Hide the sidebar and inspector."
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentMemoryScreen",
             "default": "false",
-            "description": "Render synchronized skeleton placeholders matching the exact screen geometry while host data loads."
+            "description": "Show skeletons."
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentMemoryScreen",
             "default": "false",
-            "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
+            "description": "Show the empty state."
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentMemoryEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "recall",
+            "type": "(const u8[:], bool)",
+            "default": "—",
+            "description": "Increment uses by ID. Set the optional second argument to true for Chinese timestamps."
+          },
+          {
+            "name": "events",
+            "type": "Event[..16]",
+            "default": "[]",
+            "description": "For Forget read undo_item. For Restore read memories[event.index]. Keep precedes Change."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "Recall sweeps a purple highlight across the row over 1.6 seconds.",
+          "Folding groups takes a 240 ms spring. Changing tabs moves and fades the list over 200 ms."
         ],
         "ai": [
-          "Import from kui::components::agent_memory::AgentMemoryScreen (library) or crate::ui::components::agent_memory::AgentMemoryScreen after running kui add agent-memory.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Import kui.components.agent_memory. Retain the controller across frames.",
+          "Use key_of(), value() and quote() to retrieve the ID, editable text and original quote."
         ]
       },
       "zh": {
         "when": [
           "按项目作用域查看、编辑、置顶、审核与遗忘智能体习得的记忆条目及来源上下文。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -851,36 +1121,78 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "使用标准示例数据与完整交互壳层初始化 AgentMemoryScreen。"
+            "type": "(const u8[:]) -> AgentMemoryScreen",
+            "default": "\"agent-memory\"",
+            "description": "初始化 11 条已保存记忆和 2 条待审核建议。"
+          },
+          {
+            "name": "with_memories",
+            "type": "(AgentMemoryItem[..64]) -> AgentMemoryScreen",
+            "default": "13",
+            "description": "传入带稳定 ID 的记忆记录。"
+          },
+          {
+            "name": "with_projects",
+            "type": "(const u8[:][..32]) -> AgentMemoryScreen",
+            "default": "3",
+            "description": "指定项目顺序。列表外的项目按首次出现顺序追加。"
+          },
+          {
+            "name": "with_default_tab",
+            "type": "(MemoryTab) -> AgentMemoryScreen",
+            "default": "Saved",
+            "description": "选择已保存或待审核。"
+          },
+          {
+            "name": "with_selected",
+            "type": "(const u8[:]) -> AgentMemoryScreen",
+            "default": "\"friday\"",
+            "description": "按 ID 展示记忆详情，传入空字符串收起详情。"
+          },
+          {
+            "name": "with_inbox_count",
+            "type": "(i64) -> AgentMemoryScreen",
+            "default": "5",
+            "description": "设置导航中的收件箱计数。"
+          },
+          {
+            "name": "with_standalone",
+            "type": "(bool) -> AgentMemoryScreen",
+            "default": "false",
+            "description": "仅显示列表。"
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentMemoryScreen",
             "default": "false",
-            "description": "在宿主数据加载期间渲染与真实版式一致的同步骨架屏。"
+            "description": "显示加载骨架。"
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> AgentMemoryScreen",
             "default": "false",
-            "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
+            "description": "显示空状态。"
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentMemoryEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "recall",
+            "type": "(const u8[:], bool)",
+            "default": "—",
+            "description": "按 ID 增加使用次数，第二个参数可选，传 true 显示中文时间。"
+          },
+          {
+            "name": "events",
+            "type": "Event[..16]",
+            "default": "[]",
+            "description": "Forget 从 undo_item 读取移除项。Restore 从 memories[event.index] 读取恢复项。Keep 在 Change 前发出。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "调用记忆后，紫色高亮在 1.6 秒内扫过对应行。",
+          "折叠分组使用 240 毫秒弹簧动画，切换标签时列表在 200 毫秒内位移和淡入。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_memory::AgentMemoryScreen 导入；执行 kui add agent-memory 复制源码后从 crate::ui::components::agent_memory::AgentMemoryScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "导入 kui.components.agent_memory，跨帧保留控制器。",
+          "用 key_of()、value() 和 quote() 读取 ID、可编辑正文和原始引文。"
         ]
       }
     }
@@ -906,7 +1218,7 @@
       "en": {
         "when": [
           "Visualize a 17-agent delegation hierarchy on a zoomable dot canvas paired with a live trace waterfall, token ledger, and span inspector.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -935,7 +1247,7 @@
             "name": "EventEmitter",
             "type": "AgentOrchestrationEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -950,7 +1262,7 @@
       "zh": {
         "when": [
           "在可缩放点阵画布上展示 17 节点多智能体委派拓扑，联动底部调用时序图、Token 账本与节点详情。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1013,90 +1325,134 @@
     "copy": {
       "en": {
         "when": [
-          "Set global autonomy posture, per-app read/write/risky rules, spending thresholds, and non-negotiable red lines.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Set global autonomy posture, per-app read/write/risky rules, spending thresholds, and non-negotiable red lines."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
         ],
-        "apiLead": "AgentPermissionsScreen owns interactive view state, keyboard navigation, loading skeletons, and empty states while emitting typed events to your host.",
+        "apiLead": "Match rules to connected apps by ID and persist changes in the host.",
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Construct AgentPermissionsScreen preloaded with canonical sample state and interactive workspace chrome."
+            "type": "const u8[:]",
+            "default": "agent-permissions",
+            "description": "Create the sample screen once and retain its state."
+          },
+          {
+            "name": "with_apps",
+            "type": "ConnectedApp[..64]",
+            "default": "7",
+            "description": "Provide app IDs, names and connected accounts."
+          },
+          {
+            "name": "with_rules",
+            "type": "PermissionRule[..128]",
+            "default": "26",
+            "description": "Link each rule to an app ID. A rule can carry a limit and up to 12 recent events."
+          },
+          {
+            "name": "with_default_app",
+            "type": "const u8[:]",
+            "default": "stripe",
+            "description": "Choose the app shown in the inspector. Pass an empty ID to close it."
+          },
+          {
+            "name": "choose_preset",
+            "type": "AutonomyPreset",
+            "default": "Balanced",
+            "description": "Apply a preset across all rules. Locked rules can only ask or deny."
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "Render synchronized skeleton placeholders matching the exact screen geometry while host data loads."
+            "description": "Show loading placeholders."
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
+            "description": "Show the empty state."
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentPermissionsEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "events",
+            "type": "Event[..132]",
+            "default": "[]",
+            "description": "Read each Change after render. A bulk operation can change several rules in one frame."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "The distribution bar updates over 520 ms. Menus and rule groups expand over 240 ms. Reduced motion skips these transitions."
         ],
         "ai": [
-          "Import from kui::components::agent_permissions::AgentPermissionsScreen (library) or crate::ui::components::agent_permissions::AgentPermissionsScreen after running kui add agent-permissions.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Left/Right switches Careful, Balanced, and Hands-off presets, J/K selects apps, / filters rules, and inline spending caps commit on Enter.",
+          "Escape cancels an edit. The editor ignores zero, empty input and overflow."
         ]
       },
       "zh": {
         "when": [
-          "配置全局自主度预设、各连接应用的读写与高风险权限、金额上限及不可逾越的红线规则。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "配置全局自主度预设、各连接应用的读写与高风险权限、金额上限及不可逾越的红线规则。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
         ],
-        "apiLead": "AgentPermissionsScreen 内置完整交互状态、键盘导航、加载骨架屏与空状态，并通过强类型事件与宿主应用通信。",
+        "apiLead": "根据 ID 关联规则和应用，由宿主保存修改。",
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "使用标准示例数据与完整交互壳层初始化 AgentPermissionsScreen。"
+            "type": "const u8[:]",
+            "default": "agent-permissions",
+            "description": "创建示例页面，跨帧保留同一个实例。"
+          },
+          {
+            "name": "with_apps",
+            "type": "ConnectedApp[..64]",
+            "default": "7",
+            "description": "传入应用 ID、名称和关联账号。"
+          },
+          {
+            "name": "with_rules",
+            "type": "PermissionRule[..128]",
+            "default": "26",
+            "description": "用应用 ID 关联规则。每条规则可附带一个额度和最多 12 条历史记录。"
+          },
+          {
+            "name": "with_default_app",
+            "type": "const u8[:]",
+            "default": "stripe",
+            "description": "指定右栏应用。传入空 ID 可关闭详情。"
+          },
+          {
+            "name": "choose_preset",
+            "type": "AutonomyPreset",
+            "default": "Balanced",
+            "description": "对全部规则应用预设。锁定规则只可设为询问或禁止。"
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "在宿主数据加载期间渲染与真实版式一致的同步骨架屏。"
+            "description": "加载时显示骨架屏。"
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
+            "description": "显示空状态。"
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentPermissionsEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "events",
+            "type": "Event[..132]",
+            "default": "[]",
+            "description": "渲染后逐条读取 Change。批量修改会在同一帧内产生多个事件。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "统计条在 520 毫秒内过渡，菜单和规则组用 240 毫秒展开。开启减少动态效果时直接显示结果。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_permissions::AgentPermissionsScreen 导入；执行 kui add agent-permissions 复制源码后从 crate::ui::components::agent_permissions::AgentPermissionsScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "左右键切换稳健、平衡与全托管预设，J/K 切换连接应用，/ 过滤权限规则，回车保存免审金额上限。",
+          "按 Esc 放弃编辑。零、空值及溢出数字不会覆盖原额度。"
         ]
       }
     }
@@ -1121,90 +1477,134 @@
     "copy": {
       "en": {
         "when": [
-          "Inspect a single autonomous run across 16 waterfall spans with nested sub-agents, token breakdown, reasoning trace, and JSON payloads.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Inspect a single autonomous run across 16 waterfall spans with nested sub-agents, token breakdown, reasoning trace, and JSON payloads."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
         ],
-        "apiLead": "AgentRunDetailScreen owns interactive view state, keyboard navigation, loading skeletons, and empty states while emitting typed events to your host.",
+        "apiLead": "Keep one screen per run and pass the host record through with_run.",
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Construct AgentRunDetailScreen preloaded with canonical sample state and interactive workspace chrome."
+            "type": "const u8[:]",
+            "default": "agent-run-detail",
+            "description": "Create the sample screen once and retain its state."
+          },
+          {
+            "name": "with_run",
+            "type": "AgentRunRecord",
+            "default": "run_0042",
+            "description": "Supply up to 128 steps with stable IDs and up to 8 artifacts per step."
+          },
+          {
+            "name": "with_default_open",
+            "type": "const u8[:]",
+            "default": "write",
+            "description": "Set the initial step after with_run."
+          },
+          {
+            "name": "with_elapsed",
+            "type": "f32",
+            "default": "43.0",
+            "description": "Set elapsed seconds. Omit the argument to show the completed run."
+          },
+          {
+            "name": "step_filter",
+            "type": "StepFilter",
+            "default": "All",
+            "description": "Filter the waterfall while keeping totals for the whole run."
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "Render synchronized skeleton placeholders matching the exact screen geometry while host data loads."
+            "description": "Show loading placeholders."
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
+            "description": "Show the empty state."
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentRunDetailEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "events",
+            "type": "Event[..8]",
+            "default": "[]",
+            "description": "Read step selections, copied fields and run controls after render."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "Rerun starts at 3.5 seconds and advances at 3.5× speed. Stop freezes the cursor and totals."
         ],
         "ai": [
-          "Import from kui::components::agent_run_detail::AgentRunDetailScreen (library) or crate::ui::components::agent_run_detail::AgentRunDetailScreen after running kui add agent-run-detail.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "J/K or Up/Down steps through spans, Home/End jumps to start or end, Enter opens the right step inspector, and Stop or Rerun controls execution.",
+          "Handle Stop and Rerun in your host to control a real job."
         ]
       },
       "zh": {
         "when": [
-          "以 16 步时间轴瀑布图深入检视单次智能体运行、子智能体分支、Token 消耗、推理链路与输入输出载荷。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "以 16 步时间轴瀑布图深入检视单次智能体运行、子智能体分支、Token 消耗、推理链路与输入输出载荷。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
         ],
-        "apiLead": "AgentRunDetailScreen 内置完整交互状态、键盘导航、加载骨架屏与空状态，并通过强类型事件与宿主应用通信。",
+        "apiLead": "为每次运行保留一个页面实例，用 with_run 传入宿主记录。",
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "使用标准示例数据与完整交互壳层初始化 AgentRunDetailScreen。"
+            "type": "const u8[:]",
+            "default": "agent-run-detail",
+            "description": "创建示例页面，跨帧保留同一个实例。"
+          },
+          {
+            "name": "with_run",
+            "type": "AgentRunRecord",
+            "default": "run_0042",
+            "description": "提供最多 128 个具有固定 ID 的步骤，每步最多 8 个产物。"
+          },
+          {
+            "name": "with_default_open",
+            "type": "const u8[:]",
+            "default": "write",
+            "description": "在 with_run 后指定初始选中的步骤。"
+          },
+          {
+            "name": "with_elapsed",
+            "type": "f32",
+            "default": "43.0",
+            "description": "指定已运行的秒数。调用时省略参数可显示已完成的记录。"
+          },
+          {
+            "name": "step_filter",
+            "type": "StepFilter",
+            "default": "All",
+            "description": "筛选瀑布图中的步骤，保留整次运行的汇总值。"
           },
           {
             "name": "with_loading",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "在宿主数据加载期间渲染与真实版式一致的同步骨架屏。"
+            "description": "加载时显示骨架屏。"
           },
           {
             "name": "with_empty",
-            "type": "(bool) -> Self",
+            "type": "bool",
             "default": "false",
-            "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
+            "description": "显示空状态。"
           },
           {
-            "name": "EventEmitter",
-            "type": "AgentRunDetailEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "events",
+            "type": "Event[..8]",
+            "default": "[]",
+            "description": "渲染后读取所选步骤、复制字段和运行控制事件。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "重新运行从 3.5 秒开始，以 3.5 倍速推进。停止后游标和汇总值冻结。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_run_detail::AgentRunDetailScreen 导入；执行 kui add agent-run-detail 复制源码后从 crate::ui::components::agent_run_detail::AgentRunDetailScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "J/K 或上下键切换步骤，Home/End 跳至首尾，Enter 展开右侧步骤详情，顶栏可停止或重新运行。",
+          "接入真实任务时，由宿主处理 Stop 和 Rerun 事件。"
         ]
       }
     }
@@ -1230,7 +1630,7 @@
       "en": {
         "when": [
           "Monitor recurring automations on an Around-now activity curve with capsule switches, Run now triggers, and upcoming/past run logs.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1259,7 +1659,7 @@
             "name": "EventEmitter",
             "type": "AgentSchedulesEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1274,7 +1674,7 @@
       "zh": {
         "when": [
           "通过当前时段密度曲线与列表管理周期性智能体计划，支持胶囊开关启停、立即运行与跳过下次执行。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1338,7 +1738,7 @@
       "en": {
         "when": [
           "Browse, toggle, install, and author reusable SKILL.md workflows with trigger phrases, 14-day run metrics, and a 4-way creation modal.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1367,7 +1767,7 @@
             "name": "EventEmitter",
             "type": "AgentSkillsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1382,7 +1782,7 @@
       "zh": {
         "when": [
           "按分类浏览、启停、安装与编写可复用 SKILL.md 技能包，查看触发短语、14 天调用统计与四合一新建弹窗。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1446,7 +1846,7 @@
       "en": {
         "when": [
           "Supervise active and completed agent tasks grouped by project or status with progress rings, inline asks, and multi-tab artifacts.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1475,7 +1875,7 @@
             "name": "EventEmitter",
             "type": "AgentTasksEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1490,7 +1890,7 @@
       "zh": {
         "when": [
           "按项目或状态分组督办进行中与已完成的智能体任务，内含进度环、待决提问卡片与多标签产物预览。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1554,7 +1954,7 @@
       "en": {
         "when": [
           "Converse with an orchestrator agent through streaming tool traces, task progress cards, inline approvals, docked decisions, and composer.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1583,7 +1983,7 @@
             "name": "EventEmitter",
             "type": "AgentThreadEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1598,7 +1998,7 @@
       "zh": {
         "when": [
           "与主编排智能体实时对话，内联展示折叠工具调用链、子任务进度卡、行内审批、停靠决策卡与多模态输入框。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1662,7 +2062,7 @@
       "en": {
         "when": [
           "Pair an interactive agent-to-tool topology graph with a resizable call log, latency and failure filters, and JSON payload inspector.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1691,7 +2091,7 @@
             "name": "EventEmitter",
             "type": "AgentToolCallsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1706,7 +2106,7 @@
       "zh": {
         "when": [
           "上方以可切换布局展示智能体与外部工具的实时调用拓扑，下方配可调高度的调用日志表与载荷检视器。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1770,7 +2170,7 @@
       "en": {
         "when": [
           "Forecast monthly agent spend against an editable budget cap with cumulative curve scrubbing, project/model splits, and anomaly callouts.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1799,7 +2199,7 @@
             "name": "EventEmitter",
             "type": "AgentUsageEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1814,7 +2214,7 @@
       "zh": {
         "when": [
           "对比月度预算上限与实时消耗预测曲线，支持按天悬停检视、项目与模型占比拆分及成本异常提醒。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1878,7 +2278,7 @@
       "en": {
         "when": [
           "Start a new AI session from a centered greeting, multi-mode prompt composer, folder and app connectors, and starter chips.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -1907,7 +2307,7 @@
             "name": "EventEmitter",
             "type": "AssistantHomeEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -1922,7 +2322,7 @@
       "zh": {
         "when": [
           "以居中问候语、多模式提示词输入框、工作文件夹与外部应用连接开关及快捷提示词开启新会话。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -1986,7 +2386,7 @@
       "en": {
         "when": [
           "Combine a centered prompt composer with a 4-column bento overview featuring a 280-day activity heatmap, recent chats, credits, and generated files.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2015,7 +2415,7 @@
             "name": "EventEmitter",
             "type": "AssistantOverviewEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2030,7 +2430,7 @@
       "zh": {
         "when": [
           "将居中提示词输入框与四列 Bento 总览面板结合，展示 40 周活跃热力图、近期对话、额度进度与生成文件。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2094,7 +2494,7 @@
       "en": {
         "when": [
           "Collaborate with a multi-agent creative team in chat alongside a structured campaign brief, audience pills, channel switches, and ad generator.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2123,7 +2523,7 @@
             "name": "EventEmitter",
             "type": "AgentChatEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2138,7 +2538,7 @@
       "zh": {
         "when": [
           "在对话流中协同多智能体创意团队，右侧联动结构化推广简报、卖点单选、受众胶囊与渠道开关。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2202,7 +2602,7 @@
       "en": {
         "when": [
           "Pair a 52px primary icon rail and project-scoped chat list with web-grounded conversation and an interactive spreadsheet artifact viewer.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2231,7 +2631,7 @@
             "name": "EventEmitter",
             "type": "AgentChatRailEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2246,7 +2646,7 @@
       "zh": {
         "when": [
           "采用 52px 图标窄轨加项目会话列表的双侧栏结构，主区进行联网问答，右侧配交互式电子表格产物面板。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2310,7 +2710,7 @@
       "en": {
         "when": [
           "Run tool-using chat turns beside a dedicated Progress sidebar showing collapsible step checklists, generated documents, and session connectors.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2339,7 +2739,7 @@
             "name": "EventEmitter",
             "type": "AgentChatProgressEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2354,7 +2754,7 @@
       "zh": {
         "when": [
           "在工具增强对话右侧并列展示实时步骤清单、已生成文档缩略预览及本轮调用的连接器与技能。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2418,7 +2818,7 @@
       "en": {
         "when": [
           "Follow an autonomous multi-app run with a 5-step plan, numbered activity stream, risk-gated email approval, and 9-hunk inline diff review.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2447,7 +2847,7 @@
             "name": "EventEmitter",
             "type": "AgentRunEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2462,7 +2862,7 @@
       "zh": {
         "when": [
           "追踪跨应用的智能体自主执行计划与活动流，在右侧完成中风险外发审批及 9 处文稿差异逐段审阅。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2526,7 +2926,7 @@
       "en": {
         "when": [
           "Answer revenue questions in chat with KPI cards, an interactive 13-week YoY area chart with range brush follow-ups, regional splits, and Q4 forecast.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2555,7 +2955,7 @@
             "name": "EventEmitter",
             "type": "AiChatRevenueEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2570,7 +2970,7 @@
       "zh": {
         "when": [
           "在对话中内嵌营收 KPI 卡片、支持区间刷选追问的 13 周同比面积折线图、区域拆分柱图与 Q4 预测曲线。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2634,7 +3034,7 @@
       "en": {
         "when": [
           "Break down monthly AI model spend in chat with stacked provider columns, interactive routing/caching savings sliders, and 6-month forecast.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2663,7 +3063,7 @@
             "name": "EventEmitter",
             "type": "AiChatSpendEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2678,7 +3078,7 @@
       "zh": {
         "when": [
           "在对话中拆解月度 AI 模型支出堆叠柱图，提供交互式路由与缓存节省滑杆、胶囊开关及 6 个月成本预测。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2742,7 +3142,7 @@
       "en": {
         "when": [
           "Guide new workspaces through a 4-step in-app setup checklist covering workspace profile, tool connections, team invites, and starter agent templates.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2771,7 +3171,7 @@
             "name": "EventEmitter",
             "type": "OnboardingEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2786,7 +3186,7 @@
       "zh": {
         "when": [
           "在应用内通过四步进度清单引导完成工作区资料、外部工具连接、团队成员邀请与初始智能体模板启用。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2850,7 +3250,7 @@
       "en": {
         "when": [
           "Collect company website, docs, and help-center domains as chips on the left while each domain lands live in the assistant Knowledge table on the right.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2879,7 +3279,7 @@
             "name": "EventEmitter",
             "type": "OnboardingWebsiteEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -2894,7 +3294,7 @@
       "zh": {
         "when": [
           "分屏引导第一步：左侧输入官网、文档与帮助中心域名标签，右侧助手仪表盘同步滑入知识库表并点亮实时状态。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -2958,7 +3358,7 @@
       "en": {
         "when": [
           "Capture company name and short aliases on Step 2 while updating the live assistant monogram, workspace title, and conversation chart on the right.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -2987,7 +3387,7 @@
             "name": "EventEmitter",
             "type": "OnboardingBrandEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3002,7 +3402,7 @@
       "zh": {
         "when": [
           "分屏引导第二步：录入公司名称与常用简称标签，右侧仪表盘实时更新品牌首字母徽标、侧栏标题与会话柱状图。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3066,7 +3466,7 @@
       "en": {
         "when": [
           "Configure assistant display name, voice tone, reply length, and human escalation email while previewing live test-chat replies on the right.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3095,7 +3495,7 @@
             "name": "EventEmitter",
             "type": "OnboardingToneEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3110,7 +3510,7 @@
       "zh": {
         "when": [
           "分屏引导第三步：设定助手名称、回复语气、长度与人工转交邮箱，右侧测试对话气泡随选项即时变形更新。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3174,7 +3574,7 @@
       "en": {
         "when": [
           "Summarize learned domains, assistant identity, voice, and handover rules on Step 4 beside the fully populated live assistant dashboard.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3203,7 +3603,7 @@
             "name": "EventEmitter",
             "type": "OnboardingReadyEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3218,7 +3618,7 @@
       "zh": {
         "when": [
           "分屏引导第四步：汇总知识源、助手身份、语气长度与转交规则并提供单项回改入口，右侧仪表盘完整点亮就绪。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3282,7 +3682,7 @@
       "en": {
         "when": [
           "Configure workspace icon, display name, URL slug, 2,000-character company context, dirty-state save bar, and name-verified workspace deletion.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3311,7 +3711,7 @@
             "name": "EventEmitter",
             "type": "SettingsGeneralEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3326,7 +3726,7 @@
       "zh": {
         "when": [
           "管理工作区图标、名称、URL 标识、2000 字公司背景说明，配未保存变更浮动栏与输入名称确认的危险操作区。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3390,7 +3790,7 @@
       "en": {
         "when": [
           "Edit personal avatar, first and last name, gated email change, role, timezone, week start, personal context, and inline password update.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3419,7 +3819,7 @@
             "name": "EventEmitter",
             "type": "SettingsProfileEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3434,7 +3834,7 @@
       "zh": {
         "when": [
           "管理个人头像、姓名、受保护邮箱修改、角色、时区、每周起始日、个人背景提示及行内密码更新。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3498,7 +3898,7 @@
       "en": {
         "when": [
           "Choose default chat and image models with an interactive Auto Model Wheel, UI language, System/Light/Dark appearance, chat tools, instructions, and memory.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3527,7 +3927,7 @@
             "name": "EventEmitter",
             "type": "SettingsPreferencesEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3542,7 +3942,7 @@
       "zh": {
         "when": [
           "设置默认对话与生图模型（含 Auto 模型滚轮演示）、界面语言、外观模式、对话工具开关、自定义指令与个人记忆。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3606,7 +4006,7 @@
       "en": {
         "when": [
           "Configure workspace default and fallback models, EU and Global provider catalogs with per-model capsule switches, custom OpenAI endpoints, and BYOK keys.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3635,7 +4035,7 @@
             "name": "EventEmitter",
             "type": "SettingsModelsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3650,7 +4050,7 @@
       "zh": {
         "when": [
           "配置工作区默认与兜底模型、欧盟及全球模型服务商目录、单模型胶囊启用开关、自定义接口及自带 API 密钥。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3714,7 +4114,7 @@
       "en": {
         "when": [
           "Manage workspace seats, active members, pending invites, teams, bulk selection actions, role/plan pickers, CSV export, and verified domain auto-join.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3743,7 +4143,7 @@
             "name": "EventEmitter",
             "type": "SettingsMembersEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3758,7 +4158,7 @@
       "zh": {
         "when": [
           "管理席位配额、正式成员、待接受邀请与子团队，支持批量勾选、角色与套餐调整、CSV 导出及认证域名自动加入。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3822,7 +4222,7 @@
       "en": {
         "when": [
           "Review current Pro plan, upcoming bill breakdown, 4 usage meters, capsule Monthly/Yearly plan switcher, add-ons, Visa payment details, and invoices.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3851,7 +4251,7 @@
             "name": "EventEmitter",
             "type": "SettingsSubscriptionEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3866,7 +4266,7 @@
       "zh": {
         "when": [
           "查看当前订阅方案、下期账单明细、四项资源配额条、月付/年付胶囊切换器、工作流附加包、支付方式与历史发票。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -3930,7 +4330,7 @@
       "en": {
         "when": [
           "Control daily digest timing, weekly usage reports, per-event delivery channels across 8 activity types, and night-time quiet hours.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -3959,7 +4359,7 @@
             "name": "EventEmitter",
             "type": "SettingsNotificationsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -3974,7 +4374,7 @@
       "zh": {
         "when": [
           "配置每日摘要发送时间、每周用量周报、8 类业务事件的通知投递渠道以及夜间免打扰时段。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4038,7 +4438,7 @@
       "en": {
         "when": [
           "Manage analytics, ad measurement, model-training opt-in, browser cookie categories, active device sessions, shared chat links, data export, and chat deletion.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4067,7 +4467,7 @@
             "name": "EventEmitter",
             "type": "SettingsPrivacyEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4082,7 +4482,7 @@
       "zh": {
         "when": [
           "管理分析与模型改进开关、浏览器 Cookie 分类抽屉、当前登录设备会话、工作区与公开分享链接、数据导出及清空对话。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4146,7 +4546,7 @@
       "en": {
         "when": [
           "Configure verified email domains, domain auto-join, SAML SSO identity provider metadata, 2FA enforcement, session duration, CIDR IP allowlist, and global sign-out.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4175,7 +4575,7 @@
             "name": "EventEmitter",
             "type": "SettingsSecurityEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4190,7 +4590,7 @@
       "zh": {
         "when": [
           "配置企业邮箱域名 DNS 验证、SAML 单点登录身份源参数、两步验证要求、会话有效期、CIDR IP 白名单及全员强制登出。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4254,7 +4654,7 @@
       "en": {
         "when": [
           "Explore revenue KPIs, multi-channel time-series curves with hover scrubbing, zebra sparkline breakdowns, top products, sessions, and AOV comparisons.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4283,7 +4683,7 @@
             "name": "EventEmitter",
             "type": "AnalyticsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4298,7 +4698,7 @@
       "zh": {
         "when": [
           "整合四大核心营收指标卡、支持悬停游标的多渠道趋势图、带迷你折线的渠道明细表、热门单品占比与客单价对比。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4362,7 +4762,7 @@
       "en": {
         "when": [
           "Manage accounts, deals, contacts, and renewals across inline-editable data tables and pipeline boards with undo/redo and an account activity inspector.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4391,7 +4791,7 @@
             "name": "EventEmitter",
             "type": "CrmEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4406,7 +4806,7 @@
       "zh": {
         "when": [
           "在多视图可编辑数据表与商机管道看板间管理客户、商机、联系人与续约，支持撤销重做及右侧客户动态面板。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4470,7 +4870,7 @@
       "en": {
         "when": [
           "Benchmark prompt versions across 25 customer test cases with regression cards, 12-version pass-rate trend, 7-hunk prompt diff review, and rubric inspector.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4499,7 +4899,7 @@
             "name": "EventEmitter",
             "type": "EvalsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4514,7 +4914,7 @@
       "zh": {
         "when": [
           "针对 25 个真实客户用例评测提示词版本，展示通过率趋势、v12 提示词 7 处差异逐段审阅及右侧评分细则对照。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4578,7 +4978,7 @@
       "en": {
         "when": [
           "Organize workspace folders and miniature document/spreadsheet templates across Grid and sortable List views with inline rename and Quick Look preview.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4607,7 +5007,7 @@
             "name": "EventEmitter",
             "type": "FilesEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4622,7 +5022,7 @@
       "zh": {
         "when": [
           "集中管理工作区共享/私密文件夹与文档表格模板缩略卡片，支持网格与可排序列表切换、行内重命名及快速预览。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4686,7 +5086,7 @@
       "en": {
         "when": [
           "Work inside a project folder with miniature file preview cards, workspace sharing & Notion/Drive connectors, custom project instructions, and scoped AI chat.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4715,7 +5115,7 @@
             "name": "EventEmitter",
             "type": "FolderEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4730,7 +5130,7 @@
       "zh": {
         "when": [
           "进入单个项目文件夹浏览文档卡片、管理 Notion/Drive 知识源连接与共享权限，并在右侧抽屉编辑项目指令与定向对话。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4794,7 +5194,7 @@
       "en": {
         "when": [
           "Connect 22 multicolor SaaS tools across Popular, Google, and Communication groups with verified badges, OAuth scope switches, and webhook status inspector.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4823,7 +5223,7 @@
             "name": "EventEmitter",
             "type": "IntegrationsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "description": "Typed KUI events emitted on navigation, selection, mutations, and primary user actions."
           }
         ],
         "motion": [
@@ -4838,7 +5238,7 @@
       "zh": {
         "when": [
           "按热门、Google 与沟通协作分组连接 22 款多彩品牌图标应用，提供官方认证徽章、OAuth 权限范围胶囊开关与状态面板。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4902,7 +5302,7 @@
       "en": {
         "when": [
           "Triage engineering issues across priority columns and list views with pointer drag-and-drop, multi-criteria filters, New task modal, and full issue editor.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -4911,9 +5311,21 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
+            "type": "(const u8[:]) -> KanbanScreen",
             "default": "Required",
             "description": "Construct KanbanScreen preloaded with canonical sample state and interactive workspace chrome."
+          },
+          {
+            "name": "with_columns",
+            "type": "(const KanbanColumn[:]) -> bool",
+            "default": "4",
+            "description": "Supply 1 to 24 columns with distinct IDs. Issues follow their column ID on reorder and move to the first column if their original column disappears."
+          },
+          {
+            "name": "with_cards",
+            "type": "(const KanbanCard[:]) -> bool",
+            "default": "11",
+            "description": "Replace the samples with up to 128 issues. Invalid columns or excess records return false."
           },
           {
             "name": "with_loading",
@@ -4928,25 +5340,25 @@
             "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
           },
           {
-            "name": "EventEmitter",
-            "type": "KanbanEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "events",
+            "type": "Change[..32]",
+            "default": "[]",
+            "description": "Read event kinds, card indices and column changes immediately after render."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "A drag starts beyond 5 px. A blue line marks the insertion point and the dragged card fades to 40% opacity.",
+          "At 390 px the sidebar opens as a drawer. Issue properties move above the editor when the content width drops below 860 px."
         ],
         "ai": [
-          "Import from kui::components::kanban::KanbanScreen (library) or crate::ui::components::kanban::KanbanScreen after running kui add kanban.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Create one state per board. Keep it across frames so sorting and navigation preserve edits.",
+          "The sample stores 128 issues, 192 sub-issues and the latest 384 activity entries. Each text editor accepts 256 UTF-8 bytes."
         ]
       },
       "zh": {
         "when": [
           "在四列优先级看板与列表视图间管理工程问题单，支持鼠标拖拽跨列排序、多维筛选、新建问题弹窗与完整问题详情页。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -4955,9 +5367,21 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
+            "type": "(const u8[:]) -> KanbanScreen",
             "default": "必填",
             "description": "使用标准示例数据与完整交互壳层初始化 KanbanScreen。"
+          },
+          {
+            "name": "with_columns",
+            "type": "(const KanbanColumn[:]) -> bool",
+            "default": "4",
+            "description": "传入 1 至 24 列，列 ID 需唯一。调整顺序时任务跟随原列 ID，原列被移除时任务转到首列。"
+          },
+          {
+            "name": "with_cards",
+            "type": "(const KanbanCard[:]) -> bool",
+            "default": "11",
+            "description": "替换默认的 11 条样例，最多传入 128 个任务。列号无效或超限时返回 false。"
           },
           {
             "name": "with_loading",
@@ -4972,19 +5396,19 @@
             "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
           },
           {
-            "name": "EventEmitter",
-            "type": "KanbanEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "events",
+            "type": "Change[..32]",
+            "default": "[]",
+            "description": "每次 render 返回后读取操作类型、任务下标和移动前后的列。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "移动超过 5 像素进入拖动状态，蓝线标出插入位置，原卡片不透明度降至 40%。",
+          "在 390 像素宽的预览里，侧栏以抽屉方式打开。内容宽度小于 860 像素时，属性卡移到编辑器上方。"
         ],
         "ai": [
-          "库模式从 kui::components::kanban::KanbanScreen 导入；执行 kui add kanban 复制源码后从 crate::ui::components::kanban::KanbanScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "每个看板初始化一次，跨帧复用状态，切换视图和排序时保留编辑内容。",
+          "示例最多保存 128 条任务、192 条子任务和最近 384 条活动。每个文本编辑框可输入 256 个 UTF-8 字节。"
         ]
       }
     }
@@ -5003,14 +5427,14 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::workflow_builder::{WorkflowBuilderScreen, WorkflowBuilderEvent};\n\nlet screen = cx.new(|cx| WorkflowBuilderScreen::new(\"workflow-builder\", cx));\ncx.subscribe(&screen, |_, event: &WorkflowBuilderEvent, _| {\n    let _ = event;\n}).detach();",
     "rule": {
-      "en": "Press V/C for Select/Comment tools, A to toggle the Nodes palette, + / - / Shift+1 to zoom or fit, R or Cmd+Enter to execute a live test run, and Delete to remove.",
-      "zh": "按 V/C 切换选择与批注工具，A 开关节点面板，+/- 与 Shift+1 缩放适配画布，R 或 Cmd+Enter 启动实时运行脉冲。"
+      "zh": "按 V 选择、C 添加批注。选中节点后按 A 搜索并插入后续步骤，按 Alt 加方向键移动节点。按 Shift+1 适应画布，按 R 或 Ctrl/Cmd+Enter 运行示例。",
+      "en": "Press V to select or C to comment. With a node selected, press A to insert a step or Alt+Arrow to move it. Shift+1 fits the graph. R or Ctrl/Cmd+Enter runs the sample."
     },
     "copy": {
       "en": {
         "when": [
           "Author branching AI automations on a zoomable dot-grid canvas with floating Nodes palette, Bezier YES/NO edges, live Run pulse, step inspector, and 5-tab Runs drawer.",
-          "Shipping production native desktop and WASM web apps from one shared Rust + GPUI screen implementation."
+          "Shipping production native desktop and web apps from one shared pure-K KUI screen implementation."
         ],
         "not": [
           "Embedding inside a tiny card slot where a single compact widget or primitive control suffices."
@@ -5019,9 +5443,27 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
+            "type": "(const u8[:]) -> WorkflowBuilderScreen",
             "default": "Required",
             "description": "Construct WorkflowBuilderScreen preloaded with canonical sample state and interactive workspace chrome."
+          },
+          {
+            "name": "with_nodes",
+            "type": "(const WorkflowNode[:]) -> bool",
+            "default": "7",
+            "description": "Replace the graph with up to 64 uniquely named nodes and clear the edges."
+          },
+          {
+            "name": "with_edges",
+            "type": "(const WorkflowEdge[:]) -> bool",
+            "default": "5",
+            "description": "Connect source and destination node indices. Accepts up to 128 edges."
+          },
+          {
+            "name": "build_execution_plan",
+            "type": "() -> Step[..32]",
+            "default": "5",
+            "description": "Follow the first active configured trigger. Visit at most 32 nodes and stop on cycles."
           },
           {
             "name": "with_loading",
@@ -5036,25 +5478,25 @@
             "description": "Show the recovery empty state and primary call-to-action when no records exist yet."
           },
           {
-            "name": "EventEmitter",
-            "type": "WorkflowBuilderEvent",
-            "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, selection, mutations, and primary user actions."
+            "name": "events",
+            "type": "Change[..32]",
+            "default": "[]",
+            "description": "Read navigation, mutation, selection and run events after render."
           }
         ],
         "motion": [
-          "Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion.",
-          "Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports."
+          "Each test stage takes 560 ms. The pulse follows the incoming curve. Reduced motion shows the completed trace immediately.",
+          "The settings panel slides in over 220 ms and leaves over 150 ms. On narrow screens it opens at the bottom."
         ],
         "ai": [
-          "Import from kui::components::workflow_builder::WorkflowBuilderScreen (library) or crate::ui::components::workflow_builder::WorkflowBuilderScreen after running kui add workflow-builder.",
-          "Keep ElementId values stable across renders so keyboard focus, scroll offsets, and inline Editors preserve user state."
+          "Reuse the same instance across frames. Store up to 32 comments and 12 recent runs. Editors accept 256 UTF-8 bytes.",
+          "Execution uses sample data. No external requests are sent."
         ]
       },
       "zh": {
         "when": [
           "在可缩放点阵画布上编排带条件分支的 AI 自动化工作流，含浮动节点库、贝塞尔 YES/NO 连线、实时运行脉冲与五标签运行抽屉。",
-          "使用同一套 Rust + GPUI 源码同时交付原生桌面端与 WASM Web 端完整业务界面。"
+          "使用同一套纯 K + KUI 源码同时交付原生桌面端与 Web 端完整业务界面。"
         ],
         "not": [
           "仅需单一紧凑基础控件的小尺寸局部卡片槽位。"
@@ -5063,9 +5505,27 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<SharedString>, &mut Context<Self>) -> Self",
+            "type": "(const u8[:]) -> WorkflowBuilderScreen",
             "default": "必填",
             "description": "使用标准示例数据与完整交互壳层初始化 WorkflowBuilderScreen。"
+          },
+          {
+            "name": "with_nodes",
+            "type": "(const WorkflowNode[:]) -> bool",
+            "default": "7",
+            "description": "替换节点并清空旧连线。最多 64 个节点，节点 ID 不能重复。"
+          },
+          {
+            "name": "with_edges",
+            "type": "(const WorkflowEdge[:]) -> bool",
+            "default": "5",
+            "description": "按当前节点下标连接起点和终点，最多 128 条连线。"
+          },
+          {
+            "name": "build_execution_plan",
+            "type": "() -> Step[..32]",
+            "default": "5",
+            "description": "从首个已配置且启用的触发器开始，最多访问 32 个节点，遇到环路停止。"
           },
           {
             "name": "with_loading",
@@ -5080,19 +5540,19 @@
             "description": "当尚无业务记录时展示空状态说明与主引导操作按钮。"
           },
           {
-            "name": "EventEmitter",
-            "type": "WorkflowBuilderEvent",
-            "default": "事件流",
-            "description": "在导航跳转、条目选中、状态变更与提交操作时向宿主发出强类型事件。"
+            "name": "events",
+            "type": "Change[..32]",
+            "default": "[]",
+            "description": "每帧渲染完成后读取导航、编辑、选择和运行状态事件。"
           }
         ],
         "motion": [
-          "交互过渡、实时状态指示与骨架呼吸遵循 KUI 动效曲线，并在开启 Theme::reduced_motion 时保持静止。",
-          "响应式断点支持从完整桌面端平滑适配至 390px 移动端视口。"
+          "每步演示 560 毫秒，脉冲沿入边前进。减少动效时直接展示执行结果。",
+          "设置面板进入耗时 220 毫秒，离开耗时 150 毫秒。窄屏从底部打开。"
         ],
         "ai": [
-          "库模式从 kui::components::workflow_builder::WorkflowBuilderScreen 导入；执行 kui add workflow-builder 复制源码后从 crate::ui::components::workflow_builder::WorkflowBuilderScreen 导入。",
-          "跨帧保持稳定的 ElementId，确保键盘焦点、滚动位置与行内编辑器输入状态不丢失。"
+          "跨帧复用同一个实例，保留最多 32 条批注和最近 12 次运行。编辑框最多接收 256 个 UTF-8 字节。",
+          "运行使用示例数据，不会发起外部请求。"
         ]
       }
     }

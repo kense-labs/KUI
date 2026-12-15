@@ -4,19 +4,26 @@ Show a soft highlight sweeping over an active status label.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add text-shimmer`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add text-shimmer`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::text_shimmer::TextShimmer;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.text_shimmer;
 
-let control = cx.new(|cx| TextShimmer::new("Thinking…", cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_text_shimmer::new("text-shimmer");
+    kui_text_shimmer::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -25,7 +32,7 @@ Pause with set_active or set_visible; defaults to a 1.8 second sweep.
 
 ## API
 
-`set_active` · `(bool, &mut Context<Self>)`
+`set_active` · `(bool, kui_ui::Ui&)`
 
 Pause with set_active or set_visible; defaults to a 1.8 second sweep.
 
@@ -39,4 +46,4 @@ Event: `—`.
 
 The highlight passes across the label; reduced motion shows steady text.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

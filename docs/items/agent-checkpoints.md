@@ -4,32 +4,26 @@ Render an autonomous agent run as a Git-like `#82bcff` checkpoint rail where rew
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-checkpoints`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-checkpoints`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_checkpoints::{
-    AgentCheckpoints, AgentCheckpointsEvent, Checkpoint, CheckpointStatus,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_checkpoints;
 
-let checkpoints = cx.new(|cx| {
-    AgentCheckpoints::new("pricing-run", cx)
-        .with_task("Ship the pricing page")
-        .with_checkpoints(vec![
-            Checkpoint::new("c1", "Read the brief").with_icon("slack").with_at_ms(9_000).with_cost(0.03),
-            Checkpoint::new("c2", "Scaffolded the pricing page").with_parent("c1").with_icon("github").with_files(4).with_at_ms(30_000).with_cost(0.06),
-            Checkpoint::new("c3", "Built the pricing table").with_parent("c2").with_icon("figma").with_files(3).with_at_ms(81_000).with_cost(0.11).with_status(CheckpointStatus::Running),
-        ])
-});
-cx.subscribe(&checkpoints, |_, ev: &AgentCheckpointsEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_checkpoints::new("agent-checkpoints");
+    kui_agent_checkpoints::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -38,7 +32,7 @@ Hovering or focusing any prior checkpoint reveals `Rewind` in place of the file 
 
 ## API
 
-Primary GPUI type: `AgentCheckpoints` (`kui::components::agent_checkpoints::AgentCheckpoints`).
+Primary KUI type: `AgentCheckpoints` (`kui::components::agent_checkpoints::AgentCheckpoints`).
 Supporting types: `Checkpoint`, `CheckpointStatus`, `format_checkpoint_ms`.
 Event type: `AgentCheckpointsEvent` (`Rewind { parent_id, new_head_id, attempt }`).
 
@@ -48,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `Slide` springs expand the left lane gutter and card height as parallel attempts branch via `PathBuilder` S-curves, newly created checkpoints rise in with a dot glint, and `Running` titles shimmer; `Theme::reduced_motion` renders updates immediately without continuous animation.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

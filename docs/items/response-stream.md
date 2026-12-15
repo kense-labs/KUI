@@ -4,27 +4,26 @@ Render one streamed agent answer across every state it passes through—words ar
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add response-stream`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add response-stream`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::response_stream::{ResponseStream, ResponseStreamEvent, ResponseStreamStatus};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.response_stream;
 
-let stream = cx.new(|cx| {
-    ResponseStream::new("atlas-answer", cx)
-        .with_agent("atlas", "Atlas")
-        .with_status(ResponseStreamStatus::Streaming)
-        .with_meta(182, 6_400)
-});
-cx.subscribe(&stream, |_, event: &ResponseStreamEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_response_stream::new("response-stream");
+    kui_response_stream::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -33,7 +32,7 @@ Press `Esc` (or `Stop`) while streaming to pause on the exact word index, then p
 
 ## API
 
-Primary GPUI type: `ResponseStream` (`kui::components::response_stream::ResponseStream`).
+Primary KUI type: `ResponseStream` (`kui::components::response_stream::ResponseStream`).
 Event type: `ResponseStreamEvent`.
 
 Pass `.with_controls(false)` when embedding the standalone answer without the interactive simulation bar. Supports fenced code blocks, light/dark `Theme` modes, bilingual `UiLanguage`, loading skeletons, and empty states.
@@ -42,4 +41,4 @@ Pass `.with_controls(false)` when embedding the standalone answer without the in
 
 Arriving words fade in over `180ms` beside a breathing blue caret and diagonal pixel-mark wave; `Theme::reduced_motion` renders steady text and caret immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

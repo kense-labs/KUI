@@ -13,35 +13,38 @@ Do not use for navigation that should be a link. Do not build a parallel button 
 ## Install
 
 ```bash
-cargo add kense-kui --rename kui --no-default-features
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
 Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add button
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use kui::components::button::Button;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.button.button;
 
-Button::new("save").primary().label("Save")
-```
-
-With a live theme:
-
-```rust
-Button::new("save").primary().label("Save").into_themed(cx)
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    kui::button(ui, "save", "Save")
+        .variant(kui::ButtonVariant.Primary)
+        .size(kui::ButtonSize.Md)
+        .render()
+}
 ```
 
 ## API
@@ -55,7 +58,7 @@ Button::new("save").primary().label("Save").into_themed(cx)
 | `disabled` | `false` | Blocks clicks |
 | `loading` | `false` | Spinner; retains focus and blocks activation |
 | `on_click` | none | Click handler |
-| `into_themed(cx)` | — | Applies KUI theme tokens |
+| `render()` | — | Renders the button with KUI theme tokens |
 
 ## Keyboard
 

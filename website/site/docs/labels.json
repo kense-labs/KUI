@@ -8,24 +8,24 @@
     "en": "Library"
   },
   "docs.library.lead": {
-    "zh": "浏览全部原生桌面与 WebAssembly 共用源码的 GPUI 组件、业务区块与应用屏幕。按分类筛选或直接进入实时交互预览。",
-    "en": "Browse every native desktop and WebAssembly GPUI control, SaaS block, and application screen built from one shared Rust source."
+    "zh": "浏览全部原生桌面与浏览器共用同一套纯 K 语言源码的 KUI 组件、业务区块与应用屏幕。按分类筛选或直接进入实时交互预览。",
+    "en": "Browse every native desktop and browser KUI control, SaaS block, and application screen built from one shared pure K source."
   },
   "docs.intro.title": {
     "zh": "介绍",
     "en": "Introduction"
   },
   "docs.intro.lead": {
-    "zh": "KUI 是面向 GPUI 的 Rust UI 组件库，支持原生桌面与 WASM。全部组件与应用屏幕均基于 MIT 协议免费开源，可通过 crates.io 安装，也可按需复制源码。",
-    "en": "KUI is an MIT-licensed, free and open-source Rust UI kit for GPUI on native desktop and WASM. Install every component and screen via crates.io or copy selected source."
+    "zh": "KUI 是面向 K 语言的跨端 GPU 原生 UI 组件库，支持原生桌面（Metal / Vulkan / D3D12）与浏览器实时渲染。全部 397 个组件与应用屏幕均基于 MIT 协议免费开源，可直接引入或通过 CLI 按需复制纯 K 源码。",
+    "en": "KUI is an MIT-licensed, free and open-source pure K UI kit for native desktop GPU (Metal / Vulkan / D3D12) and the browser. Import the KUI registry directly or copy individual K source files with the CLI."
   },
   "docs.intro.what": {
     "zh": "KUI 是什么",
     "en": "What KUI is"
   },
   "docs.intro.what.body": {
-    "zh": "共享的主题令牌、动效与 组件。crates.io 包名为 kense-kui，Rust 库名为 kui。组件库、CLI 安装源码与 Story 预览使用同一套源码。",
-    "en": "Shared theme tokens, motion, and components. The crates.io package is kense-kui and the Rust library is kui. The library, CLI-installed source, and story previews use the same source tree."
+    "zh": "共享的主题令牌、弹簧动效引擎与 397 个纯 K 组件。模块名为 kui，CLI 为 kui。组件库、CLI 安装源码与 Story 实时预览共用完全同一份 K 源码树。",
+    "en": "Shared theme tokens, spring physics engine, and 397 pure K components. The module and CLI are both named kui. The library, CLI-installed source, and live story previews share the exact same K source tree."
   },
   "docs.intro.org": {
     "zh": "如何组织",
@@ -72,8 +72,8 @@
     "en": "Installation"
   },
   "docs.install.lead": {
-    "zh": "通过 crates.io 安装 kense-kui，或用 CLI 将组件源码加入项目。两种方式共用同一套组件。",
-    "en": "Install kense-kui from crates.io, or use the CLI to copy component source into your project. Both paths use the same controls."
+    "zh": "在 K 项目中直接引入 kui/registry 模块，或用纯 K CLI 将组件源码复制到项目中。两种方式共用完全同一套纯 K 组件。",
+    "en": "Import kui/registry directly in your K project, or use the pure K CLI to copy component source into your workspace. Both paths use the exact same K controls."
   },
   "docs.install.cli": {
     "zh": "复制组件源码 · CLI",
@@ -88,20 +88,20 @@
     "en": "Also read"
   },
   "docs.install.host.desktop": {
-    "zh": "桌面：cargo run -p kui-story --features native",
-    "en": "Desktop: cargo run -p kui-story --features native"
+    "zh": "原生桌面（Metal / Vulkan / D3D12）：k run apps/story/main.k",
+    "en": "Native desktop (Metal / Vulkan / D3D12): k run apps/story/main.k"
   },
   "docs.install.host.wasm": {
-    "zh": "WASM：./scripts/build-web.sh，再托管 apps/web/www",
-    "en": "WASM: ./scripts/build-web.sh then serve apps/web/www"
+    "zh": "浏览器实时预览：k run apps/web/server.k -- --port 4173",
+    "en": "Live browser preview: k run apps/web/server.k -- --port 4173"
   },
   "ai.title": {
     "zh": "AI",
     "en": "AI"
   },
   "ai.lead": {
-    "zh": "Agent 可检索、选型并安装 KUI。crates.io 包名：kense-kui。Rust 库与 CLI：kui。许可：MIT。",
-    "en": "Agents can search, choose, and install KUI. crates.io package: kense-kui. Rust library and CLI: kui. License: MIT."
+    "zh": "Agent 可检索、选型并安装纯 K 语言的 KUI 组件。K 模块与 CLI：kui。许可：MIT。",
+    "en": "Agents can search, choose, and install pure K KUI components. K module and CLI: kui. License: MIT."
   },
   "ai.start": {
     "zh": "从这里开始",
@@ -120,16 +120,16 @@
     "en": "Rules"
   },
   "ai.rule.1": {
-    "zh": "复用 kense-kui 中的控件或复制已有 registry 项，不要另造平行控件",
-    "en": "Reuse kense-kui controls or copy existing registry items instead of creating parallel controls"
+    "zh": "复用 kui/registry 中的控件或复制已有 registry 项，不要另造平行控件",
+    "en": "Reuse controls in kui/registry or copy existing registry items instead of creating parallel controls"
   },
   "ai.rule.2": {
-    "zh": "钉死 gpui-pre =0.3.10",
-    "en": "Pin gpui-pre =0.3.10"
+    "zh": "使用最新版 K 编译器（k >= 0.4.1），渲染前先调用 kui::init_theme()",
+    "en": "Build with the latest K compiler (k >= 0.4.1) and call kui::init_theme() before rendering"
   },
   "ai.rule.3": {
-    "zh": "wasm32 不要开 test-support",
-    "en": "Do not enable test-support on wasm32"
+    "zh": "保持组件无宿主依赖：统一基于 engine.element 与 DrawList 渲染到原生 GPU 与浏览器",
+    "en": "Keep components host-agnostic: render via engine.element and DrawList across native GPU and browser"
   },
   "ai.rule.4": {
     "zh": "日常 chrome 用纯黑白；品牌色 #171717 仅用于重要时刻",
@@ -168,8 +168,8 @@
     "en": "Usage"
   },
   "button.usage.lead": {
-    "zh": "示例使用组件库的 kui:: 导入；CLI 复制源码后改为 crate::ui::。桌面与 WASM 共用控件 API，宿主启动见安装页。",
-    "en": "Examples use kui:: imports from the library; use crate::ui:: for CLI-installed source. Desktop and WASM share the control API; see Installation for hosts."
+    "zh": "示例使用纯 K 语言导入组件模块；CLI 复制源码后可直接从本地 ui/ 目录导入。桌面 GPU 与浏览器共用完全一致的控件 API。",
+    "en": "Examples use pure K module imports; after copying source with the CLI, import directly from your local ui/ directory. Desktop GPU and browser share the exact same K control API."
   },
   "button.api": {
     "zh": "API",
@@ -316,24 +316,24 @@
     "en": "No matches"
   },
   "docs.install.library": {
-    "zh": "组件库 · crates.io",
-    "en": "Component library · crates.io"
+    "zh": "组件库 · K 模块",
+    "en": "Component library · K module"
   },
   "docs.install.library.body": {
-    "zh": "包名为 kense-kui，依赖别名与 Rust 库名为 kui，示例使用 kui:: 导入。将 gpui-pre 钉死为 =0.3.10，并在打开窗口前调用 kui::init(cx)。",
-    "en": "The package is kense-kui; its dependency alias and Rust library name are kui. Examples use kui:: imports. Pin gpui-pre to =0.3.10 and call kui::init(cx) before opening windows."
+    "zh": "直接在 K 源码中通过 import kgpui from \"./kui/vendor/kgpui\"; 与 import kui from \"./kui/registry\"; 引入官方 KGPUI 与整个组件库，并在首帧渲染前初始化主题与 UI 上下文。",
+    "en": "Import official kense-labs/KGPUI (`import kgpui from \"./kui/vendor/kgpui\";`) and the full library (`import kui from \"./kui/registry\";`), then initialize the theme and UI context before rendering."
   },
   "docs.install.features": {
-    "zh": "特性与平台",
-    "en": "Features and platforms"
+    "zh": "渲染后端与平台",
+    "en": "Render backends and platforms"
   },
   "docs.install.features.body": {
-    "zh": "应用依赖应关闭默认特性。默认 test-support 用于宿主冒烟测试，wasm32 禁止启用。native 提供可选平台接口；web 提供语义 HTML 控件。共享 GPUI 控件无需启用这两个特性，应用自行提供桌面或 WASM 宿主。",
-    "en": "Disable default features in application dependencies. The default test-support feature is for host smoke tests and must stay off on wasm32. native provides optional platform hooks; web exposes semantic HTML controls. Shared GPUI controls need neither feature; applications supply their native or WASM host."
+    "zh": "所有 397 个 KUI 组件均运行在官方 kense-labs/KGPUI（kgpui::Tree 布局、kgpui::Elements、kgpui::State、kgpui::Semantics、kgpui::Slide、kgpui.desktop 与 kgpui.browser）之上：原生桌面通过 Metal / Vulkan / D3D12 直出 120fps 画面，浏览器端共享同一套交互状态与渲染流。",
+    "en": "All 397 KUI components run directly on official kense-labs/KGPUI (`kgpui::Tree`, `kgpui::Elements`, `kgpui::State`, `kgpui::Semantics`, `kgpui::Slide`, `kgpui.desktop`, `kgpui.browser`): native desktop renders at 120fps on Metal / Vulkan / D3D12, while the browser host shares the exact same interactive state and draw stream."
   },
   "docs.install.cli.body": {
-    "zh": "CLI 从 GitHub 安装，未发布到 crates.io。先运行 kui init，再运行 kui add <id>。复制源码后，将示例中的 kui:: 改为 crate::ui::。",
-    "en": "The CLI is installed from GitHub and is not published to crates.io. Run kui init, then kui add <id>. For copied source, replace kui:: imports in examples with crate::ui::."
+    "zh": "使用纯 K 编译的 kui CLI，先运行 kui init，再运行 kui add <id> 将组件纯 K 源码及依赖复制到本地 ui/ 目录，可直接修改与定制。",
+    "en": "Use the pure K kui CLI: run `kui init`, then `kui add <id>` to copy a component's pure K source and dependencies into your local ui/ folder for direct customization."
   },
   "sidebar.group.text-effects": {
     "zh": "文字动效",

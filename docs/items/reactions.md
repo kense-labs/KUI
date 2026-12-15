@@ -4,34 +4,37 @@ Add a reaction to a release note, change your vote, or pick another symbol.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add reactions
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::reactions::{Reaction, ReactionOption, Reactions};
-use kui::primitives::glyph::Glyph;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.reactions;
 
-let control = cx.new(|cx| Reactions::new("votes",
-    vec![ReactionOption::new("like", "Like", Glyph::Like)],
-    vec![Reaction::new("like", 3, false)], cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_reactions::new("reactions");
+    kui_reactions::render(state, ui)
+}
 ```
 
 Supply picker options and initial counts. ReactionChanged supplies the changed ID, count and personal selection.

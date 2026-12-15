@@ -4,25 +4,26 @@ Guide users through a multi-step onboarding and setup wizard with filling progre
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add stepper-form`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add stepper-form`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::stepper_form::{StepperForm, StepperFormEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.stepper_form;
 
-let wizard = cx.new(|cx| {
-    StepperForm::new("workspace-onboarding", cx)
-        .with_submit_label("Create workspace")
-});
-cx.subscribe(&wizard, |_, event: &StepperFormEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_stepper_form::new("stepper-form");
+    kui_stepper_form::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Enter a workspace name (auto-slugifying `kense.app/<slug>`) on Step 1, add optio
 
 ## API
 
-Primary GPUI type: `StepperForm` (`kui::components::stepper_form::StepperForm`).
+Primary KUI type: `StepperForm` (`kui::components::stepper_form::StepperForm`).
 Event type: `StepperFormEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_values(...)`, `with_initial_step(...)`, `with_submit_label(...)`, `with_plans(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Completed step indicators draw their check marks progressively while filling top progress bars via `pro_spring_f32`; advancing or retreating slides panes directionally via `pro_step_transition` while morphing card height via `Slide`, invalid fields shake and disclose messages via `pro_fold`, plan selection glides via `pro_pill_indicator`, and `Theme::reduced_motion` switches states immediately. Below `420px`, the header condenses to `STEP X OF Y` and plan cards stack.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

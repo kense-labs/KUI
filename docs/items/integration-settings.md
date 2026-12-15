@@ -4,27 +4,26 @@ Configure a connected SaaS service with a master sync switch, masked/revealable 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add integration-settings`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add integration-settings`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::integration_settings::{IntegrationSettings, IntegrationSettingsEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.integration_settings;
 
-let card = cx.new(|cx| {
-    IntegrationSettings::new("stripe-integration", cx)
-        .with_provider("stripe")
-        .with_name("Stripe store")
-        .with_count(Some(128))
-});
-cx.subscribe(&card, |_, event: &IntegrationSettingsEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_integration_settings::new("integration-settings");
+    kui_integration_settings::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -33,7 +32,7 @@ Toggle the capsule `pro_switch` to pause or resume sync, reveal or mask the API 
 
 ## API
 
-Primary GPUI type: `IntegrationSettings` (`kui::components::integration_settings::IntegrationSettings`).
+Primary KUI type: `IntegrationSettings` (`kui::components::integration_settings::IntegrationSettings`).
 Event type: `IntegrationSettingsEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_provider(...)`, `with_name(...)`, `with_count(...)`, `with_meta(...)`, `with_site_hint(...)`, `with_values(...)`, `with_time_zones(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -42,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Toggling the master switch folds or reveals the configuration fields via `pro_fold`, editing any value slides the `Discard` / `Save changes` footer in and out via `pro_presence`, and `Theme::reduced_motion` settles both transitions immediately.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

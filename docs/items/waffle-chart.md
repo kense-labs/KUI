@@ -4,23 +4,26 @@ Compare category shares in a 100-cell grid.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add waffle-chart`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add waffle-chart`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::waffle_chart::{WaffleCategory, WaffleChart};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.waffle_chart;
 
-let items = vec![
-    WaffleCategory::new("search", "Search", 42.0),
-    WaffleCategory::new("direct", "Direct", 58.0),
-];
-let control = cx.new(|_| WaffleChart::new("Visitors", items));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_waffle_chart::new("waffle-chart");
+    kui_waffle_chart::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -29,7 +32,7 @@ Legend toggles filter categories; at least one remains visible. Arrow keys inspe
 
 ## API
 
-`set_categories` · `(Vec<WaffleCategory>, &mut Context<Self>)`
+`set_categories` · `(Vec<WaffleCategory>, kui_ui::Ui&)`
 
 Supply stable category IDs, labels and values. The theme assigns series colors by default. Use `WaffleCategory::with_color(Hsla)` to override a category color. Subscribe to `WaffleInspect` for the active category.
 
@@ -39,4 +42,4 @@ Event: `WaffleInspect`.
 
 Cells retain identity and spring to their new positions; reduced motion places them immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

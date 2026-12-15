@@ -4,27 +4,26 @@ Debug multi-agent execution on a live millisecond timeline—hierarchical span b
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add trace-waterfall`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add trace-waterfall`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::trace_waterfall::{
-    TraceWaterfall, TraceWaterfallEvent,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.trace_waterfall;
 
-let trace = cx.new(|cx| {
-    TraceWaterfall::new("agent-trace-waterfall", cx)
-        .with_mark_slowest(true)
-});
-cx.subscribe(&trace, |_, ev: &TraceWaterfallEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_trace_waterfall::new("trace-waterfall");
+    kui_trace_waterfall::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -33,7 +32,7 @@ Click any span row (or press Up/Down and Enter/Space) to unfold its inline inspe
 
 ## API
 
-Primary GPUI type: `TraceWaterfall` (`kui::components::trace_waterfall::TraceWaterfall`).
+Primary KUI type: `TraceWaterfall` (`kui::components::trace_waterfall::TraceWaterfall`).
 Event type: `TraceWaterfallEvent`.
 
 Supports `TraceSpanKind` (`Agent`, `SubAgent`, `Llm`, `Tool`), `TraceSpanStatus` (`Running`, `Done`, `Failed`), `with_now_ms`, `with_min_range_ms`, `with_mark_slowest`, light/dark `Theme`, bilingual `UiLanguage`, `with_loading(true)`, and `with_empty(true)`.
@@ -42,4 +41,4 @@ Supports `TraceSpanKind` (`Agent`, `SubAgent`, `Llm`, `Tool`), `TraceSpanStatus`
 
 Running spans grow along the moving `"now"` cursor with a sweeping highlight sheen, time rescaling springs smoothly via `pro_spring_f32`, folded child spans condense into inline marks on the parent bar, and span inspectors unfold via `pro_fold`. Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

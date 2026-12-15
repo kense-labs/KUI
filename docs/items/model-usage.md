@@ -4,26 +4,26 @@ AI provider usage breakdown—one stacked bar per company shaded from darkest to
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add model-usage`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add model-usage`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::model_usage::{ModelUsage, ModelUsageEvent, UsageMetric};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.model_usage;
 
-let usage = cx.new(|cx| {
-    ModelUsage::new("weekly-model-usage", cx)
-        .with_title("This week")
-        .with_default_metric(UsageMetric::Tokens)
-});
-cx.subscribe(&usage, |_, ev: &ModelUsageEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_model_usage::new("model-usage");
+    kui_model_usage::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Switch between Tokens, Cost, and Requests at the top right, hover or press Left 
 
 ## API
 
-Primary GPUI type: `ModelUsage` (`kui::components::model_usage::ModelUsage`).
+Primary KUI type: `ModelUsage` (`kui::components::model_usage::ModelUsage`).
 Event type: `ModelUsageEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, and `with_empty(true)` empty states.
@@ -41,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Stacked provider columns rise sequentially on mount, morph heights and model-segment shares smoothly via `pro_spring_f32` when switching measures, glide the measure tab via `pro_pill_indicator`, and roll figures via `pro_rolling_number`. Reduced motion snaps all transitions.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

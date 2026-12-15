@@ -1,53 +1,125 @@
-<div class="kui-cover-page">
+<div class="kui-cover-page" data-locale="{live_locale}">
   {product_intro}
-  <section class="cover" data-kui-intro-hero aria-labelledby="cover-title">
-    <div class="optics" aria-hidden="true"><div class="plate"><div class="light-field">
-      <img src="/assets/cover-refraction.webp" alt="" width="1200" height="640" draggable="false">
-      <canvas data-cover-flow width="600" height="320" hidden></canvas>
-    </div></div></div>
-    <div class="hero-copy">
-      <h1 id="cover-title" data-kui-intro-title aria-label="{title}"><span class="title-prefix">{prefix}</span>{reel}</h1>
-      <p class="lead" data-kui-intro-lead>{description}</p>
-      <div class="cta-row">
-        <a class="cover-btn primary" data-guide-hint="{try_one}" href="{base}/kui/library/">{explore} {arrow}</a>
-        <a class="cover-btn secondary" data-guide-hint="{docs_hint}" href="{base}/kui/docs/">{book} {docs}</a>
+
+  <section class="cover af-hero" data-kui-intro-hero aria-labelledby="cover-title">
+    <div class="af-hero-flank af-hero-flank--left" aria-hidden="true">
+      <div class="af-flank-card af-flank-card--a"></div>
+      <div class="af-flank-card af-flank-card--b"></div>
+    </div>
+    <div class="af-hero-flank af-hero-flank--right" aria-hidden="true">
+      <div class="af-flank-card af-flank-card--c"></div>
+      <div class="af-flank-card af-flank-card--d"></div>
+    </div>
+    <div class="af-hero-inner">
+      <a class="af-hero-pill" href="{base}/kui/library/">
+        <span class="af-hero-pill-tag">{hero_badge}</span>
+        <span>{hero_pill_text}</span>
+        {arrow}
+      </a>
+      <h1 id="cover-title" class="af-hero-title" data-kui-intro-title>{hero_h1}</h1>
+      <p class="lead af-hero-lead" data-kui-intro-lead>{description}</p>
+      <div class="af-hero-actions">
+        <a class="af-btn af-btn--primary" href="{base}/kui/library/">{explore}</a>
+        <a class="af-btn af-btn--ghost" href="{base}/kui/docs/installation/">{get_started}</a>
       </div>
     </div>
-    <div class="agent-row">
-      <div class="guide-dock" data-guide-home aria-hidden="true"></div>
-      <div class="copy-options">{hero_prompt}{hero_command}</div>
+    <div class="af-hero-strip">
+      <p class="af-hero-strip-label">{strip_label}</p>
+      <ul class="af-hero-strip-list" aria-label="{strip_label}">
+        {strip_items}
+      </ul>
     </div>
   </section>
-  {guide}
-  <section class="live-showcase bounds" aria-labelledby="live-heading">
-    <p class="section-label">01 <i></i> LIVE GPUI</p>
-    <div class="section-head live-head"><div><h2 id="live-heading">{live_heading}</h2><p class="live-note">{live_note}</p></div>
-      <a class="more" data-cover-open-link href="{base}/kui/components/mission-control/">{live_open} {arrow}</a></div>
-    <div class="live-toolbar">
-      <div class="live-tabs" data-cover-tabs role="toolbar" aria-label="Live GPUI showcases"><span class="live-tab-indicator" aria-hidden="true"></span>{showcase_tabs}</div>
-      <span class="live-runtime"><i aria-hidden="true"></i>{live_badge}</span>
+
+  <section class="af-section af-library bounds" aria-labelledby="library-heading">
+    <div class="af-split-head">
+      <h2 id="library-heading">{lib_heading}</h2>
+      <p class="af-split-copy">{lib_copy}</p>
     </div>
-    <div class="live-shell" data-cover-live-shell data-active-story="mission-control" data-locale="{live_locale}">
-      <div class="live-frame"><div class="live-poster" aria-hidden="true"></div><iframe allow="clipboard-write" class="rust-story family-story pro-stage-story" data-cover-live-frame data-story="mission-control" data-story-key="mission-control" data-lang="{live_locale}" aria-label="Mission Control · {live_badge}" data-src="{live_url}"></iframe></div>
+    <div class="af-lib-layout" data-af-library>
+      <nav class="af-cat-rail" role="tablist" aria-label="{lib_tabs_aria}">
+        {cat_tabs}
+      </nav>
+      <div class="af-lib-panels">
+        {cat_panels}
+        <div class="af-lib-foot">
+          <a class="af-text-link" href="{base}/kui/library/">{view_all} {arrow}</a>
+        </div>
+      </div>
     </div>
-    <div class="live-meta"><span>{live_interactions}</span><a data-cover-open-link href="{base}/kui/components/mission-control/">{live_source} {arrow}</a></div>
   </section>
-  <section class="collection bounds" aria-labelledby="collection-heading">
-    <p class="section-label">02 <i></i> COMPONENT INDEX</p>
-    <div class="section-head"><h2 id="collection-heading">{selected}</h2>
-      <a class="more" data-guide-hint="{all_hint}" href="{base}/kui/library/">{view_all} {arrow}</a></div>
-    <div class="samples">{cards}</div>
-    <p class="collection-tip">{tip}</p>
-  </section>
-  <section class="start bounds" aria-labelledby="start-heading">
-    <div class="start-copy"><p class="section-label">02 <i></i> QUICK START</p>
-      <h2 id="start-heading">{start}</h2><p>{intro}</p>
-      <div class="text-links"><a href="{base}/kui/docs/installation/">{install} {arrow}</a>
-        <a href="{base}/kui/ai/">{ai} {arrow}</a></div>
+
+  <section class="af-section af-spotlight bounds" aria-labelledby="spotlight-heading">
+    <h2 id="spotlight-heading" class="sr-only">{spotlight_sr}</h2>
+    <div class="af-rcards" data-af-rcards>
+      {spotlight_cards}
     </div>
-    <div class="starter-prompt"><span class="serial">{task_label}</span>
-      <h3>{task}</h3><p>{behavior}</p>
-      <div class="copy-options">{start_prompt}{start_command}</div>
+  </section>
+
+  <section class="af-section af-screens bounds" id="live-screens" aria-labelledby="live-heading">
+    <div class="af-split-head">
+      <h2 id="live-heading">{live_heading}</h2>
+      <p class="af-split-copy">{live_note}</p>
+    </div>
+    <div class="af-screens-layout">
+      <div class="af-screen-rail live-tabs" data-cover-tabs role="toolbar" aria-label="{live_tabs_aria}">
+        <span class="live-tab-indicator" aria-hidden="true"></span>
+        {showcase_tabs}
+      </div>
+      <div class="live-shell af-screen-stage" data-cover-live-shell data-active-story="mission-control" data-locale="{live_locale}">
+        <div class="af-stage-bar">
+          <div class="af-stage-bar-left">
+            <span class="af-stage-name" data-cover-stage-title>{initial_screen_title}</span>
+          </div>
+          <div class="af-stage-bar-right">
+            {stage_copy_btn}
+            <a class="af-stage-open" data-cover-open-link href="{base}/kui/components/mission-control/">{live_open} {arrow}</a>
+          </div>
+        </div>
+        <div class="live-frame">
+          <div class="live-poster" aria-hidden="true"></div>
+          <iframe allow="clipboard-write" class="rust-story family-story pro-stage-story" data-cover-live-frame data-story="mission-control" data-story-key="mission-control" data-lang="{live_locale}" aria-label="Mission Control · KUI" data-src="{live_url}"></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="af-section af-banner-section bounds" aria-labelledby="banner-heading">
+    <div class="af-banner">
+      <div class="af-banner-glow" aria-hidden="true"></div>
+      <div class="af-banner-content">
+        <h2 id="banner-heading">{banner_heading}</h2>
+        <p>{banner_copy}</p>
+        <div class="af-banner-actions">
+          <a class="af-btn af-btn--banner-primary" href="{base}/kui/library/">{banner_primary}</a>
+          <a class="af-btn af-btn--banner-ghost" href="{base}/kui/docs/">{banner_secondary}</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="af-section af-ownership bounds" aria-labelledby="ownership-heading">
+    <div class="af-split-head">
+      <h2 id="ownership-heading">{own_heading}</h2>
+      <p class="af-split-copy">{own_copy}</p>
+    </div>
+    <div class="af-bento-top">
+      {bento_agent_card}
+      {bento_orbit_card}
+    </div>
+    <div class="af-bento-bottom">
+      {bento_cli_card}
+      {bento_token_card}
+      {bento_theme_card}
+    </div>
+  </section>
+
+  <section class="af-section af-faq bounds" aria-labelledby="faq-heading">
+    <div class="af-faq-inner">
+      <h2 id="faq-heading">{faq_heading}</h2>
+      <div class="af-faq-list">
+        {faq_items}
+      </div>
     </div>
   </section>
 </div>

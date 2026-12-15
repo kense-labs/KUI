@@ -4,19 +4,26 @@ Reveal a heading when at least 45% is visible.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add in-view-title`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add in-view-title`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::in_view_title::InViewTitle;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.in_view_title;
 
-let control = cx.new(|_| InViewTitle::new("Make room for ideas"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_in_view_title::new("in-view-title");
+    kui_in_view_title::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -35,4 +42,4 @@ Event: `—`.
 
 The title rises and fades in; reduced motion displays it immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

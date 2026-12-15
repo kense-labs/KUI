@@ -4,22 +4,26 @@ Manage workspace seats, active members, pending invites, teams, bulk selection a
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-members`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-members`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::settings_members::{SettingsMembersScreen, SettingsMembersEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.settings_members;
 
-let screen = cx.new(|cx| SettingsMembersScreen::new("settings-members", cx));
-cx.subscribe(&screen, |_, event: &SettingsMembersEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_settings_members::new("settings-members");
+    kui_settings_members::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Filter by search or Role, invite new emails with Owner/Admin/Member/Guest roles,
 
 ## API
 
-Primary GPUI type: `SettingsMembersScreen` (`kui::components::settings_members::SettingsMembersScreen`).
+Primary KUI type: `SettingsMembersScreen` (`kui::components::settings_members::SettingsMembersScreen`).
 Event type: `SettingsMembersEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

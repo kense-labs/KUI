@@ -4,22 +4,26 @@ Manage analytics, ad measurement, model-training opt-in, browser cookie categori
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-privacy`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add settings-privacy`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::settings_privacy::{SettingsPrivacyScreen, SettingsPrivacyEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.settings_privacy;
 
-let screen = cx.new(|cx| SettingsPrivacyScreen::new("settings-privacy", cx));
-cx.subscribe(&screen, |_, event: &SettingsPrivacyEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_settings_privacy::new("settings-privacy");
+    kui_settings_privacy::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Toggle privacy preferences with capsule switches, copy or revoke shared chat lin
 
 ## API
 
-Primary GPUI type: `SettingsPrivacyScreen` (`kui::components::settings_privacy::SettingsPrivacyScreen`).
+Primary KUI type: `SettingsPrivacyScreen` (`kui::components::settings_privacy::SettingsPrivacyScreen`).
 Event type: `SettingsPrivacyEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

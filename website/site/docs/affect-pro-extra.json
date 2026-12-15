@@ -56,7 +56,7 @@
             "name": "EventEmitter",
             "type": "BrandRegionsEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on navigation, tab/period/measure/zoom changes, filter updates, CSV export, and answer drilldown."
+            "description": "Typed KUI events emitted on navigation, tab/period/measure/zoom changes, filter updates, CSV export, and answer drilldown."
           }
         ],
         "motion": [
@@ -179,7 +179,7 @@
             "name": "EventEmitter",
             "type": "PromptExplorerEvent",
             "default": "Emitted",
-            "description": "Typed GPUI events emitted on sidebar navigation, mode/trend switches, prompt analysis runs, and result dismissal."
+            "description": "Typed KUI events emitted on sidebar navigation, mode/trend switches, prompt analysis runs, and result dismissal."
           }
         ],
         "motion": [
@@ -194,7 +194,7 @@
       "zh": {
         "when": [
           "构建 AI 搜索与答案引擎洞察工具，展示用户在 ChatGPT 等助手中的提问热度、月度变化与品牌提及占比。",
-          "使用同一套 Rust + GPUI 源码在原生桌面端与 WASM Web 端交付搜索优先的关键词研究首页。"
+          "使用同一套纯 K + KUI 源码在原生桌面端与 Web 端交付搜索优先的关键词研究首页。"
         ],
         "not": [
           "直接与 AI 助手进行多轮对话的聊天界面 —— 请使用 AssistantHomeScreen 或 AgentChatScreen。",
@@ -383,8 +383,8 @@
     },
     "usageRust": "use gpui::{FontWeight, prelude::*, px};\nuse kui::components::gradient_text::GradientText;\n\nlet payoff = GradientText::new(\"hero-payoff\", \"feel.\")\n    .with_font_size(px(56.))\n    .with_font_weight(FontWeight::SEMIBOLD)\n    .with_speed(8.0)\n    .with_sweep(true);",
     "rule": {
-      "en": "Keeps real accessible text in layout while painting native GPUI glyph slices above it; freezes on the finished gradient when reduced motion is active.",
-      "zh": "底层保留真实无障碍文本布局，表层切片绘制原生 GPUI 字形渐变；开启减少动效时定格展示完整渐变。"
+      "en": "Keeps real accessible text in layout while painting native KUI glyph slices above it; freezes on the finished gradient when reduced motion is active.",
+      "zh": "底层保留真实无障碍文本布局，表层切片绘制原生 KUI 字形渐变；开启减少动效时定格展示完整渐变。"
     },
     "copy": {
       "en": {
@@ -396,7 +396,7 @@
           "Multi-line body paragraphs where flowing color reduces reading comfort.",
           "Repeating several animated gradient spans across the same screen."
         ],
-        "apiLead": "GradientText shapes words with GPUI's native TextSystem for exact baseline and kerning parity, sampling three orbiting radial blobs over a 100deg linear base.",
+        "apiLead": "GradientText shapes words with KUI's native text shaping engine for exact baseline and kerning parity, sampling three orbiting radial blobs over a 100deg linear base.",
         "props": [
           {
             "name": "new",
@@ -447,7 +447,7 @@
           "长篇正文段落（流动渐变会降低连续阅读清晰度）。",
           "同一屏幕内同时高亮多处流光文字。"
         ],
-        "apiLead": "GradientText 直接调用 GPUI 原生字形排版引擎以确保字距与基线严丝合缝，并在 100° 线性底色上合成三团环绕漂移的径向光斑。",
+        "apiLead": "GradientText 直接调用 KUI 原生字形排版引擎以确保字距与基线严丝合缝，并在 100° 线性底色上合成三团环绕漂移的径向光斑。",
         "props": [
           {
             "name": "new",
@@ -481,7 +481,7 @@
           }
         ],
         "motion": [
-          "三组径向色斑沿平滑闭环轨迹在双色斜向底纹上缓慢游走，通过纵向裁剪切片绘制原生 GPUI 字形，与同行文字零基线偏差。",
+          "三组径向色斑沿平滑闭环轨迹在双色斜向底纹上缓慢游走，通过纵向裁剪切片绘制原生 KUI 字形，与同行文字零基线偏差。",
           "扫入阶段沿 cubic-bezier(0.65, 0.0, 0.25, 1.0) 在 1100ms 内从左向右擦除底色并支持随时重播；开启 Theme::reduced_motion 时直接静止呈现完整渐变。"
         ],
         "ai": [
@@ -755,8 +755,8 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::glow_keyboard::{GlowKeyboard, GlowKeyboardEvent};\n\nlet hero = cx.new(|cx| {\n    GlowKeyboard::new(\"hero-glow-kb\", cx)\n        .with_placeholder(\"Ask AI anything...\")\n});\ncx.subscribe(&hero, |_, ev: &GlowKeyboardEvent, _| {\n    let _ = ev;\n}).detach();",
     "rule": {
-      "en": "Click or press any key to take over from the self-typing demo; Enter submits, Escape on an empty input resumes the demo, and reduced motion freezes auto-typing.",
-      "zh": "点击或按任意键即可接管自输入演示并点亮对应键帽，Enter 提交，空输入下按 Esc 恢复演示；开启减少动效时暂停自动输入。"
+      "en": "Click the composer or a key to take over. Enter submits, Esc restarts the demo, and 4.5 seconds of inactivity returns to automatic typing. Reduced motion keeps manual input available.",
+      "zh": "点击输入框或键帽即可接管输入。回车提交，Esc 重新播放演示，空闲 4.5 秒后恢复自动输入。减少动态效果时仍可手动输入。"
     },
     "copy": {
       "en": {
@@ -772,42 +772,84 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
-            "description": "Create a GlowKeyboard with three hiking prompts, floating orb input, 6-row glass keyboard, and reactive floor."
+            "type": "(const u8[:]) -> GlowKeyboard",
+            "default": "\"glow-keyboard\"",
+            "description": "Keep one instance per keyboard across frames."
           },
           {
             "name": "with_prompts",
-            "type": "(impl IntoIterator<Item = impl Into<SharedString>>) -> Self",
-            "default": "3 hiking prompts",
-            "description": "Configure the prompt strings typed sequentially by the demo and submitted with Enter."
+            "type": "(const u8[:][..32]) -> GlowKeyboard",
+            "default": "3",
+            "description": "Supply up to 32 prompts. An empty list disables automatic typing."
           },
           {
             "name": "with_placeholder",
-            "type": "(impl Into<SharedString>) -> Self",
-            "default": "\"Ask AI anything...\"",
-            "description": "Customize the placeholder inside the floating glass composer."
+            "type": "(const u8[:]) -> GlowKeyboard",
+            "default": "Ask AI anything...",
+            "description": "Change the empty composer hint."
+          },
+          {
+            "name": "with_label",
+            "type": "(const u8[:]) -> GlowKeyboard",
+            "default": "auto",
+            "description": "Set the accessible group label."
           },
           {
             "name": "with_background",
-            "type": "(Hsla) -> Self",
+            "type": "(kgpui::Hsla) -> GlowKeyboard",
             "default": "#fafafa / #111113",
-            "description": "Override the stage background above the gradient floor."
+            "description": "Set the backdrop underneath both color layers."
+          },
+          {
+            "name": "with_height",
+            "type": "(f32) -> GlowKeyboard",
+            "default": "auto",
+            "description": "Set the stage height in pixels."
           },
           {
             "name": "with_paused",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> GlowKeyboard",
             "default": "false",
-            "description": "Pause or resume demo playback and floor drift."
+            "description": "Pause the demo and floor drift."
+          },
+          {
+            "name": "with_loading",
+            "type": "(bool) -> GlowKeyboard",
+            "default": "false",
+            "description": "Show the two loading bars."
+          },
+          {
+            "name": "with_empty",
+            "type": "(bool) -> GlowKeyboard",
+            "default": "false",
+            "description": "Show the empty state."
+          },
+          {
+            "name": "set_value",
+            "type": "(const u8[:])",
+            "default": "\"\"",
+            "description": "Set up to 4096 UTF-8 bytes and cancel the current idle timer."
+          },
+          {
+            "name": "resume_demo",
+            "type": "()",
+            "default": "—",
+            "description": "Clear manual input and restart the prompt sequence."
+          },
+          {
+            "name": "render",
+            "type": "(kui_ui::Ui&, f32) -> kui_ui::El",
+            "default": "auto",
+            "description": "Render at an optional width and read events for this frame."
           }
         ],
         "motion": [
           "The demo types with uneven human timing, holds Shift for uppercase letters, corrects a realistic typo with Backspace, and submits each prompt with Enter.",
-          "Each key press depresses the matching keycap, flashes the composer halo at the same X coordinate, and injects a Gaussian wave plume into the two-layer blurred floor; Theme::reduced_motion keeps the scene still while preserving manual typing."
+          "Each key press depresses the matching keycap, flashes the composer halo at the same X coordinate, and injects a Gaussian wave plume into the two-layer blurred floor; ui.reduced_motion keeps the scene still while preserving manual typing."
         ],
         "ai": [
-          "Import from kui::components::glow_keyboard::GlowKeyboard (library) or crate::ui::components::glow_keyboard::GlowKeyboard after running kui add glow-keyboard.",
-          "Subscribe to GlowKeyboardEvent::Submit to route user-submitted hero prompts into your main chat workspace."
+          "Import kui.components.glow_keyboard and keep the controller in view state.",
+          "Automatic and manual submissions both fire Submit. Check manual_mode before using submitted[..] as user input."
         ]
       },
       "zh": {
@@ -823,47 +865,89 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
-            "description": "创建包含三条徒步提示词演示、光球输入框、六行玻璃键盘与响应式流光底幕的场景。"
+            "type": "(const u8[:]) -> GlowKeyboard",
+            "default": "\"glow-keyboard\"",
+            "description": "每个键盘跨帧保留一个实例。"
           },
           {
             "name": "with_prompts",
-            "type": "(impl IntoIterator<Item = impl Into<SharedString>>) -> Self",
-            "default": "3 条徒步提示词",
-            "description": "自定义自动演示依次输入并回车提交的提示词序列。"
+            "type": "(const u8[:][..32]) -> GlowKeyboard",
+            "default": "3",
+            "description": "最多设置 32 条提示词，空列表会关闭自动输入。"
           },
           {
             "name": "with_placeholder",
-            "type": "(impl Into<SharedString>) -> Self",
-            "default": "\"向 AI 提问任何事...\"",
-            "description": "设置悬浮玻璃输入框的占位提示文案。"
+            "type": "(const u8[:]) -> GlowKeyboard",
+            "default": "Ask AI anything...",
+            "description": "修改空白输入框的提示。"
+          },
+          {
+            "name": "with_label",
+            "type": "(const u8[:]) -> GlowKeyboard",
+            "default": "auto",
+            "description": "设置键盘分组的无障碍名称。"
           },
           {
             "name": "with_background",
-            "type": "(Hsla) -> Self",
+            "type": "(kgpui::Hsla) -> GlowKeyboard",
             "default": "#fafafa / #111113",
-            "description": "覆盖流光底幕上方的舞台背景色。"
+            "description": "设置流光底幕背景色。"
+          },
+          {
+            "name": "with_height",
+            "type": "(f32) -> GlowKeyboard",
+            "default": "auto",
+            "description": "设置舞台像素高度。"
           },
           {
             "name": "with_paused",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> GlowKeyboard",
             "default": "false",
-            "description": "暂停或恢复自动打字演示与底幕流动。"
+            "description": "暂停演示和背景漂移。"
+          },
+          {
+            "name": "with_loading",
+            "type": "(bool) -> GlowKeyboard",
+            "default": "false",
+            "description": "显示两个骨架占位条。"
+          },
+          {
+            "name": "with_empty",
+            "type": "(bool) -> GlowKeyboard",
+            "default": "false",
+            "description": "显示空状态。"
+          },
+          {
+            "name": "set_value",
+            "type": "(const u8[:])",
+            "default": "\"\"",
+            "description": "手动写入最多 4096 字节 UTF-8 文本并取消当前空闲计时。"
+          },
+          {
+            "name": "resume_demo",
+            "type": "()",
+            "default": "—",
+            "description": "清空手动输入，从头播放提示词。"
+          },
+          {
+            "name": "render",
+            "type": "(kui_ui::Ui&, f32) -> kui_ui::El",
+            "default": "auto",
+            "description": "可指定宽度，绘制后读取本帧事件。"
           }
         ],
         "motion": [
           "演示脚本采用拟真不均匀击键节奏，输入大写字母时同步按住 Shift，并用退格键修正一处拼写笔误后按回车发送。",
-          "每次按键同步压下对应键帽、在输入框同侧闪现背光，并从底幕同位置升起高斯模糊彩光波浪；开启 Theme::reduced_motion 时停止自动输入与底幕漂移，手动输入依然可用。"
+          "每次按键同步压下对应键帽、在输入框同侧闪现背光，并从底幕同位置升起高斯模糊彩光波浪；开启 ui.reduced_motion 时停止自动输入与底幕漂移，手动输入依然可用。"
         ],
         "ai": [
-          "库模式从 kui::components::glow_keyboard::GlowKeyboard 导入；执行 kui add glow-keyboard 复制源码后从 crate::ui::components::glow_keyboard::GlowKeyboard 导入。",
-          "可订阅 GlowKeyboardEvent::Submit 将用户在 Hero 场景中提交的提示词无缝传入主对话界面。"
+          "导入 kui.components.glow_keyboard，在视图状态中保留键盘实例。",
+          "演示和手动提交都会触发 Submit。请先检查 manual_mode，再把 submitted[..] 当作用户输入。"
         ]
       }
     },
     "wideStage": true,
-    "mobileDisabled": true
+    "mobileDisabled": false
   },
   {
     "id": "inspect-agent-card",
@@ -1211,8 +1295,8 @@
     },
     "usageRust": "use gpui::prelude::*;\nuse kui::components::integration_flow::{IntegrationFlow, IntegrationFlowEvent};\n\nlet flow = cx.new(|cx| {\n    IntegrationFlow::new(\"hero-integrations\", cx)\n        .with_hub_title(\"Data Analysis\")\n});\ncx.subscribe(&flow, |_, ev: &IntegrationFlowEvent, _| {\n    let _ = ev;\n}).detach();",
     "rule": {
-      "en": "Hover any integration capsule to highlight its inward beam; click or press Space to pause or resume; reduced motion freezes in the active center state.",
-      "zh": "悬停任意集成胶囊可高亮其向内传输光束，点击或按空格暂停/继续；开启减少动效时固定在中心连接态。"
+      "en": "Hover a provider to light its connection. Click a provider to select it or the hub to send three pulses. Click the background or press Space or Enter while focused to pause or resume.",
+      "zh": "悬停应用可点亮连线，点击应用可以选中它。点击中枢会发出三束脉冲。点击背景或聚焦后按空格或回车可暂停、继续。"
     },
     "copy": {
       "en": {
@@ -1224,35 +1308,35 @@
           "Managing live OAuth toggles or account credentials—use IntegrationsScreen or ConnectorSetup for interactive configuration.",
           "Containers narrower than 320px where capsule subtitles become hard to read."
         ],
-        "apiLead": "IntegrationFlow owns elliptical orbit stepping, curved beam pulse rendering, breathing coral radial backdrops, loading skeletons, and empty states while emitting typed events.",
+        "apiLead": "Initialize once with new. Read event after render. Select sets selected_id and PausedChanged sets paused. You can configure up to 64 providers.",
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
+            "type": "(id: const u8[:]) -> IntegrationFlow",
             "default": "Required",
             "description": "Create an IntegrationFlow rotating Okta, Snowflake, Slack, ClickUp, and Zendesk into the Kense hub."
           },
           {
             "name": "with_items",
-            "type": "(Vec<IntegrationItem>) -> Self",
+            "type": "(providers: IntegrationItem[..64]) -> IntegrationFlow",
             "default": "5 integrations",
             "description": "Configure the rotating integration capsules (Slack, GitHub, Notion, Linear, Gmail, Stripe, Snowflake, etc.)."
           },
           {
             "name": "with_hub_title",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(text: const u8[:]) -> IntegrationFlow",
             "default": "\"Data Analysis\"",
             "description": "Customize the heading inside the central Kense hub capsule."
           },
           {
             "name": "with_fade_color",
-            "type": "(Hsla) -> Self",
-            "default": "White / #1f1f21",
+            "type": "(c: kgpui::Hsla) -> IntegrationFlow",
+            "default": "White / #1f1f22",
             "description": "Set the bottom-edge fade color so the coral stage melts into your page section."
           },
           {
             "name": "with_paused",
-            "type": "(bool) -> Self",
+            "type": "(v: bool) -> IntegrationFlow",
             "default": "false",
             "description": "Start with the orbit rotation and beam pulses paused."
           }
@@ -1262,8 +1346,8 @@
           "A 1.1s glowing beam sweeps from the charged center capsule into the Kense hub while coral radial blobs breathe on a 16s loop; Theme::reduced_motion stands still with the center beam visible."
         ],
         "ai": [
-          "Import from kui::components::integration_flow::IntegrationFlow (library) or crate::ui::components::integration_flow::IntegrationFlow after running kui add integration-flow.",
-          "The central hub always uses the Kense mark via pro_app_artwork(\"kense\", ...)."
+          "Keep one IntegrationFlow instance. Configure providers with with_items and supply SVG fragments with with_icon.",
+          "Use set_loading and set_empty for loading and empty states."
         ]
       },
       "zh": {
@@ -1275,35 +1359,35 @@
           "管理真实 OAuth 授权开关与账号凭据——真实集成管理请使用 IntegrationsScreen 或 ConnectorSetup。",
           "宽度不足 320px 的极窄卡片。"
         ],
-        "apiLead": "IntegrationFlow 内置虚线椭圆轨道步进、曲线光束脉冲绘制、珊瑚渐变呼吸背景、骨架屏与空状态，并通过强类型事件通知宿主。",
+        "apiLead": "用 new 初始化一次。每帧调用 render 后，读取 event。选择事件对应 selected_id，暂停事件对应 paused。最多配置 64 个应用。",
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
+            "type": "(id: const u8[:]) -> IntegrationFlow",
             "default": "必填",
             "description": "创建包含 Okta、Snowflake、Slack、ClickUp 与 Zendesk 的默认轨道汇聚场景。"
           },
           {
             "name": "with_items",
-            "type": "(Vec<IntegrationItem>) -> Self",
+            "type": "(providers: IntegrationItem[..64]) -> IntegrationFlow",
             "default": "5 款集成应用",
             "description": "自定义沿轨道轮转的集成应用胶囊（支持 Slack、GitHub、Notion、Linear、Gmail、Stripe 等内置图标）。"
           },
           {
             "name": "with_hub_title",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(text: const u8[:]) -> IntegrationFlow",
             "default": "\"数据分析中枢\"",
             "description": "自定义左侧中央 Kense 胶囊的主标题。"
           },
           {
             "name": "with_fade_color",
-            "type": "(Hsla) -> Self",
-            "default": "白色 / #1f1f21",
+            "type": "(c: kgpui::Hsla) -> IntegrationFlow",
+            "default": "白色 / #1f1f22",
             "description": "指定底边渐隐融合色，使珊瑚背景自然过渡到下方页面区块。"
           },
           {
             "name": "with_paused",
-            "type": "(bool) -> Self",
+            "type": "(v: bool) -> IntegrationFlow",
             "default": "false",
             "description": "初始暂停轨道轮转与光束脉冲。"
           }
@@ -1313,13 +1397,13 @@
           "中心胶囊蓄能后沿光路向 Kense 中枢发射 1.1s 柔和脉冲光束，底层珊瑚光斑按 16s 周期缓慢呼吸漂移；开启 Theme::reduced_motion 时定格在中心连接态。"
         ],
         "ai": [
-          "库模式从 kui::components::integration_flow::IntegrationFlow 导入；执行 kui add integration-flow 复制源码后从 crate::ui::components::integration_flow::IntegrationFlow 导入。",
-          "中央汇聚节点固定使用 Kense 品牌图形标识。"
+          "保留同一个 IntegrationFlow 实例。用 with_items 配置应用，用 with_icon 传入 SVG 片段。",
+          "用 set_loading 和 set_empty 切换加载状态和空状态。"
         ]
       }
     },
     "wideStage": true,
-    "mobileDisabled": true
+    "mobileDisabled": false
   },
   {
     "id": "model-menu",
@@ -2118,32 +2202,32 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> AgentGalleryBlock",
+            "default": "\"agent-gallery\"",
             "description": "Create an interactive 7-panel agent gallery centered on Churn watch."
           },
           {
-            "name": "with_title",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "title",
+            "type": "const u8[:]",
             "default": "\"Agents that run your playbook\"",
             "description": "Override the section heading displayed above the panels."
           },
           {
-            "name": "with_subtitle",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "subtitle",
+            "type": "const u8[:]",
             "default": "Built-in lead",
             "description": "Override the descriptive subtitle under the heading."
           },
           {
             "name": "with_items",
-            "type": "(Vec<GalleryItem>) -> Self",
+            "type": "(const GalleryItem[:])",
             "default": "7 playbook agents",
             "description": "Provide custom agent panels with two-color washes, KPIs, steps, skills, and guardrails."
           },
           {
             "name": "with_default_index",
-            "type": "(usize) -> Self",
-            "default": "items.len() / 2",
+            "type": "(i64)",
+            "default": "items.len / 2",
             "description": "Set which panel starts open in the center showcase."
           }
         ],
@@ -2151,7 +2235,7 @@
           "Selected side panels widen into the center showcase with a unified Slide width and track-centering spring while side artwork blooms to full saturation; reduced motion snaps transitions immediately."
         ],
         "ai": [
-          "Import from kui::components::agent_gallery::AgentGalleryBlock (library) or crate::ui::components::agent_gallery::AgentGalleryBlock after running kui add agent-gallery.",
+          "Import the module with import kui.components.agent_gallery. Initialize state once with kui_agent_gallery::new() and call state.render(ui) on each frame.",
           "Keep ElementId values stable across renders so panel springs, keyboard focus, and inline context input preserve state."
         ]
       },
@@ -2166,32 +2250,32 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> AgentGalleryBlock",
+            "default": "\"agent-gallery\"",
             "description": "创建默认包含 7 个剧本智能体且中央展开“流失预警”的画廊区块。"
           },
           {
-            "name": "with_title",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "title",
+            "type": "const u8[:]",
             "default": "\"Agents that run your playbook\"",
             "description": "自定义画廊顶部的标题文案。"
           },
           {
-            "name": "with_subtitle",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "subtitle",
+            "type": "const u8[:]",
             "default": "内置副标题",
             "description": "自定义标题下方的说明文案。"
           },
           {
             "name": "with_items",
-            "type": "(Vec<GalleryItem>) -> Self",
+            "type": "(const GalleryItem[:])",
             "default": "7 个智能体剧本",
             "description": "传入自定义智能体列表，配置双色渐变、指标火花线、步骤、技能与安全护栏。"
           },
           {
             "name": "with_default_index",
-            "type": "(usize) -> Self",
-            "default": "items.len() / 2",
+            "type": "(i64)",
+            "default": "items.len / 2",
             "description": "指定初始在中央舞台展开的面板索引。"
           }
         ],
@@ -2199,7 +2283,7 @@
           "选中侧板通过统一的 Slide 宽度与轨道位移弹簧平滑展开至中央，悬停时侧板色彩饱和度柔和绽放；开启减少动效时直接切换。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_gallery::AgentGalleryBlock 导入；执行 kui add agent-gallery 复制源码后从 crate::ui::components::agent_gallery::AgentGalleryBlock 导入。",
+          "使用 import kui.components.agent_gallery 引入模块。用 kui_agent_gallery::new() 创建一次状态，每帧调用 state.render(ui)。",
           "跨帧保持稳定的 ElementId，确保面板弹簧动画、键盘焦点与行内上下文编辑器状态不丢失。"
         ]
       }
@@ -2236,31 +2320,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> AppDirectoryBlock",
+            "default": "\"app-directory\"",
             "description": "Create an integrations directory preloaded with 18 SaaS apps and 11 categories."
           },
           {
             "name": "with_apps",
-            "type": "(Vec<DirectoryApp>) -> Self",
+            "type": "(const DirectoryApp[:], i64 = 0)",
             "default": "18 built-in apps",
-            "description": "Supply custom integration definitions with vendor, categories, scopes, and connection state."
+            "description": "Replace the directory. The optional connection mask uses bit 0 for the first app."
           },
           {
             "name": "with_categories",
-            "type": "(Vec<AppCategory>) -> Self",
+            "type": "(const AppCategory[:])",
             "default": "11 categories",
             "description": "Customize sidebar category entries alongside built-in Essentials and All apps."
           },
           {
-            "name": "with_title",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "title",
+            "type": "const u8[:]",
             "default": "\"Integrations\"",
             "description": "Override the main heading inside the directory header."
           },
           {
-            "name": "with_status_filter",
-            "type": "(AppStatusFilter) -> Self",
+            "name": "status_filter",
+            "type": "AppStatusFilter",
             "default": "All",
             "description": "Filter initially by All, Connected, NotConnected, or VerifiedOnly."
           }
@@ -2269,7 +2353,7 @@
           "Category highlights glide via pro_pill_indicator, connected totals roll smoothly, and the filter menu and connect modal animate with KUI spring curves; reduced motion snaps state changes."
         ],
         "ai": [
-          "Import from kui::components::app_directory::AppDirectoryBlock (library) or crate::ui::components::app_directory::AppDirectoryBlock after running kui add app-directory.",
+          "Import the module with import kui.components.app_directory. Initialize state once with kui_app_directory::new() and call state.render(ui) on each frame.",
           "Subscribe to AppDirectoryEvent::Toggled to persist connection changes in your backend store."
         ]
       },
@@ -2284,31 +2368,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> AppDirectoryBlock",
+            "default": "\"app-directory\"",
             "description": "创建默认预置 18 款常用集成应用与 11 个分类的目录区块。"
           },
           {
             "name": "with_apps",
-            "type": "(Vec<DirectoryApp>) -> Self",
+            "type": "(const DirectoryApp[:], i64 = 0)",
             "default": "18 款内置应用",
-            "description": "传入自定义集成列表，配置厂商、所属分类、授权范围与初始连接状态。"
+            "description": "替换应用列表。第二个参数为已连接应用的位掩码，第 0 位对应第一项。"
           },
           {
             "name": "with_categories",
-            "type": "(Vec<AppCategory>) -> Self",
+            "type": "(const AppCategory[:])",
             "default": "11 个分类",
             "description": "自定义除“精选必备”与“全部应用”之外的侧边栏分类项。"
           },
           {
-            "name": "with_title",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "title",
+            "type": "const u8[:]",
             "default": "\"Integrations\"",
             "description": "自定义目录顶部的标题文案。"
           },
           {
-            "name": "with_status_filter",
-            "type": "(AppStatusFilter) -> Self",
+            "name": "status_filter",
+            "type": "AppStatusFilter",
             "default": "All",
             "description": "设置初始连接状态筛选（全部、已连接、未连接或官方认证）。"
           }
@@ -2317,7 +2401,7 @@
           "分类高亮通过 pro_pill_indicator 平滑滑移，已连接数量滚动更新，筛选菜单与授权弹窗遵循 KUI 弹簧曲线进退场；减少动效时即时完成切换。"
         ],
         "ai": [
-          "库模式从 kui::components::app_directory::AppDirectoryBlock 导入；执行 kui add app-directory 复制源码后从 crate::ui::components::app_directory::AppDirectoryBlock 导入。",
+          "使用 import kui.components.app_directory 引入模块。用 kui_app_directory::new() 创建一次状态，每帧调用 state.render(ui)。",
           "订阅 AppDirectoryEvent::Toggled 事件即可将集成连接与断开状态持久化至后端。"
         ]
       }
@@ -2354,31 +2438,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> ClientContextBlock",
+            "default": "\"client-context\"",
             "description": "Create a client workspace preloaded with Northwind Logistics, Lumen Studio, and Vesper Bio."
           },
           {
             "name": "with_clients",
-            "type": "(Vec<ContextClient>) -> Self",
+            "type": "(const ContextClient[:]) -> bool",
             "default": "3 sample clients",
-            "description": "Supply custom client accounts with KPIs, reports, and chronological context entries."
+            "description": "Set up to 8 clients, each with 4 KPIs, 8 reports and 24 timeline entries."
           },
           {
-            "name": "with_active_client",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "switch_client",
+            "type": "(const u8[:]) -> bool",
             "default": "\"northwind\"",
             "description": "Select which client workspace opens initially."
           },
           {
-            "name": "with_me",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "me_name",
+            "type": "const u8[:]",
             "default": "\"Lena Hart\"",
             "description": "Set the author name and avatar initials used for newly added notes and files."
           },
           {
-            "name": "with_filter",
-            "type": "(ContextTypeFilter) -> Self",
+            "name": "type_filter",
+            "type": "ContextTypeFilter",
             "default": "All",
             "description": "Set the initial timeline type filter pill (All, Meetings, Emails, Files, or Notes)."
           }
@@ -2387,8 +2471,8 @@
           "Client KPI readouts roll via pro_rolling_number, section and filter thumbs glide with pro_pill_indicator, and reports expand via pro_fold; reduced motion snaps transitions immediately."
         ],
         "ai": [
-          "Import from kui::components::client_context::ClientContextBlock (library) or crate::ui::components::client_context::ClientContextBlock after running kui add client-context.",
-          "Subscribe to ClientContextEvent::ContextAdded and ClientContextEvent::ClientCreated to sync timeline updates with your API."
+          "Import kui.components.client_context and initialize once with kui_client_context::new(). Call state.render(ui) on each frame.",
+          "Read state.event, state.active_client_idx and state.entry_id after rendering. Sync and attachments use local sample data."
         ]
       },
       "zh": {
@@ -2402,31 +2486,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> ClientContextBlock",
+            "default": "\"client-context\"",
             "description": "创建预置 Northwind Logistics、Lumen Studio 与 Vesper Bio 三个客户档案的工作台区块。"
           },
           {
             "name": "with_clients",
-            "type": "(Vec<ContextClient>) -> Self",
+            "type": "(const ContextClient[:]) -> bool",
             "default": "3 个示例客户",
-            "description": "传入自定义客户列表，包含 KPI 指标、分析报告与时间线记录。"
+            "description": "设置最多 8 个客户，每个客户可有 4 个指标、8 份报告和 24 条记录。"
           },
           {
-            "name": "with_active_client",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "switch_client",
+            "type": "(const u8[:]) -> bool",
             "default": "\"northwind\"",
             "description": "指定初始激活展示的客户工作区 ID。"
           },
           {
-            "name": "with_me",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "me_name",
+            "type": "const u8[:]",
             "default": "\"Lena Hart\"",
             "description": "设置新增笔记与上传文件时显示的当前成员姓名与头像缩写。"
           },
           {
-            "name": "with_filter",
-            "type": "(ContextTypeFilter) -> Self",
+            "name": "type_filter",
+            "type": "ContextTypeFilter",
             "default": "All",
             "description": "设置初始时间线类型筛选胶囊（全部、会议、邮件、文件或笔记）。"
           }
@@ -2435,8 +2519,8 @@
           "切换客户时 KPI 数值通过 pro_rolling_number 平滑滚动，分栏与筛选滑块通过 pro_pill_indicator 滑移，报告详情通过 pro_fold 折叠展开；减少动效时即时切换。"
         ],
         "ai": [
-          "库模式从 kui::components::client_context::ClientContextBlock 导入；执行 kui add client-context 复制源码后从 crate::ui::components::client_context::ClientContextBlock 导入。",
-          "订阅 ClientContextEvent::ContextAdded 与 ClientContextEvent::ClientCreated 事件即可将新增记录同步至后端。"
+          "用 import kui.components.client_context 引入模块。每个实例调用一次 kui_client_context::new()，后续帧复用 state.render(ui)。",
+          "在渲染后检查 state.event、state.active_client_idx 与 state.entry_id。同步和附件使用示例数据，仅影响当前实例。"
         ]
       }
     },
@@ -2472,31 +2556,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> InvoiceCreditBlock",
+            "default": "\"invoice-credit\"",
             "description": "Create a stacked INV-2041 ($11,359.68) and CN-0117 billing document pair."
           },
           {
-            "name": "with_seller / with_buyer",
-            "type": "(InvoiceParty) -> Self",
+            "name": "seller / buyer",
+            "type": "InvoiceParty",
             "default": "Lumen Labs / Northwind",
             "description": "Configure the From and To legal entity names and multi-line addresses."
           },
           {
             "name": "with_lines",
-            "type": "(Vec<InvoiceLine>) -> Self",
+            "type": "(const InvoiceLine[:]) -> bool",
             "default": "3 sample lines",
-            "description": "Supply billed items, grouped metered usage rows, or negative-rate discounts."
+            "description": "Set up to 64 rows, including discounts and groups. Larger inputs return false and preserve the current data."
           },
           {
             "name": "with_currency",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(const u8[:])",
             "default": "\"$\"",
             "description": "Format amounts with currency symbols (\"$\", \"€\", \"£\", \"¥\") or ISO codes (\"USD\", \"EUR\", \"JPY\")."
           },
           {
-            "name": "with_view",
-            "type": "(BillingSheetView) -> Self",
+            "name": "set_view",
+            "type": "(BillingSheetView)",
             "default": "Invoice",
             "description": "Choose whether Invoice or CreditNote starts in the foreground."
           }
@@ -2505,8 +2589,8 @@
           "Swapping documents glides the chosen sheet forward via Slide while tucking the sibling sheet behind; subtotal, tax, and adjustment totals roll live via pro_rolling_number and respect reduced motion."
         ],
         "ai": [
-          "Import from kui::components::invoice_credit::InvoiceCreditBlock (library) or crate::ui::components::invoice_credit::InvoiceCreditBlock after running kui add invoice-credit.",
-          "Subscribe to InvoiceCreditEvent::Issued to record per-line CreditedLine allocations and tax-inclusive totals."
+          "Import kui.components.invoice_credit and initialize once with kui_invoice_credit::new(). Call state.render(ui) on each frame.",
+          "On InvoiceCreditEvent.Issued, use state.issued_lines and state.credit_totals() for the breakdown and tax-inclusive amount. The PDF button emits PdfRequested."
         ]
       },
       "zh": {
@@ -2520,31 +2604,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> InvoiceCreditBlock",
+            "default": "\"invoice-credit\"",
             "description": "创建默认包含 INV-2041（$11,359.68）与 CN-0117 的双层叠纸账单区块。"
           },
           {
-            "name": "with_seller / with_buyer",
-            "type": "(InvoiceParty) -> Self",
+            "name": "seller / buyer",
+            "type": "InvoiceParty",
             "default": "Lumen Labs / Northwind",
             "description": "配置开票方（From）与收票方（To）主体名称及多行地址。"
           },
           {
             "name": "with_lines",
-            "type": "(Vec<InvoiceLine>) -> Self",
+            "type": "(const InvoiceLine[:]) -> bool",
             "default": "3 行示例明细",
-            "description": "传入订阅项、分组按量计费项或负单价折扣行。"
+            "description": "设置最多 64 行，包含分组和折扣。超出上限返回 false，保留原数据。"
           },
           {
             "name": "with_currency",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(const u8[:])",
             "default": "\"$\"",
             "description": "支持货币符号（\"$\"、\"€\"、\"£\"、\"¥\"）或 ISO 代码（\"USD\"、\"EUR\"、\"JPY\"）格式化。"
           },
           {
-            "name": "with_view",
-            "type": "(BillingSheetView) -> Self",
+            "name": "set_view",
+            "type": "(BillingSheetView)",
             "default": "Invoice",
             "description": "指定初始置于前景的单据页（原账单或贷项通知单）。"
           }
@@ -2553,8 +2637,8 @@
           "切换单据时通过 Slide 弹簧将目标纸张平滑推至前景并将另一张收拢于后方露出顶边，小计、税额与冲抵总额通过 pro_rolling_number 实时滚动；减少动效时即时切换。"
         ],
         "ai": [
-          "库模式从 kui::components::invoice_credit::InvoiceCreditBlock 导入；执行 kui add invoice-credit 复制源码后从 crate::ui::components::invoice_credit::InvoiceCreditBlock 导入。",
-          "订阅 InvoiceCreditEvent::Issued 事件即可获取每行 CreditedLine 分摊明细与含税冲抵总额。"
+          "用 import kui.components.invoice_credit 引入模块。每个实例调用一次 kui_invoice_credit::new()，后续帧复用 state.render(ui)。",
+          "当 state.event 为 InvoiceCreditEvent.Issued 时，通过 state.issued_lines 和 state.credit_totals() 读取明细与含税金额。PDF 按钮只发出 PdfRequested 事件。"
         ]
       }
     },
@@ -2592,31 +2676,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> KpiBoardBlock",
+            "default": "\"kpi-board\"",
             "description": "Create a KpiBoardBlock preloaded with 7d, 30d, 90d, and 12m SaaS datasets."
           },
           {
-            "name": "with_default_range",
-            "type": "(impl Into<SharedString>) -> Self",
-            "default": "\"30d\"",
-            "description": "Set the initial active period key on mount."
+            "name": "set_range",
+            "type": "(i64)",
+            "default": "1",
+            "description": "Select the 7-day, 30-day, 90-day or 12-month range by zero-based index and clear the readout."
           },
           {
-            "name": "with_segments",
-            "type": "(Vec<KpiSegmentOption>) -> Self",
-            "default": "All / Pro / Team",
-            "description": "Configure the segment filter pills inside the overview comparison card."
+            "name": "set_segment",
+            "type": "(i64)",
+            "default": "0",
+            "description": "Use 0, 1 or 2 for All plans, Pro or Team. Only gross volume changes."
           },
           {
             "name": "with_data",
-            "type": "(HashMap<SharedString, KpiBoardData>) -> Self",
+            "type": "(const KpiBoardData[:])",
             "default": "Sample datasets",
-            "description": "Provide custom headline stats, comparison series, and focus card datasets per range."
+            "description": "Pass one data set per period with three stat cards. The first period becomes active."
           },
           {
-            "name": "with_compare_label",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "compare_label",
+            "type": "const u8[:]",
             "default": "\"vs. last period\"",
             "description": "Customize the comparison phrase displayed beside percentage change badges."
           }
@@ -2626,7 +2710,7 @@
           "Overview segment pills glide with pro_pill_indicator and only morph the overview chart; Theme::reduced_motion switches values and curves instantaneously."
         ],
         "ai": [
-          "Import from kui::components::kpi_board::KpiBoardBlock (library) or crate::ui::components::kpi_board::KpiBoardBlock after running kui add kpi-board.",
+          "Import the module with import kui.components.kpi_board. Initialize state once with kui_kpi_board::new() and call state.render(ui) on each frame.",
           "Non-finite series values count as 0.0 in totals while leaving clean line gaps, and a previous total of 0.0 omits misleading percentage badges."
         ]
       },
@@ -2643,31 +2727,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> KpiBoardBlock",
+            "default": "\"kpi-board\"",
             "description": "创建预置 7d、30d、90d、12m 四档周期数据的 KPI 看板模块。"
           },
           {
-            "name": "with_default_range",
-            "type": "(impl Into<SharedString>) -> Self",
-            "default": "\"30d\"",
-            "description": "设置初始激活的时间范围标识。"
+            "name": "set_range",
+            "type": "(i64)",
+            "default": "1",
+            "description": "按下标选择 7 天、30 天、90 天或 12 个月，切换时清除读数。"
           },
           {
-            "name": "with_segments",
-            "type": "(Vec<KpiSegmentOption>) -> Self",
-            "default": "全部 / 专业版 / 团队版",
-            "description": "配置总览对比卡内的分段筛选胶囊。"
+            "name": "set_segment",
+            "type": "(i64)",
+            "default": "0",
+            "description": "用 0、1、2 切换全部方案、专业版和团队版，仅影响总交易额。"
           },
           {
             "name": "with_data",
-            "type": "(HashMap<SharedString, KpiBoardData>) -> Self",
+            "type": "(const KpiBoardData[:])",
             "default": "示例数据集",
-            "description": "按周期键注入自定义趋势卡、对比序列与重点产品卡数据。"
+            "description": "按周期传入数据，首项为初始周期。每个周期含三张统计卡。"
           },
           {
-            "name": "with_compare_label",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "compare_label",
+            "type": "const u8[:]",
             "default": "\"vs. last period\"",
             "description": "自定义百分比涨跌徽标旁的对比说明文案。"
           }
@@ -2677,7 +2761,7 @@
           "总览卡内分段胶囊采用 pro_pill_indicator 弹簧滑动且仅更新当前对比图；开启 Theme::reduced_motion 时即时切换。"
         ],
         "ai": [
-          "库模式从 kui::components::kpi_board::KpiBoardBlock 导入；执行 kui add kpi-board 复制源码后从 crate::ui::components::kpi_board::KpiBoardBlock 导入。",
+          "使用 import kui.components.kpi_board 引入模块。用 kui_kpi_board::new() 创建一次状态，每帧调用 state.render(ui)。",
           "非有限数值在汇总时按 0.0 计入并在折线中自动留白；上周期总量为 0 时自动隐藏涨跌百分比徽标。"
         ]
       }
@@ -2716,33 +2800,39 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> LiveSessionBlock",
+            "default": "\"live-session\"",
             "description": "Create a LiveSessionBlock preloaded with Orchestrator, Researcher, and Writer collaboration turns."
           },
           {
-            "name": "with_task",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "task",
+            "type": "const u8[:]",
             "default": "\"Launch the new pricing page\"",
             "description": "Set the task heading displayed on the plan card and accessible region."
           },
           {
             "name": "with_agents",
-            "type": "(Vec<StreamAgent>) -> Self",
+            "type": "(const StreamAgent[:]) -> bool",
             "default": "3 agents",
             "description": "Configure the participating agents and their model badges."
           },
           {
             "name": "with_steps",
-            "type": "(Vec<SessionStep>) -> Self",
+            "type": "(const SessionStep[:]) -> bool",
             "default": "4 steps",
             "description": "Supply the ordered team plan with per-step agent assignments."
           },
           {
-            "name": "with_context",
-            "type": "(Option<SessionContextSpec>) -> Self",
-            "default": "Some(200k window)",
-            "description": "Configure or hide the shared context window card below the plan."
+            "name": "context",
+            "type": "SessionContextSpec",
+            "default": "200k",
+            "description": "Configure the model, token usage and files. Set show_context to false to hide the panel."
+          },
+          {
+            "name": "with_messages",
+            "type": "(const StreamMessage[:]) -> bool",
+            "default": "7 messages",
+            "description": "Replace messages and clear the selection and reply target."
           }
         ],
         "motion": [
@@ -2750,8 +2840,9 @@
           "Working agents animate diagonal pixel waves via pro_agent_avatar and token counts roll via pro_rolling_number; Theme::reduced_motion disables continuous sweeps."
         ],
         "ai": [
-          "Import from kui::components::live_session::LiveSessionBlock (library) or crate::ui::components::live_session::LiveSessionBlock after running kui add live-session.",
-          "Below 820px container width, the plan and shared context cards stack cleanly underneath the scrollable conversation stream."
+          "Import kui.components.live_session and initialize state with kui_live_session::new() once. Call state.render(ui) on each frame.",
+          "Below 820px container width, the plan and shared context cards stack cleanly underneath the scrollable conversation stream.",
+          "The demo updates local session state only. Read the latest action from state.event."
         ]
       },
       "zh": {
@@ -2767,33 +2858,39 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> LiveSessionBlock",
+            "default": "\"live-session\"",
             "description": "创建预置 Orchestrator、Researcher 与 Writer 实时协作流的多智能体会话模块。"
           },
           {
-            "name": "with_task",
-            "type": "(impl Into<SharedString>) -> Self",
+            "name": "task",
+            "type": "const u8[:]",
             "default": "\"Launch the new pricing page\"",
             "description": "设置计划卡标题及无障碍区域名称。"
           },
           {
             "name": "with_agents",
-            "type": "(Vec<StreamAgent>) -> Self",
+            "type": "(const StreamAgent[:]) -> bool",
             "default": "3 位智能体",
             "description": "配置参与会话的智能体名单及模型标识。"
           },
           {
             "name": "with_steps",
-            "type": "(Vec<SessionStep>) -> Self",
+            "type": "(const SessionStep[:]) -> bool",
             "default": "4 个步骤",
             "description": "注入带责任方归属的有序执行计划步骤。"
           },
           {
-            "name": "with_context",
-            "type": "(Option<SessionContextSpec>) -> Self",
-            "default": "Some(200k 窗口)",
-            "description": "配置或隐藏计划卡下方的共享上下文容量卡。"
+            "name": "context",
+            "type": "SessionContextSpec",
+            "default": "200k",
+            "description": "设置模型、用量和文件。将 show_context 设为 false 可隐藏面板。"
+          },
+          {
+            "name": "with_messages",
+            "type": "(const StreamMessage[:]) -> bool",
+            "default": "7 条消息",
+            "description": "替换消息列表并取消现有选择和引用。"
           }
         ],
         "motion": [
@@ -2801,8 +2898,9 @@
           "工作中的智能体像素头像呈现对角呼吸波纹，上下文 Token 数通过 pro_rolling_number 平滑滚动；开启减少动效时自动静止。"
         ],
         "ai": [
-          "库模式从 kui::components::live_session::LiveSessionBlock 导入；执行 kui add live-session 复制源码后从 crate::ui::components::live_session::LiveSessionBlock 导入。",
-          "容器宽度低于 820px 时，右侧计划与共享上下文卡会自动移至可滚动对话流下方自适应单列布局。"
+          "用 import kui.components.live_session 引入模块。用 kui_live_session::new() 初始化一次，后续帧调用 state.render(ui)。",
+          "容器宽度低于 820px 时，右侧计划与共享上下文卡会自动移至可滚动对话流下方自适应单列布局。",
+          "示例只写入本地会话，通过 state.event 读取最近的交互。"
         ]
       }
     },
@@ -2840,31 +2938,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> MetricsDashboardBlock",
+            "default": "\"metrics-dashboard\"",
             "description": "Create a MetricsDashboardBlock preloaded with 180 days of Northwind Store commerce data."
           },
           {
-            "name": "with_default_range",
-            "type": "(DashboardRange) -> Self",
+            "name": "range",
+            "type": "DashboardRange",
             "default": "Month",
             "description": "Start on Week (7d), Month (30d), or Quarter (90d)."
           },
           {
             "name": "with_default_metric",
-            "type": "(DashboardMetric) -> Self",
+            "type": "(DashboardMetric)",
             "default": "Revenue",
             "description": "Select the initial KPI metric driving the central trend chart."
           },
           {
             "name": "with_products",
-            "type": "(Vec<RankedShareItem>) -> Self",
+            "type": "(const RankedShareItem[:])",
             "default": "5 sample items",
             "description": "Configure ranked Top products rows with shares in 0.0..=1.0."
           },
           {
             "name": "with_channels",
-            "type": "(Vec<RankedShareItem>) -> Self",
+            "type": "(const RankedShareItem[:])",
             "default": "5 sample items",
             "description": "Configure ranked Channels rows with shares in 0.0..=1.0."
           }
@@ -2874,7 +2972,7 @@
           "Period and chart-type pills glide via pro_pill_indicator while product and channel share bars spring via pro_spring_f32; capsule Compare switch preserves radius.full."
         ],
         "ai": [
-          "Import from kui::components::metrics_dashboard::MetricsDashboardBlock (library) or crate::ui::components::metrics_dashboard::MetricsDashboardBlock after running kui add metrics-dashboard.",
+          "Import the module with import kui.components.metrics_dashboard. Initialize state once with kui_metrics_dashboard::new() and call state.render(ui) on each frame.",
           "Below 640px the KPI row reflows to a 2x2 grid and ranked lists stack; below 460px the period selector expands to full width."
         ]
       },
@@ -2891,31 +2989,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> MetricsDashboardBlock",
+            "default": "\"metrics-dashboard\"",
             "description": "创建预置 Northwind Store 180 天完整销售数据的经营指标总览模块。"
           },
           {
-            "name": "with_default_range",
-            "type": "(DashboardRange) -> Self",
+            "name": "range",
+            "type": "DashboardRange",
             "default": "Month",
             "description": "设置初始统计周期：Week（7天）、Month（30天）或 Quarter（90天）。"
           },
           {
             "name": "with_default_metric",
-            "type": "(DashboardMetric) -> Self",
+            "type": "(DashboardMetric)",
             "default": "Revenue",
             "description": "设置初始激活并驱动主图的 KPI 指标。"
           },
           {
             "name": "with_products",
-            "type": "(Vec<RankedShareItem>) -> Self",
+            "type": "(const RankedShareItem[:])",
             "default": "5 项示例商品",
             "description": "配置热销商品列表及其占比（0.0..=1.0）。"
           },
           {
             "name": "with_channels",
-            "type": "(Vec<RankedShareItem>) -> Self",
+            "type": "(const RankedShareItem[:])",
             "default": "5 项示例渠道",
             "description": "配置销售渠道列表及其占比（0.0..=1.0）。"
           }
@@ -2925,7 +3023,7 @@
           "时间段与图表类型切换采用 pro_pill_indicator 弹簧滑块，商品与渠道占比条通过 pro_spring_f32 弹性伸缩，对比胶囊开关保留 radius.full。"
         ],
         "ai": [
-          "库模式从 kui::components::metrics_dashboard::MetricsDashboardBlock 导入；执行 kui add metrics-dashboard 复制源码后从 crate::ui::components::metrics_dashboard::MetricsDashboardBlock 导入。",
+          "使用 import kui.components.metrics_dashboard 引入模块。用 kui_metrics_dashboard::new() 创建一次状态，每帧调用 state.render(ui)。",
           "容器低于 640px 时 KPI 卡片重排为 2×2 网格且排行榜纵向堆叠；低于 460px 时时间段切换器自动撑满宽度。"
         ]
       }
@@ -2964,31 +3062,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> MissionControlBlock",
+            "default": "\"mission-control\"",
             "description": "Create a MissionControlBlock with 7 canonical agents (3 running, 3 needing attention, 1 failed)."
           },
           {
-            "name": "with_default_filter",
-            "type": "(MissionFilter) -> Self",
+            "name": "set_filter",
+            "type": "(MissionFilter)",
             "default": "All",
             "description": "Set the initial unified status filter (All, Running, NeedsYou, Failed)."
           },
           {
             "name": "with_agents",
-            "type": "(Vec<MissionAgent>) -> Self",
+            "type": "(const MissionAgent[:]) -> bool",
             "default": "3 leads + 4 workers",
-            "description": "Provide supervisor agents and nested sub-agents with tasks, tools, asks, and errors."
+            "description": "Pass up to 32 agents. Use lead_idx = -1 for a lead and the zero-based lead ordinal for each child."
           },
           {
             "name": "with_events",
-            "type": "(Vec<MissionRecapEvent>) -> Self",
+            "type": "(const MissionRecapEvent[:]) -> bool",
             "default": "7 events",
-            "description": "Supply milestone peaks plotted along the Since you looked curve."
+            "description": "Pass up to 64 events. Each agent_idx references an index in the agent array."
           },
           {
-            "name": "with_window_labels",
-            "type": "(impl Into<SharedString>, impl Into<SharedString>) -> Self",
+            "name": "since_label / now_label",
+            "type": "const u8[:]",
             "default": "\"7:08\" .. \"7:53\"",
             "description": "Customize the start and end time labels beneath the recap curve."
           }
@@ -2998,8 +3096,8 @@
           "Answering or retrying an item updates the curve, fleet badges, inbox queue, and filter counts in lockstep while keeping the inbox lane height stable."
         ],
         "ai": [
-          "Import from kui::components::mission_control::MissionControlBlock (library) or crate::ui::components::mission_control::MissionControlBlock after running kui add mission-control.",
-          "Below 840px the NEEDS YOU queue stacks cleanly below the fleet; below 560px sub-agents indent directly beneath their open lead."
+          "Import kui.components.mission_control and initialize once with kui_mission_control::new(). Call state.render(ui) on each frame.",
+          "Below 720 px of inner width the inbox moves below the fleet. Below 540 px the children are indented under their lead."
         ]
       },
       "zh": {
@@ -3015,31 +3113,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> MissionControlBlock",
+            "default": "\"mission-control\"",
             "description": "创建预置 7 位智能体（3 运行中、3 待处理、1 失败）及波峰曲线的指挥中心模块。"
           },
           {
-            "name": "with_default_filter",
-            "type": "(MissionFilter) -> Self",
+            "name": "set_filter",
+            "type": "(MissionFilter)",
             "default": "All",
             "description": "设置初始统一状态筛选（All、Running、NeedsYou、Failed）。"
           },
           {
             "name": "with_agents",
-            "type": "(Vec<MissionAgent>) -> Self",
+            "type": "(const MissionAgent[:]) -> bool",
             "default": "3 主管 + 4 子代理",
-            "description": "注入带任务描述、工具图标、审批提问与错误原因的主从智能体树。"
+            "description": "最多传入 32 个智能体。主任务的 lead_idx 为 -1，子任务填父任务在主任务中的序号，从 0 开始。"
           },
           {
             "name": "with_events",
-            "type": "(Vec<MissionRecapEvent>) -> Self",
+            "type": "(const MissionRecapEvent[:]) -> bool",
             "default": "7 项里程碑",
-            "description": "提供绘制在顶部“自上次查看以来”曲线上的波峰事件。"
+            "description": "传入最多 64 个事件，agent_idx 对应智能体数组下标。"
           },
           {
-            "name": "with_window_labels",
-            "type": "(impl Into<SharedString>, impl Into<SharedString>) -> Self",
+            "name": "since_label / now_label",
+            "type": "const u8[:]",
             "default": "\"7:08\" .. \"7:53\"",
             "description": "自定义波峰曲线左右两端的时间刻度文案。"
           }
@@ -3049,8 +3147,8 @@
           "在任意卡片执行批准或重试会同步更新曲线圆点、编队徽标、待办列表与筛选计数，且保持右侧栏高度稳定不跳动。"
         ],
         "ai": [
-          "库模式从 kui::components::mission_control::MissionControlBlock 导入；执行 kui add mission-control 复制源码后从 crate::ui::components::mission_control::MissionControlBlock 导入。",
-          "容器低于 840px 时右侧待处理队列下移堆叠；低于 560px 时子智能体自动缩进内嵌于主管卡片下方。"
+          "用 import kui.components.mission_control 引入模块。通过 kui_mission_control::new() 创建一次状态，后续帧复用 state.render(ui)。",
+          "内容区宽度小于 720 像素时，待处理队列移到编队下方。小于 540 像素时，子任务缩进到对应主任务下方。"
         ]
       }
     },
@@ -3088,31 +3186,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> MissionTimelineBlock",
+            "default": "\"mission-timeline\"",
             "description": "Create a MissionTimelineBlock with 7 synchronized agent swimlanes over a 30-minute window."
           },
           {
             "name": "with_span_minutes",
-            "type": "(u32) -> Self",
+            "type": "(i64)",
             "default": "30",
             "description": "Configure how many minutes back the shared swimlane clock reaches."
           },
           {
-            "name": "with_default_filter",
-            "type": "(TimelineFilter) -> Self",
+            "name": "set_filter",
+            "type": "(TimelineFilter)",
             "default": "All",
             "description": "Set the initial unified status filter (All, Running, NeedsYou, Failed)."
           },
           {
             "name": "with_lanes",
-            "type": "(Vec<TimelineAgentLane>) -> Self",
+            "type": "(const TimelineAgentLane[:], const TimelineTaskSpan[:]) -> bool",
             "default": "7 lanes",
-            "description": "Provide custom agent swimlanes, task spans, asks, and failure states."
+            "description": "Set up to 32 lanes and 96 tasks. The zero-based lane_idx identifies the owner of each task."
           },
           {
             "name": "with_handoffs",
-            "type": "(Vec<TimelineHandoff>) -> Self",
+            "type": "(const TimelineHandoff[:]) -> bool",
             "default": "4 handoffs",
             "description": "Configure cross-lane handoff links drawn across the shared time axis."
           }
@@ -3122,8 +3220,8 @@
           "Hovering a recap dot spotlights its swimlane and inbox card; Theme::reduced_motion freezes frontier pulses and snaps transitions."
         ],
         "ai": [
-          "Import from kui::components::mission_timeline::MissionTimelineBlock (library) or crate::ui::components::mission_timeline::MissionTimelineBlock after running kui add mission-timeline.",
-          "Below 850px the NEEDS YOU queue stacks below the swimlanes; below 520px the left agent column compacts to pixel avatars so Gantt bars stay readable on 390px screens."
+          "Import kui.components.mission_timeline and initialize once with kui_mission_timeline::new(). Call state.render(ui) on each frame.",
+          "Below 850 px of inner width the inbox moves below the lanes. Below 520 px the left column shows avatars only."
         ]
       },
       "zh": {
@@ -3139,31 +3237,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> MissionTimelineBlock",
+            "default": "\"mission-timeline\"",
             "description": "创建预置 7 条智能体泳道与 30 分钟共享时钟轴的全局时间轴模块。"
           },
           {
             "name": "with_span_minutes",
-            "type": "(u32) -> Self",
+            "type": "(i64)",
             "default": "30",
             "description": "设置泳道时间轴向前追溯的分钟跨度。"
           },
           {
-            "name": "with_default_filter",
-            "type": "(TimelineFilter) -> Self",
+            "name": "set_filter",
+            "type": "(TimelineFilter)",
             "default": "All",
             "description": "设置初始统一状态筛选（All、Running、NeedsYou、Failed）。"
           },
           {
             "name": "with_lanes",
-            "type": "(Vec<TimelineAgentLane>) -> Self",
+            "type": "(const TimelineAgentLane[:], const TimelineTaskSpan[:]) -> bool",
             "default": "7 条泳道",
-            "description": "注入自定义智能体泳道、任务时间块、提问选项与错误详情。"
+            "description": "传入最多 32 条泳道、96 个任务。任务的 lane_idx 为从 0 开始的泳道下标。"
           },
           {
             "name": "with_handoffs",
-            "type": "(Vec<TimelineHandoff>) -> Self",
+            "type": "(const TimelineHandoff[:]) -> bool",
             "default": "4 条交接连线",
             "description": "配置跨泳道任务交接连线及其实时脉冲状态。"
           }
@@ -3173,8 +3271,8 @@
           "悬停顶部波峰圆点会同步聚光对应泳道与右侧待办卡片；开启 Theme::reduced_motion 时关闭连续脉冲并即时切换。"
         ],
         "ai": [
-          "库模式从 kui::components::mission_timeline::MissionTimelineBlock 导入；执行 kui add mission-timeline 复制源码后从 crate::ui::components::mission_timeline::MissionTimelineBlock 导入。",
-          "容器低于 850px 时待处理队列自动移至泳道下方；低于 520px 时左侧智能体栏收窄为紧凑像素头像，确保 390px 移动端甘特条清晰可读。"
+          "用 import kui.components.mission_timeline 引入模块。用 kui_mission_timeline::new() 创建一次状态，后续帧复用 state.render(ui)。",
+          "内容区宽度小于 850 像素时，队列移到泳道下方。小于 520 像素时，左侧只保留头像。"
         ]
       }
     },
@@ -3210,31 +3308,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> PricingPlansBlock",
+            "default": "\"pricing-plans\"",
             "description": "Create a three-tier pricing block with Starter, Growth (Popular), and Scale defaults."
           },
           {
             "name": "with_plans",
-            "type": "(Vec<PricingPlan>) -> Self",
+            "type": "(const PricingPlan[:]) -> PricingPlansBlock",
             "default": "Starter / Growth / Scale",
             "description": "Supply custom tiers, quotas, sync apps, and feature checklists; non-numeric prices render as Custom."
           },
           {
             "name": "with_default_billing",
-            "type": "(PricingBillingPeriod) -> Self",
+            "type": "(PricingBillingPeriod) -> PricingPlansBlock",
             "default": "Yearly",
             "description": "Select Monthly or Yearly (-20%) billing on initial mount."
           },
           {
             "name": "with_currency",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(const u8[:]) -> PricingPlansBlock",
             "default": "\"$\"",
             "description": "Format prices with a currency symbol or ISO code such as EUR or GBP."
           },
           {
             "name": "with_comparison_open",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> PricingPlansBlock",
             "default": "false",
             "description": "Control whether the cross-tier feature comparison table starts expanded."
           }
@@ -3243,7 +3341,7 @@
           "The capsule billing indicator glides between Monthly and Yearly, numeric prices roll smoothly on toggle, and details fold with spring height; reduced motion snaps immediately."
         ],
         "ai": [
-          "Import from kui::components::pricing_plans::PricingPlansBlock (library) or crate::ui::components::pricing_plans::PricingPlansBlock after running kui add pricing-plans.",
+          "Import the module with import kui.components.pricing_plans. Initialize state once with kui_pricing_plans::new() and call state.render(ui) on each frame.",
           "Keep ElementId values stable across renders so focus and rolling price springs preserve state."
         ]
       },
@@ -3258,31 +3356,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> PricingPlansBlock",
+            "default": "\"pricing-plans\"",
             "description": "创建默认包含 Starter、Growth（Popular）与 Scale 三档方案的定价区块。"
           },
           {
             "name": "with_plans",
-            "type": "(Vec<PricingPlan>) -> Self",
+            "type": "(const PricingPlan[:]) -> PricingPlansBlock",
             "default": "Starter / Growth / Scale",
             "description": "传入自定义档位、配额项、同步应用与功能清单；无数值价格自动显示为定制报价。"
           },
           {
             "name": "with_default_billing",
-            "type": "(PricingBillingPeriod) -> Self",
+            "type": "(PricingBillingPeriod) -> PricingPlansBlock",
             "default": "Yearly",
             "description": "设置初始显示的计费周期（按月或按年立减 20%）。"
           },
           {
             "name": "with_currency",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(const u8[:]) -> PricingPlansBlock",
             "default": "\"$\"",
             "description": "设置价格前缀货币符号或 EUR、GBP 等三字母货币代码。"
           },
           {
             "name": "with_comparison_open",
-            "type": "(bool) -> Self",
+            "type": "(bool) -> PricingPlansBlock",
             "default": "false",
             "description": "控制底部完整功能对比矩阵初始是否展开。"
           }
@@ -3291,7 +3389,7 @@
           "胶囊切换滑块平滑滑动，切换月付/年付时价格数字滚动过渡，详情区与对比表按弹簧高度展开收起；开启减少动效时直接切换。"
         ],
         "ai": [
-          "库模式从 kui::components::pricing_plans::PricingPlansBlock 导入；执行 kui add pricing-plans 复制源码后从 crate::ui::components::pricing_plans::PricingPlansBlock 导入。",
+          "使用 import kui.components.pricing_plans 引入模块。用 kui_pricing_plans::new() 创建一次状态，每帧调用 state.render(ui)。",
           "跨帧保持稳定的 ElementId，确保键盘焦点与价格弹簧状态连续。"
         ]
       }
@@ -3328,25 +3426,25 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> RevenueChatBlock",
+            "default": "\"revenue-chat\"",
             "description": "Create a standalone revenue chat block preloaded with the Q3 weekly revenue review."
           },
           {
             "name": "with_turns",
-            "type": "(Vec<RevenueChatTurn>) -> Self",
+            "type": "(const RevenueChatTurn[:]) -> bool",
             "default": "Q3 sample thread",
             "description": "Supply custom user prompts and assistant turns with KPIs and Trend, Split, or Forecast charts."
           },
           {
-            "name": "with_approval_policy",
-            "type": "(RevenueApprovalPolicy) -> Self",
+            "name": "approval_policy",
+            "type": "RevenueApprovalPolicy",
             "default": "RequestApproval",
             "description": "Set the initial tool approval policy in the composer footer."
           },
           {
             "name": "ask",
-            "type": "(&mut Self, impl Into<String>, Option<RevenueChartSelection>, &mut Context<Self>) -> bool",
+            "type": "(const u8[:], RevenueChartSelection = RevenueChartSelection {}, bool = false) -> bool",
             "default": "Interactive",
             "description": "Programmatically submit a question with optional brushed-chart focus."
           }
@@ -3355,8 +3453,9 @@
           "Twinkling assistant pixel marks, shimmering status text, spring chart series, and presence-animated range ask bars respect Theme::reduced_motion."
         ],
         "ai": [
-          "Import from kui::components::revenue_chat::RevenueChatBlock (library) or crate::ui::components::revenue_chat::RevenueChatBlock after running kui add revenue-chat.",
-          "Keep ElementId values stable across renders so scroll position, chart brush state, and Editor focus are preserved."
+          "Import kui.components.revenue_chat and create state with kui_revenue_chat::new() once. Call state.render(ui) on each frame.",
+          "Drag on a trend to select a range, or press Enter to anchor a selection, use the arrow keys and press Enter again.",
+          "Answers use local sample data. Export copies the five sample rows from the original demo. Model, approval and voice controls only change local state."
         ]
       },
       "zh": {
@@ -3370,25 +3469,25 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> RevenueChatBlock",
+            "default": "\"revenue-chat\"",
             "description": "创建预载 Q3 周度营收同比分析会话的独立对话区块。"
           },
           {
             "name": "with_turns",
-            "type": "(Vec<RevenueChatTurn>) -> Self",
+            "type": "(const RevenueChatTurn[:]) -> bool",
             "default": "Q3 示例会话",
             "description": "传入自定义用户提问及附带 KPI、趋势图、区域拆分图或预测图的助手回答。"
           },
           {
-            "name": "with_approval_policy",
-            "type": "(RevenueApprovalPolicy) -> Self",
+            "name": "approval_policy",
+            "type": "RevenueApprovalPolicy",
             "default": "RequestApproval",
             "description": "设置底部输入框工具栏的初始执行审批策略。"
           },
           {
             "name": "ask",
-            "type": "(&mut Self, impl Into<String>, Option<RevenueChartSelection>, &mut Context<Self>) -> bool",
+            "type": "(const u8[:], RevenueChartSelection = RevenueChartSelection {}, bool = false) -> bool",
             "default": "交互触发",
             "description": "以编程方式提交问题，并可附带图表框选区间上下文。"
           }
@@ -3397,8 +3496,9 @@
           "闪烁像素助手徽标、流光状态文字、弹簧图表曲线及区间追问浮层均遵循 Theme::reduced_motion。"
         ],
         "ai": [
-          "库模式从 kui::components::revenue_chat::RevenueChatBlock 导入；执行 kui add revenue-chat 复制源码后从 crate::ui::components::revenue_chat::RevenueChatBlock 导入。",
-          "跨帧保持稳定的 ElementId，确保滚动位置、图表框选状态与输入框焦点不丢失。"
+          "用 import kui.components.revenue_chat 引入模块。用 kui_revenue_chat::new() 初始化一次，后续帧调用 state.render(ui)。",
+          "趋势图支持指针拖动框选。也可以按回车设置起点，按左右键调整，再按回车确认。",
+          "回复使用本地示例数据。导出会把原版演示中的五行周数据复制到剪贴板。模型、审批与语音按钮只更新界面状态。"
         ]
       }
     },
@@ -3434,41 +3534,41 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> RunInspectorBlock",
+            "default": "\"run-inspector\"",
             "description": "Create a single-screen multi-agent run inspector with the default five-agent launch run."
           },
           {
             "name": "with_run",
-            "type": "(RunSpan) -> Self",
+            "type": "(const RunAgentSpec[:], const RunCallSpec[:]) -> bool",
             "default": "Pricing launch run",
-            "description": "Supply the root orchestrator span containing LLM/tool calls and delegated sub-agent spans."
+            "description": "Pass agents and calls in parent-first order. Use parent_idx for children and is_supervisor for the optional observer."
           },
           {
-            "name": "with_supervisor",
-            "type": "(Option<RunSpan>) -> Self",
-            "default": "Some(Inspector)",
-            "description": "Attach or clear a side-by-side policy supervisor joined to the orchestrator by a dashed connector."
+            "name": "live",
+            "type": "bool",
+            "default": "true",
+            "description": "Toggle the live clock with Shift + Space."
           },
           {
-            "name": "with_selected",
-            "type": "(Option<SharedString>) -> Self",
-            "default": "None",
+            "name": "selected_agent_idx",
+            "type": "i64",
+            "default": "-1",
             "description": "Pre-select an agent card so the summary strip rolls up only its subtree."
           },
           {
-            "name": "with_open_call",
-            "type": "(Option<SharedString>) -> Self",
-            "default": "Some(\"tests\")",
-            "description": "Control which call row starts unfolded beneath its miniature duration bar."
+            "name": "open_call_idx",
+            "type": "i64",
+            "default": "10",
+            "description": "Index of the expanded call. Use -1 to close all calls."
           }
         ],
         "motion": [
           "Active branch connectors pulse with pro_connector_pulse, running call bars carry a sweeping glint, and inline call traces fold with spring height; reduced motion snaps cleanly."
         ],
         "ai": [
-          "Import from kui::components::run_inspector::RunInspectorBlock (library) or crate::ui::components::run_inspector::RunInspectorBlock after running kui add run-inspector.",
-          "Keep span and ElementId values stable across live updates so unfolded call rows and connector geometry track every frame."
+          "Import kui.components.run_inspector and initialize state with kui_run_inspector::new() once. Call state.render(ui) on each frame.",
+          "Keep agent and call indices stable. Retry updates local sample data only and never runs an external command."
         ]
       },
       "zh": {
@@ -3482,41 +3582,41 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> RunInspectorBlock",
+            "default": "\"run-inspector\"",
             "description": "创建预载五智能体定价页发布运行示例的单屏检视器。"
           },
           {
             "name": "with_run",
-            "type": "(RunSpan) -> Self",
+            "type": "(const RunAgentSpec[:], const RunCallSpec[:]) -> bool",
             "default": "示例多智能体运行",
-            "description": "传入包含模型调用、工具调用及子智能体节点的根编排器 RunSpan。"
+            "description": "传入智能体与调用。根节点排在最前，子节点通过 parent_idx 引用此前的父节点，旁路监督节点设为 is_supervisor。"
           },
           {
-            "name": "with_supervisor",
-            "type": "(Option<RunSpan>) -> Self",
-            "default": "Some(Inspector)",
-            "description": "配置或移除与编排器以虚线相连的旁路策略监督智能体。"
+            "name": "live",
+            "type": "bool",
+            "default": "true",
+            "description": "控制实时计时。按 Shift + 空格切换。"
           },
           {
-            "name": "with_selected",
-            "type": "(Option<SharedString>) -> Self",
-            "default": "None",
+            "name": "selected_agent_idx",
+            "type": "i64",
+            "default": "-1",
             "description": "初始聚焦指定智能体卡片，仅汇总其子树指标。"
           },
           {
-            "name": "with_open_call",
-            "type": "(Option<SharedString>) -> Self",
-            "default": "Some(\"tests\")",
-            "description": "控制初始在耗时条下方展开详情的调用 ID。"
+            "name": "open_call_idx",
+            "type": "i64",
+            "default": "10",
+            "description": "设置展开的调用索引。-1 表示收起所有调用。"
           }
         ],
         "motion": [
           "活跃分支连线带流光脉冲，运行中耗时条呈扫光动画，调用详情按弹簧高度展开收起；减少动效时直接切换。"
         ],
         "ai": [
-          "库模式从 kui::components::run_inspector::RunInspectorBlock 导入；执行 kui add run-inspector 复制源码后从 crate::ui::components::run_inspector::RunInspectorBlock 导入。",
-          "实时刷新时保持 Span 与 ElementId 稳定，确保已展开的调用详情与树连线平滑跟随。"
+          "用 import kui.components.run_inspector 引入模块。用 kui_run_inspector::new() 初始化一次，后续帧调用 state.render(ui)。",
+          "保持智能体与调用顺序稳定。示例重试只更新本地运行记录，不执行外部命令。"
         ]
       }
     },
@@ -3552,31 +3652,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> TaskBoardBlock",
+            "default": "\"task-board\"",
             "description": "Create an engineering Kanban board preloaded with the Northwind Sprint 12 tasks."
           },
           {
             "name": "with_tasks",
-            "type": "(Vec<BoardTask>) -> Self",
+            "type": "(const BoardTask[:])",
             "default": "Sprint 12 tasks",
             "description": "Supply custom tasks with keys, priorities, estimates, labels, assignees, subtasks, and PR links."
           },
           {
             "name": "with_statuses",
-            "type": "(Vec<TaskColumnStatus>) -> Self",
+            "type": "(const TaskColumnStatus[:])",
             "default": "Backlog / Todo / In progress / Done",
             "description": "Customize workflow columns and leading status icons."
           },
           {
             "name": "with_path",
-            "type": "(IntoIterator<Item = Into<SharedString>>) -> Self",
+            "type": "(const (const u8[:])[:])",
             "default": "[\"Northwind\", \"Launch\", \"Sprint 12\"]",
             "description": "Configure the breadcrumb trail displayed in the board header."
           },
           {
             "name": "with_compact",
-            "type": "(bool) -> Self",
+            "type": "(bool)",
             "default": "false",
             "description": "Start the board in condensed single-line card mode."
           }
@@ -3585,7 +3685,7 @@
           "Blue insertion lines track pointer drags, quick-add cards fold with pro_fold, and the right-hand detail drawer animates via pro_presence; reduced motion snaps cleanly."
         ],
         "ai": [
-          "Import from kui::components::task_board::TaskBoardBlock (library) or crate::ui::components::task_board::TaskBoardBlock after running kui add task-board.",
+          "Import the module with import kui.components.task_board. Initialize state once with kui_task_board::new() and call state.render(ui) on each frame.",
           "Keep task keys and ElementId values stable across renders so Editor focus, drag state, and open drawer state persist."
         ]
       },
@@ -3600,31 +3700,31 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> TaskBoardBlock",
+            "default": "\"task-board\"",
             "description": "创建预载 Northwind Sprint 12 迭代任务的工程看板区块。"
           },
           {
             "name": "with_tasks",
-            "type": "(Vec<BoardTask>) -> Self",
+            "type": "(const BoardTask[:])",
             "default": "Sprint 12 示例任务",
             "description": "传入包含编号、优先级、工作量预估、标签、负责人、子任务与 PR 链接的任务列表。"
           },
           {
             "name": "with_statuses",
-            "type": "(Vec<TaskColumnStatus>) -> Self",
+            "type": "(const TaskColumnStatus[:])",
             "default": "Backlog / Todo / In progress / Done",
             "description": "自定义工作流状态列顺序与状态图标。"
           },
           {
             "name": "with_path",
-            "type": "(IntoIterator<Item = Into<SharedString>>) -> Self",
+            "type": "(const (const u8[:])[:])",
             "default": "[\"Northwind\", \"Launch\", \"Sprint 12\"]",
             "description": "设置看板顶栏显示的面包屑路径。"
           },
           {
             "name": "with_compact",
-            "type": "(bool) -> Self",
+            "type": "(bool)",
             "default": "false",
             "description": "设置看板初始是否启用紧凑卡片密度。"
           }
@@ -3633,7 +3733,7 @@
           "拖拽时蓝色插入线指示落点，列底新建表单按弹簧高度展开，右侧详情抽屉平滑滑入；减少动效时直接切换。"
         ],
         "ai": [
-          "库模式从 kui::components::task_board::TaskBoardBlock 导入；执行 kui add task-board 复制源码后从 crate::ui::components::task_board::TaskBoardBlock 导入。",
+          "使用 import kui.components.task_board 引入模块。用 kui_task_board::new() 创建一次状态，每帧调用 state.render(ui)。",
           "跨帧保持稳定的任务编号与 ElementId，确保搜索框焦点、拖拽状态与已打开抽屉不丢失。"
         ]
       }
@@ -7661,42 +7761,54 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "Required",
+            "type": "(const u8[:]) -> AgentInbox",
+            "default": "\"background-agent-inbox\"",
             "description": "Create an AgentInbox preloaded with 5 tasks across Needs you, Running, and Done."
           },
           {
             "name": "with_tasks",
-            "type": "(Vec<AgentTask>) -> Self",
+            "type": "(AgentTask[..64], AgentTaskStep[..512]) -> AgentInbox",
             "default": "5 background tasks",
-            "description": "Provide tasks with agent model names, elapsed durations, source/tool counts, and recent step timelines."
+            "description": "Supply unique task IDs and a step list indexed by task_idx."
           },
           {
             "name": "with_default_filter",
-            "type": "(AgentInboxFilter) -> Self",
+            "type": "(AgentInboxFilter) -> AgentInbox",
             "default": "All",
             "description": "Set the initial status filter tab (All, NeedsYou, Running, Done)."
           },
           {
             "name": "with_default_view",
-            "type": "(AgentInboxView) -> Self",
-            "default": "List",
+            "type": "(AgentInboxView) -> AgentInbox",
+            "default": "Board",
             "description": "Choose between the unified vertical List layout and the 3-column Board layout."
           },
           {
             "name": "with_header_action",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(const u8[:]) -> AgentInbox",
             "default": "None",
             "description": "Add an optional primary CTA button in the header bar (such as \"New task\")."
+          },
+          {
+            "name": "with_open_id",
+            "type": "(const u8[:]) -> AgentInbox",
+            "default": "\"migrate\"",
+            "description": "Expand a task by ID."
+          },
+          {
+            "name": "event",
+            "type": "AgentInboxEvent",
+            "default": "None",
+            "description": "Read the latest event after rendering. Use target() for the task ID."
           }
         ],
         "motion": [
-          "Filter and layout switches glide via pro_pill_indicator while badge counters micro-roll via pro_rolling_number; running and waiting clocks tick live every second.",
-          "Unfolding a task reveals its step timeline via pro_fold, and approving or retrying a task smoothly glides its card from Needs you into Running via FLIP coordinates."
+          "The counter rolls over 280 ms. Running and waiting clocks update once per second.",
+          "Opening a timeline takes a 240 ms spring. Changing groups moves the card over 320 ms."
         ],
         "ai": [
-          "Import from kui::components::agent_inbox::AgentInbox (library) or crate::ui::components::agent_inbox::AgentInbox after running kui add agent-inbox.",
-          "Below 620px width, Board view automatically collapses into the single-column List layout so cards stay readable down to 300px."
+          "Import kui.components.agent_inbox. Keep the state between calls to kui_agent_inbox::render(ui,state).",
+          "Below 620 px of available width the component switches to a list."
         ]
       },
       "zh": {
@@ -7712,42 +7824,54 @@
         "props": [
           {
             "name": "new",
-            "type": "(impl Into<ElementId>, &mut Context<Self>) -> Self",
-            "default": "必填",
+            "type": "(const u8[:]) -> AgentInbox",
+            "default": "\"background-agent-inbox\"",
             "description": "创建预置 5 项后台智能体任务（涵盖待处理、运行中与已完成）的收件箱。"
           },
           {
             "name": "with_tasks",
-            "type": "(Vec<AgentTask>) -> Self",
+            "type": "(AgentTask[..64], AgentTaskStep[..512]) -> AgentInbox",
             "default": "5 项后台任务",
-            "description": "传入包含模型名称、耗时、检索源与工具调用数及最近步骤时间线的任务列表。"
+            "description": "每个任务使用唯一 ID，步骤通过 task_idx 关联对应的任务。"
           },
           {
             "name": "with_default_filter",
-            "type": "(AgentInboxFilter) -> Self",
+            "type": "(AgentInboxFilter) -> AgentInbox",
             "default": "All",
             "description": "设置初始筛选标签（All、NeedsYou、Running、Done）。"
           },
           {
             "name": "with_default_view",
-            "type": "(AgentInboxView) -> Self",
-            "default": "List",
+            "type": "(AgentInboxView) -> AgentInbox",
+            "default": "Board",
             "description": "选择默认呈现纵向分组列表（List）或三栏看板（Board）。"
           },
           {
             "name": "with_header_action",
-            "type": "(impl Into<SharedString>) -> Self",
+            "type": "(const u8[:]) -> AgentInbox",
             "default": "None",
             "description": "在顶部工具栏右侧添加可选操作按钮（如“新建任务”）。"
+          },
+          {
+            "name": "with_open_id",
+            "type": "(const u8[:]) -> AgentInbox",
+            "default": "\"migrate\"",
+            "description": "通过任务 ID 展开步骤。"
+          },
+          {
+            "name": "event",
+            "type": "AgentInboxEvent",
+            "default": "None",
+            "description": "绘制后读取当前事件，通过 target() 获取任务 ID。"
           }
         ],
         "motion": [
-          "筛选与布局胶囊通过 pro_pill_indicator 顺滑滑动，计数徽标通过 pro_rolling_number 翻滚过渡，活跃任务计时器每秒跳动。",
-          "点击任务通过 pro_fold 展开步骤时间线；批准或重试导致分组变更时，卡片通过 FLIP 坐标插值平滑滑入目标分组；支持 Theme::reduced_motion。"
+          "计数在 280 毫秒内滚动。运行中和待确认的计时器每秒更新一次。",
+          "时间线通过 240 毫秒弹簧动画展开。任务换组时在 320 毫秒内滑到新位置。"
         ],
         "ai": [
-          "库模式从 kui::components::agent_inbox::AgentInbox 导入；执行 kui add agent-inbox 复制源码后从 crate::ui::components::agent_inbox::AgentInbox 导入。",
-          "容器宽度低于 620px 时自动收敛为单列列表布局，在窄至 300px 的侧边栏中依然清晰易读。"
+          "导入 kui.components.agent_inbox，跨帧保留传给 kui_agent_inbox::render(ui,state) 的状态。",
+          "可用宽度低于 620 像素时自动切成列表。"
         ]
       }
     },

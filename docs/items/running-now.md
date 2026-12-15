@@ -4,26 +4,26 @@ Surface active background agent work in a header or sidebar with one quiet pillâ
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add running-now`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add running-now`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::running_now::{RunningNow, RunningNowAlign, RunningNowEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.running_now;
 
-let indicator = cx.new(|cx| {
-    RunningNow::new("header-running-now", cx)
-        .with_align(RunningNowAlign::End)
-        .with_open(true)
-});
-cx.subscribe(&indicator, |_, event: &RunningNowEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_running_now::new("running-now");
+    kui_running_now::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Click the trigger pill (or press `Enter` / `Space` / `â†“`) to open or close the
 
 ## API
 
-Primary GPUI type: `RunningNow` (`kui::components::running_now::RunningNow`).
+Primary KUI type: `RunningNow` (`kui::components::running_now::RunningNow`).
 Event type: `RunningNowEvent`.
 
 Pass `.with_header_chrome(false)` when embedding the bare trigger pill inside your own header or sidebar. Supports light/dark `Theme` modes, bilingual `UiLanguage`, loading skeletons, empty states, and narrow-width pill compaction.
@@ -41,4 +41,4 @@ Pass `.with_header_chrome(false)` when embedding the bare trigger pill inside yo
 
 Trigger counts roll smoothly via `pro_rolling_number`, the popover opens and closes via `pro_presence`, progress rings sweep via `pro_progress_ring`, step labels crossfade via `pro_view_transition`, and sub-steps expand via `pro_fold`; `Theme::reduced_motion` disables continuous pulses.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

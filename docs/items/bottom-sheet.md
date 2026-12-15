@@ -4,20 +4,26 @@ Open a bottom panel with draggable snap heights.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add bottom-sheet`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add bottom-sheet`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::bottom_sheet::BottomSheet;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.bottom_sheet;
 
-let body = Box::new(|_: &mut gpui::Window, _: &mut gpui::App| gpui::div().child("Flights, hotel, and bookings.").into_any_element());
-let control = cx.new(|cx| BottomSheet::new("Trip details", "Lisbon, 3 nights", body, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_bottom_sheet::new("bottom-sheet");
+    kui_bottom_sheet::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -36,4 +42,4 @@ Event: `BottomSheetEvent`.
 
 The sheet follows touch, resists at the top and projects flick speed; reduced motion updates immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

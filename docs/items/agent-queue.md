@@ -4,26 +4,26 @@ Visualize queued agent jobs gliding into open worker pool slots with growing pro
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-queue`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-queue`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_queue::{AgentQueue, AgentQueueEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_queue;
 
-let queue = cx.new(|cx| {
-    AgentQueue::new("ops-agent-queue", cx)
-        .with_title("Queue", "agent-jobs")
-        .with_backpressure(8)
-});
-cx.subscribe(&queue, |_, ev: &AgentQueueEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_queue::new("agent-queue");
+    kui_agent_queue::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -34,7 +34,7 @@ cx.subscribe(&queue, |_, ev: &AgentQueueEvent, _| {
 
 ## API
 
-Primary GPUI type: `AgentQueue` (`kui::components::agent_queue::AgentQueue`).
+Primary KUI type: `AgentQueue` (`kui::components::agent_queue::AgentQueue`).
 Supporting types: `QueueJob`, `QueueJobKind`, `QueueJobStatus`, `QueuePriority`, `QueueWorker`.
 Event type: `AgentQueueEvent` (`PausedChanged`, `RateLimitToggled`, `ConcurrencyChanged`, `JobPromoted`, `JobCancelled`, `JobEnqueued`, `JobSelected`).
 
@@ -44,4 +44,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `pro_spring_f32` advances worker execution bars smoothly, `pro_rolling_number` rolls KPI and `Done`/`Failed` counters, and `PathBuilder` paints the live backlog area chart with rate-limit bands and dashed backpressure threshold; `Theme::reduced_motion` halts continuous simulation loops.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

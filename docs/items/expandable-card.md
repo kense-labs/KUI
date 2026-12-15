@@ -4,31 +4,37 @@ Open a summary card to inspect its additional detail.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add expandable-card
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::expandable_card::DetailCard;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.expandable_card;
 
-let control = cx.new(|_| DetailCard::new("Launch checklist","4/6 complete", Box::new(|_, _| gpui::div().child("Invite reviewers").into_any_element())));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_expandable_card::new("expandable-card");
+    kui_expandable_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Activate the summary to reveal or collapse details in place.
 
 ## API
 
-`set_expanded` · `(&mut self, bool, &mut Context<Self>)`
+`set_expanded` · `(&mut self, bool, kui_ui::Ui&)`
 
 Pass the title, summary and a body builder. Subscribe to the expanded state.
 
@@ -47,4 +53,4 @@ Event: `DetailsChanged`.
 
 Width and measured height change on a shared spring. Details keep the open width and fade in after expansion starts; the arrow rotates.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

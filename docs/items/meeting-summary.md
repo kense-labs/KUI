@@ -4,19 +4,26 @@ Host-provided notes, decisions, citations and action items.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add meeting-summary`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add meeting-summary`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::meeting_summary::{MeetingData, MeetingSummary};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.meeting_summary;
 
-let control = cx.new(|_| MeetingSummary::new(MeetingData::new("Release review")));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_meeting_summary::new("meeting-summary");
+    kui_meeting_summary::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -27,7 +34,7 @@ The host provides notes, runs regeneration and sends actions; the example simula
 
 ## API
 
-`finish_send` · `(u64, Result<SharedString, SharedString>, &mut Context<Self>)`
+`finish_send` · `(u64, Result<const u8[:], const u8[:]>, kui_ui::Ui&)`
 
 Handle Send, then finish_send with its ticket. Pending sends are deduplicated and cancelled when data changes. Timestamp buttons expose source quotes; Escape closes a quote.
 
@@ -41,4 +48,4 @@ The `service` builder adds a provider label for the appropriate meeting mark, su
 
 When data arrives after Summarizing, summary points, decisions and actions reveal in order. Each row starts 170 ms after the previous one, and its text appears in five groups. The body follows its measured height with a critically damped 240 ms visual transition. Reduced motion displays all content immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -4,31 +4,37 @@ Read one metric in the context of its change and comparison period.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add metric-card
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::metric_card::MetricCard;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.metric_card;
 
-let control = cx.new(|_| MetricCard::new("Active users", 2486.0, 18.4, "Previous 7 days"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_metric_card::new("metric-card");
+    kui_metric_card::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -45,4 +51,4 @@ Pass the absolute value, percentage change and the comparison period.
 
 Decimal places roll independently with a stagger on entry. Metric changes retarget the wheels, while the comparison and description crossfade.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -4,22 +4,26 @@ Follow an autonomous multi-app run with a 5-step plan, numbered activity stream,
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-run`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-run`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_run::{AgentRunScreen, AgentRunEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_run;
 
-let screen = cx.new(|cx| AgentRunScreen::new("agent-run", cx));
-cx.subscribe(&screen, |_, event: &AgentRunEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_run::new("agent-run");
+    kui_agent_run::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Cmd+Enter approves pending input, Y/N accepts or rejects individual diff hunks, 
 
 ## API
 
-Primary GPUI type: `AgentRunScreen` (`kui::components::agent_run::AgentRunScreen`).
+Primary KUI type: `AgentRunScreen` (`kui::components::agent_run::AgentRunScreen`).
 Event type: `AgentRunEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

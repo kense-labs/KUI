@@ -1,13 +1,10 @@
-/target
-**/*.rs.bk
-.DS_Store
-.env
-.env.*
-*.pdb
-.idea/
-.vscode/
-apps/web/www/pkg/
-website/node_modules/
-website/.astro/
-website/dist/
-website/public/stories/
+# Registry exports from tools/registry-build.
+/llms.txt
+/website/public/llms.txt
+/website/public/md/
+/website/public/r/
+
+# Generated previews and the assembled documentation site.
+/apps/web/www/frames/
+/website/public/preview/frames/
+/website/dist/

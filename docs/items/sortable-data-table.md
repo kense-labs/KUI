@@ -4,31 +4,37 @@ Sort records by a column while keeping each row’s identity.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add sortable-data-table
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::sortable_data_table::{SortableTable, TableColumn};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.sortable_data_table;
 
-let control = cx.new(|_| SortableTable::new("Scores", vec![TableColumn::new("Score",true)], vec![vec!["92".into()],vec!["8".into()]]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_sortable_data_table::new("sortable-data-table");
+    kui_sortable_data_table::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Activate a column twice to reverse its order. Numeric columns compare parsed num
 
 ## API
 
-`sort` · `(&mut self, column: usize, descending: bool, &mut Context<Self>)`
+`sort` · `(&mut self, column: usize, descending: bool, kui_ui::Ui&)`
 
 Provide column definitions and ordered row values. Sorting announces the column and direction.
 
@@ -47,4 +53,4 @@ Event: `TableSorted`.
 
 Stable row identities carry the row-position spring across a second sort; the active heading arrow rotates.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

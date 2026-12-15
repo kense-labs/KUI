@@ -4,31 +4,37 @@ Find and activate a team without leaving the current workspace.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add team-switcher
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::team_switcher::{WorkspacePicker, Workspace};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.team_switcher;
 
-let control = cx.new(|cx| WorkspacePicker::new("team",vec![Workspace{id:"main".into(),name:"Product".into(),plan:"Team".into(),members:12,role:"Admin".into()}],window,cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_team_switcher::new("team-switcher");
+    kui_team_switcher::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -49,4 +55,4 @@ Event: `WorkspaceEvent`.
 
 List, Create and Join share a panel up to 360px wide. The panel, form fields and row highlights share an 8px corner radius. On an internal route change the incoming content fades in over 160ms and travels 6px in the navigation direction. Reduced motion omits the travel. Closing retains outgoing rows, and switching workspaces crossfades the trigger name.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

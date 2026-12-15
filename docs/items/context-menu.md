@@ -4,34 +4,37 @@ Right-click a project to open its commands at the pointer, or tap the project to
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add context-menu
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::context_menu::ContextMenu;
-use kui::primitives::menu::MenuItem;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.context_menu;
 
-let control = cx.new(|cx| ContextMenu::new("project", "Open actions",
-    vec![MenuItem::new("edit", "Edit project")],
-    |_, _| gpui::div().child("Quarterly launch").into_any_element(), cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_context_menu::new("context-menu");
+    kui_context_menu::render(state, ui)
+}
 ```
 
 Provide a target renderer and MenuItem list. Pointer placement and keyboard navigation share the same selection event.

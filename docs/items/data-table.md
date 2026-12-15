@@ -4,40 +4,26 @@ Spreadsheet-style table with rectangular cell-range selection, in-place editing,
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add data-table`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add data-table`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::data_table::{DataColumn, DataColumnType, DataRow, DataTable, DataTableEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.data_table;
 
-let table = cx.new(|cx| {
-    DataTable::new("design-stack", cx)
-        .with_title("Design Stack")
-        .with_columns(vec![
-            DataColumn::new("tool", "Tool").with_type(DataColumnType::Title),
-            DataColumn::new("category", "Category")
-                .with_type(DataColumnType::Tag)
-                .with_options(["Design", "Hosting", "Website"]),
-            DataColumn::new("website", "Website").with_type(DataColumnType::Link),
-            DataColumn::new("seats", "Seats").with_type(DataColumnType::Number),
-        ])
-        .with_rows(vec![
-            DataRow::new("figma")
-                .with_cell("tool", "Figma")
-                .with_cell("category", "Design")
-                .with_cell("website", "figma.com")
-                .with_cell("seats", "24"),
-        ])
-});
-cx.subscribe(&table, |_, ev: &DataTableEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_data_table::new("data-table");
+    kui_data_table::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -46,7 +32,7 @@ Click and pointer-drag or press Shift+Arrow to select rectangular cell ranges, d
 
 ## API
 
-Primary GPUI type: `DataTable` (`kui::components::data_table::DataTable`).
+Primary KUI type: `DataTable` (`kui::components::data_table::DataTable`).
 Event type: `DataTableEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and horizontal scroll containment on narrow viewports.
@@ -55,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Sort arrows orient cleanly, tag pickers settle over active cells, and reduced motion disables loading sweeps and transitions.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

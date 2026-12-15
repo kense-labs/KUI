@@ -4,23 +4,26 @@ Explore what people ask AI assistants with a drifting atmospheric hero composer,
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add prompt-explorer`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add prompt-explorer`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::prompt_explorer::{PromptExplorerEvent, PromptExplorerScreen};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.prompt_explorer;
 
-let screen = cx.new(|cx| PromptExplorerScreen::new("prompt-explorer", cx));
-cx.subscribe(&screen, |_, event: &PromptExplorerEvent, _| {
-    let _ = event;
-})
-.detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_prompt_explorer::new("prompt-explorer");
+    kui_prompt_explorer::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -29,7 +32,7 @@ Use Up/Down in the combobox field to move through relevant searches, Enter to pi
 
 ## API
 
-Primary GPUI type: `PromptExplorerScreen` (`kui::components::prompt_explorer::PromptExplorerScreen`).
+Primary KUI type: `PromptExplorerScreen` (`kui::components::prompt_explorer::PromptExplorerScreen`).
 Event type: `PromptExplorerEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, `with_bulk_analysis(true)` multi-line batch prompt analysis, and responsive desktop-to-mobile adaptation.
@@ -38,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Three incommensurate blue, cyan, and lavender light layers drift smoothly across the hero backdrop while fading into the page canvas before the keyword card begins. Completion popovers, rising analysis rows, spring share meters, and skeleton sweeps respect `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

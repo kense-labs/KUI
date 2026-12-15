@@ -4,22 +4,26 @@ Guide new workspaces through a 4-step in-app setup checklist covering workspace 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add onboarding`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add onboarding`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::onboarding::{OnboardingScreen, OnboardingEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.onboarding;
 
-let screen = cx.new(|cx| OnboardingScreen::new("onboarding", cx));
-cx.subscribe(&screen, |_, event: &OnboardingEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_onboarding::new("onboarding");
+    kui_onboarding::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Press 1-4 or [ / ] to move between steps, toggle tool switches in place, press E
 
 ## API
 
-Primary GPUI type: `OnboardingScreen` (`kui::components::onboarding::OnboardingScreen`).
+Primary KUI type: `OnboardingScreen` (`kui::components::onboarding::OnboardingScreen`).
 Event type: `OnboardingEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

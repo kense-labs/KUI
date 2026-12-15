@@ -4,20 +4,26 @@ Switch a view on a translucent segmented surface.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add glass-segmented`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add glass-segmented`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::glass_segmented::{GlassSegmentOption, GlassSegmented};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.glass_segmented;
 
-let options = vec![GlassSegmentOption::new("overview", "Overview"), GlassSegmentOption::new("details", "Details")];
-let control = cx.new(|cx| GlassSegmented::new("View", options, cx).with_value("overview"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_glass_segmented::new("glass-segmented");
+    kui_glass_segmented::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Use arrows, Home and End to select; drag the selected segment or fling it to set
 
 ## API
 
-`set_value` · `(&str, &mut Context<Self>)`
+`set_value` · `(&str, kui_ui::Ui&)`
 
 Provide stable option values and optional icons or badges. Subscribe to GlassSegmentChanged to update the host. The surface is translucent; true background blur is not currently available.
 
@@ -36,7 +42,7 @@ Event: `GlassSegmentChanged`.
 
 Leading and trailing edges move on independent springs and narrow while stretched. Reduced motion tracks directly and jumps on selection.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.
 
 ## Shape
 

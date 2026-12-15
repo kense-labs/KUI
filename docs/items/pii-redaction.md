@@ -4,23 +4,26 @@ Review masked messages and restore model replies using local values.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add pii-redaction`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add pii-redaction`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::pii_redaction::PiiRedaction;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.pii_redaction;
 
-let control = cx.new(|cx| {
-    PiiRedaction::new(window, cx)
-        .with_model("Claude Sonnet 5.5")
-        .with_reply()
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_pii_redaction::new("pii-redaction");
+    kui_pii_redaction::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -34,14 +37,14 @@ Cmd/Ctrl+Enter scans from the message field. Escape stops the pending operation.
 Use `with_model(name)` to name the host-selected scan model. The range cards show the same replacement tokens used in the masked preview.
 
 - `with_reply(self) -> Self` enables the masked reply workflow. The default is scan and copy.
-- `request_reply(&mut self, cx: &mut Context<Self>) -> bool` emits a request after the current message and ranges have been reviewed.
-- `append_reply(&mut self, id: u64, chunk: &str, cx: &mut Context<Self>) -> bool` appends a response chunk containing placeholders.
-- `finish_reply(&mut self, id: u64, cx: &mut Context<Self>) -> bool` restores this request's known placeholders and drops its value map.
-- `fail_reply(&mut self, id: u64, error: impl Into<SharedString>, cx: &mut Context<Self>) -> bool` records a matching failure.
+- `request_reply(&mut self, cx: kui_ui::Ui&) -> bool` emits a request after the current message and ranges have been reviewed.
+- `append_reply(&mut self, id: u64, chunk: &str, cx: kui_ui::Ui&) -> bool` appends a response chunk containing placeholders.
+- `finish_reply(&mut self, id: u64, cx: kui_ui::Ui&) -> bool` restores this request's known placeholders and drops its value map.
+- `fail_reply(&mut self, id: u64, error: impl const u8[:], cx: kui_ui::Ui&) -> bool` records a matching failure.
 - `reply_text(&self) -> &str` returns the streaming placeholder text or the completed restored text.
 - `reply_phase(&self) -> PiiReplyPhase` returns `Idle`, `Sending`, `Streaming`, `Complete`, `Failed` or `Stopped`.
 
-`finish_scan` accepts `(u64, Vec<PiiSpan>, &mut Context<Self>) -> bool`. Handle `PiiEvent::ScanRequested` and `PiiEvent::Cancelled` in the detector host. Pass non-overlapping UTF-8 byte ranges aligned to Unicode graphemes to `finish_scan`, or call `fail_scan`.
+`finish_scan` accepts `(u64, Vec<PiiSpan>, kui_ui::Ui&) -> bool`. Handle `PiiEvent::ScanRequested` and `PiiEvent::Cancelled` in the detector host. Pass non-overlapping UTF-8 byte ranges aligned to Unicode graphemes to `finish_scan`, or call `fail_scan`.
 
 For replies, subscribe to `PiiReplyEvent::Requested { id, prompt }` and `PiiReplyEvent::Cancelled(id)`. The model receives the masked prompt. Edits, range changes, removal of review approval and cancellation invalidate the pending reply. Unknown placeholders stay intact. Restoration performs one pass, including when a restored value itself contains placeholder text.
 
@@ -51,4 +54,4 @@ Events use the separate `PiiEvent` and `PiiReplyEvent` types.
 
 The Show original thumb settles over approximately 160ms. Each active connector has a 460ms dot movement. Completed reply text fades out for 100ms and restored text fades in for 160ms in the same reply well. The local sample streams four words per 34ms. Reduced motion shows complete sample chunks and the restored text immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

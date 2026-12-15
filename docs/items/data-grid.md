@@ -4,31 +4,37 @@ Inspect, sort and edit cells in a spreadsheet-like grid.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add data-grid
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::data_grid::DataGrid;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.data_grid;
 
-let control = cx.new(|cx| DataGrid::new("Renewals", vec!["Account".into(),"Seats".into()], vec![vec!["Northwind".into(),"40".into()]],window,cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_data_grid::new("data-grid");
+    kui_data_grid::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -49,4 +55,4 @@ Event: `CellEdited, GridExport`.
 
 The visible region animates row identities after sorting and fades arriving rows. The range glides in scroll-content coordinates and written cells flash for 900ms.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

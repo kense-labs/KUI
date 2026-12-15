@@ -5,27 +5,27 @@ Theme tokens, motion presets, and `init` for every KUI app.
 ## Install
 
 ```bash
-cargo add kense-kui --rename kui --no-default-features
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
 Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 # or
 kui add kui-foundation
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
+```k
 kui::foundation::init(cx);
 let theme = kui::foundation::Theme::global(cx);
 ```

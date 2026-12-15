@@ -4,32 +4,26 @@ Metric card with a rolling headline figure, delta badge, multi-series line/area 
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add kpi-chart`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add kpi-chart`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::{prelude::*, rgb};
-use kui::components::kpi_chart::{KpiChart, KpiChartEvent, KpiSeries};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.kpi_chart;
 
-let chart = cx.new(|cx| {
-    KpiChart::new("revenue-kpi", cx)
-        .with_title("Revenue")
-        .with_labels(["Mar 3", "Mar 4", "Mar 5", "Mar 6", "Mar 7"])
-        .with_series(vec![
-            KpiSeries::new("organic", "Organic", rgb(0x4fb0fe).into(), vec![4200., 4700., 3900., 4600., 5400.]),
-            KpiSeries::new("paid", "Paid ads", rgb(0xee3e9e).into(), vec![3600., 3300., 4400., 4800., 4000.]),
-        ])
-        .with_delta(Some(7_900.0))
-        .with_footer("Top channels")
-});
-cx.subscribe(&chart, |_, ev: &KpiChartEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_kpi_chart::new("kpi-chart");
+    kui_kpi_chart::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -38,7 +32,7 @@ Move across the plot or press Left / Right arrow keys to scrub daily values in t
 
 ## API
 
-Primary GPUI type: `KpiChart` (`kui::components::kpi_chart::KpiChart`).
+Primary KUI type: `KpiChart` (`kui::components::kpi_chart::KpiChart`).
 Event type: `KpiChartEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, and `with_empty(true)` empty states.
@@ -47,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Series curves draw in on mount, morph Y-axis ceilings and visibility via `pro_spring_f32`, roll headline totals via `pro_rolling_number`, and glide the vertical crosshair between points. Reduced motion disables sweeps and glides.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

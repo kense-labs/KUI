@@ -8,19 +8,21 @@ Guide users through a setup with framework tabs, copyable snippets and a host-ow
 kui add install-snippet
 ```
 
-Use `kui::` with the `kense-kui` crate and `crate::ui::` with copied source. Call `kui::init(cx)` before opening the application window.
+Use `kui::` with the `kui` (K language) crate and `ui::` with copied source. Call `kui::init(cx)` before opening the application window.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::install_snippet::{InstallCommand, InstallFramework, InstallSnippet, InstallStep};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.install_snippet;
 
-let steps = vec![InstallStep::new("install", "Install", vec![
-    InstallCommand::new("Cargo", "cargo add kense-kui --rename kui"),
-])];
-let frameworks = vec![InstallFramework::new("rust", "Rust", steps)];
-let control = cx.new(|cx| InstallSnippet::new(frameworks, cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_install_snippet::new("install-snippet");
+    kui_install_snippet::render(state, ui)
+}
 ```
 
 ## API

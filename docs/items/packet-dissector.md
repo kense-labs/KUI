@@ -4,37 +4,37 @@ Inspect captured frames with protocol layer trees, redaction markers, and hex/AS
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add packet-dissector
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::packet_dissector::{FrameDirection, PacketDissector, PacketFrame};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.packet_dissector;
 
-let control = cx.new(|_| {
-    PacketDissector::new(
-        "frames",
-        "Protocol frames",
-        vec![PacketFrame::new("1", 1, FrameDirection::Outbound, "HTTP", "GET /health")],
-    )
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_packet_dissector::new("packet-dissector");
+    kui_packet_dissector::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -49,4 +49,4 @@ Filter frames by protocol or error state, then select any row to inspect decoded
 
 Event: `FrameSelected`.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

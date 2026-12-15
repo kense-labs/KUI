@@ -4,34 +4,37 @@ Distribute horizontal space between adjacent panes.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add resizable-panels
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::resizable_panels::{ResizablePanels, Pane};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.resizable_panels;
 
-let control = cx.new(|cx| ResizablePanels::new("workspace", "Workspace", vec![
-        Pane::new("files", "Files", 30., |_, _, _| gpui::div().child("Files")).collapsible(),
-        Pane::new("editor", "Editor", 70., |_, _, _| gpui::div().child("Editor")),
-    ], cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_resizable_panels::new("resizable-panels");
+    kui_resizable_panels::render(state, ui)
+}
 ```
 
 Give the group a definite height. Pane shares are relative weights. LayoutChanged contains settled percentages in pane order.

@@ -4,26 +4,26 @@ Catch up on what an agent finished, failed on, or needs from you right where you
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add away-summary`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add away-summary`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::away_summary::{AwaySummary, AwaySummaryEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.away_summary;
 
-let summary = cx.new(|cx| {
-    AwaySummary::new("thread-away-summary", cx)
-        .with_since_duration("2h 14m")
-        .with_limit(5)
-});
-cx.subscribe(&summary, |_, event: &AwaySummaryEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_away_summary::new("away-summary");
+    kui_away_summary::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Updates are grouped automatically with `Needs you` first, then `Failed`, then `D
 
 ## API
 
-Primary GPUI type: `AwaySummary` (`kui::components::away_summary::AwaySummary`).
+Primary KUI type: `AwaySummary` (`kui::components::away_summary::AwaySummary`).
 Event type: `AwaySummaryEvent`.
 
 Supports `AwayItemKind` (`NeedsYou`, `Failed`, `Done`), `AwayTimeStyle` (`Duration`, `Clock`), optional surrounding thread chrome (`with_thread_chrome(bool)`), light/dark `Theme` modes, and bilingual `UiLanguage`.
@@ -41,4 +41,4 @@ Supports `AwayItemKind` (`NeedsYou`, `Failed`, `Done`), `AwayTimeStyle` (`Durati
 
 `Needs you` target markers breathe gently while awaiting input, `pro_fold` glides smoothly between the expanded card and the one-line thread divider (as well as overflow rows), and `Theme::reduced_motion` freezes continuous pulses.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

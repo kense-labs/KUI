@@ -10,36 +10,20 @@ kui add action-morph
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::action_morph::{
-    ActionMorph, ActionMorphAction, ActionMorphComposer, ActionMorphSubmit,
-};
-use kui::primitives::glyph::Glyph;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.action_morph;
 
-let create = cx.new(|cx| {
-    ActionMorph::new(
-        vec![ActionMorphAction::new(
-            "task",
-            "Task",
-            Glyph::Check,
-            ActionMorphComposer::new("New task", "What needs doing?", "Add task", "Task added"),
-        ).with_shortcut('t')],
-        window,
-        cx,
-    )
-    .with_deferred_submit()
-    .with_style(|e| e.absolute().bottom(gpui::px(16.)).right(gpui::px(16.)))
-});
-window.subscribe(&create, cx, |control, submission: &ActionMorphSubmit, w, cx| {
-    // This example accepts immediately. Resolve with the persistence result in an app.
-    control.update(cx, |control, cx| {
-        control.complete(submission.ticket, Ok(()), w, cx);
-    });
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_action_morph::new("action-morph");
+    kui_action_morph::render(state, ui)
+}
 ```
 
-Mount the view in a positioned GPUI container. Use `ActionMorphCorner::Start` with a start-side position to expand toward the opposite side. The control leaves placement to the host.
+Mount the view in a positioned KUI container. Use `ActionMorphCorner::Start` with a start-side position to expand toward the opposite side. The control leaves placement to the host.
 
 ## API
 

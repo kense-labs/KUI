@@ -4,25 +4,26 @@ Pick saved AI prompt templates, type directly into inline `{variable}` chips ins
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add prompt-library`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add prompt-library`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::prompt_library::{PromptLibrary, PromptLibraryEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.prompt_library;
 
-let prompts = cx.new(|cx| {
-    PromptLibrary::new("workspace-prompts", cx)
-        .with_default_template("release")
-});
-cx.subscribe(&prompts, |_, event: &PromptLibraryEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_prompt_library::new("prompt-library");
+    kui_prompt_library::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Search or select saved templates in the sidebar, click any inline `{variable}` c
 
 ## API
 
-Primary GPUI type: `PromptLibrary` (`kui::components::prompt_library::PromptLibrary`).
+Primary KUI type: `PromptLibrary` (`kui::components::prompt_library::PromptLibrary`).
 Event type: `PromptLibraryEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_use_label(...)`, `with_templates(...)`, `with_default_template(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Switching templates glides the active pill along the sidebar via `pro_pill_indicator` while cross-transitioning the detail pane via `pro_view_transition`; edited variable slots briefly illuminate in both the sentence and preview, token estimates roll live via `pro_rolling_number`, and `Theme::reduced_motion` disables movement cleanly. Below `540px`, the template list stacks above the prompt editor.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

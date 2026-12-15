@@ -7,9 +7,9 @@
   --kense-title-size: clamp(1.85rem, 3.1vw, 2.45rem);
   --kense-heading-size: clamp(1.35rem, 2.15vw, 1.78rem);
   --kense-sub-size: clamp(1.12rem, 1.55vw, 1.28rem);
-  --kense-section-top: clamp(92px, 9.5vw, 128px);
-  --kense-section-bottom: clamp(104px, 11.5vw, 168px);
-  --kense-head-gap: clamp(52px, 5.5vw, 76px);
+  --kense-section-top: clamp(72px, 7.2vw, 108px);
+  --kense-section-bottom: clamp(76px, 8vw, 118px);
+  --kense-head-gap: clamp(40px, 4.4vw, 56px);
   --plinth-bg: #f6f6f5;
   --plinth-hover: #f1f1ef;
   --art-hi: #ffffff;
@@ -405,11 +405,14 @@ html[data-theme="dark"] .kense-pill--heat {
 }
 
 .kense-intro-floating-sub {
-  font-size: clamp(0.96rem, 1.2vw, 1.12rem);
+  max-width: min(640px, calc(100vw - 48px));
+  white-space: normal;
+  font-size: clamp(0.96rem, 1.2vw, 1.08rem);
   font-weight: 400;
-  line-height: 1.78;
+  line-height: 1.72;
   letter-spacing: 0;
   color: rgb(255 255 255 / 0.72);
+  text-wrap: balance;
 }
 
 [data-kense-intro-playing] :is([data-intro-title], [data-intro-name]) {
@@ -1392,7 +1395,7 @@ html[data-client="ready"] .kense-reveal.is-visible,
 /* Section 2: Alternating Studio 3D Hardware Family (#products) */
 .kense-family {
   display: grid;
-  gap: clamp(64px, 7.5vw, 108px);
+  gap: clamp(48px, 5.5vw, 76px);
   max-width: 1120px;
   margin-inline: auto;
 }
@@ -1488,7 +1491,8 @@ html:not([data-theme="dark"]) :is(.kense-solid, .kense-clay-stage) canvas {
 
 .kense-family-copy .kense-family-detail {
   margin-top: 14px;
-  font-size: 0.94rem;
+  font: 480 0.82rem/1.6 var(--mono);
+  letter-spacing: -0.01em;
   color: var(--muted);
 }
 
@@ -1497,7 +1501,7 @@ html:not([data-theme="dark"]) :is(.kense-solid, .kense-clay-stage) canvas {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 /* Section 3: Interactive Live GPUI Studio Workbench (#experience) */
@@ -1797,19 +1801,20 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding: clamp(28px, 3.2vw, 40px);
-  border: 0;
-  border-radius: 24px;
+  padding: clamp(28px, 3vw, 36px);
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: 22px;
   background: var(--plinth-bg);
   transform-style: preserve-3d;
   transform: perspective(960px) translate3d(0, var(--tilt-lift, 0px), 0)
     rotateX(var(--tilt-rx, 0deg)) rotateY(var(--tilt-ry, 0deg));
-  transition: background-color 0.28s ease;
+  transition: background-color 0.24s ease, border-color 0.24s ease;
 }
 
 @media (hover: hover) {
   .kense-bento-card:hover .kense-tilt-surface {
     background: var(--plinth-hover);
+    border-color: color-mix(in srgb, var(--ink) 13%, transparent);
   }
 }
 
@@ -1862,8 +1867,9 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
 .kense-ecosystem {
   max-width: 1120px;
   margin-inline: auto;
-  padding: clamp(28px, 3.6vw, 44px);
-  border-radius: 28px;
+  padding: clamp(28px, 3.4vw, 40px);
+  border-radius: 24px;
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
   background: var(--plinth-bg);
 }
 
@@ -1906,25 +1912,25 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  padding: 20px 22px;
+  padding: 18px 20px;
   min-width: 0;
-  border-radius: 18px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
   background: var(--surface);
-  box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.06);
   transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.24s ease;
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
 }
 
 html[data-theme="dark"] .kense-eco-card {
-  background: #1c1f25;
-  box-shadow: 0 12px 28px -12px rgb(0 0 0 / 0.45);
+  background: #16181d;
+  border-color: rgb(255 255 255 / 0.08);
 }
 
 @media (hover: hover) {
   .kense-eco-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 14px 32px -10px rgb(0 0 0 / 0.1);
+    border-color: color-mix(in srgb, var(--ink) 16%, transparent);
   }
 }
 
@@ -1964,9 +1970,9 @@ html[data-theme="dark"] .kense-eco-card {
 }
 
 .kense-eco-note {
-  margin: 4px 0 0;
-  font-size: 0.85rem;
-  line-height: 1.6;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.62;
   color: var(--text-secondary);
 }
 
@@ -2240,7 +2246,7 @@ html[data-theme="dark"] .kense-eco-card {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.75;
+  opacity: 0.32;
 }
 
 .kense-future > .kense-shell {
@@ -2329,10 +2335,10 @@ html[data-theme="dark"] .kense-eco-card {
 
 .kense-repo-row {
   display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) auto 24px;
+  grid-template-columns: minmax(0, 1fr) auto 24px;
   align-items: center;
   gap: 20px;
-  padding: 18px 10px;
+  padding: 16px 10px;
   border-bottom: 1px solid var(--hairline);
   color: var(--ink);
   text-decoration: none;
@@ -2383,15 +2389,18 @@ html[data-theme="dark"] .kense-eco-card {
   }
 }
 
-/* Section 7: Fanned 3-Card Interactive Closing Deck (#start) */
+/* Section 7: Clean Aligned 3-Column Closing Paths (#start) */
+.kense-closing {
+  padding-bottom: clamp(32px, 4vw, 56px);
+}
+
 .kense-access-routes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  max-width: 1100px;
-  margin: 16px auto 0;
-  padding: 24px 16px 32px;
-  isolation: isolate;
+  gap: 16px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0;
 }
 
 .kense-access-routes article {
@@ -2400,67 +2409,42 @@ html[data-theme="dark"] .kense-eco-card {
   min-width: 0;
 }
 
-.kense-access-routes [data-access-card="ui"] {
-  --card-angle: -3deg;
-  z-index: 1;
-}
-
-.kense-access-routes [data-access-card="runtime"] {
-  --card-angle: 1deg;
-  z-index: 2;
-}
-
-.kense-access-routes [data-access-card="os"] {
-  --card-angle: 3deg;
-  z-index: 3;
-}
-
 .kense-access-card {
   position: relative;
-  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  width: calc(100% + 16px);
-  min-height: 416px;
-  margin-inline: -8px;
-  padding: 38px;
-  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
-  border-radius: 24px;
+  width: 100%;
+  min-height: 220px;
+  padding: 28px 30px;
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  border-radius: 20px;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.055);
-  transform: rotate(var(--card-angle, 0deg));
-  transform-origin: center 80%;
-  overflow: hidden;
   transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.42s ease;
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 html[data-theme="dark"] .kense-access-card {
-  background: #15171c;
-  box-shadow: 0 18px 42px rgb(0 0 0 / 0.44);
-}
-
-.kense-access-card > :is(h3, p, .kense-access-actions) {
-  position: relative;
-  z-index: 1;
+  background: #111317;
+  border-color: rgb(255 255 255 / 0.08);
 }
 
 .kense-access-card h3 {
   margin: 0;
-  font-size: clamp(1.24rem, 1.8vw, 1.44rem);
-  font-weight: 640;
-  line-height: 1.32;
+  font-size: clamp(1.12rem, 1.5vw, 1.26rem);
+  font-weight: 630;
+  line-height: 1.3;
   letter-spacing: -0.02em;
 }
 
 .kense-access-card p {
-  margin: 18px 0 36px;
+  margin: 12px 0 26px;
   color: var(--text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.78;
+  font-size: 0.92rem;
+  line-height: 1.66;
 }
 
 .kense-access-actions {
@@ -2482,71 +2466,15 @@ html[data-theme="dark"] .kense-access-card {
   font-weight: 600;
 }
 
-.kense-access-routes article:focus-within {
-  z-index: 4;
-}
-
-.kense-access-routes article:focus-within .kense-access-card {
-  transform: translateY(-20px) rotate(0deg);
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .kense-access-routes article:hover {
-    z-index: 4;
-  }
   .kense-access-routes article:hover .kense-access-card {
-    transform: translateY(-20px) rotate(0deg);
-    box-shadow: 0 24px 46px rgb(0 0 0 / 0.1);
-  }
-  html[data-theme="dark"] .kense-access-routes article:hover .kense-access-card {
-    box-shadow: 0 28px 54px rgb(0 0 0 / 0.62);
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--ink) 18%, transparent);
   }
 }
 
 .kense-access-art {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.kense-access-viewport {
-  position: absolute;
-  right: -136px;
-  bottom: -14px;
-  width: 340px;
-  height: 238px;
-  opacity: 0.88;
-}
-
-.kense-access-viewport svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.kense-access-moving {
-  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.kense-access-reply {
-  transition-delay: 65ms;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  [data-access-card]:hover .kense-access-moving {
-    transform: translate(-24px, -10px);
-  }
-  [data-access-card]:hover .kense-access-reply {
-    transform: translate(14px, -6px);
-  }
-}
-
-[data-access-card]:focus-within .kense-access-moving {
-  transform: translate(-24px, -10px);
+  display: none;
 }
 
 /* Companion Bot (`#kense-guide`) + Silky Comet-Ribbon Trail */
@@ -2634,8 +2562,22 @@ html[data-mega-open] .kense-guide-trail,
 
 .kense-guide[data-open] .kense-guide-shell {
   width: min(296px, calc(100vw - 32px));
-  height: 274px;
+  height: var(--menu-h, 264px);
   transform: translateX(-50%);
+}
+
+.kense-guide[data-hint] .kense-guide-shell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 18px;
+}
+
+.kense-guide[data-below] .kense-guide-shell::after {
+  top: auto;
+  bottom: 100%;
 }
 
 .kense-guide-ink {
@@ -2840,7 +2782,7 @@ html[data-theme="dark"] .kense-guide-ink {
   flex-direction: column;
   gap: 4px;
   width: max-content;
-  max-width: min(308px, calc(100vw - 40px));
+  max-width: min(392px, calc(100vw - 36px));
   padding: 9px 14px 10px 44px;
   color: var(--guide-ink);
   text-align: left;
@@ -2853,8 +2795,13 @@ html[data-theme="dark"] .kense-guide-ink {
 .kense-speech-title {
   font-size: 0.83rem;
   font-weight: 560;
-  line-height: 1.42;
+  line-height: 1.44;
   color: var(--guide-ink);
+}
+
+.kense-speech-word {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .kense-speech-char {
@@ -2879,6 +2826,7 @@ html[data-theme="dark"] .kense-guide-ink {
   font-size: 0.76rem;
   line-height: 1.52;
   color: color-mix(in srgb, var(--guide-ink) 72%, transparent);
+  overflow-wrap: break-word;
 }
 
 .kense-speech-body[hidden] {
@@ -2900,6 +2848,11 @@ html[data-theme="dark"] .kense-guide-ink {
   font-size: 0.74rem;
   font-weight: 550;
   cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.kense-guide-copy:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--guide-ink) 20%, transparent);
 }
 
 .kense-guide-copy[hidden] {
@@ -2976,23 +2929,23 @@ html[data-theme="dark"] .kense-guide-ink {
 
 /* Documentation Hub (`/docs/` & `/en/docs/`) */
 .kense-docs-hero {
-  padding: clamp(64px, 8vw, 108px) 0 clamp(40px, 5vw, 56px);
+  padding: clamp(56px, 7vw, 96px) 0 clamp(36px, 4.5vw, 52px);
   border-bottom: 1px solid var(--hairline);
 }
 
 .kense-docs-hero h1 {
   margin: 0;
-  font-size: clamp(2.2rem, 4vw, 3.2rem);
-  font-weight: 640;
-  letter-spacing: -0.034em;
+  font-size: clamp(2.15rem, 3.8vw, 3rem);
+  font-weight: 630;
+  letter-spacing: -0.036em;
   line-height: 1.12;
 }
 
 .kense-docs-lead {
-  max-width: 56ch;
-  margin: 16px 0 0;
-  font-size: 1.04rem;
-  line-height: 1.78;
+  max-width: 54ch;
+  margin: 14px 0 0;
+  font-size: 1rem;
+  line-height: 1.74;
   color: var(--text-secondary);
 }
 
@@ -3000,58 +2953,90 @@ html[data-theme="dark"] .kense-guide-ink {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 26px;
+  margin-top: 24px;
 }
 
 .kense-product-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 34px;
-  padding: 0 13px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: 999px;
-  background: var(--plinth-bg);
-  color: var(--ink);
-  font-size: 0.84rem;
-  font-weight: 560;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.83rem;
+  font-weight: 520;
   text-decoration: none;
-  transition: background-color 0.18s ease, transform 0.18s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
 @media (hover: hover) {
   .kense-product-badge:hover {
-    background: var(--plinth-hover);
-    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
+    border-color: var(--border);
+    color: var(--ink);
   }
 }
 
 .kense-docs-section {
-  padding: clamp(48px, 6vw, 84px) 0 clamp(88px, 10vw, 136px);
+  padding: clamp(36px, 4.5vw, 56px) 0 clamp(36px, 4.5vw, 52px);
 }
 
 .kense-docs-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: 14px;
 }
 
 .kense-doc-card {
   display: flex;
   flex-direction: column;
-  padding: 30px;
-  border-radius: 22px;
-  background: var(--plinth-bg);
+  padding: 24px 26px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--ink) 1.4%, var(--bg));
   color: var(--ink);
   text-decoration: none;
   transition:
-    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.22s ease;
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+@media (min-width: 1021px) {
+  .kense-doc-card:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.8fr) auto;
+    align-items: center;
+    gap: 24px;
+    padding: 22px 26px;
+  }
+  .kense-doc-card:last-child:nth-child(3n + 1) .kense-doc-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .kense-doc-card:last-child:nth-child(3n + 1) p {
+    margin: 0;
+  }
+  .kense-doc-card:last-child:nth-child(3n + 1) .kense-doc-cta {
+    margin-top: 0;
+    white-space: nowrap;
+  }
 }
 
 @media (hover: hover) {
   .kense-doc-card:hover {
-    transform: translateY(-4px);
-    background: var(--plinth-hover);
+    opacity: 1;
+    transform: translateY(-2px);
+    background: color-mix(in srgb, var(--ink) 3%, var(--bg));
+    border-color: var(--border);
+  }
+  .kense-doc-card:hover .kense-doc-cta {
+    color: var(--ink);
   }
 }
 
@@ -3066,27 +3051,29 @@ html[data-theme="dark"] .kense-guide-ink {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 1.14rem;
-  font-weight: 640;
+  font-size: 1.08rem;
+  font-weight: 620;
+  letter-spacing: -0.015em;
 }
 
 .kense-doc-tag {
-  font: 500 11px/1.3 var(--mono);
+  font: 460 11px/1.3 var(--mono);
   color: var(--muted);
 }
 
 .kense-doc-card p {
-  margin: 16px 0 26px;
-  font-size: 0.92rem;
-  line-height: 1.74;
+  margin: 14px 0 22px;
+  font-size: 0.9rem;
+  line-height: 1.7;
   color: var(--text-secondary);
 }
 
 .kense-doc-cta {
   margin-top: auto;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 540;
+  color: var(--muted);
+  transition: color 0.16s ease;
 }
 
 /* Company Closing Card Footer (`.footer-company-shell` / `.footer-closing-card`) */
@@ -3095,7 +3082,7 @@ html[data-theme="dark"] .kense-guide-ink {
   z-index: 2;
   width: 100%;
   padding-inline: clamp(12px, 2.4vw, 36px);
-  margin-top: clamp(48px, 7vw, 96px);
+  margin-top: clamp(24px, 3.5vw, 48px);
 }
 
 .footer-closing-card {
@@ -3261,7 +3248,7 @@ html[data-theme="dark"] .footer-company-legal {
   .kense-access-card {
     width: 100%;
     margin: 0;
-    min-height: 340px;
+    min-height: 200px;
   }
   .kense-docs-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3319,12 +3306,8 @@ html[data-theme="dark"] .footer-company-legal {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .kense-repo-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 16px;
-  }
-  .kense-repo-desc {
-    grid-column: 1 / -1;
-    order: 3;
+    grid-template-columns: minmax(0, 1fr) auto 24px;
+    gap: 8px 14px;
   }
   .kense-guide,
   .kense-guide-trail {

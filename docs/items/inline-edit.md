@@ -4,31 +4,37 @@ Rename a project or edit its description in place, with validation and retry.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add inline-edit
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::inline_edit::InlineEdit;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.inline_edit;
 
-let control = cx.new(|cx| InlineEdit::new("name", "Project name", "KUI project", window, cx).with_validator(|s| s.is_empty().then(|| "Enter a name.".into())));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_inline_edit::new("inline-edit");
+    kui_inline_edit::render(state, ui)
+}
 ```
 
 Subscribe to SaveRequest and call finish with its revision and result. An outdated response is ignored.

@@ -4,19 +4,26 @@ Show a sentence as a short sequence of rising words.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add text-reveal`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add text-reveal`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::text_reveal::TextReveal;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.text_reveal;
 
-let control = cx.new(|cx| TextReveal::new("A quieter way to work.", cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_text_reveal::new("text-reveal");
+    kui_text_reveal::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -35,4 +42,4 @@ Event: `—`.
 
 Words rise with a capped stagger; reduced motion shows the text immediately.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

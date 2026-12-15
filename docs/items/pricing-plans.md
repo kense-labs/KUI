@@ -4,25 +4,26 @@ Compare subscription tiers with a capsule monthly/yearly billing switcher, rolli
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add pricing-plans`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add pricing-plans`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::pricing_plans::{PricingBillingPeriod, PricingPlansBlock, PricingPlansEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.pricing_plans;
 
-let block = cx.new(|cx| {
-    PricingPlansBlock::new("pricing-plans", cx)
-        .with_default_billing(PricingBillingPeriod::Yearly)
-});
-cx.subscribe(&block, |_, event: &PricingPlansEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_pricing_plans::new("pricing-plans");
+    kui_pricing_plans::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Use Tab to move between the capsule billing switcher, plan CTAs, per-card detail
 
 ## API
 
-Primary GPUI type: `PricingPlansBlock` (`kui::components::pricing_plans::PricingPlansBlock`).
+Primary KUI type: `PricingPlansBlock` (`kui::components::pricing_plans::PricingPlansBlock`).
 Event type: `PricingPlansEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), custom currencies (`with_currency`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -40,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 The capsule billing indicator glides smoothly across Monthly and Yearly, numeric prices roll smoothly on period changes, and per-card details plus the full comparison matrix fold open and closed while respecting Theme::reduced_motion.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

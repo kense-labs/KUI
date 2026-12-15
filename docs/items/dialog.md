@@ -4,33 +4,37 @@ Review and confirm an interrupting decision in a modal surface.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add dialog
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::dialog::Dialog;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.dialog;
 
-let control = cx.new(|cx| Dialog::new("review", "Review changes", "Publish workspace", cx)
-        .with_description("Your team will see these changes immediately.")
-        .with_cancel("Keep editing").with_confirm("Publish now"));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_dialog::new("dialog");
+    kui_dialog::render(state, ui)
+}
 ```
 
 Subscribe to Opened, Closed and Confirmed. with_body accepts a custom view factory.

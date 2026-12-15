@@ -1,665 +1,957 @@
-const wasmUrl = new URL("./pkg/kui_web_bg.wasm", import.meta.url);
-// HTTPS CDNs (GitHub Pages / Fastly) serve `.wasm` with native HTTP gzip + V8 WASM code caching;
-// loopback (`localhost` / `127.0.0.1`) streams directly at memory speed without JS gunzip overhead.
-const preferNativeStream = location.protocol === "https:"
-  || location.hostname === "localhost"
-  || location.hostname === "127.0.0.1";
-const canStreamGzip = !preferNativeStream && typeof DecompressionStream === "function";
-async function fetchCompressedWasm() {
-  const response = await fetch(new URL("./pkg/kui_web_bg.wasm.gz", import.meta.url));
-  if (!response.ok || !response.body) throw new Error("Compressed preview unavailable");
-  const body = response.body.pipeThrough(new DecompressionStream("gzip"));
-  return new Response(body, { headers: { "Content-Type": "application/wasm" } });
-}
-// Overlap fetching, native HTTP decompression, and V8 Liftoff compilation with bindings import.
-const wasmDownload = canStreamGzip ? fetchCompressedWasm() : fetch(wasmUrl);
-wasmDownload.catch(() => {}); // The startup handler below reports the failure.
-let start, show_story, install_input_font, request_snapshot, set_preferences, set_icon_intent, set_accent, set_holo_preferences, photo_pinch;
+// KUI Live Interactive Canvas2D Client for Pure-K KUI Engine (`kui-web-server`).
+// Connects live to `POST /api/story` with real mouse, wheel, keyboard, resize, theme, accent & locale
+// events — falling back cleanly to pre-exported `./frames/<story>.<theme>.json` on static hosting.
 
-const params = new URLSearchParams(location.search);
-const motion = matchMedia("(prefers-reduced-motion: reduce)");
-const embedded = window !== parent;
-let frame;
-try { frame = window.frameElement; } catch { /* External embedding host. */ }
+(() => {
+  const canvas = document.getElementById("kui-canvas");
+  const statusEl = document.getElementById("status");
+  const ctx = canvas.getContext("2d");
 
-let restoreArticleScroll;
-window.kuiArticleViewport = () => {
-  if (!frame) return new Float32Array();
-  const rect = frame.getBoundingClientRect();
-  const doc = frame.ownerDocument;
-  const host = doc.defaultView;
-  const fullscreen = frame.closest("[data-preview-expanded]");
-  const header = fullscreen?.querySelector(".preview-fullscreen-bar") ?? doc.querySelector("header.topbar");
-  const screen = frame.closest("[data-preview-screen]")?.getBoundingClientRect();
-  const top = Math.max(header?.getBoundingClientRect().bottom ?? 0, screen?.top ?? 0);
-  const bottom = Math.min(host.innerHeight, screen?.bottom ?? host.innerHeight);
-  const scale = rect.width > 0 && frame.clientWidth > 0 ? rect.width / frame.clientWidth : 1;
-  return new Float32Array([
-    Math.max(0, (top - rect.top) / scale),
-    Math.min(innerHeight, (bottom - rect.top) / scale)
-  ]);
-};
-window.kuiArticleModal = open => {
-  if (!open) {
-    restoreArticleScroll?.();
-    restoreArticleScroll = undefined;
-    return;
-  }
-  if (restoreArticleScroll || !frame?.matches('iframe.rust-story[data-story="card-to-article"]')) return;
-  const root = frame.ownerDocument.documentElement;
-  const panel = frame.closest("[data-panel=preview]");
-  let saved;
-  const unlock = () => {
-    if (saved) Object.assign(root.style, saved);
-    saved = undefined;
-  };
-  const sync = () => {
-    if (panel?.hidden) { unlock(); return; }
-    if (saved) return;
-    const { overflowY, scrollbarGutter } = root.style;
-    saved = { overflowY, scrollbarGutter };
-    root.style.scrollbarGutter = "stable";
-    root.style.overflowY = "hidden";
-  };
-  const observer = new MutationObserver(sync);
-  if (panel) observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
-  sync();
-  restoreArticleScroll = () => { observer.disconnect(); unlock(); };
-};
-
-let selected = initialSelection();
-let mounted;
-let running = false;
-let dark = initialDark();
-let reduced = motion.matches;
-let accentPair = initialAccent();
-function initialAccent() {
-  const host = frame?.ownerDocument.documentElement;
-  if (!host?.dataset.accent || host.dataset.accent === "neutral") return [0, 0];
-  const styles = host.ownerDocument.defaultView.getComputedStyle(host);
-  const sample = prop => {
-    const hex = styles.getPropertyValue(prop).trim();
-    return /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) * 256 + 255 : 0;
-  };
-  return [sample("--accent-light"), sample("--accent-dark")];
-}
-function accent(light, dark) {
-  accentPair = [light, dark];
-  if (running) set_accent(light, dark);
-}
-const transparency = matchMedia("(prefers-reduced-transparency: reduce)");
-let orientation, orientationOrigin, orientationActive = false, orientationGeneration = 0;
-let orientationFrame;
-function reportHoloPreferences() {
-  if (running && selected.story === "holo-card")
-    set_holo_preferences(orientation?.x ?? 0, orientation?.y ?? 0, !!orientation, transparency.matches);
-}
-function holoOrientation(event) {
-  if (document.hidden || self.kuiStoryInViewport === false || self.kuiStoryPageActive === false || reduced) return;
-  if (!Number.isFinite(event.beta) || !Number.isFinite(event.gamma)) return;
-  orientationOrigin ??= { x: event.gamma, y: event.beta };
-  const roll = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
-  const turn = (a, b) => Math.atan2(Math.sin((a-b)*Math.PI/180), Math.cos((a-b)*Math.PI/180)) * 180 / Math.PI;
-  const x = turn(event.gamma, orientationOrigin.x), y = turn(event.beta, orientationOrigin.y);
-  orientation = { x: (x*Math.cos(roll)+y*Math.sin(roll))/24, y: (y*Math.cos(roll)-x*Math.sin(roll))/24 };
-  orientationFrame ??= requestAnimationFrame(() => {
-    orientationFrame = undefined;
-    reportHoloPreferences();
-  });
-}
-window.kuiRequestHoloOrientation = async () => {
-  if (!window.isSecureContext || orientationActive || !window.DeviceOrientationEvent || selected.story !== "holo-card") return;
-  const generation = orientationGeneration;
+  const params = new URLSearchParams(window.location.search);
+  let storedTheme = "light";
+  let storedAccent = "neutral";
   try {
-    const request = DeviceOrientationEvent.requestPermission;
-    if (typeof request === "function" && await request.call(DeviceOrientationEvent) !== "granted") return;
-    if (generation !== orientationGeneration || selected.story !== "holo-card") return;
-    window.addEventListener("deviceorientation", holoOrientation, { passive: true });
-    orientationActive = true;
-  } catch { /* Finger tilt remains available without a sensor. */ }
-};
-function stopHoloOrientation() {
-  orientationGeneration++;
-  window.removeEventListener("deviceorientation", holoOrientation);
-  if (orientationFrame !== undefined) cancelAnimationFrame(orientationFrame);
-  orientationFrame = orientation = orientationOrigin = undefined;
-  orientationActive = false;
-  reportHoloPreferences();
-}
-transparency.addEventListener("change", reportHoloPreferences);
+    storedTheme = localStorage.getItem("theme") || (document.documentElement.dataset.theme || "light");
+    storedAccent = localStorage.getItem("kui-accent") || "neutral";
+  } catch (_) {}
 
-let paintedDark;
-let paintedStory;
-let paintRevision = 0;
-const waiters = new Set();
-const status = document.getElementById("status");
-const bootRetryKey = "kui:preview-boot-retry:" + new URL(".", import.meta.url).pathname;
-function retryBootNetworkFailure(error) {
-  if (running || !(error instanceof TypeError) || !/fetch|import/i.test(error.message)) return false;
-  try {
-    if (sessionStorage.getItem(bootRetryKey) === "1") return false;
-    sessionStorage.setItem(bootRetryKey, "1");
-  } catch { return false; }
-  status.textContent = selected.lang === "zh" ? "正在重新连接预览…" : "Reconnecting preview…";
-  location.reload();
-  return true;
-}
+  const themeHost = !!window.frameElement?.matches("iframe.theme-preview");
+  let themeTarget = null;
+  let themePointer = null;
+  let iconIntent = null;
+  let accountPreference = null;
 
-// Only send a wheel event to GPUI when an inner region can consume its dominant axis.
-let editorScroll = [], horizontalScroll = [];
-let orbitTouchRegion, controlDialRegion, photoRegion, photoPinch, ticketRegion;
-window.kuiTicketTouchRegion = (x,y,w,h) => { ticketRegion = {x,y,w,h}; };
-window.kuiControlDialRegion = (x,y,w,h) => { controlDialRegion = w && h ? {x,y,w,h} : undefined; };
-window.kuiOrbitTouchRegion = (x,y,w,h) => { orbitTouchRegion = w && h ? {x,y,w,h} : undefined; };
-window.kuiEditorScroll = (x,y,w,h,up,down) => { if (w && h) editorScroll.push({x,y,w,h,before:up,after:down}); };
-window.kuiHorizontalScroll = (x,y,w,h,left,right) => { if (w && h) horizontalScroll.push({x,y,w,h,before:left,after:right}); };
-window.kuiPhotoScroll = (x,y,w,h,up,down,viewer) => {
-  photoRegion = {x,y,w,h,viewer};
-  if (!viewer) window.kuiEditorScroll(x,y,w,h,up,down);
-};
-const containsScrollPoint = (r, x, y) => r && x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-const canScroll = (r, delta) => r && (delta < 0 ? r.before : delta > 0 && r.after);
-function photoTouch(event) {
-  if (selected.story !== "photo-grid" || event.touches.length !== 2 || photoRegion?.viewer) return;
-  const [a,b] = event.touches;
-  if (!photoPinch && ![a,b].every(t => containsScrollPoint(photoRegion,t.clientX,t.clientY))) return;
-  const x = Math.max(photoRegion.x, Math.min(photoRegion.x+photoRegion.w-1,(a.clientX+b.clientX)/2));
-  const y = Math.max(photoRegion.y, Math.min(photoRegion.y+photoRegion.h-1,(a.clientY+b.clientY)/2));
-  const distance = Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
-  if (distance < 1) return;
-  photo_pinch?.(x,y,photoPinch ? distance/photoPinch.distance-1 : 0,photoPinch ? 1 : 0);
-  photoPinch = {x,y,distance};
-  if (event.cancelable) event.preventDefault();
-}
-function finishPhotoTouch(event) {
-  if (!photoPinch || event.touches.length >= 2) return;
-  const {x,y} = photoPinch;
-  photoPinch = undefined;
-  photo_pinch?.(x,y,0,event.type === "touchcancel" ? 3 : 2);
-}
-window.addEventListener("touchstart",photoTouch,{capture:true,passive:false});
-window.addEventListener("touchmove",photoTouch,{capture:true,passive:false});
-window.addEventListener("touchend",finishPhotoTouch,{capture:true,passive:true});
-window.addEventListener("touchcancel",finishPhotoTouch,{capture:true,passive:true});
-if (frame?.matches("iframe.rust-story[data-story]")) {
-  document.documentElement.dataset.embeddedStory = "";
-  window.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !event.defaultPrevented && frame.closest("[data-preview-expanded]")) {
-      parent.postMessage({type:"kui:preview-exit"}, location.origin);
+  function accountHost() {
+    if (state.story !== "user-menu") return {};
+    const frame = window.frameElement;
+    const host = frame?.ownerDocument.defaultView || window;
+    let pref = accountPreference;
+    if (!pref || frame) {
+      try { pref = host.localStorage.getItem("theme"); } catch {}
     }
-  });
-  window.addEventListener("wheel", event => {
-    if (selected.story === "photo-grid" && event.ctrlKey && !photoRegion?.viewer && containsScrollPoint(photoRegion,event.clientX,event.clientY)) return;
-    const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    const regions = horizontal ? horizontalScroll : editorScroll;
-    const delta = horizontal ? event.deltaX : event.deltaY;
-    if (!event.ctrlKey && !event.metaKey && regions.some(r => containsScrollPoint(r, event.clientX, event.clientY) && canScroll(r, delta))) return;
-    event.stopPropagation();
-  }, {capture:true, passive:true});
+    return {
+      accountCompact: !!frame?.closest("[data-preview-size=mobile]") || host.matchMedia("(max-width:639px)").matches,
+      accountAppearance: ["light", "dark"].includes(pref) ? pref : "system",
+    };
+  }
 
-  // The browser owns gestures on the document and fixed menu chrome. A pan
-  // starting on a scrollable row is handled by the GPUI touch recognizer.
-  let listPan, orbitPan, dialPan, photoPan, ticketPan;
-  const listPanStories = new Set(["team-switcher", "phone-input", "control-center", "mega-menu-morph", "morph-select", "rich-text-editor", "date-reel", "stretch-refresh", "card-to-article", "photo-grid", "code-suggestion", "ask-your-data"]);
-  window.addEventListener("touchstart", e => {
-    const t = e.touches[0];
-    ticketPan = selected.story === "ticket-tear" && e.touches.length === 1
-      && containsScrollPoint(ticketRegion, t.clientX, t.clientY);
-    photoPan = selected.story === "photo-grid" && photoRegion?.viewer && containsScrollPoint(photoRegion,t.clientX,t.clientY);
-    const orbit = orbitTouchRegion;
-    dialPan = selected.story === "control-center" && e.touches.length === 1
-      && containsScrollPoint(controlDialRegion, t.clientX, t.clientY);
-    orbitPan = selected.story === "orbit-menu" && e.touches.length === 1 && orbit
-      && Math.hypot(t.clientX - orbit.x - orbit.w / 2, t.clientY - orbit.y - orbit.h / 2) <= orbit.w / 2;
-    const atTouch = r => containsScrollPoint(r, t.clientX, t.clientY);
-    const horizontal = (["orbit-logos", "code-suggestion", "ask-your-data"].includes(selected.story))
-      ? horizontalScroll.find(atTouch) : undefined;
-    const vertical = listPanStories.has(selected.story) ? editorScroll.find(atTouch) : undefined;
-    listPan = e.touches.length === 1 && (horizontal || vertical)
-      ? { story: selected.story, x: t.screenX, y: t.screenY, horizontal, vertical, owned: false } : undefined;
-  }, {capture: true, passive: true});
-  window.addEventListener("touchmove", e => {
-    if ((orbitPan && selected.story === "orbit-menu" || dialPan && selected.story === "control-center" || photoPan && selected.story === "photo-grid" || ticketPan && selected.story === "ticket-tear") && e.touches.length === 1) {
-      if (e.cancelable) e.preventDefault();
+  const state = {
+    sid: Math.random().toString(36).slice(2) + Date.now().toString(36),
+    story: params.get("story") || "gallery",
+    theme: params.get("theme") ? (params.get("theme") === "dark" ? "dark" : "light") : (storedTheme === "dark" ? "dark" : "light"),
+    accent: params.get("accent") || storedAccent || "neutral",
+    lang: params.get("lang") === "en" ? "en" : (params.get("lang") === "zh" ? "zh" : "zh"),
+    motion: params.get("motion") || (matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "on"),
+    frame: null,
+    liveOk: true,
+    staticHost: false,
+    transientErrs: 0,
+    retryTimer: 0,
+    inFlight: false,
+    pendingEvents: [],
+    pendingReset: false,
+    pendingReload: false,
+    paintedNotified: false,
+    animating: false,
+    animRaf: 0,
+    visible: true,
+    dragging: false,
+    transform: { ox: 0, oy: 0, scale: 1 },
+  };
+
+  // Lazy offscreen WebGL Gouraud vertex-color triangle rasterizer (1:1 parity with native Metal path_pipe!)
+  let glState = null;
+  function getGouraudGL() {
+    if (glState !== null) return glState;
+    try {
+      const c = document.createElement("canvas");
+      const gl = c.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true })
+        || c.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true });
+      if (!gl) { glState = false; return false; }
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, `
+        attribute vec2 a_pos;
+        attribute vec4 a_col;
+        uniform vec2 u_vp;
+        varying vec4 v_col;
+        void main() {
+          v_col = a_col;
+          vec2 ndc = vec2((a_pos.x / u_vp.x) * 2.0 - 1.0, 1.0 - (a_pos.y / u_vp.y) * 2.0);
+          gl_Position = vec4(ndc, 0.0, 1.0);
+        }
+      `);
+      gl.compileShader(vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, `
+        precision mediump float;
+        varying vec4 v_col;
+        void main() {
+          gl_FragColor = vec4(v_col.rgb * v_col.a, v_col.a);
+        }
+      `);
+      gl.compileShader(fs);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { glState = false; return false; }
+      const buf = gl.createBuffer();
+      glState = {
+        canvas: c,
+        gl,
+        prog,
+        buf,
+        aPos: gl.getAttribLocation(prog, "a_pos"),
+        aCol: gl.getAttribLocation(prog, "a_col"),
+        uVp: gl.getUniformLocation(prog, "u_vp"),
+      };
+      return glState;
+    } catch (_) {
+      glState = false;
+      return false;
+    }
+  }
+
+  function hasPerVertexGradient(v) {
+    for (let j = 0; j + 17 < v.length; j += 18) {
+      if (Math.abs(v[j + 2] - v[j + 8]) > 0.004 || Math.abs(v[j + 3] - v[j + 9]) > 0.004 ||
+          Math.abs(v[j + 4] - v[j + 10]) > 0.004 || Math.abs(v[j + 5] - v[j + 11]) > 0.004 ||
+          Math.abs(v[j + 2] - v[j + 14]) > 0.004 || Math.abs(v[j + 3] - v[j + 15]) > 0.004 ||
+          Math.abs(v[j + 4] - v[j + 16]) > 0.004 || Math.abs(v[j + 5] - v[j + 17]) > 0.004) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function drawGouraudTris(v, fw, fh, dpr, scale) {
+    const g = getGouraudGL();
+    if (!g) return false;
+    const pw = Math.max(1, Math.round(fw * scale * dpr));
+    const ph = Math.max(1, Math.round(fh * scale * dpr));
+    if (g.canvas.width !== pw || g.canvas.height !== ph) {
+      g.canvas.width = pw;
+      g.canvas.height = ph;
+    }
+    const { gl } = g;
+    gl.viewport(0, 0, pw, ph);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(g.prog);
+    gl.uniform2f(g.uVp, fw, fh);
+    gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
+    const data = new Float32Array(v);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(g.aPos);
+    gl.vertexAttribPointer(g.aPos, 2, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(g.aCol);
+    gl.vertexAttribPointer(g.aCol, 4, gl.FLOAT, false, 24, 8);
+    gl.drawArrays(gl.TRIANGLES, 0, Math.floor(v.length / 6));
+    ctx.drawImage(g.canvas, 0, 0, fw, fh);
+    return true;
+  }
+
+  function applyThemeAttr() {
+    document.documentElement.dataset.theme = state.theme;
+    document.documentElement.style.colorScheme = state.theme;
+    document.documentElement.style.background = state.theme === "dark" ? "#000000" : "#ffffff";
+  }
+
+  function roundedRectPath(c, x, y, w, h, radii) {
+    const r0 = Math.min(radii[0] || 0, w * 0.5, h * 0.5);
+    const r1 = Math.min(radii[1] || 0, w * 0.5, h * 0.5);
+    const r2 = Math.min(radii[2] || 0, w * 0.5, h * 0.5);
+    const r3 = Math.min(radii[3] || 0, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + r0, y);
+    c.lineTo(x + w - r1, y);
+    if (r1 > 0) c.arcTo(x + w, y, x + w, y + r1, r1);
+    c.lineTo(x + w, y + h - r2);
+    if (r2 > 0) c.arcTo(x + w, y + h, x + w - r2, y + h, r2);
+    c.lineTo(x + r3, y + h);
+    if (r3 > 0) c.arcTo(x, y + h, x, y + h - r3, r3);
+    c.lineTo(x, y + r0);
+    if (r0 > 0) c.arcTo(x, y, x + r0, y, r0);
+    c.closePath();
+  }
+
+  function parseRgba(str) {
+    const m = /rgba?\(([^)]+)\)/.exec(str || "");
+    if (!m) return [0, 0, 0, 0];
+    return m[1].split(",").map((s) => parseFloat(s.trim()));
+  }
+
+  function notifyPainted(force) {
+    if (state.paintedNotified && !force) return;
+    state.paintedNotified = true;
+    if (window.kuiPreview) window.kuiPreview.painted = true;
+    try {
+      window.parent.postMessage({ type: "kui-story-painted", story: state.story }, "*");
+    } catch (_) {}
+  }
+
+  const raster = document.createElement("canvas");
+  const pixels = raster.getContext("2d");
+  function renderFrame() {
+    const frame = state.frame;
+    if (!frame) return;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    const rw = Math.max(1, rect.width);
+    const rh = Math.max(1, rect.height);
+    const cw = Math.max(1, Math.round(rw * dpr));
+    const ch = Math.max(1, Math.round(rh * dpr));
+    if (canvas.width !== cw || canvas.height !== ch) {
+      canvas.width = cw;
+      canvas.height = ch;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = frame.clear || (state.theme === "dark" ? "#000000" : "#ffffff");
+    ctx.fillRect(0, 0, cw, ch);
+
+    const scale = Math.min(rw / frame.w, rh / frame.h, 1.0);
+    const ox = (rw - frame.w * scale) * 0.5;
+    const oy = (rh - frame.h * scale) * 0.5;
+    state.transform = { ox, oy, scale };
+
+    ctx.scale(dpr, dpr);
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+
+    const ops = frame.ops || [];
+    for (let i = 0; i < ops.length; i++) {
+      const op = ops[i];
+      if (op.k === "cp") {
+        ctx.save();
+        if (op.r && (op.r[0] > 0.1 || op.r[1] > 0.1 || op.r[2] > 0.1 || op.r[3] > 0.1)) {
+          roundedRectPath(ctx, op.x, op.y, op.w, op.h, op.r);
+        } else {
+          ctx.beginPath();
+          ctx.rect(op.x, op.y, op.w, op.h);
+        }
+        ctx.clip();
+      } else if (op.k === "cx") {
+        ctx.restore();
+      } else if (op.k === "rg") {
+        const [r, g, b, a] = parseRgba(op.c);
+        if (a > 0.001 && op.rx > 0.5 && op.ry > 0.5) {
+          ctx.save();
+          ctx.translate(op.cx, op.cy);
+          ctx.scale(op.rx, op.ry);
+          const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+          if (op.compact) {
+            for (let i = 0; i <= 32; i++) {
+              const t = i / 32;
+              grad.addColorStop(t, `rgba(${r},${g},${b},${a * (1-t*t)**2})`);
+            }
+          } else {
+            grad.addColorStop(0.0, `rgba(${r},${g},${b},${(a * 1.0).toFixed(4)})`);
+            grad.addColorStop(0.22, `rgba(${r},${g},${b},${(a * 0.848).toFixed(4)})`);
+            grad.addColorStop(0.42, `rgba(${r},${g},${b},${(a * 0.549).toFixed(4)})`);
+            grad.addColorStop(0.62, `rgba(${r},${g},${b},${(a * 0.271).toFixed(4)})`);
+            grad.addColorStop(0.80, `rgba(${r},${g},${b},${(a * 0.088).toFixed(4)})`);
+            grad.addColorStop(0.92, `rgba(${r},${g},${b},${(a * 0.016).toFixed(4)})`);
+            grad.addColorStop(1.0, `rgba(${r},${g},${b},0)`);
+          }
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(0, 0, 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      } else if (op.k === "sh") {
+        ctx.save();
+        // Canvas shadow distances are device pixels and ignore the current transform.
+        const unit = dpr * scale;
+        const shift = cw + Math.ceil((op.w + (op.blur || 0) * 4) * unit);
+        ctx.shadowColor = op.c;
+        ctx.shadowBlur = (op.blur ?? 8) * unit;
+        ctx.shadowOffsetX = shift + (op.ox ?? 0) * unit;
+        ctx.shadowOffsetY = (op.oy ?? 2) * unit;
+        ctx.translate(-shift / unit, 0);
+        roundedRectPath(ctx, op.x, op.y, op.w, op.h, op.r || [0, 0, 0, 0]);
+        ctx.fillStyle = "#000";
+        ctx.fill();
+        ctx.restore();
+      } else if (op.k === "q") {
+        const [, , , bgA] = parseRgba(op.bg);
+        if (bgA > 0.001 || op.bg2) {
+          roundedRectPath(ctx, op.x, op.y, op.w, op.h, op.r || [0, 0, 0, 0]);
+          if (op.bg2) {
+            const ang = op.ga || 0;
+            const cx = op.x + op.w * 0.5, cy = op.y + op.h * 0.5;
+            const dx = Math.cos(ang) * op.w * 0.5, dy = Math.sin(ang) * op.h * 0.5;
+            const grad = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+            grad.addColorStop(0, op.bg);
+            if (op.smooth) {
+              const start = parseRgba(op.bg), end = parseRgba(op.bg2);
+              for (let i = 1; i < 24; i++) {
+                const t = i/24, amount = t*t*(3-2*t);
+                grad.addColorStop(t, "rgba(" + start.map((a,k) => a+(end[k]-a)*amount).join(",") + ")");
+              }
+            }
+            grad.addColorStop(1, op.bg2);
+            ctx.fillStyle = grad;
+          } else {
+            ctx.fillStyle = op.bg;
+          }
+          ctx.fill();
+        }
+        const bw = op.bw || [0, 0, 0, 0];
+        const [bt, br, bb, bl] = bw;
+        const maxBw = Math.max(bt, br, bb, bl);
+        const [, , , bcA] = parseRgba(op.bc);
+        if (maxBw > 0.01 && bcA > 0.001) {
+          if (bt === br && br === bb && bb === bl) {
+            roundedRectPath(ctx, op.x + bt * 0.5, op.y + bt * 0.5, Math.max(0, op.w - bt), Math.max(0, op.h - bt), op.r || [0, 0, 0, 0]);
+            ctx.strokeStyle = op.bc;
+            ctx.lineWidth = bt;
+            ctx.stroke();
+          } else {
+            ctx.strokeStyle = op.bc;
+            if (bt > 0.01) { ctx.beginPath(); ctx.lineWidth = bt; ctx.moveTo(op.x, op.y + bt * 0.5); ctx.lineTo(op.x + op.w, op.y + bt * 0.5); ctx.stroke(); }
+            if (bb > 0.01) { ctx.beginPath(); ctx.lineWidth = bb; ctx.moveTo(op.x, op.y + op.h - bb * 0.5); ctx.lineTo(op.x + op.w, op.y + op.h - bb * 0.5); ctx.stroke(); }
+            if (bl > 0.01) { ctx.beginPath(); ctx.lineWidth = bl; ctx.moveTo(op.x + bl * 0.5, op.y); ctx.lineTo(op.x + bl * 0.5, op.y + op.h); ctx.stroke(); }
+            if (br > 0.01) { ctx.beginPath(); ctx.lineWidth = br; ctx.moveTo(op.x + op.w - br * 0.5, op.y); ctx.lineTo(op.x + op.w - br * 0.5, op.y + op.h); ctx.stroke(); }
+          }
+        }
+      } else if (op.k === "rgba") {
+        if (raster.width !== op.cols || raster.height !== op.rows) {
+          raster.width = op.cols;
+          raster.height = op.rows;
+        }
+        const src = atob(op.data);
+        const image = pixels.createImageData(op.cols, op.rows);
+        for (let j = 0; j < src.length; ++j) image.data[j] = src.charCodeAt(j);
+        pixels.putImageData(image, 0, 0);
+        ctx.save();
+        ctx.globalAlpha *= op.alpha;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(raster, op.x, op.y, op.w, op.h);
+        ctx.restore();
+      } else if (op.k === "tr") {
+        const v = op.v || [];
+        if (v.length >= 18 && hasPerVertexGradient(v) && drawGouraudTris(v, frame.w, frame.h, dpr, scale)) {
+          continue;
+        }
+        let j = 0;
+        while (j + 17 < v.length) {
+          const r = Math.round(((v[j + 2] + v[j + 8] + v[j + 14]) / 3) * 255);
+          const g = Math.round(((v[j + 3] + v[j + 9] + v[j + 15]) / 3) * 255);
+          const b = Math.round(((v[j + 4] + v[j + 10] + v[j + 16]) / 3) * 255);
+          const a = Math.round(((v[j + 5] + v[j + 11] + v[j + 17]) / 3) * 1000) / 1000;
+          const style = `rgba(${r},${g},${b},${a})`;
+          ctx.beginPath();
+          let count = 0;
+          while (j + 17 < v.length) {
+            const nr = Math.round(((v[j + 2] + v[j + 8] + v[j + 14]) / 3) * 255);
+            const ng = Math.round(((v[j + 3] + v[j + 9] + v[j + 15]) / 3) * 255);
+            const nb = Math.round(((v[j + 4] + v[j + 10] + v[j + 16]) / 3) * 255);
+            const na = Math.round(((v[j + 5] + v[j + 11] + v[j + 17]) / 3) * 1000) / 1000;
+            if (count > 0 && (nr !== r || ng !== g || nb !== b || na !== a)) break;
+            ctx.moveTo(v[j], v[j + 1]);
+            ctx.lineTo(v[j + 6], v[j + 7]);
+            ctx.lineTo(v[j + 12], v[j + 13]);
+            ctx.closePath();
+            j += 18;
+            count++;
+          }
+          ctx.fillStyle = style;
+          ctx.fill();
+          if (a >= 0.99 && count > 1) {
+            ctx.strokeStyle = style;
+            ctx.lineWidth = 0.35;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+          }
+        }
+      } else if (op.k === "t") {
+        const fam = op.mo
+          ? '"Fira Code", "KUIStorySans", ui-monospace, monospace'
+          : '"KUI Preview Latin", "KUIStorySans", "KUIInputSans", "PingFang SC", sans-serif';
+        ctx.font = `${op.wt || 400} ${op.sz || 14}px ${fam}`;
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = op.c;
+        const lh = op.lh || (op.sz || 14) * 1.4;
+        const rawText = op.s || "";
+        const hardLines = rawText.split("\n");
+        const wrapped = [];
+        const singleLine = op.nw === 1;
+        const limit = (!singleLine && op.mw > 0 && op.mw < 900000) ? op.mw + 2.0 : 0;
+
+        for (const hl of hardLines) {
+          if (singleLine || !limit || ctx.measureText(hl).width <= limit) {
+            let line = hl;
+            if (op.tr === 1 && op.mw > 0 && op.mw < 900000 && ctx.measureText(line).width > op.mw + 2.0) {
+              while (line.length > 1 && ctx.measureText(line + "…").width > op.mw + 1.0) {
+                line = line.slice(0, -1);
+              }
+              line += "…";
+            }
+            wrapped.push(line);
+          } else {
+            // Word-aware Latin + character-aware CJK wrap
+            let cur = "";
+            let i = 0;
+            const chars = Array.from(hl);
+            while (i < chars.length) {
+              const ch = chars[i];
+              // Grab ASCII word token if Latin/digit
+              let tok = ch;
+              if (/[A-Za-z0-9._:/+-]/.test(ch)) {
+                let j = i + 1;
+                while (j < chars.length && /[A-Za-z0-9._:/+-]/.test(chars[j])) j++;
+                tok = chars.slice(i, j).join("");
+                i = j;
+              } else {
+                i++;
+              }
+              const cand = cur + tok;
+              if (cur && ctx.measureText(cand).width > limit) {
+                wrapped.push(cur.trimEnd());
+                cur = tok === " " ? "" : tok;
+                // If single token exceeds limit, break by char
+                while (cur.length > 1 && ctx.measureText(cur).width > limit) {
+                  let cut = 1;
+                  while (cut < cur.length && ctx.measureText(cur.slice(0, cut + 1)).width <= limit) cut++;
+                  wrapped.push(cur.slice(0, cut));
+                  cur = cur.slice(cut);
+                }
+              } else {
+                cur = cand;
+              }
+            }
+            if (cur) wrapped.push(cur);
+          }
+        }
+        for (let li = 0; li < wrapped.length; li++) {
+          const line = wrapped[li];
+          let tx = op.x;
+          if (op.mw > 0 && op.mw < 900000 && op.al) {
+            const m = ctx.measureText(line).width;
+            if (op.al === 1) tx = op.x + (op.mw - m) * 0.5;
+            else if (op.al === 2) tx = op.x + (op.mw - m);
+          }
+          ctx.fillText(line, tx, op.y + (li + 0.5) * lh);
+        }
+      }
+    }
+    ctx.restore();
+    notifyPainted();
+  }
+
+  function toLogicalCoords(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const { ox, oy, scale } = state.transform;
+    const lx = (ev.clientX - rect.left - ox) / (scale || 1);
+    const ly = (ev.clientY - rect.top - oy) / (scale || 1);
+    return { x: Math.round(lx * 10) / 10, y: Math.round(ly * 10) / 10 };
+  }
+
+  let mobileIds;
+  let staticRequest = 0;
+  async function loadStaticFallback() {
+    applyThemeAttr();
+    const request = ++staticRequest;
+    state.pendingEvents.length = 0;
+    const id = state.story.replace(/^theme-switch:reveal$/, "theme-switch")
+      .replace(/^theme-switch:(rise|eclipse|split)$/, "theme-switch-$1");
+    try {
+      let mobile = false;
+      if (canvas.clientWidth < 532) {
+        mobileIds ||= fetch("./frames/mobile.txt").then(r => r.text())
+          .then(text => new Set(text.trim().split(/\s+/))).catch(() => new Set());
+        mobile = (await mobileIds).has(id);
+      }
+      const suffix = (mobile ? ".mobile" : "") + (state.lang === "zh" ? ".zh" : "");
+      const resp = await fetch(`./frames/${encodeURIComponent(id)}${suffix}.${state.theme}.json`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const frame = await resp.json();
+      if (request !== staticRequest || state.pendingReload) return;
+      state.frame = frame;
+      statusEl.classList.add("hidden");
+      renderFrame();
+    } catch (_) {
+      if (request !== staticRequest) return;
+      statusEl.textContent = `KUI · ${state.story} (${state.theme})`;
+      statusEl.classList.remove("hidden");
+    }
+  }
+
+  async function flushLive() {
+    if (state.inFlight) return;
+    if (state.staticHost) {
+      if (state.pendingReload) {
+        state.pendingReload = false;
+        await loadStaticFallback();
+      }
       return;
     }
-    if (!listPan || listPan.story !== selected.story || e.touches.length !== 1) return;
-    const t = e.touches[0];
-    const dx = listPan.x - t.screenX;
-    const dy = listPan.y - t.screenY;
-    if (!listPan.owned) {
-      const sideways = Math.abs(dx) > Math.abs(dy);
-      const delta = sideways ? dx : dy;
-      if (delta === 0) return;
-      if (!canScroll(sideways ? listPan.horizontal : listPan.vertical, delta)) {
-        listPan = undefined;
+
+    state.inFlight = true;
+    const requestedStory = state.story;
+    const requestedTheme = state.theme;
+    const events = state.pendingEvents.splice(0, state.pendingEvents.length);
+    const reset = state.pendingReset;
+    state.pendingReset = false;
+    state.pendingReload = false;
+
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(320, Math.round(rect.width || 960));
+    const h = Math.max(220, Math.round(rect.height || 540));
+
+    try {
+      applyThemeAttr();
+      const resp = await fetch("/api/story", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sid: state.sid,
+          embedded: window.parent !== window,
+          themeHost,
+          ...accountHost(),
+          intentDark: (iconIntent || state.theme) === "dark",
+          story: state.story,
+          w,
+          h,
+          dark: state.theme === "dark",
+          systemDark: matchMedia("(prefers-color-scheme: dark)").matches,
+          zh: state.lang === "zh",
+          accent: state.accent,
+          motion: state.motion,
+          reset,
+          events,
+        }),
+      });
+      if ([404, 405, 501].includes(resp.status)) {
+        state.staticHost = true;
+        state.liveOk = false;
+        state.animating = false;
+        await loadStaticFallback();
         return;
       }
-      listPan.owned = true;
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (requestedStory !== state.story || state.pendingReset || requestedTheme !== state.theme) return;
+      if (typeof data.leave === "boolean" && window.parent !== window) {
+        window.parent.postMessage({ type: "kui:story-leave", back: data.leave }, location.origin);
+      }
+      if (data.motionChange) state.motion = data.motionChange;
+      themeTarget = data.themeTarget || null;
+      if (themeHost && data.themeChange) {
+        // Pointer activation was already sent as a reversible document press.
+        if (!events.some(e => e.type === "mouseup" && e.themeGesture)) sendTheme("activate", data.themeChange);
+      } else if (data.themeChange) {
+        if (data.preference) accountPreference = data.preference;
+        state.theme = data.themeChange;
+        applyThemeAttr();
+        if (window.parent !== window) {
+          window.parent.postMessage({ type: "kui-theme-change", theme: state.theme, preference: data.preference }, location.origin);
+        }
+      }
+      if (typeof data.clipboard === "string" && events.some(e => ["mouseup", "keydown"].includes(e.type))) {
+        let ok = false;
+        try {
+          await navigator.clipboard.writeText(data.clipboard);
+          ok = true;
+        } catch {}
+        if (requestedStory !== state.story || state.pendingReset) return;
+        state.pendingEvents.unshift({ type: "copy-result", ok });
+      }
+      state.liveOk = true;
+      state.transientErrs = 0;
+      if (data && data.frame) {
+        state.frame = data.frame;
+        state.animating = !!data.animating;
+        canvas.style.cursor = ["pointer","ns-resize","ew-resize","text"].includes(data.cursor) ? data.cursor : "default";
+        statusEl.classList.add("hidden");
+        renderFrame();
+        syncInput(data.editor);
+      }
+    } catch (_) {
+      state.transientErrs += 1;
+      state.animating = false;
+      // Preserve live interactivity across transient network/server glitches!
+      if (!state.frame) {
+        await loadStaticFallback();
+      }
+      if (state.transientErrs <= 3) {
+        clearTimeout(state.retryTimer);
+        state.retryTimer = setTimeout(() => {
+          state.pendingReload = true;
+          flushLive();
+        }, 120 * state.transientErrs);
+      }
+    } finally {
+      state.inFlight = false;
+      if (state.pendingReload || (!state.staticHost && (state.pendingEvents.length > 0 || state.pendingReset))) {
+        flushLive();
+      } else if (!state.staticHost && state.animating && state.visible && !document.hidden) {
+        cancelAnimationFrame(state.animRaf);
+        state.animRaf = requestAnimationFrame(() => {
+          if (state.animating && state.visible && !document.hidden) {
+            state.pendingReload = true;
+            flushLive();
+          }
+        });
+      }
     }
-    if (e.cancelable) e.preventDefault();
-    // Keep the iframe stationary for this gesture. A new outward swipe at
-    // the edge belongs to the browser, including its native momentum.
-  }, {capture: true, passive: false});
-  window.addEventListener("touchend", () => { listPan = orbitPan = dialPan = photoPan = ticketPan = undefined; }, {passive: true});
-  window.addEventListener("touchcancel", () => { listPan = orbitPan = dialPan = photoPan = ticketPan = undefined; }, {passive: true});
-  window.addEventListener("pointerdown", e => {
-    if (selected.story === "ticket-tear" && e.isPrimary && e.button === 0
-      && e.target instanceof HTMLCanvasElement && containsScrollPoint(ticketRegion, e.clientX, e.clientY)) {
-      e.target.setPointerCapture(e.pointerId);
+  }
+
+  function queueEvent(ev) {
+    if (state.staticHost) return;
+    // Coalesce consecutive mousemoves
+    if (ev.type === "mousemove" && state.pendingEvents.length > 0) {
+      const last = state.pendingEvents[state.pendingEvents.length - 1];
+      if (last.type === "mousemove") {
+        last.x = ev.x;
+        last.y = ev.y;
+        last.time = ev.time;
+        flushLive();
+        return;
+      }
     }
-  }, {capture: true, passive: true});
+    state.pendingEvents.push(ev);
+    flushLive();
+  }
 
-  // After a sidebar navigation the host has DOM focus. GPUI handles a touch
-  // tap on a button without focusing its DOM keyboard receiver (it only opens
-  // the software keyboard for text fields). Reconnect hardware keys on taps.
-  let tap;
-  window.addEventListener("pointerdown", e => {
-    tap = e.isPrimary && e.pointerType === "touch" && e.target instanceof HTMLCanvasElement
-      ? { id: e.pointerId, x: e.clientX, y: e.clientY } : undefined;
-  }, { passive: true });
-  window.addEventListener("pointermove", e => {
-    if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = undefined;
-  }, { passive: true });
-  window.addEventListener("pointercancel", () => { tap = undefined; }, { passive: true });
-  window.addEventListener("pointerup", e => {
-    const completed = tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) <= 8;
-    tap = undefined;
-    if (!completed) return;
-    const receiver = document.querySelector('body > textarea[inputmode="none"]');
-    if (receiver && document.activeElement !== receiver) receiver.focus({ preventScroll: true });
-  }, { passive: true });
-}
+  // Translate the K trigger from logical canvas units into iframe CSS pixels.
+  function sendTheme(phase, theme) {
+    if (!themeTarget) return;
+    const { x, y, w, h, radius, mode } = themeTarget;
+    const { ox, oy, scale } = state.transform;
+    const r = canvas.getBoundingClientRect();
+    const trigger = { x: r.left + ox + x * scale, y: r.top + oy + y * scale,
+      w: w * scale, h: h * scale, radius: radius * scale };
+    window.parent.postMessage({ type: "kui-theme-gesture", phase, theme, trigger, mode }, location.origin);
+  }
 
-// Request a single bitmap when a theme button receives hover or focus. An
-// ordinary gallery frame never reads its GPU canvas into a second surface.
-let lastPicture;
-let pictureRevision = 0;
-let pictureWanted = false;
-let picturePending = false;
-function discardPicture() {
-  ++pictureRevision;
-  picturePending = false;
-  lastPicture?.close();
-  lastPicture = undefined;
-}
-function preparePicture(wanted) {
-  pictureWanted = wanted;
-  if (!wanted) { discardPicture(); return; }
-  if (!running || picturePending || lastPicture || typeof createImageBitmap !== "function") return;
-  picturePending = true;
-  // A gesture can originate in a GPUI callback. Return to JS before requesting another draw.
-  queueMicrotask(() => { if (picturePending) request_snapshot(); });
-}
-function capturePicture() {
-  const source = document.querySelector("canvas");
-  if (!source?.width || !source.height) return;
-  picturePending = false;
-  const revision = ++pictureRevision;
-  createImageBitmap(source).then(bitmap => {
-    if (pictureRevision !== revision || !pictureWanted) { bitmap.close(); return; }
-    lastPicture = bitmap;
-  }).catch(() => { /* The host can keep a booting or lost canvas live. */ });
-}
-function copyPicture(destination) {
-  if (!lastPicture) return false;
-  const bitmap = lastPicture;
-  lastPicture = undefined;
-  destination.width = bitmap.width;
-  destination.height = bitmap.height;
-  const renderer = destination.getContext("bitmaprenderer");
-  if (renderer) { renderer.transferFromImageBitmap(bitmap); return true; }
-  const ctx = destination.getContext("2d");
-  if (ctx) ctx.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return !!ctx;
-}
+  function hitsTheme(p) {
+    const b = themeTarget;
+    return b && p.x >= b.x && p.y >= b.y && p.x < b.x + b.w && p.y < b.y + b.h;
+  }
 
-let themeTarget;
-let themeRadius;
-let themePointer;
-let consumeActivation = false;
-function themeMode(story) {
-  if (story === "theme-switch") return "reveal";
-  return /^theme-switch[-:](eclipse|split|rise)$/.exec(story)?.[1];
-}
-window.kuiThemeTarget = (x, y, w, h, radius) => {
-  themeTarget = new DOMRect(x, y, w, h);
-  themeRadius = radius;
-};
-const hitsKey = e => themeTarget && e.clientX >= themeTarget.left && e.clientX < themeTarget.right &&
-  e.clientY >= themeTarget.top && e.clientY < themeTarget.bottom;
-function gesture(phase) {
-  if (frame) parent.dispatchEvent(new CustomEvent("kui:theme-gesture", {
-    detail: {frame, bounds: themeTarget, mode: themeMode(selected.story), phase}
-  }));
-}
-function cancelGesture() {
-  if (themePointer !== undefined) gesture("cancel");
-  themePointer = undefined;
-  consumeActivation = false;
-}
-if (frame) {
-  let overKey = false;
-  window.addEventListener("pointermove", e => {
-    const over = Boolean(themeMode(selected.story) && hitsKey(e));
-    if (over && !overKey) gesture("warm");
-    if (!over && overKey) gesture("cool");
-    overKey = over;
-  }, {capture:true,passive:true});
-  window.addEventListener("pointerleave", () => { if (overKey) gesture("cool"); overKey = false; });
-  window.addEventListener("pointerdown", e => {
-    if (!e.isPrimary || e.button !== 0) return;
-    consumeActivation = false;
-    if (!themeMode(selected.story) || !hitsKey(e)) return;
-    themePointer = e.pointerId;
-    gesture("begin");
-  }, true);
-  window.addEventListener("pointerup", e => {
-    if (e.pointerId !== themePointer) return;
-    themePointer = undefined;
-    consumeActivation = true;
-    setTimeout(() => { consumeActivation = false; }, 0);
-    gesture(hitsKey(e) ? "commit" : "cancel");
-  }, true);
-  window.addEventListener("pointercancel", cancelGesture, true);
-  window.addEventListener("blur", cancelGesture);
-  window.addEventListener("keydown", () => { consumeActivation = false; }, true);
-}
-window.kuiPointerActivated = () => {
-  const consumed = consumeActivation;
-  consumeActivation = false;
-  return consumed;
-};
+  canvas.addEventListener("pointermove", (ev) => {
+    // queueEvent coalesces pending motion. Always retain the last point
+    // so leaving a hit region cannot strand a tooltip or a drag target.
+    const p = toLogicalCoords(ev);
+    queueEvent({ type: "mousemove", time: ev.timeStamp, x: p.x, y: p.y });
+  });
 
-function initialSelection() {
-  return {
-    story: frame?.dataset.storyKey ?? params.get("story") ?? "",
-    lang: frame?.dataset.lang ?? params.get("lang") ?? "en",
+  canvas.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+  });
+
+  const fieldStory = () => Boolean(editorBox) || ["agent-permissions", "agent-plan", "agent-memory", "agent-inbox-board", "inbox", "agent-activity", "agent-tasks", "agent-tool-calls", "input", "textarea", "password-field", "search-field", "password-strength"].includes(state.story);
+  // Transient browser input for IME and mobile keyboards. The editor's
+  // value, selection, undo log and visual layout all stay in KGPUI.
+  const mirror = document.createElement("textarea");
+  mirror.tabIndex = -1;
+  mirror.autocomplete = "off";
+  mirror.autocapitalize = "off";
+  mirror.spellcheck = false;
+  mirror.setAttribute("autocorrect", "off");
+  mirror.style.cssText = "position:fixed;left:0;top:0;opacity:0;width:1px;height:1px;padding:0;border:0;pointer-events:none;font-size:16px;resize:none";
+  mirror.hidden = true;
+  document.body.appendChild(mirror);
+  let editorBox = null;
+  let composing = false;
+  let lastCommit = "";
+  function syncInput(editor) {
+    editorBox = editor || null;
+    mirror.hidden = !editor;
+    if (editor) {
+      const {ox, oy, scale} = state.transform;
+      mirror.style.left = (ox + editor.x * scale) + "px";
+      mirror.style.top = (oy + editor.y * scale) + "px";
+      mirror.setAttribute("aria-label", editor.label);
+    }
+    if (state.pendingEvents.length || state.dragging) return;
+    if (document.activeElement === canvas && editor?.focused) mirror.focus({preventScroll:true});
+    if (document.activeElement === mirror && !editor?.focused) canvas.focus({preventScroll:true});
+  }
+  mirror.addEventListener("compositionstart", () => { composing = true; lastCommit = ""; });
+  mirror.addEventListener("compositionend", ev => {
+    composing = false;
+    lastCommit = ev.data || "";
+    if (lastCommit) queueEvent({type:"text", text:lastCommit});
+    mirror.value = "";
+  });
+  mirror.addEventListener("input", ev => {
+    if (composing || ev.isComposing) return;
+    const text = mirror.value;
+    mirror.value = "";
+    if (text && !(lastCommit && text === lastCommit)) queueEvent({type:"text", text});
+    lastCommit = "";
+  });
+  mirror.addEventListener("beforeinput", ev => {
+    if (composing || ev.isComposing) return;
+    const key = {deleteContentBackward:"Backspace",deleteContentForward:"Delete",insertLineBreak:"Enter",insertParagraph:"Enter"}[ev.inputType];
+    if (key) { ev.preventDefault(); queueEvent({type:"keydown",key}); }
+  });
+  mirror.addEventListener("blur", () => { composing = false; lastCommit = ""; mirror.value = ""; });
+  let priorPress = null;
+  canvas.addEventListener("pointerdown", (ev) => {
+    const pressPoint = toLogicalCoords(ev);
+    if (fieldStory() && editorBox && pressPoint.x >= editorBox.x && pressPoint.x <= editorBox.x+editorBox.w &&
+        pressPoint.y >= editorBox.y && pressPoint.y <= editorBox.y+editorBox.h) {
+      ev.preventDefault();
+      mirror.focus({preventScroll:true});
+    } else canvas.focus({preventScroll:true});
+    state.dragging = true;
+    try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+    const p = toLogicalCoords(ev);
+    if (themeHost && ev.isPrimary && ev.button === 0 && hitsTheme(p)) {
+      themePointer = ev.pointerId;
+      sendTheme("begin");
+    }
+    const clicks = fieldStory() && priorPress && ev.timeStamp - priorPress.at < 400 &&
+      Math.hypot(p.x - priorPress.x, p.y - priorPress.y) <= 4 ? priorPress.clicks % 3 + 1 : 1;
+    priorPress = { x: p.x, y: p.y, at: ev.timeStamp, clicks };
+    queueEvent({ type: "mousedown", clicks, shift: ev.shiftKey, time: ev.timeStamp, x: p.x, y: p.y, button: ev.button === 2 ? 3 : 1 });
+  });
+
+  canvas.addEventListener("pointerup", (ev) => {
+    state.dragging = false;
+    try { canvas.releasePointerCapture(ev.pointerId); } catch (_) {}
+    const p = toLogicalCoords(ev);
+    const themeGesture = themePointer === ev.pointerId;
+    if (themeGesture) {
+      themePointer = null;
+      sendTheme(hitsTheme(p) ? "commit" : "cancel");
+    }
+    queueEvent({ type: "mouseup", themeGesture, time: ev.timeStamp, x: p.x, y: p.y, button: ev.button === 2 ? 3 : 1 });
+  });
+
+  function cancelPointer() {
+    if (themePointer !== null) {
+      themePointer = null;
+      sendTheme("cancel");
+    }
+    if (!state.dragging) return;
+    state.dragging = false;
+    // Never turn browser gesture cancellation into activation under the finger.
+    queueEvent({ type: "mouseup", cancelled: true, x: -1, y: -1, button: 1 });
+  }
+  canvas.addEventListener("pointercancel", cancelPointer);
+  canvas.addEventListener("lostpointercapture", cancelPointer);
+  window.addEventListener("blur", () => {
+    cancelPointer();
+    queueEvent({ type: "keyup", key: "" });
+  });
+
+  function pasteField(ev) {
+    if (!fieldStory() || state.staticHost) return;
+    const text = ev.clipboardData?.getData("text/plain");
+    if (text) {
+      ev.preventDefault();
+      queueEvent({ type: "text", text: text.slice(0, 8192) });
+    }
+  }
+  canvas.addEventListener("paste",pasteField);
+  mirror.addEventListener("paste",pasteField);
+
+  canvas.addEventListener("compositionend", (ev) => {
+    if (ev.data) {
+      queueEvent({ type: "text", text: ev.data });
+    }
+  });
+
+  if ("IntersectionObserver" in window) {
+    const visIo = new IntersectionObserver((entries) => {
+      const vis = entries.some((e) => e.isIntersecting);
+      state.visible = vis;
+      if (vis && state.animating && !document.hidden && !state.staticHost) {
+        state.pendingReload = true;
+        flushLive();
+      }
+    });
+    visIo.observe(canvas);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.animating && state.visible && !state.staticHost) {
+      state.pendingReload = true;
+      flushLive();
+    }
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    if (!state.dragging) {
+      queueEvent({ type: "mouseleave", x: -9999, y: -9999 });
+    }
+  });
+
+  canvas.addEventListener("wheel", (ev) => {
+    const p = toLogicalCoords(ev);
+    // K's native input adapter uses positive-up wheel ticks, 32 logical px each.
+    const unit = ev.deltaMode === 1 ? 16 : ev.deltaMode === 2 ? canvas.clientHeight : 1;
+    const ticks = -unit / (32 * state.transform.scale);
+    if (state.story === "workflow-builder" && (ev.ctrlKey || ev.metaKey)) ev.preventDefault();
+    queueEvent({ type: "wheel", x: p.x, y: p.y, dx: ev.deltaX * ticks, dy: ev.deltaY * ticks, ctrl: ev.ctrlKey, meta: ev.metaKey });
+  }, { passive: false });
+
+  function previewKey(ev) {
+    if (ev.target === mirror) {
+      lastCommit = "";
+      if (composing || ev.isComposing || ev.keyCode === 229) return;
+      if ((!ev.ctrlKey && !ev.metaKey || ev.getModifierState("AltGraph")) &&
+          (Array.from(ev.key).length === 1 || ev.key === "Dead")) return;
+    }
+    if (ev.key === "Escape" && window.parent !== window && !ev.isComposing) {
+      window.parent.postMessage({ type: "kui:preview-exit" }, location.origin);
+    }
+    if (state.staticHost || ev.isComposing) return;
+    if (ev.repeat && (state.story === "confirm-morph" || state.story === "hold-to-confirm") &&
+        (ev.key === " " || ev.key === "Enter")) {
+      ev.preventDefault();
+      return;
+    }
+    if (state.story === "glow-keyboard" && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
+      // SDL and the web adapter both send committed characters separately from control keys.
+      if (Array.from(ev.key).length === 1) {
+        queueEvent({ type: "text", text: ev.key, shift: ev.shiftKey });
+        ev.preventDefault();
+        return;
+      }
+      if (ev.key === "Shift" || ev.key === "CapsLock" || /^F([1-9]|1[0-2])$/.test(ev.key)) {
+        queueEvent({ type: "keydown", key: ev.code === "ShiftRight" ? "Right Shift" : ev.key, shift: ev.shiftKey });
+        ev.preventDefault();
+        return;
+      }
+    }
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) {
+      const selectAll = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "a";
+      const shiftColumn = ev.altKey && (
+        (state.story === "task-board" && ["ArrowLeft", "ArrowRight"].includes(ev.key)) ||
+        ((state.story === "workflow-builder" || state.story === "agent-tool-calls" || state.story === "agent-orchestration" || state.story === "agent-chat") && ev.key.startsWith("Arrow")) ||
+        (state.story === "kanban" && (ev.key.startsWith("Arrow") || ["j", "k"].includes(ev.key)))
+      );
+      const submit = (ev.metaKey || ev.ctrlKey) && ev.key === "Enter";
+      const edit = fieldStory() && ((ev.metaKey || ev.ctrlKey) && ["z","y","x","c"].includes(ev.key.toLowerCase()) ||
+        ["Backspace","Delete","ArrowLeft","ArrowRight","Home","End"].includes(ev.key));
+      if (selectAll || shiftColumn || submit || edit) {
+        ev.preventDefault();
+        queueEvent({ type: "keydown", key: ev.key, alt: ev.altKey, shift: ev.shiftKey, ctrl: ev.ctrlKey, meta: ev.metaKey });
+      }
+      return;
+    }
+    if (ev.key === " ") {
+      queueEvent({ type: "keydown", key: "Space", shift: ev.shiftKey });
+      queueEvent({ type: "text", text: " " });
+      ev.preventDefault();
+    } else if (Array.from(ev.key).length === 1) {
+      queueEvent({ type: "text", text: ev.key });
+      ev.preventDefault();
+    } else if (
+      ev.key === "Backspace" || ev.key === "Delete" || ev.key === "Enter" ||
+      (state.story === "context-menu" && (ev.key === "ContextMenu" || (ev.shiftKey && ev.key === "F10"))) ||
+      ev.key === "Escape" || ev.key === "Tab" || ev.key === "Home" || ev.key === "End" ||
+      ev.key === "PageUp" || ev.key === "PageDown" ||
+      ev.key.startsWith("Arrow")
+    ) {
+      queueEvent({ type: "keydown", key: ev.key, shift: ev.shiftKey });
+      ev.preventDefault();
+    }
+  }
+  canvas.addEventListener("keydown",previewKey);
+  mirror.addEventListener("keydown",previewKey);
+
+  canvas.addEventListener("keyup", ev => {
+    if (state.story === "glow-keyboard" || ev.key === "Enter" || ev.key === " ") {
+      queueEvent({ type: "keyup", key: ev.key });
+    }
+  });
+  canvas.addEventListener("blur", () => queueEvent({ type: "keyup", key: "" }));
+
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    renderFrame();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      state.pendingReload = true;
+      flushLive();
+    }, 60);
+  });
+
+  function showStory(story, lang, opts) {
+    if (story && story !== state.story) {
+      state.story = story;
+      state.pendingEvents.length = 0;
+      state.dragging = false;
+      state.animating = false;
+      cancelAnimationFrame(state.animRaf);
+      state.paintedNotified = false;
+    }
+    if (typeof lang === "string") state.lang = lang === "en" ? "en" : "zh";
+    if (opts && opts.theme) state.theme = opts.theme === "dark" ? "dark" : "light";
+    if (opts && typeof opts.accent === "string") state.accent = opts.accent;
+    if (opts && typeof opts.motion === "string") state.motion = opts.motion;
+    state.pendingReset = true;
+    state.pendingReload = true;
+    applyThemeAttr();
+    flushLive();
+  }
+
+  function resetStory() {
+    state.pendingEvents.length = 0;
+    state.dragging = false;
+    state.pendingReset = true;
+    state.pendingReload = true;
+    flushLive();
+  }
+
+  window.kuiPreview = {
+    show: showStory,
+    reset: resetStory,
+    replay: resetStory,
+    painted: false,
   };
-}
 
-function initialDark() {
-  const hostTheme = frame?.ownerDocument.documentElement.dataset.theme;
-  return hostTheme ? hostTheme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-}
-
-function setPageColor() {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  document.documentElement.style.colorScheme = dark ? "dark" : "light";
-}
-
-const textFieldStories = new Set(["kense-gateway", "kense-sandbox", "kense-workbench", "kense-klang", "input", "textarea", "password-field", "password-strength", "search-field", "expanding-search", "inline-edit", "combobox", "morph-select", "scrub-input", "number-field", "tag-input", "multi-select", "mention-input", "emoji-picker", "color-picker", "phone-input", "rich-text-editor", "time-picker", "chat-thread", "ai-command", "agent-plan", "comment-thread", "provider-keys", "team-switcher", "share-access", "json-viewer", "data-grid", "confirm-popover", "stepper", "image-generation", "enrich-column", "app-shell", "app-shell-flat", "agent-activity", "agents", "inbox", "agent-inbox-board", "agent-memory", "agent-orchestration", "agent-permissions", "agent-run-detail", "agent-schedules", "agent-skills", "agent-tasks", "agent-thread", "agent-tool-calls", "agent-usage", "assistant-home", "assistant-overview", "agent-chat", "agent-chat-rail", "agent-chat-progress", "agent-run", "ai-chat-revenue", "ai-chat-spend", "onboarding", "onboarding-website", "onboarding-brand", "onboarding-tone", "onboarding-ready", "settings-general", "settings-profile", "settings-preferences", "settings-models", "settings-members", "settings-subscription", "settings-notifications", "settings-privacy", "settings-security", "analytics", "crm", "evals", "files", "folder", "integrations", "kanban", "workflow-builder", "ai-search", "ai-search-results", "agent-crew", "agent-findings", "agent-gallery", "agent-steering", "app-directory", "approval-card", "approval-gates", "away-summary", "billing-schedule", "brand-regions", "chat-composer", "client-context", "collaboration-stream", "command-menu", "comments-panel", "data-table", "decision-card", "decision-tree", "inspect-composer", "integration-picker", "integration-settings", "invoice-credit", "live-session", "memory-panel", "prompt-explorer", "prompt-library", "revenue-chat", "review-center", "run-controls", "stepper-form", "task-board", "tool-access-map", "writing-assistant"]);
-let inputFont;
-function warmInputFont(story) {
-  if (running && textFieldStories.has(story)) inputFont ??= fetch(new URL("./fonts/KUIInputSans.ttf", import.meta.url))
-    .then(async res => {
-      if (!res.ok || !install_input_font(new Uint8Array(await res.arrayBuffer()))) throw new Error("Input font unavailable");
-    }).catch(error => { inputFont = undefined; console.warn(error.message); });
-}
-function show(story, lang) {
-  warmInputFont(story);
-  if (selected.story === "card-to-article" && (selected.story !== story || selected.lang !== lang)) window.kuiArticleModal(false);
-  if (selected.story !== story || selected.lang !== lang) { cancelGesture(); themeTarget = undefined; editorScroll = []; horizontalScroll = []; orbitTouchRegion = controlDialRegion = photoRegion = photoPinch = ticketRegion = undefined; preparePicture(false); }
-  if (selected.story === "holo-card" && story !== "holo-card") stopHoloOrientation();
-  selected = { story, lang };
-  document.documentElement.dataset.story = story.split(":")[0];
-  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  if (!running) return;
-  if (mounted?.story === story && mounted?.lang === lang) return;
-  ++paintRevision;
-  paintedStory = undefined;
-  if (frame) delete frame.dataset.renderedStory;
-  if (frame && themeMode(story)) set_icon_intent(dark);
-  if (show_story(story, lang === "zh")) {
-    delete document.documentElement.dataset.previewError;
-    mounted = selected;
-    reportHoloPreferences();
-    const address = new URL(location.href);
-    address.searchParams.set("story", story);
-    address.searchParams.set("lang", lang);
-    history.replaceState(null, "", address);
-  } else {
-    // Do not leave the last interactive control under an unrelated page title.
-    mounted = undefined;
-    paintedStory = undefined;
-    document.documentElement.dataset.previewError = "true";
-    finishWaiters();
-    if (frame) delete frame.dataset.renderedStory;
-    status.hidden = false;
-    status.textContent = lang === "zh" ? "此预览未能打开，请刷新页面重试。" : "This preview could not open. Reload the page to retry.";
-  }
-}
-
-function finishWaiters() {
-  for (const resolve of waiters) resolve();
-  waiters.clear();
-}
-
-function preferences(nextDark, nextReduced, waitForPaint = true) {
-  if (dark !== nextDark) {
-    discardPicture();
-    ++paintRevision;
-    paintedDark = undefined;
-    finishWaiters();
-  }
-  dark = nextDark;
-  reduced = nextReduced;
-  setPageColor();
-  if (running) set_preferences(dark, reduced);
-  if (!waitForPaint || !running || paintedDark === dark || !embedded) return Promise.resolve();
-  return new Promise(resolve => waiters.add(resolve));
-}
-
-function revealHostFrame() {
-  const hostHidden = (frame?.ownerDocument ?? document).hidden;
-  if (!frame || !paintedStory || hostHidden) return;
-  nativeRequestAnimationFrame(() => {
-    nativeRequestAnimationFrame(() => {
-      if (frame && paintedStory && !(frame.ownerDocument ?? document).hidden) {
-        frame.parentElement?.setAttribute("data-gpui-painted", "");
-      }
-    });
-  });
-}
-
-// GPUI calls this during prepaint. When the preview height changes, defer the
-// iframe style mutation to a macrotask after presentation so WebKit never has
-// its active GPU surface invalidated mid-frame.
-window.kuiFramePainted = (height, renderedDark) => {
-  // This hook runs during scene prepaint; controls register their current regions
-  // during the following paint, so geometry from previous frames cannot linger.
-  editorScroll = [];
-  horizontalScroll = [];
-  ticketRegion = undefined;
-  if (document.documentElement.dataset.previewError) return;
-  const nextHeight = frame && height > 0 && frame.classList.contains("rust-story") ? height + "px" : "";
-  const styleDiffers = Boolean(nextHeight && frame.style.height !== nextHeight);
-  const geomDiffers = Boolean(nextHeight && Math.abs(frame.getBoundingClientRect().height - height) > 0.5);
-  const needsResize = styleDiffers && geomDiffers;
-  if (!picturePending && !styleDiffers && renderedDark === paintedDark && mounted === paintedStory && !waiters.size) return;
-  const revision = paintRevision;
-  const story = mounted;
-  if (needsResize) {
-    nativeRequestAnimationFrame(() => {
-      if (revision !== paintRevision || story !== mounted || document.documentElement.dataset.previewError) return;
-      if (frame && frame.style.height !== nextHeight) {
-        frame.style.height = nextHeight;
-      }
-      if (running) request_snapshot();
-    });
-    return;
-  }
-  queueMicrotask(() => {
-    if (revision !== paintRevision || renderedDark !== dark || story !== mounted || document.documentElement.dataset.previewError) return;
-    if (picturePending) capturePicture();
-    if (styleDiffers && frame.style.height !== nextHeight) frame.style.height = nextHeight;
-    paintedDark = renderedDark;
-    paintedStory = story;
-    status.hidden = true;
-    document.body.removeAttribute("aria-busy");
-    if (frame) {
-      frame.dataset.renderedTheme = renderedDark ? "dark" : "light";
-      frame.dataset.renderedStory = story?.story ?? "";
-      revealHostFrame();
+  window.addEventListener("message", (ev) => {
+    if (ev.source !== window.parent || ev.origin !== location.origin) return;
+    const msg = ev.data;
+    if (!msg || typeof msg !== "object") return;
+    if (msg.type === "kui-story-ping") {
+      if (state.paintedNotified) notifyPainted(true);
+      return;
     }
-    finishWaiters();
+    if (msg.type === "kui-preview-config" || msg.type === "kui-story-config") {
+      const storyChanged = !!(msg.story && msg.story !== state.story);
+      if (storyChanged) {
+        state.story = msg.story;
+        state.pendingEvents.length = 0;
+        state.dragging = false;
+        state.animating = false;
+        cancelAnimationFrame(state.animRaf);
+        state.paintedNotified = false;
+        state.pendingReset = true;
+      }
+      iconIntent = msg.intent || null;
+      if (msg.theme) state.theme = msg.theme === "dark" ? "dark" : "light";
+      if (typeof msg.accent === "string") state.accent = msg.accent;
+      if (typeof msg.lang === "string") state.lang = msg.lang === "en" ? "en" : "zh";
+      if (typeof msg.motion === "string") state.motion = msg.motion;
+      state.pendingReload = true;
+      applyThemeAttr();
+      flushLive();
+    } else if (msg.type === "kui-preview-reset") {
+      resetStory();
+    }
   });
-};
 
-window.kuiPreviewStarted = () => {
-  running = true;
-  try { sessionStorage.removeItem(bootRetryKey); } catch { /* Storage can be disabled. */ }
-  set_accent(...accentPair);
-  show(selected.story, selected.lang);
-  set_preferences(dark, reduced);
-  if (!embedded || !selected.story) status.hidden = true;
-};
-window.kuiPreview = {
-  show,
-  replay() {
-    if (!running || !selected.story) return;
-    mounted = undefined;
-    show(selected.story, selected.lang);
-  },
-  preferences,
-  accent,
-  preparePicture,
-  copyPicture,
-  controlRadius: () => themeRadius,
-  iconIntent: dark => { if (running) set_icon_intent(dark); }
-};
-motion.addEventListener("change", () => preferences(dark, motion.matches));
-window.addEventListener("pagehide", () => { if (orientationActive) stopHoloOrientation(); window.kuiArticleModal(false); editorScroll = []; horizontalScroll = []; preparePicture(false); finishWaiters(); }, { once: true });
-setPageColor();
-show(selected.story, selected.lang);
-status.textContent = "";
+  // Re-render once custom fonts load so CJK/English metrics are crisp
+  if (document.fonts && document.fonts.ready) {
+    const faces = [400, 500, 600, 700].map(weight => `${weight} 14px "KUI Preview Latin"`);
+    faces.push('14px "Fira Code"', '14px "KUIStorySans"', '500 14px "KUIStorySans"', '600 14px "KUIStorySans"');
+    Promise.allSettled(faces.map(font => document.fonts.load(font))).then(() => {
+      if (state.frame) renderFrame();
+    });
+  }
 
-try {
-  let init;
-  ({ default: init, start, show_story, install_input_font, request_snapshot, set_preferences, set_icon_intent, set_accent, set_holo_preferences, photo_pinch } = await import("./pkg/kui_web.js"));
-  try {
-    await init({ module_or_path: wasmDownload });
-  } catch (error) {
-    if (!canStreamGzip) throw error;
-    await init({ module_or_path: wasmUrl });
-  }
-  if (frame?.dataset.storyKey) selected = initialSelection();
-  mounted = selected;
-  set_accent(...accentPair);
-  start(mounted.story, dark, reduced, mounted.lang === "zh", embedded);
-} catch (error) {
-  if (!retryBootNetworkFailure(error)) {
-    document.documentElement.dataset.previewError = "true";
-    document.body.removeAttribute("aria-busy");
-    status.textContent = selected.lang === "zh" ? "预览未能加载，请刷新重试。" : "Preview could not load. Refresh to retry.";
-    finishWaiters();
-    console.error(error);
-  }
-}
-
-// Notify GPUI once per visibility edge; hidden previews must not keep a paint clock alive.
-let lastActivity;
-let pausedFrames = [];
-let nextPausedFrameId = 1_000_000;
-const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);
-const nativeCancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-window.requestAnimationFrame = cb => {
-  if (paintedStory && (document.hidden || self.kuiStoryInViewport === false || self.kuiStoryPageActive === false)) {
-    const id = ++nextPausedFrameId;
-    pausedFrames.push({ id, cb });
-    return id;
-  }
-  return nativeRequestAnimationFrame(cb);
-};
-window.cancelAnimationFrame = id => {
-  if (id > 1_000_000) {
-    pausedFrames = pausedFrames.filter(item => item.id !== id);
-    return;
-  }
-  nativeCancelAnimationFrame(id);
-};
-function flushPausedFrames() {
-  if (!pausedFrames.length) return;
-  const batch = pausedFrames;
-  pausedFrames = [];
-  for (const item of batch) nativeRequestAnimationFrame(item.cb);
-}
-function syncPreviewActivity() {
-  const active = !document.hidden && self.kuiStoryInViewport !== false && self.kuiStoryPageActive !== false;
-  if (active) {
-    flushPausedFrames();
-    revealHostFrame();
-  }
-  if (active === lastActivity || !running) return;
-  lastActivity = active;
-  request_snapshot();
-}
-const visibilityHost = frame?.ownerDocument.defaultView;
-let visibilityListeners;
-let visibilityCheck;
-function refreshFrameVisibility() {
-  visibilityCheck = undefined;
-  const bounds = frame.getBoundingClientRect();
-  self.kuiStoryInViewport = bounds.width > 0 && bounds.height > 0
-    && bounds.bottom > 0 && bounds.right > 0
-    && bounds.top < visibilityHost.innerHeight && bounds.left < visibilityHost.innerWidth
-    && !frame.closest("[hidden], details:not([open])");
-  syncPreviewActivity();
-}
-function scheduleFrameVisibility() {
-  visibilityCheck ??= setTimeout(refreshFrameVisibility, 0);
-}
-const VisibilityObserver = visibilityHost?.IntersectionObserver ?? IntersectionObserver;
-const visibilityObserver = new VisibilityObserver(entries => {
-  // Embedded document intersections can go false during focus scrolling,
-  // even while the frame is fully on screen. Verify in the host's coordinates.
-  if (visibilityHost) {
-    scheduleFrameVisibility();
-  } else if (entries.length) {
-    self.kuiStoryInViewport = entries.at(-1).isIntersecting;
-    syncPreviewActivity();
-  }
-});
-function watchPreviewVisibility() {
-  visibilityObserver.observe(frame ?? document.documentElement);
-  if (visibilityHost && !visibilityListeners) {
-    visibilityListeners = new AbortController();
-    const options = { capture: true, passive: true, signal: visibilityListeners.signal };
-    visibilityHost.addEventListener("scroll", scheduleFrameVisibility, options);
-    visibilityHost.addEventListener("resize", scheduleFrameVisibility, options);
-    scheduleFrameVisibility();
-  }
-}
-document.addEventListener("visibilitychange", syncPreviewActivity);
-window.addEventListener("pagehide", () => {
-  self.kuiStoryPageActive = false;
-  visibilityObserver.disconnect();
-  visibilityListeners?.abort();
-  visibilityListeners = undefined;
-  if (visibilityCheck !== undefined) clearTimeout(visibilityCheck);
-  visibilityCheck = undefined;
-  syncPreviewActivity();
-});
-window.addEventListener("pageshow", () => {
-  self.kuiStoryPageActive = true;
-  watchPreviewVisibility();
-  syncPreviewActivity();
-});
-watchPreviewVisibility();
-syncPreviewActivity();
-
-// WebKit may resize the GPU surface before GPUI has consumed the platform
-// callback. Reconcile logical bounds and scale after the resize observers run.
-// This only runs on geometry changes, never as an idle animation loop.
-let viewportSyncQueued = false;
-function syncPreviewViewport() {
-  if (!running || viewportSyncQueued) return;
-  viewportSyncQueued = true;
-  queueMicrotask(() => {
-    viewportSyncQueued = false;
-    if (running) request_snapshot();
-  });
-}
-new ResizeObserver(syncPreviewViewport).observe(document.documentElement);
-window.addEventListener("resize", syncPreviewViewport);
+  state.pendingReload = true;
+  flushLive();
+})();

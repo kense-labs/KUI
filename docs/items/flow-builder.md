@@ -4,39 +4,26 @@ Build and test top-down agent automations in place — `+` buttons on every conn
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add flow-builder`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add flow-builder`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::flow_builder::{
-    FlowBranchPath, FlowBuilder, FlowBuilderEvent, FlowStep, FlowStepKind,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.flow_builder;
 
-let builder = cx.new(|cx| {
-    FlowBuilder::new("signup-onboarding", cx)
-        .with_name("Onboard new signups")
-        .with_steps(vec![
-            FlowStep::new("signup", FlowStepKind::Trigger, "New signup").with_icon("form").with_detail("Signup form").with_note("Someone signs up on the website"),
-            FlowStep::new("research", FlowStepKind::Agent, "Research the company").with_detail("Claude · web search").with_note("Reads their site, finds size and industry"),
-            FlowStep::new("size", FlowStepKind::Branch, "Company size").with_detail("employees > 200").with_paths(vec![
-                FlowBranchPath::new("enterprise", "Enterprise").with_steps(vec![
-                    FlowStep::new("crm", FlowStepKind::Action, "Create CRM deal").with_icon("hubspot"),
-                ]),
-                FlowBranchPath::new("self", "Self-serve").with_steps(vec![
-                    FlowStep::new("welcome", FlowStepKind::Action, "Send welcome email").with_icon("gmail"),
-                ]),
-            ]),
-        ])
-});
-cx.subscribe(&builder, |_, ev: &FlowBuilderEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_flow_builder::new("flow-builder");
+    kui_flow_builder::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -45,7 +32,7 @@ Clicking `+` on any vertical connector opens an insertion menu (`Agent`, `Slack`
 
 ## API
 
-Primary GPUI type: `FlowBuilder` (`kui::components::flow_builder::FlowBuilder`).
+Primary KUI type: `FlowBuilder` (`kui::components::flow_builder::FlowBuilder`).
 Supporting types: `FlowStep`, `FlowStepKind`, `FlowBranchPath`, `FlowTemplate`, `FlowInsertTarget`, `FlowRunStatus`, `count_flow_steps`.
 Event type: `FlowBuilderEvent` (`StepsChanged`, `Select`, `TestRunStarted`, `TestRunStopped`, `TestRunCompleted`, `Undone`).
 
@@ -55,4 +42,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 During `Test run`, `pro_connector_pulse` sends a traveling light pulse down vertical and rounded fork connectors, active step cards receive a top-down blue illumination wash, `Agent` pixel avatars twinkle, and step notes shimmer; `Theme::reduced_motion` completes test runs and edits without continuous animation.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

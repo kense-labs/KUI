@@ -4,31 +4,37 @@ Follow the steps of an agent run and inspect individual results.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add agent-timeline
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_timeline::{RunLanes, Span};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_timeline;
 
-let control = cx.new(|_| RunLanes::new("run","Release review",vec!["Planner".into()],vec![Span {lane:0,start:0.,end:4.,detail:"Read changes".into(),kind:0,parent:None}]));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_timeline::new("agent-timeline");
+    kui_agent_timeline::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -41,7 +47,7 @@ Place work on a shared time axis. Select a span to highlight its direct handoff.
 
 Each Span specifies lane, start/end seconds, operation kind and an optional parent index. SpanSelected carries the activated index.
 
-`with_models(Vec<SharedString>)` adds secondary lane labels by index. `with_totals(impl Into<SharedString>)` adds a host-formatted readout.
+`with_models(Vec<const u8[:]>)` adds secondary lane labels by index. `with_totals(impl const u8[:])` adds a host-formatted readout.
 
 Event: `SpanSelected`.
 
@@ -49,4 +55,4 @@ Event: `SpanSelected`.
 
 Bars and the playhead share the elapsed time. Each dependency elbow draws into the next lane during the first 360ms of its destination span.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

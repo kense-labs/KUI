@@ -223,8 +223,8 @@
       "zh": "移动光标或点按画布即可互动，密度按钮保留正常的焦点与点击行为。"
     },
     "api": {
-      "en": "Configure spacing, dot size, lens radius, strength, colors, edge fade and ripples. Overlay regular GPUI content with with_content.",
-      "zh": "可配置间距、点半径、透镜范围、力度、配色、边缘淡出和涟漪。使用 with_content 添加普通 GPUI 内容。"
+      "en": "Configure spacing, dot size, lens radius, strength, colors, edge fade and ripples. Overlay regular KUI content with with_content.",
+      "zh": "可配置间距、点半径、透镜范围、力度、配色、边缘淡出和涟漪。使用 with_content 添加普通 KUI 内容。"
     },
     "motion": {
       "en": "Each dot settles on a damped spring. Reduced motion tints the field without moving dots or emitting ripples.",

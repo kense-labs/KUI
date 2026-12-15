@@ -4,20 +4,26 @@ Inspect and compare changing data.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add split-bar`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add split-bar`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::split_bar::{SplitBar, SplitSegment};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.split_bar;
 
-let data = vec![SplitSegment::new("first", "First", 68.0, gpui::rgb(0x9d83e8).into()), SplitSegment::new("second", "Second", 32.0, gpui::rgb(0x62b5d0).into())];
-let control = cx.new(|_| SplitBar::new("Values", data));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_split_bar::new("split-bar");
+    kui_split_bar::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Use stable unique IDs. Non-finite and negative values are treated as zero.
 
 ## API
 
-`set_segments` · `(Vec<SplitSegment>, &mut Context<Self>)`
+`set_segments` · `(Vec<SplitSegment>, kui_ui::Ui&)`
 
 Provide stable ids, labels, values and colors; with_description and with_unit configure the header. Call set_segments to update data and set_visible when the host hides the chart.
 
@@ -36,4 +42,4 @@ Event: `SplitInspect`.
 
 Inspection expands a segment while the others give way proportionally. Edges and fitted labels retarget their current spring trajectories; hidden charts stop requesting animation frames.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

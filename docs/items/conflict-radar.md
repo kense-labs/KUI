@@ -4,41 +4,26 @@ Inspect parallel coding-agent branches as a file-by-agent matrix with `PathBuild
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add conflict-radar`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add conflict-radar`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::conflict_radar::{
-    ConflictRadar, ConflictRadarEvent, RadarAgent, RadarEdit, RadarFile,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.conflict_radar;
 
-let radar = cx.new(|cx| {
-    ConflictRadar::new("checkout-branches", cx)
-        .with_agents(vec![
-            RadarAgent::new("checkout", "Checkout"),
-            RadarAgent::new("stripe", "Stripe v2"),
-        ])
-        .with_files(vec![
-            RadarFile::new(
-                "src/checkout/payment.ts",
-                vec![
-                    RadarEdit::new("checkout", 42, 78)
-                        .with_summary("Validates card intent client-side.", "客户端预校验支付意图。"),
-                    RadarEdit::new("stripe", 54, 92)
-                        .with_summary("Uses Stripe PaymentElement webhook.", "使用 Stripe 回调确认。"),
-                ],
-            ),
-        ])
-});
-cx.subscribe(&radar, |_, ev: &ConflictRadarEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_conflict_radar::new("conflict-radar");
+    kui_conflict_radar::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -49,7 +34,7 @@ cx.subscribe(&radar, |_, ev: &ConflictRadarEvent, _| {
 
 ## API
 
-Primary GPUI type: `ConflictRadar` (`kui::components::conflict_radar::ConflictRadar`).
+Primary KUI type: `ConflictRadar` (`kui::components::conflict_radar::ConflictRadar`).
 Supporting types: `RadarAgent`, `RadarAgentStatus`, `RadarFile`, `RadarEdit`, `overlapping_agent_columns`.
 Event type: `ConflictRadarEvent` (`Resolved { path, agent_id }`, `SelectedFile`, `MergeBranches`, `Reset`).
 
@@ -59,4 +44,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 `PathBuilder` draws horizontal overlap connector bars with a sweeping amber highlight pulse until settled, and `pro_view_transition` glides between conflict comparison panels; `Theme::reduced_motion` disables continuous pulses.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

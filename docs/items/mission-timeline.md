@@ -4,28 +4,26 @@ Track every agent on one shared clock—event peaks since you last looked on top
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add mission-timeline`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add mission-timeline`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::mission_timeline::{
-    MissionTimelineBlock, MissionTimelineEvent, TimelineFilter,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.mission_timeline;
 
-let timeline = cx.new(|cx| {
-    MissionTimelineBlock::new("agent-mission-timeline", cx)
-        .with_span_minutes(30)
-        .with_default_filter(TimelineFilter::All)
-});
-cx.subscribe(&timeline, |_, event: &MissionTimelineEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_mission_timeline::new("mission-timeline");
+    kui_mission_timeline::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -34,7 +32,7 @@ Switch the unified top filter (`All`, `Running`, `Needs you`, `Failed`) or press
 
 ## API
 
-Primary GPUI type: `MissionTimelineBlock` (`kui::components::mission_timeline::MissionTimelineBlock`).
+Primary KUI type: `MissionTimelineBlock` (`kui::components::mission_timeline::MissionTimelineBlock`).
 Event type: `MissionTimelineEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation (`894px` down to `390px`).
@@ -43,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Active `"now"` bars advance gently at the live frontier, cross-lane handoff links animate traveling light pulses (`pro_connector_pulse`), status filter pills glide (`pro_pill_indicator`), and resolving an inbox card updates all three sections in lockstep. Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

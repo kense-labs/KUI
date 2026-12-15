@@ -4,20 +4,26 @@ Explore hierarchical values as nested rings.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add sunburst`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add sunburst`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::sunburst::{Sunburst, SunburstNode};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.sunburst;
 
-let root = SunburstNode::new("all", "All teams", 0.0, gpui::rgb(0x8f7ad4).into()).with_children(vec![SunburstNode::new("platform", "Platform", 40.0, gpui::rgb(0x8f7ad4).into())]);
-let control = cx.new(|_| Sunburst::new("Cloud spend", root));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_sunburst::new("sunburst");
+    kui_sunburst::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +34,7 @@ Node IDs must be unique. Branch values are sums of children; non-finite and nega
 
 `with_value_format(prefix, suffix, decimals)` formats totals in host display units. `set_header(subtitle, extra, cx)` supplies an optional period label and filter view. The legend appears below the chart.
 
-`set_root` · `(SunburstNode, &mut Context<Self>)`
+`set_root` · `(SunburstNode, kui_ui::Ui&)`
 
 Use arrow keys to select, Enter to focus, and Escape to return. Each label is shaped as one horizontal line so the text keeps its reading order. Labels are hidden when a segment is too small.
 
@@ -38,4 +44,4 @@ Event: `SunburstFocus`.
 
 Arc geometry and center digits transition between levels; reduced motion updates directly.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

@@ -4,34 +4,40 @@ Copy a link or an invite code using the system clipboard.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add copy-button
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::copy_button::CopyButton;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.copy_button;
 
-let control = cx.new(|_| CopyButton::new("invite", "KUI-4821", "Copy invite code").icon_only());
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_copy_button::new("copy-button");
+    kui_copy_button::render(state, ui)
+}
 ```
 
-Mount the entity as a GPUI child. Copy feedback follows the platform write result. A denied write shows failure and permits a retry.
+Mount the entity as a KUI child. Copy feedback follows the platform write result. A denied write shows failure and permits a retry.
 
 After a successful write, the old word fades out in 100ms, the new word enters in 160ms, and the check draws from 40–260ms. Feedback resets after 1.9s.
 

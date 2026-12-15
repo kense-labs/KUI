@@ -4,20 +4,26 @@ Monitor a host-controlled training job and inspect train and validation loss.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add training-run`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add training-run`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::training_run::{TrainingRun, TrainingRunSnapshot};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.training_run;
 
-let job = TrainingRunSnapshot::new("Support classifier", "Example model", 1200, 3);
-let control = cx.new(|_| TrainingRun::new(job));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_training_run::new("training-run");
+    kui_training_run::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +34,7 @@ Status, metrics, events, errors and endpoint come from the host; the component d
 
 ## API
 
-`resolve` · `(u64, Result<TrainingRunSnapshot, SharedString>, &mut Context<Self>)`
+`resolve` · `(u64, Result<TrainingRunSnapshot, const u8[:]>, kui_ui::Ui&)`
 
 Provide a TrainingRunSnapshot, enable actions with with_actions, subscribe to TrainingRunRequest and call resolve. Supply a fixed positive loss ceiling when needed; the default is 2. Chart focus accepts arrows, Shift+arrows, Home, End and Escape.
 
@@ -38,4 +44,4 @@ Event: `TrainingRunRequest`.
 
 The demo is simulated and pauses its updates when hidden. Curves currently update directly without smoothing; pointer scrubbing, result-card transitions and real screen-reader, responsive, desktop and Web acceptance remain pending.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

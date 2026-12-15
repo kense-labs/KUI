@@ -336,8 +336,8 @@
       "zh": "可用鼠标或触屏绘制、撤销、重做、回放、导出 PNG 和清除；画布聚焦时支持 Cmd/Ctrl+Z、Shift+Cmd/Ctrl+Z 和 Delete。演示显示导出状态，文件保存由宿主实现。"
     },
     "api": {
-      "en": "strokes returns normalized points and pressure. to_svg and to_png produce SVG text and PNG bytes; saving the bytes is the host’s responsibility. GPUI mouse and touch input uses neutral pressure; host pen adapters can provide real pressure with begin_sample and append_sample.",
-      "zh": "strokes 返回归一化点和压力；to_svg 生成 SVG 文本，to_png 生成 PNG 字节，文件保存由宿主负责。GPUI 鼠标和触屏输入使用中性压力；宿主画笔适配器可通过 begin_sample 和 append_sample 提供真实压力。"
+      "en": "strokes returns normalized points and pressure. to_svg and to_png produce SVG text and PNG bytes; saving the bytes is the host’s responsibility. KUI mouse and touch input uses neutral pressure; host pen adapters can provide real pressure with begin_sample and append_sample.",
+      "zh": "strokes 返回归一化点和压力；to_svg 生成 SVG 文本，to_png 生成 PNG 字节，文件保存由宿主负责。KUI 鼠标和触屏输入使用中性压力；宿主画笔适配器可通过 begin_sample 和 append_sample 提供真实压力。"
     },
     "motion": {
       "en": "Ink follows input as pressure-scaled strokes. Replay reveals samples in order; reduced motion shows the complete signature immediately.",

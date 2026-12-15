@@ -1,60 +1,113 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>KUI — Component gallery (WASM)</title>
-    <link rel="modulepreload" href="./preview.js" />
-    <link rel="modulepreload" href="./pkg/kui_web.js" />
-    <script>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>KUI Live Preview (Pure K Engine)</title>
+  <script>
+    (() => {
       try {
-        const fe = window.frameElement;
-        document.documentElement.dataset.theme = fe?.ownerDocument.documentElement.dataset.theme
-          || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-        if (fe?.parentElement?.querySelector(".kense-gpui-poster, .live-poster")) {
-          document.documentElement.dataset.hasPoster = "";
-        }
-      } catch {}
-    </script>
-    <style>
-      *,
-      *::before,
-      *::after {
-        outline: none !important;
-        -webkit-tap-highlight-color: transparent;
+        const p = new URLSearchParams(location.search).get("theme");
+        let parentTheme = "";
+        try { parentTheme = window.parent?.document?.documentElement?.dataset?.theme || ""; } catch (_) {}
+        const s = localStorage.getItem("theme");
+        const resolved = p || parentTheme || s;
+        const dark = resolved ? resolved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        const r = document.documentElement;
+        r.dataset.theme = dark ? "dark" : "light";
+        r.style.colorScheme = dark ? "dark" : "light";
+        r.style.background = dark ? "#000000" : "#ffffff";
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    @font-face { font-family:"KUI Preview Latin"; src:url("./fonts/LatinRegular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+    @font-face { font-family:"KUI Preview Latin"; src:url("./fonts/LatinMedium.ttf") format("truetype"); font-weight:500; font-display:swap; }
+    @font-face { font-family:"KUI Preview Latin"; src:url("./fonts/LatinSemiBold.ttf") format("truetype"); font-weight:600; font-display:swap; }
+    @font-face { font-family:"KUI Preview Latin"; src:url("./fonts/LatinBold.ttf") format("truetype"); font-weight:700; font-display:swap; }
+    @font-face { font-family:"Fira Code"; src:url("./fonts/FiraCode-Regular.ttf") format("truetype"); font-weight:400; font-display:swap; }
+    @font-face {
+      font-family: "KUIStorySans";
+      src: url("./fonts/KUIStorySans.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KUIStorySans";
+      src: url("./fonts/KUIStorySans-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KUIStorySans";
+      src: url("./fonts/KUIStorySans-SemiBold.ttf") format("truetype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "KUIInputSans";
+      src: url("./fonts/KUIInputSans.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: "KUIStorySans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]), html:not([data-theme="light"]) body {
+        background: #000000;
+        color-scheme: dark;
       }
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #f8f8fa;
-        color: CanvasText;
-        color-scheme: light;
-        font: 14px/1.4 system-ui, sans-serif;
-      }
-      html[data-theme="dark"], html[data-theme="dark"] body { background: #0c0c0e; color-scheme: dark; }
-      html[data-has-poster], html[data-has-poster] body { background: transparent !important; }
-      html:is([data-story="swipe-actions"], [data-story="resizable-panels"], [data-story="glass-segmented"], [data-story="kense-gateway"], [data-story="kense-sandbox"], [data-story="kense-workbench"], [data-story="kense-klang"], [data-story="ask-your-data"], [data-story="ruler-slider"], [data-story="rating"], [data-story="dock"], [data-story="liquid-tab-bar"], [data-story="holo-card"], [data-story="typewriter-terminal"], [data-story="charge-session"], [data-story="cover-flow"], [data-story="ticket-tear"], [data-story="orbit-logos"]) canvas { touch-action: pan-y pinch-zoom !important; }
-      html[data-embedded-story]:is([data-story="team-switcher"], [data-story="phone-input"]) canvas { touch-action: pan-y pinch-zoom !important; }
-      html[data-embedded-story]:is([data-story="orbit-menu"], [data-story="control-center"], [data-story="mega-menu-morph"], [data-story="morph-select"], [data-story="rich-text-editor"], [data-story="date-reel"], [data-story="stretch-refresh"]) canvas { touch-action: pan-y pinch-zoom !important; }
-      #status {
-        position: absolute; inset: 0; pointer-events: none;
-        display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 12px; padding: 24px; color: #737373; text-align: center;
-        font-size: 13px; font-weight: 400;
-        opacity: 0;
-      }
-      html[data-theme="dark"] #status { color: #a3a3a3; }
-      #status[hidden] { display: none; }
-      html[data-preview-error] #status { opacity: 1; }
-      canvas {
-        display: block;
-      }
-      html[data-preview-error] canvas { visibility: hidden; }
-    </style>
-  </head>
-  <body aria-busy="true">
-    <div id="status" role="status" aria-live="polite"></div>
-    <script type="module" src="./preview.js"></script>
-  </body>
+    }
+    html[data-theme="dark"], html[data-theme="dark"] body {
+      background: #000000;
+      color-scheme: dark;
+    }
+    html[data-theme="light"], html[data-theme="light"] body {
+      background: #ffffff;
+      color-scheme: light;
+    }
+    #stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #kui-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+    #status {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: #71717a;
+      pointer-events: none;
+    }
+    #status.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="kui-canvas" tabindex="0" aria-label="KUI Live Preview"></canvas>
+    <div id="status" class="hidden"></div>
+  </div>
+  <script src="./preview.js"></script>
+</body>
 </html>

@@ -4,23 +4,26 @@ Browse square thumbnails, switch album density, and view or favorite individual 
 
 ## Install
 
-Run `cargo add kense-kui --rename kui --no-default-features` and call `kui::init(cx)` before opening a window. To copy source, run `kui init` and `kui add photo-grid`, then import from `crate::ui`.
+Run `import kui from "./kui/registry";` and call `kui::init(cx)` before opening a window. To copy source, run `kui init` and `kui add photo-grid`, then import from `crate::ui`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::photo_grid::{GridPhoto, PhotoGrid};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.photo_grid;
 
-let photo = GridPhoto::new("west", "west.jpg".to_owned(), "Sunset over a canyon", "West canyon", gpui::size(gpui::px(900.), gpui::px(600.)))
-    .with_detail("October 9")
-    .with_thumbnail("west-thumb.jpg".to_owned());
-let grid = cx.new(|cx| PhotoGrid::new("October", vec![photo], cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_photo_grid::new("photo-grid");
+    kui_photo_grid::render(state, ui)
+}
 ```
 
 ## Options
 
-| Rust option | Default and behavior |
+| K option | Default and behavior |
 | --- | --- |
 | `GridPhoto` | Provide a unique stable ID, image source, alt text, title, and intrinsic size. An optional detail appears in the viewer. |
 | `with_thumbnail` | Use a separate image for the grid and strip. The full source is loaded for the active viewer image. |

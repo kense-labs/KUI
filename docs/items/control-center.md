@@ -10,43 +10,31 @@ kui add control-center
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::control_center::{ControlCenter, ControlCenterChanged, FocusMode, NotificationChannel};
-use kui::primitives::glyph::Glyph;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.control_center;
 
-let settings = cx.new(|cx| {
-    ControlCenter::new(
-        vec![
-            FocusMode::new("deep", "Deep work", Glyph::Lock, "Only mentions get through", 50),
-            FocusMode::new("meeting", "Meetings", Glyph::Clock, "Keep calendar alerts", 30),
-        ],
-        vec![
-            NotificationChannel::new("mentions", "Mentions").with_default_on(true),
-            NotificationChannel::new("deploys", "Deploy alerts"),
-        ],
-        cx,
-    )
-});
-cx.subscribe(&settings, |_, event: &ControlCenterChanged, _| {
-    // Persist the settings and apply notification, presenting and text preferences in the host.
-    let settings = &event.0;
-    println!("Alert volume: {}", settings.volume);
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_control_center::new("control-center");
+    kui_control_center::render(state, ui)
+}
 ```
 
 ## API
 
 | Method or type | Default | Behavior |
 | --- | --- | --- |
-| `new(Vec<FocusMode>, Vec<NotificationChannel>, &mut Context<Self>)` | Required | Mode presets and channel definitions, with stable IDs. |
+| `new(Vec<FocusMode>, Vec<NotificationChannel>, kui_ui::Ui&)` | Required | Mode presets and channel definitions, with stable IDs. |
 | `with_id(impl Into<ElementId>)` | Entity-derived | Sets root identity. |
 | `with_people(Vec<FocusPerson>)` | Empty | Shows a footer with people allowed to reach the focused user. Supply name and host-supported image source. |
 | `with_default_volume(u8)` | `60` | Clamps to 0–100 in steps of one. |
 | `with_default_text_size(u8)` | `100` | Clamps and rounds to the 85–130 range in steps of five. |
-| `with_format_time(impl Fn(DateTime<Local>) -> SharedString + 'static)` | Local 12-hour clock | Formats the prospective or committed end time. |
-| `with_label(impl Into<SharedString>)` | Quick settings / 快捷设置 | Accessible name of the panel. |
-| `with_style(impl Fn(Div) -> Div + 'static)` | None | GPUI refinement of the outer layout. |
+| `with_format_time(impl Fn(DateTime<Local>) -> const u8[:] + 'static)` | Local 12-hour clock | Formats the prospective or committed end time. |
+| `with_label(impl const u8[:])` | Quick settings / 快捷设置 | Accessible name of the panel. |
+| `with_style(impl Fn(Div) -> Div + 'static)` | None | KUI refinement of the outer layout. |
 | `state() -> &ControlCenterState` | Focus off, notifications on, presenting off | Reports focus, master notification state, channel preferences, presenting, volume and text size. |
 | `ControlCenterChanged(ControlCenterState)` | No initial event | Emits the full snapshot on each distinct change, including meter steps and session expiry. |
 

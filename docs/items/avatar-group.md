@@ -4,32 +4,37 @@ Show a compact group of people and reveal the remaining members.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add avatar-group
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::avatar_group::AvatarGroup;
-use kui::components::avatar::Person;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.avatar_group;
 
-let control = cx.new(|_| AvatarGroup::new(vec![Person::new("Ari Singh"), Person::new("Emma Collins")], 1));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_avatar_group::new("avatar-group");
+    kui_avatar_group::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -46,4 +51,4 @@ Set the visible member limit. Activate the overflow count to inspect the roster.
 
 Hover spreads nearby portraits and raises the active one. Membership changes resize keyed slots and roll the overflow count in the direction of change.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

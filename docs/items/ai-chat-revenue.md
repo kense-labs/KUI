@@ -4,22 +4,26 @@ Answer revenue questions in chat with KPI cards, an interactive 13-week YoY area
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add ai-chat-revenue`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add ai-chat-revenue`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::ai_chat_revenue::{AiChatRevenueScreen, AiChatRevenueEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ai_chat_revenue;
 
-let screen = cx.new(|cx| AiChatRevenueScreen::new("ai-chat-revenue", cx));
-cx.subscribe(&screen, |_, event: &AiChatRevenueEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ai_chat_revenue::new("ai-chat-revenue");
+    kui_ai_chat_revenue::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -28,7 +32,7 @@ Drag or Shift+Left/Right across weeks to brush-select a range and ask a scoped f
 
 ## API
 
-Primary GPUI type: `AiChatRevenueScreen` (`kui::components::ai_chat_revenue::AiChatRevenueScreen`).
+Primary KUI type: `AiChatRevenueScreen` (`kui::components::ai_chat_revenue::AiChatRevenueScreen`).
 Event type: `AiChatRevenueEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_loading(true)` skeleton placeholders, `with_empty(true)` empty states, and responsive desktop-to-mobile adaptation.
@@ -37,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Interactive transitions, live status indicators, and skeleton sweeps follow KUI motion curves and respect Theme::reduced_motion. Responsive breakpoints adapt columns, toolbars, and side inspectors cleanly from full desktop down to 390px mobile viewports.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

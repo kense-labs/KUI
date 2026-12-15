@@ -4,25 +4,26 @@ Audit every external system change an agent made—with target app tiles, `befor
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-ledger`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add agent-ledger`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::agent_ledger::{AgentLedger, AgentLedgerEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.agent_ledger;
 
-let ledger = cx.new(|cx| {
-    AgentLedger::new("launch-ledger", cx)
-        .with_agent("Launch agent")
-});
-cx.subscribe(&ledger, |_, ev: &AgentLedgerEvent, _| {
-    let _ = ev;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_agent_ledger::new("agent-ledger");
+    kui_agent_ledger::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -31,7 +32,7 @@ Hover `Undo` on any row (`Changed price`, `Merged PR #482`, `Deployed kense.dev`
 
 ## API
 
-Primary GPUI type: `AgentLedger` (`kui::components::agent_ledger::AgentLedger`).
+Primary KUI type: `AgentLedger` (`kui::components::agent_ledger::AgentLedger`).
 Event type: `AgentLedgerEvent`.
 
 Supports `LedgerEntry` (`with_change`, `with_detail`, `with_reversible`, `with_depends_on`), `with_point_at` walkthrough highlights, light/dark `Theme`, bilingual `UiLanguage`, `with_loading(true)`, and `with_empty(true)`.
@@ -40,4 +41,4 @@ Supports `LedgerEntry` (`with_change`, `with_detail`, `with_reversible`, `with_d
 
 Undoing a mutation chain sweeps a spring-animated strikethrough line (`pro_spring_f32`) across reverted rows while dimming their app tiles; hovering `Undo` transitions dependent rows into `Also undone` and `Can't undo` preview states without shifting row heights. Respects `Theme::reduced_motion`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

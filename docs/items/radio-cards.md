@@ -1,62 +1,56 @@
 # Radio cards
 
-带说明、图标和尾部信息的单选卡片。安装标识为 `radio-cards`；桌面与 Web 共用 Rust + GPUI 状态、布局和绘制。
+带说明、图标和尾部信息的单选卡片。安装标识为 `radio-cards`；桌面与 Web 共用 pure-K KUI 状态、布局和绘制。
 
 ## 安装与使用
 
-先调用 `kui::init(cx)`。库使用 `cargo add kense-kui --rename kui --no-default-features`；复制源码使用 `kui init`、`kui add radio-cards`，将导入改为 `crate::ui::`。
+先调用 `kui::init(cx)`。库使用 `import kui from "./kui/registry";`；复制源码使用 `kui init`、`kui add radio-cards`，将导入改为 `ui::`。
 
-```rust
-use gpui::prelude::*;
-use kui::components::radio_cards::{RadioCardOption, RadioCards};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.radio_cards;
 
-let items = vec![
-    RadioCardOption::new("one", "One bag")
-        .with_detail("12 oz, whole bean").with_price("$18"),
-    RadioCardOption::new("two", "Two bags")
-        .with_detail("Two origins each month").with_price("$34"),
-];
-let control = cx.new(|cx| {
-    RadioCards::new("Plan", items, cx)
-        .with_min_column_width(200.)
-        .with_selected("two")
-        .with_name("plan")
-        .with_required(true)
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_radio_cards::new("radio-cards");
+    kui_radio_cards::render(state, ui)
+}
 ```
 
-## Rust API 与默认值
+## K API 与默认值
 
 | 接口 | 类型 / 默认 | 约定 |
 | --- | --- | --- |
-| `new(label, items, cx)` | `impl Into<SharedString>, Vec<RadioCardOption>, &mut Context<Self>` | label 为组的无障碍名称；可见组标题由宿主绘制。 |
+| `new(label, items, cx)` | `impl const u8[:], Vec<RadioCardOption>, kui_ui::Ui&` | label 为组的无障碍名称；可见组标题由宿主绘制。 |
 | `with_layout` | `RadioCardLayout = Grid` | `Grid` 为响应式网格，`List` 为单列。 |
 | `with_min_column_width` | `f32 = 180.` | 接受正有限像素值；忽略无效输入。窄于最小列宽时仍以可用宽度显示一列。 |
 | `with_selected` | `&str`，默认无选择 | 初始选中的稳定 key；不存在的 key 不生效。允许宿主显示已选中但已禁用的选项。 |
 | `with_disabled` | `bool = false` | 禁用全组，不清空宿主选择。 |
 | `with_required` | `bool = false` | 启用 `is_valid` 的非空校验；不自动选择第一项。 |
 | `with_controlled` | `bool = false` | `true` 时仅发送选择意图，等待 `set_selected` 确认；未确认前保持原选中轮廓。 |
-| `with_name` | `impl Into<SharedString>`，无 | 宿主序列化的字段名。 |
-| `selected()` | `Option<SharedString>` | 当前已提交 key。 |
-| `set_selected(key, cx)` | `(&str, &mut Context<Self>) -> bool` | 宿主赋值，不发事件；未知 key 返回 false。 |
-| `clear_selected(cx)` | `&mut Context<Self>` | 清空选择和移动轮廓的已定位状态。 |
+| `with_name` | `impl const u8[:]`，无 | 宿主序列化的字段名。 |
+| `selected()` | `Option<const u8[:]>` | 当前已提交 key。 |
+| `set_selected(key, cx)` | `(&str, kui_ui::Ui&) -> bool` | 宿主赋值，不发事件；未知 key 返回 false。 |
+| `clear_selected(cx)` | `kui_ui::Ui&` | 清空选择和移动轮廓的已定位状态。 |
 | `is_valid()` | `bool` | 非必填或已有选择为 true；提交和错误提示由宿主完成。 |
-| `form_value()` | `Option<(SharedString, SharedString)>` | 无名称返回 None；有名称但未选择时值为空字符串。 |
-| `RadioCardChanged(pub SharedString)` | GPUI 事件 | 点击或键盘选择不同的可用 key 时发送。重复选择不发送。 |
+| `form_value()` | `Option<(const u8[:], const u8[:])>` | 无名称返回 None；有名称但未选择时值为空字符串。 |
+| `RadioCardChanged(pub const u8[:])` | KUI 事件 | 点击或键盘选择不同的可用 key 时发送。重复选择不发送。 |
 
-`RadioCardOption::new(key, label)`：key、label 为 `SharedString`，`detail`、`price` 默认空，`icon: Option<Glyph>` 默认 None，`disabled` 默认 false，`disabled_reason: Option<SharedString>` 默认 None。
+`RadioCardOption::new(key, label)`：key、label 为 `const u8[:]`，`detail`、`price` 默认空，`icon: Option<Glyph>` 默认 None，`disabled` 默认 false，`disabled_reason: Option<const u8[:]>` 默认 None。
 
 | 选项 builder | 参数 | 行为 |
 | --- | --- | --- |
-| `with_detail` | `impl Into<SharedString>` | 主标签下方说明。 |
-| `with_price` | `impl Into<SharedString>` | 任意尾部信息，不做价格解析；网格中在底部，列表中在尾部。 |
+| `with_detail` | `impl const u8[:]` | 主标签下方说明。 |
+| `with_price` | `impl const u8[:]` | 任意尾部信息，不做价格解析；网格中在底部，列表中在尾部。 |
 | `with_icon` | `Glyph` | 主标签前 18px 图标。 |
 | `with_disabled` | `bool` | 该项不可选择。 |
-| `with_disabled_reason` | `impl Into<SharedString>` | 设置原因并禁用此项，保留现有 builder 语义；禁用时替换普通说明。 |
+| `with_disabled_reason` | `impl const u8[:]` | 设置原因并禁用此项，保留现有 builder 语义；禁用时替换普通说明。 |
 
 ## 尺寸与布局
 
-- 外卡、移动轮廓均读取 KUI `radius.md = 8px`，radio 圆点保持圆形。外卡边框 1px；轮廓 1.5px，基于实际 GPUI 排版边界绘制，不累计猜测宽度。
+- 外卡、移动轮廓均读取 KUI `radius.md = 8px`，radio 圆点保持圆形。外卡边框 1px；轮廓 1.5px，基于实际 KUI 排版边界绘制，不累计猜测宽度。
 - 网格 gap 10px，列数遵循 `auto-fill` 语义：`floor((可用宽度+10)/(最小列宽+10))`，至少一列，各列等宽；奇数末项保留单列宽度。卡片 padding 14px 16px，主体与圆点横距 12px；底部信息前距 10px，字号 18px，行高 1.4。同行卡片的底部信息对齐。
 - 列表 gap 8px；padding 为上/下 13px、左 14px、右 16px；圆点 / 主体 / 信息横距 12px，垂直居中。
 - 标签 14px、medium、1.4 行高，长标签省略；标签与说明相距 2px；说明 12px、1.4 行高。圆点外框 18px、描边 1.5px，内点 6px，网格顶距 1px。图标 18px，与标签间距 8px。
@@ -78,7 +72,7 @@ let control = cx.new(|cx| {
 - 减少动效：同一路径下环在单帧内由 348..551 直接变为 131..335，无中间帧，印证 `disabled_motion` 时 `reset` 直贴目标。
 - 本次只覆盖该路径的连续动效；深色、320px、125% 缩放与触摸下的动效未复测，也未与同速 60Hz 基线逐帧比对，故不声明帧级一致。
 
-当前边界：GPUI 固定列网格需要首轮排版测量后更新列数。首帧不跳位已在浏览器实测：900px 视口下连续抓取 40 帧、间隔 55ms，第 0 帧只含 List 分组，网格区域非背景像素恰为 0，第 1 帧起逐字节一致（稳定为两列 206.67px + 一行一项），说明已测量的列数就是用户看到的第一帧；外层网格与选中轮廓同为该帧扣留，轮廓不再按测量前的错误列数绘制。
+当前边界：KUI 固定列网格需要首轮排版测量后更新列数。首帧不跳位已在浏览器实测：900px 视口下连续抓取 40 帧、间隔 55ms，第 0 帧只含 List 分组，网格区域非背景像素恰为 0，第 1 帧起逐字节一致（稳定为两列 206.67px + 一行一项），说明已测量的列数就是用户看到的第一帧；外层网格与选中轮廓同为该帧扣留，轮廓不再按测量前的错误列数绘制。
 
 2026-11-05 补充网页实测（900px 英文浅色，选中项以实心圆点定位，逐帧比对确认已静止后再判定）：
 
@@ -88,4 +82,4 @@ let control = cx.new(|cx| {
 - 125% 缩放（`deviceScaleFactor=1.25`）：卡片边框与圆点正常、无错位，布局仍为三列。
 - 触摸（`Input.dispatchTouchEvent`）：轻点视觉左卡后选中态改变（帧内容变化），命中正确。
 
-首帧稳定性目前覆盖 900px 英文浅色与 320px 深色中文；125% 缩放与触摸下的首帧与方向未逐项实测。上述动效采样未与同速 60Hz 基线逐帧比对，故不声明帧级一致。富文本标签由宿主转换为原生数据，目前公开选项使用 SharedString。宿主负责表单提交；GPUI 无障碍桥接不能完整表达 HTML 的 required/disabled 属性。不得将这些边界写成视觉和无障碍已完全通过。
+首帧稳定性目前覆盖 900px 英文浅色与 320px 深色中文；125% 缩放与触摸下的首帧与方向未逐项实测。上述动效采样未与同速 60Hz 基线逐帧比对，故不声明帧级一致。富文本标签由宿主转换为原生数据，目前公开选项使用 const u8[:]。宿主负责表单提交；KUI 无障碍桥接不能完整表达 HTML 的 required/disabled 属性。不得将这些边界写成视觉和无障碍已完全通过。

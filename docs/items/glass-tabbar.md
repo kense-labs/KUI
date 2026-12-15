@@ -10,38 +10,20 @@ kui add glass-tabbar
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::glass_tabbar::{
-    GlassTabBar, GlassTabBarCompactChanged, GlassTabBarItem, GlassTabBarValueChanged, GlassTabIcon,
-};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.glass_tabbar;
 
-let scroll = gpui::ScrollHandle::new();
-let bar = cx.new(|cx| {
-    GlassTabBar::new(
-        vec![
-            GlassTabBarItem::new("home", "Home", GlassTabIcon::Home),
-            GlassTabBarItem::new("explore", "Explore", GlassTabIcon::Explore),
-            GlassTabBarItem::new("saved", "Saved", GlassTabIcon::Saved).with_badge(3),
-            GlassTabBarItem::new("profile", "Profile", GlassTabIcon::Profile),
-        ],
-        cx,
-    )
-    .with_label("Main")
-    .with_action(GlassTabBarItem::new("search", "Search", GlassTabIcon::Search), cx)
-    .with_scroll_handle(scroll.clone())
-    .with_value("home")
-    .with_compact(false)
-});
-cx.subscribe(&bar, |bar, event: &GlassTabBarValueChanged, cx| {
-    bar.update(cx, |bar, cx| bar.set_value(event.0.clone(), cx));
-}).detach();
-cx.subscribe(&bar, |bar, event: &GlassTabBarCompactChanged, cx| {
-    bar.update(cx, |bar, cx| bar.set_compact(event.0, cx));
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_glass_tabbar::new("glass-tabbar");
+    kui_glass_tabbar::render(state, ui)
+}
 ```
 
-Attach the same `ScrollHandle` to a GPUI scrollable viewport and position the bar above it. A host can instead forward scroll distances to `observe_scroll_offset`. Use the selection event to update the content panel.
+Attach the same `ScrollHandle` to a KUI scrollable viewport and position the bar above it. A host can instead forward scroll distances to `observe_scroll_offset`. Use the selection event to update the content panel.
 
 ## API
 
@@ -56,7 +38,7 @@ Attach the same `ScrollHandle` to a GPUI scrollable viewport and position the ba
 | `with_scroll_handle(handle)` | None | Track the host scroll region and let vertical touch pan through the bar. |
 | `with_collapse_on_scroll(bool)` | `true` | Shrink after scrolling down; grow after scrolling up. |
 | `with_label(label)` | `"Tabs"` | Name of the navigation and tab list. |
-| `with_style(Fn(Div) -> Div)` | None | Refine positioning or layout of the outer GPUI element. |
+| `with_style(Fn(Div) -> Div)` | None | Refine positioning or layout of the outer KUI element. |
 | `with_backdrop(Fn() -> Option<GlassTabBackdrop>)` | None | Supply a texture, an optional blurred texture, and matching window bounds for the moving glass sample. |
 | `with_solid_surface(bool)`, `with_increased_contrast(bool)` | `false` | Apply host accessibility preferences. |
 

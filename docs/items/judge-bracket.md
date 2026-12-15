@@ -4,26 +4,26 @@ LLM-as-a-judge single-elimination tournament bracket (`Quarterfinal -> Semifinal
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add judge-bracket`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this item into your project, run `kui init` and `kui add judge-bracket`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::judge_bracket::{JudgeBracket, JudgeBracketEvent};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.judge_bracket;
 
-let bracket = cx.new(|cx| {
-    JudgeBracket::new("judge-bracket", cx)
-        .with_judge("Claude Opus 4.6")
-        .with_live(true)
-});
-cx.subscribe(&bracket, |_, event: &JudgeBracketEvent, _| {
-    let _ = event;
-}).detach();
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_judge_bracket::new("judge-bracket");
+    kui_judge_bracket::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -32,7 +32,7 @@ Click any match in `Quarterfinal`, `Semifinal`, or `Final` (or navigate across r
 
 ## API
 
-Primary GPUI type: `JudgeBracket` (`kui::components::judge_bracket::JudgeBracket`).
+Primary KUI type: `JudgeBracket` (`kui::components::judge_bracket::JudgeBracket`).
 Event type: `JudgeBracketEvent`.
 
 Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chinese`), `with_title(...)`, `with_task(...)`, `with_judge(...)`, `with_contenders(...)`, `with_verdicts(...)`, `with_decided_count(...)`, `with_live(...)`, `with_loading(true)`, and `with_empty(true)`.
@@ -41,4 +41,4 @@ Supports light and dark `Theme` modes, bilingual `UiLanguage` (`English` / `Chin
 
 Both contenders in the match currently under evaluation shimmer via `pro_shimmer_text`; eliminated slots dim flat onto dashed arms; and once the Final concludes, a glowing blue `pro_connector_pulse` highlights the champion's full bracket path from Round 1 to the trophy-badged Final slot. Respects `Theme::reduced_motion` and stacks cleanly below `600px`.
 
-Desktop and web use the same GPUI source.
+Desktop and web use the same pure-K KUI source.

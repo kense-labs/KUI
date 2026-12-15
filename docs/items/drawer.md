@@ -4,31 +4,37 @@ Open a side sheet for a focused task and return to the trigger.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Library examples use `kui::` imports. Call `kui::init(cx)` before opening windows.
+Library examples use `kui::` imports. Call `kui::init_theme()` before rendering the first frame.
 See the [platform guide](https://github.com/kense-labs/KUI/blob/main/docs/PLATFORMS.md)
-for features and host setup. Never enable `test-support` on wasm32.
+for features and host setup. Use `kui.engine.gpu` for native Metal/Vulkan/D3D12 or `kui.engine.wasm_bridge` for WebAssembly.
 
 To own this component's source instead:
 
 ```bash
-cargo install --git https://github.com/kense-labs/KUI --locked kui-cli
 kui init
 kui add drawer
 ```
 
-For copied source, replace `kui::` imports with `crate::ui::`.
+For copied source, replace `kui::` imports with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::drawer::Drawer;
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.drawer;
 
-let control = cx.new(|cx| Drawer::new("Open details", "Project details", Box::new(|_, _| gpui::div().child("Owner: Maya").into_any_element()), cx));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_drawer::new("drawer");
+    kui_drawer::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -37,7 +43,7 @@ Open the side sheet, Tab within its contents, Escape to dismiss.
 
 ## API
 
-`set_open` · `(&mut self, bool, &mut Window, &mut Context<Self>)`
+`set_open` · `(&mut self, bool, kui_ui::Ui&)`
 
 Provide a trigger, heading and body builder. Subscribe to Opened and Closed.
 
@@ -47,4 +53,4 @@ Event: `DrawerEvent`.
 
 The sheet slides from its edge; the scrim fades separately. A header drag past one third or a quick flick closes it; reduced motion uses opacity.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

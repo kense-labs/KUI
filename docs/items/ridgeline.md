@@ -4,20 +4,26 @@ Compare distributions and inspect their quartiles.
 
 ## Install
 
-```bash
-cargo add kense-kui --rename kui --no-default-features
+```k
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
 ```
 
-Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add ridgeline`; replace `kui::` imports below with `crate::ui::`.
+Initialize KUI with `kui::init(cx)` before opening a window. To copy this component into your project, run `kui init` and `kui add ridgeline`; replace `kui::` imports below with `ui::`.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::ridgeline::{Ridgeline, RidgeSeries};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ridgeline;
 
-let series = vec![RidgeSeries::new("jan", "January", vec![1.0, 3.0, 5.0], gpui::rgb(0x609cd8).into())];
-let control = cx.new(|_| Ridgeline::new("Temperatures", series));
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ridgeline::new("ridgeline");
+    kui_ridgeline::render(state, ui)
+}
 ```
 
 ## Interaction
@@ -26,7 +32,7 @@ Non-finite samples are ignored; IDs stay stable between datasets.
 
 ## API
 
-`set_series` · `(Vec<RidgeSeries>, &mut Context<Self>)`
+`set_series` · `(Vec<RidgeSeries>, kui_ui::Ui&)`
 
 Use pointer, touch or arrow keys to inspect a ridge and its quartiles.
 
@@ -36,4 +42,4 @@ Event: `RidgeInspect`.
 
 Curves interpolate on a shared grid and the selected ridge lifts. Reduced motion updates directly.
 
-Desktop and web use the same GPUI view.
+Desktop GPU and web use the exact same pure K KUI component.

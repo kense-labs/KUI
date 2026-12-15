@@ -8,25 +8,26 @@ Represent assistant activity with a vector character, eyes and a companion dot.
 kui add ai-mascot
 ```
 
-Use `kui::` with the `kense-kui` crate and `crate::ui::` with copied source. Call `kui::init(cx)` before opening the application window.
+Use `kui::` with the `kui` (K language) crate and `ui::` with copied source. Call `kui::init(cx)` before opening the application window.
 
 ## Usage
 
-```rust
-use gpui::prelude::*;
-use kui::components::ai_mascot::{AiMascot, MascotStatus};
+```k
+import std;
+import kgpui from "./kui/vendor/kgpui";
+import kui from "./kui/registry";
+import engine.element;
+import components.ai_mascot;
 
-let control = cx.new(|_| {
-    AiMascot::new("Kense")
-        .with_status(MascotStatus::Thinking)
-        .with_size(24.0)
-        .follow_pointer(false)
-});
+fn view(ui: kui_ui::Ui&) -> kui_ui::El {
+    var state = kui_ai_mascot::new("ai-mascot");
+    kui_ai_mascot::render(state, ui)
+}
 ```
 
 ## API
 
-`set_status(MascotStatus, &mut Context<Self>)` changes the state. The initial state is `Idle`. The six states are `Idle`, `Listening`, `Thinking`, `Writing`, `Done` and `Error`.
+`set_status(MascotStatus, kui_ui::Ui&)` changes the state. The initial state is `Idle`. The six states are `Idle`, `Listening`, `Thinking`, `Writing`, `Done` and `Error`.
 
 `with_size(f32)` defaults to 96px and accepts 24–160px. Sizes below 56px use compact framing. `with_tone(MascotTone)` defaults to `Accent` and also accepts `Ink` and `Soft`. Use `with_color(Hsla)` and `with_eye_color(Hsla)` to override the body and eyes. `with_companion(bool)` defaults to `true`.
 
