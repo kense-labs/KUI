@@ -8,3 +8,6 @@
 /apps/web/www/frames/
 /website/public/preview/frames/
 /website/dist/
+
+# K package manager lock guard state
+/.k-state/
