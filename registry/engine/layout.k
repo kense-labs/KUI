@@ -297,6 +297,7 @@ fn build_kgpui_element(
     };
     if bw.top > 0.0 || bw.right > 0.0 || bw.bottom > 0.0 || bw.left > 0.0 {
         e = e.border_widths(bw).border_color(st.border_color);
+        if st.border_dashed { e = e.border_dashed(); }
     }
 
     e.corners = kgpui::CornerRadii {
@@ -350,9 +351,36 @@ fn build_kgpui_element(
 
     // Official `kgpui::Role` accessibility & pointer/focus/tab tracking
     if st.has_explicit_role { e = e.role(st.role); }
-    if st.has_checked { e = e.aria_toggled(st.checked); }
+    if st.has_checked {
+        if st.checked_mixed {
+            e = e.aria_toggled(kgpui::Toggled.Mixed);
+        } else {
+            e = e.aria_toggled(st.checked);
+        }
+    }
     if st.selected { e = e.aria_selected(true); }
     if st.expanded { e = e.aria_expanded(true); }
+    if st.aria_active_descendant { e = e.aria_active_descendant(); }
+    let ok_min = st.has_aria_min && is_finite(st.aria_min);
+    let ok_max = st.has_aria_max && is_finite(st.aria_max);
+    var lo_num = st.aria_min;
+    var hi_num = st.aria_max;
+    if ok_min && ok_max && lo_num > hi_num {
+        let tmp = lo_num;
+        lo_num = hi_num;
+        hi_num = tmp;
+    }
+    if ok_min { e = e.aria_min_numeric_value(lo_num); }
+    if ok_max { e = e.aria_max_numeric_value(hi_num); }
+    if st.has_aria_step && is_finite(st.aria_step) && st.aria_step > 0.0 {
+        e = e.aria_numeric_value_step(st.aria_step);
+    }
+    if st.has_aria_numeric && is_finite(st.aria_numeric) {
+        var nv = st.aria_numeric;
+        if ok_min && nv < lo_num { nv = lo_num; }
+        if ok_max && nv > hi_num { nv = hi_num; }
+        e = e.aria_numeric_value(nv);
+    }
     e.disabled = st.disabled;
     e.busy = st.busy;
     e.cursor = st.cursor;
@@ -400,6 +428,19 @@ recursive fn emit_draft_node(
     let tree_idx = draft.child(parent_tree_idx, elem, txt, aria);
     ui.nodes[idx].tree_idx = tree_idx;
     if tree_idx < 0 { return; }
+
+    if ui.nodes[idx].aria_value_len > 0 {
+        let raw_val = ui.node_str(ui.nodes[idx].aria_value_offset, ui.nodes[idx].aria_value_len);
+        if kgpui::valid_utf8(raw_val) {
+            let _ = kgpui::aria_value(draft, tree_idx, raw_val);
+        }
+    }
+    if ui.nodes[idx].aria_desc_len > 0 {
+        let raw_desc = ui.node_str(ui.nodes[idx].aria_desc_offset, ui.nodes[idx].aria_desc_len);
+        if kgpui::valid_utf8(raw_desc) {
+            let _ = kgpui::aria_description(draft, tree_idx, raw_desc);
+        }
+    }
 
     // Official `kgpui::Tree` forbids children on wrapped paragraph leaves; KUI Text nodes are leaves.
     if is_text { return; }
@@ -626,6 +667,7 @@ fn resolve_kg_eid(ui: const Ui&, kg_id: i64) -> u64 {
 fn dispatch_events(ui: Ui&) {
     if ui.events_dispatched { return; }
     ui.clicked_eid = 0;
+    ui.click_from_keyboard = false;
     ui.right_clicked_eid = 0;
     ui.double_clicked_eid = 0;
     if ui.root_node < 0 || ui.root_node >= (ui.nodes.len as i32) { return; }
@@ -675,6 +717,7 @@ fn dispatch_events(ui: Ui&) {
                     let act_eid = resolve_kg_eid(ui, activated);
                     if act_eid != 0 {
                         ui.clicked_eid = act_eid;
+                        ui.click_from_keyboard = false;
                         if ev.clicks >= 2 { ui.double_clicked_eid = act_eid; }
                     }
                     ui.dragging_eid = 0;
@@ -712,7 +755,7 @@ fn dispatch_events(ui: Ui&) {
                         kgpui::Input { x: ui.mouse_pos.x, y: ui.mouse_pos.y, tab: true, reverse: ev.shift, .. },
                         kg_tree.tab_order,
                     );
-                } else if kname == "Return" || kname == "Enter" || kname == "Space" || kname == " " {
+                } else if !ev.ctrl && !ev.alt && !ev.meta && (kname == "Return" || kname == "Enter" || kname == "Space" || kname == " ") {
                     let activated = kgpui::dispatch(
                         ui.kg_state, kg_tree.targets,
                         kgpui::Input { x: ui.mouse_pos.x, y: ui.mouse_pos.y, activate: true, .. },
@@ -722,6 +765,7 @@ fn dispatch_events(ui: Ui&) {
                     if act_eid != 0 {
                         ui.key_press_eid = act_eid;
                         ui.clicked_eid = act_eid;
+                        ui.click_from_keyboard = true;
                     }
                 } else if kname == "Escape" {
                     ui.kg_state.keyboard = false;
@@ -792,6 +836,155 @@ fn stamp_node_flags(ui: Ui&) {
     }
 }
 
+fn push_arc_pts(pts: kgpui::Point[>..]&, cx: f32, cy: f32, r: f32, a0: f32, a1: f32, steps: i64) {
+    for step_i in 0..steps + 1 {
+        let ang = a0 + (a1 - a0) * ((step_i as f32) / steps);
+        pts.push(kgpui::Point { x: cx + cos(ang) * r, y: cy + sin(ang) * r });
+    }
+}
+
+fn paint_dashed_polyline(dl: DrawList&, pts: const kgpui::Point[:], closed: bool, width: f32, color: kgpui::Hsla) {
+    if pts.len < 2 || width <= 0.0 || color.is_transparent() { return; }
+    let segs = if closed { pts.len } else { pts.len - 1 };
+    var total_len: f32 = 0.0;
+    for si in 0..segs {
+        let a = pts[si];
+        let b = pts[(si + 1) % pts.len];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        total_len += sqrt(dx * dx + dy * dy);
+    }
+    if total_len <= 0.01 { return; }
+    let target_dash = max(4.0, width * 3.0);
+    let target_gap = max(3.0, width * 2.0);
+    var period = target_dash + target_gap;
+    var on_len = target_dash;
+    if closed && total_len > period {
+        let count = max(1.0, floor(total_len / period + 0.5));
+        period = total_len / count;
+        on_len = period * 0.6;
+    } else if total_len <= target_dash {
+        var solid_pb = PathBuilder { .. };
+        solid_pb.move_to(pts[0]);
+        for pi in 1..pts.len { solid_pb.line_to(pts[pi]); }
+        if closed { solid_pb.close(); }
+        solid_pb.stroke_into(dl, width, color, false);
+        return;
+    }
+
+    var pb = PathBuilder { .. };
+    var phase: f32 = 0.0;
+    var drawing = false;
+    for si in 0..segs {
+        let a = pts[si];
+        let b = pts[(si + 1) % pts.len];
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let seg_len = sqrt(dx * dx + dy * dy);
+        if seg_len <= 0.0001 { continue; }
+        var walked: f32 = 0.0;
+        var guard_steps: i64 = 0;
+        while walked < seg_len - 0.0001 && guard_steps < 512 {
+            guard_steps += 1;
+            let rem = seg_len - walked;
+            if phase < on_len - 0.0001 {
+                let take = min(rem, on_len - phase);
+                let t0 = walked / seg_len;
+                let t1 = (walked + take) / seg_len;
+                let q0 = kgpui::Point { x: a.x + dx * t0, y: a.y + dy * t0 };
+                let q1 = kgpui::Point { x: a.x + dx * t1, y: a.y + dy * t1 };
+                if !drawing {
+                    pb.move_to(q0);
+                    drawing = true;
+                }
+                pb.line_to(q1);
+                walked += take;
+                phase += take;
+                if phase >= on_len - 0.0001 {
+                    drawing = false;
+                }
+            } else {
+                let take = min(rem, period - phase);
+                walked += take;
+                phase += take;
+                drawing = false;
+                if phase >= period - 0.0001 {
+                    phase = 0.0;
+                }
+            }
+        }
+    }
+    pb.stroke_into(dl, width, color, false);
+}
+
+fn paint_dashed_border(dl: DrawList&, rect: Bounds, radii: kgpui::CornerRadii, bw: kgpui::BorderWidths, color: kgpui::Hsla) {
+    if rect.size.width <= 0.5 || rect.size.height <= 0.5 || color.is_transparent() { return; }
+    let uniform = bw.top > 0.0 && bw.top == bw.right && bw.top == bw.bottom && bw.top == bw.left;
+    if uniform {
+        let w = bw.top;
+        let half = w * 0.5;
+        let x0 = rect.origin.x + half;
+        let y0 = rect.origin.y + half;
+        let iw = max(0.0, rect.size.width - w);
+        let ih = max(0.0, rect.size.height - w);
+        if iw <= 0.5 || ih <= 0.5 { return; }
+        let max_r = min(iw, ih) * 0.5;
+        let rtl = min(max_r, max(0.0, radii.top_left - half));
+        let rtr = min(max_r, max(0.0, radii.top_right - half));
+        let rbr = min(max_r, max(0.0, radii.bottom_right - half));
+        let rbl = min(max_r, max(0.0, radii.bottom_left - half));
+        let half_pi: f32 = (PI as f32) * 0.5;
+        var pts: kgpui::Point[>..] = [];
+        if rtl > 0.25 {
+            push_arc_pts(pts, x0 + rtl, y0 + rtl, rtl, PI, half_pi * 3.0, 6);
+        } else {
+            pts.push(kgpui::Point { x: x0, y: y0 });
+        }
+        if rtr > 0.25 {
+            push_arc_pts(pts, x0 + iw - rtr, y0 + rtr, rtr, -half_pi, 0.0, 6);
+        } else {
+            pts.push(kgpui::Point { x: x0 + iw, y: y0 });
+        }
+        if rbr > 0.25 {
+            push_arc_pts(pts, x0 + iw - rbr, y0 + ih - rbr, rbr, 0.0, half_pi, 6);
+        } else {
+            pts.push(kgpui::Point { x: x0 + iw, y: y0 + ih });
+        }
+        if rbl > 0.25 {
+            push_arc_pts(pts, x0 + rbl, y0 + ih - rbl, rbl, half_pi, PI, 6);
+        } else {
+            pts.push(kgpui::Point { x: x0, y: y0 + ih });
+        }
+        paint_dashed_polyline(dl, pts, true, w, color);
+        return;
+    }
+
+    let rx0 = rect.origin.x;
+    let ry0 = rect.origin.y;
+    let rx1 = rx0 + rect.size.width;
+    let ry1 = ry0 + rect.size.height;
+    if bw.top > 0.0 {
+        let y = ry0 + bw.top * 0.5;
+        let seg: kgpui::Point[2] = [kgpui::Point { x: rx0, y: y }, kgpui::Point { x: rx1, y: y }];
+        paint_dashed_polyline(dl, seg, false, bw.top, color);
+    }
+    if bw.right > 0.0 {
+        let x = rx1 - bw.right * 0.5;
+        let seg: kgpui::Point[2] = [kgpui::Point { x: x, y: ry0 }, kgpui::Point { x: x, y: ry1 }];
+        paint_dashed_polyline(dl, seg, false, bw.right, color);
+    }
+    if bw.bottom > 0.0 {
+        let y = ry1 - bw.bottom * 0.5;
+        let seg: kgpui::Point[2] = [kgpui::Point { x: rx0, y: y }, kgpui::Point { x: rx1, y: y }];
+        paint_dashed_polyline(dl, seg, false, bw.bottom, color);
+    }
+    if bw.left > 0.0 {
+        let x = rx0 + bw.left * 0.5;
+        let seg: kgpui::Point[2] = [kgpui::Point { x: x, y: ry0 }, kgpui::Point { x: x, y: ry1 }];
+        paint_dashed_polyline(dl, seg, false, bw.left, color);
+    }
+}
+
 // Paint laid-out official `kgpui::Tree` geometry in exact Z-order into GPU/Web DrawList.
 recursive fn paint_node(
     ui: const Ui&,
@@ -849,18 +1042,36 @@ recursive fn paint_node(
                       st.border_widths.bottom > 0.0 || st.border_widths.left > 0.0) &&
                      !st.border_color.is_transparent();
     if !outside_clip && (!bg.is_transparent() || has_border || st.has_gradient) {
-        dl.push_quad(QuadCmd {
-            rect: rect,
-            corners: radii,
-            fill: bg,
-            fill_end: st.bg_gradient_end,
-            gradient_angle: st.bg_gradient_angle,
-            has_gradient: st.has_gradient,
-            smooth_gradient: st.smooth_gradient,
-            border_widths: st.border_widths,
-            border_color: st.border_color,
-            opacity: eff_alpha,
-        });
+        if has_border && st.border_dashed {
+            if !bg.is_transparent() || st.has_gradient {
+                dl.push_quad(QuadCmd {
+                    rect: rect,
+                    corners: radii,
+                    fill: bg,
+                    fill_end: st.bg_gradient_end,
+                    gradient_angle: st.bg_gradient_angle,
+                    has_gradient: st.has_gradient,
+                    smooth_gradient: st.smooth_gradient,
+                    border_widths: kgpui::BorderWidths { .. },
+                    border_color: kgpui::transparent_black(),
+                    opacity: eff_alpha,
+                });
+            }
+            paint_dashed_border(dl, rect, radii, st.border_widths, st.border_color.opacity(eff_alpha));
+        } else {
+            dl.push_quad(QuadCmd {
+                rect: rect,
+                corners: radii,
+                fill: bg,
+                fill_end: st.bg_gradient_end,
+                gradient_angle: st.bg_gradient_angle,
+                has_gradient: st.has_gradient,
+                smooth_gradient: st.smooth_gradient,
+                border_widths: st.border_widths,
+                border_color: st.border_color,
+                opacity: eff_alpha,
+            });
+        }
     }
 
     // 3. Keyboard-only focus outline (:focus-visible driven by official `kgpui::State.keyboard`)

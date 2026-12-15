@@ -29,11 +29,11 @@ fn product_tab_list() -> ProductTabMeta[7] {
     [
         ProductTabMeta { id: "kstack",  name_zh: "KStack",  name_en: "KStack",     ver: "~40 MB" },
         ProductTabMeta { id: "kfik",    name_zh: "Kfik",    name_en: "Kfik",       ver: "v1.1.1" },
-        ProductTabMeta { id: "klang",   name_zh: "K 语言",  name_en: "K Language", ver: "v0.4.1" },
+        ProductTabMeta { id: "klang",   name_zh: "K 语言",  name_en: "K Language", ver: "v0.8.1" },
         ProductTabMeta { id: "kstudio", name_zh: "KStudio", name_en: "KStudio",    ver: "v1.150" },
         ProductTabMeta { id: "kwork",   name_zh: "KWork",   name_en: "KWork",      ver: "v0.1.5" },
         ProductTabMeta { id: "krun",    name_zh: "KRun",    name_en: "KRun",       ver: "v1.5.0" },
-        ProductTabMeta { id: "kui",     name_zh: "KUI",     name_en: "KUI",        ver: "KGPUI 1" },
+        ProductTabMeta { id: "kui",     name_zh: "KUI",     name_en: "KUI",        ver: "KGPUI v1.1.2" },
     ]
 }
 

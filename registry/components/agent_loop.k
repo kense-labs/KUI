@@ -40,7 +40,7 @@ struct LoopIteration {
     detail_zh: u8[..80] = [],
     tokens: i64 = 0,
     call_count: i64 = 0,
-    calls: LoopCall[3] = [LoopCall { .. }; 3],
+    calls: LoopCall[6] = [LoopCall { .. }; 6],
     passed: bool = false,
     verification_en: u8[..96] = [],
     verification_zh: u8[..96] = [],
@@ -96,6 +96,9 @@ struct LoopLayout {
 
 root struct AgentLoop {
     initialized: bool = false,
+    title_text: u8[..64] = [],
+    task_text: u8[..160] = [],
+    summary_text: u8[..160] = [],
     model: u8[..48] = [],
     iterations: LoopIteration[>..] = [],
     beats: Beat[>..] = [],
@@ -103,33 +106,54 @@ root struct AgentLoop {
     elapsed: f32 = 0.0,
     playing: bool = false,
     autoplay: bool = true,
+    visible: bool = true,
     has_step_to: bool = false,
     step_to: i64 = 0,
     speed: f32 = 1.0,
     has_last_frame: bool = false,
     last_frame_secs: f64 = 0.0,
     last_event: AgentLoopEvent = AgentLoopEvent.None,
+    event_iteration: i64 = 0,
+    event_station: LoopStation = LoopStation.Gather,
+    event_passed: bool = false,
+    event_speed: f32 = 1.0,
 }
 
 fn set_u8_32(dst: u8[..32]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 32) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 32);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 fn set_u8_48(dst: u8[..48]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 48) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 48);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 fn set_u8_64(dst: u8[..64]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 64) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 64);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 fn set_u8_80(dst: u8[..80]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 80) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 80);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 fn set_u8_96(dst: u8[..96]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 96) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 96);
+    while i < n { dst.push(s[i]); i += 1; }
+}
+fn set_u8_160(dst: u8[..160]&, s: const u8[:]) {
+    dst.resize(0);
+    var i: i64 = 0;
+    let n = min(s.len, 160);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 
 fn beat_station(b: Beat) -> LoopStation {
@@ -182,14 +206,19 @@ fn rem_tau(a: f32) -> f32 {
 
 fn build_timeline(iters: const LoopIteration[:], out: Beat[>..]&) {
     out.resize(0);
-    for i in 0..iters.len {
+    var i: i64 = 0;
+    while i < iters.len {
         out.push(Beat { iteration: i, cue: Cue.Gather, call_idx: 0 });
-        for c in 0..iters[i].call_count {
+        var c: i64 = 0;
+        let cc = min(6, iters[i].call_count);
+        while c < cc {
             out.push(Beat { iteration: i, cue: Cue.Call, call_idx: c });
             out.push(Beat { iteration: i, cue: Cue.ResolveCall, call_idx: c });
+            c += 1;
         }
         out.push(Beat { iteration: i, cue: Cue.Verify, call_idx: 0 });
         out.push(Beat { iteration: i, cue: Cue.ResolveCheck, call_idx: 0 });
+        i += 1;
     }
     if iters.len > 0 {
         out.push(Beat { iteration: iters.len - 1, cue: Cue.Finish, call_idx: 0 });
@@ -199,7 +228,8 @@ fn build_timeline(iters: const LoopIteration[:], out: Beat[>..]&) {
 fn compute_lanes(beats: const Beat[:], landed: i64) -> Lanes {
     var lanes = Lanes {};
     let n = min(landed, beats.len);
-    for i in 0..n {
+    var i: i64 = 0;
+    while i < n {
         let b = beats[i];
         match b.cue {
             Gather => { lanes.gathered = b.iteration + 1; },
@@ -209,13 +239,14 @@ fn compute_lanes(beats: const Beat[:], landed: i64) -> Lanes {
             ResolveCheck => { lanes.has_check = true; lanes.check_idx = i; lanes.check_beat = b; },
             Finish => {},
         }
+        i += 1;
     }
     lanes
 }
 
 fn compute_layout(width: f32) -> LoopLayout {
     let horizontal = width >= 604.0;
-    let ring_width = if horizontal { width - 220.0 } else { width };
+    let ring_width = if horizontal { max(160.0, width - 220.0) } else { max(160.0, width) };
     let compact = ring_width < 355.0;
     let radius = if compact { kui_ui::clampf(ring_width * 0.22, 40.0, 76.0) } else { 94.0 };
     let center_y = 34.0 + radius;
@@ -237,11 +268,13 @@ fn format_tokens(v: i64) -> u8[..24] {
         let whole = v / 1000;
         let dec = (v % 1000) / 100;
         let s = if dec == 0 { str(whole, "K") } else { str(whole, ".", dec, "K") };
-        for i in 0..min(s.len, 24) { out.push(s[i]); }
+        var i: i64 = 0;
+        while i < min(s.len, 24) { out.push(s[i]); i += 1; }
         return out;
     }
     let s = str(v);
-    for i in 0..min(s.len, 24) { out.push(s[i]); }
+    var i: i64 = 0;
+    while i < min(s.len, 24) { out.push(s[i]); i += 1; }
     out
 }
 
@@ -255,11 +288,52 @@ fn make_call(tool: const u8[:], act_en: const u8[:], act_zh: const u8[:], res_en
     c
 }
 
-fn init_agent_loop(st: AgentLoop&) {
-    if st.initialized { return; }
+fn init_loop(st: AgentLoop&, task: const u8[:], iters: const LoopIteration[:]) {
     st.initialized = true;
-    set_u8_48(st.model, "Kense");
-    st.iterations.resize(0);
+    st.title_text.resize(0);
+    st.task_text.resize(0);
+    set_u8_160(st.task_text, task);
+    st.summary_text.resize(0);
+    st.model.resize(0);
+    st.iterations.resize(iters.len, LoopIteration { .. });
+    var i: i64 = 0;
+    while i < iters.len {
+        st.iterations[i] = iters[i];
+        i += 1;
+    }
+    build_timeline(st.iterations, st.beats);
+    st.landed = 0;
+    st.elapsed = 0.0;
+    st.playing = false;
+    st.autoplay = true;
+    st.visible = true;
+    st.has_step_to = false;
+    st.step_to = 0;
+    st.speed = 1.0;
+    st.last_frame_secs = 0.0;
+    st.has_last_frame = false;
+    st.last_event = AgentLoopEvent.None;
+    st.event_speed = 1.0;
+}
+
+fn set_title(st: AgentLoop&, t: const u8[:]) { set_u8_64(st.title_text, t); }
+fn set_task(st: AgentLoop&, t: const u8[:]) { set_u8_160(st.task_text, t); }
+fn set_summary(st: AgentLoop&, s: const u8[:]) { set_u8_160(st.summary_text, s); }
+fn set_model(st: AgentLoop&, m: const u8[:]) { set_u8_48(st.model, m); }
+fn set_autoplay(st: AgentLoop&, on: bool) { st.autoplay = on; }
+fn set_visible(st: AgentLoop&, vis: bool) { st.visible = vis; }
+
+fn set_speed(st: AgentLoop&, speed: f32) {
+    if !is_finite(speed) || speed < 0.0 { return; }
+    st.speed = speed;
+    st.has_last_frame = false;
+    st.event_speed = speed;
+    st.last_event = AgentLoopEvent.Speed;
+}
+
+fn build_demo_iterations() -> LoopIteration[>..] {
+    var out: LoopIteration[>..] = [];
+    out.resize(3, LoopIteration { .. });
 
     var it0 = LoopIteration { tokens: 1200, call_count: 1, passed: false, .. };
     set_u8_64(it0.context_en, "Checkout events");
@@ -269,7 +343,7 @@ fn init_agent_loop(st: AgentLoop&) {
     set_u8_96(it0.verification_en, "Issuer errors lack route IDs");
     set_u8_96(it0.verification_zh, "拒付日志缺少路由编号");
     it0.calls[0] = make_call("GitHub", "Find declines", "查找拒付记录", "41 EU declines found", "找到 41 条欧洲拒付记录", false);
-    st.iterations.push(it0);
+    out[0] = it0;
 
     var it1 = LoopIteration { tokens: 6400, call_count: 2, passed: false, .. };
     set_u8_64(it1.context_en, "Provider logs");
@@ -280,7 +354,7 @@ fn init_agent_loop(st: AgentLoop&) {
     set_u8_96(it1.verification_zh, "需重放备用路由请求");
     it1.calls[0] = make_call("PostgreSQL", "Compare regions", "比较地区", "Provider lookup timed out", "服务商查询超时", true);
     it1.calls[1] = make_call("PostgreSQL", "Retry lookup", "重试查询", "Fallback route isolated", "已定位备用路由", false);
-    st.iterations.push(it1);
+    out[1] = it1;
 
     var it2 = LoopIteration { tokens: 9800, call_count: 2, passed: true, .. };
     set_u8_64(it2.context_en, "Replay results");
@@ -291,14 +365,18 @@ fn init_agent_loop(st: AgentLoop&) {
     set_u8_96(it2.verification_zh, "样例支付全部通过");
     it2.calls[0] = make_call("GitHub", "Replay checkout", "重放结账", "12 of 12 passed", "12 项检查全部通过", false);
     it2.calls[1] = make_call("Linear", "Summarize results", "整理结果", "Update drafted for the team", "已起草团队更新", false);
-    st.iterations.push(it2);
+    out[2] = it2;
 
-    build_timeline(st.iterations, st.beats);
-    st.landed = 0;
-    st.elapsed = 0.0;
-    st.playing = false;
-    st.autoplay = true;
-    st.speed = 1.0;
+    out
+}
+
+fn init_agent_loop(st: AgentLoop&) {
+    if st.initialized { return; }
+    let iters = build_demo_iterations();
+    init_loop(st, "Find why EU cards fail at checkout, verify the fix, and summarize it for the team.", iters);
+    set_title(st, "Agent loop");
+    set_summary(st, "Isolated the fallback route and verified the fix against 12 sample payments.");
+    set_model(st, "Kense");
 }
 
 fn is_finished(st: const AgentLoop&) -> bool {
@@ -311,8 +389,11 @@ fn advance_beat(st: AgentLoop&) {
     st.landed += 1;
     st.elapsed = 0.0;
     if b.cue == Cue.Gather || b.cue == Cue.Call || b.cue == Cue.Verify {
+        st.event_iteration = b.iteration;
+        st.event_station = beat_station(b);
         st.last_event = AgentLoopEvent.Station;
     } else if b.cue == Cue.Finish {
+        st.event_passed = st.iterations.len > 0 && st.iterations[st.iterations.len - 1].passed;
         st.last_event = AgentLoopEvent.Done;
     }
     if is_finished(st) || (st.has_step_to && st.step_to == st.landed) {
@@ -337,11 +418,13 @@ fn loop_restart(st: AgentLoop&) {
 
 fn loop_step(st: AgentLoop&, rm: bool) {
     var stop: i64 = -1;
-    for i in st.landed..st.beats.len {
+    var i = st.landed;
+    while i < st.beats.len {
         if beat_step_stop(st.beats[i]) {
             stop = i + 1;
             break;
         }
+        i += 1;
     }
     if stop < 0 { return; }
     loop_set_playing(st, true);
@@ -353,6 +436,10 @@ fn loop_step(st: AgentLoop&, rm: bool) {
 }
 
 fn tick_loop(st: AgentLoop&, ui: kui_ui::Ui&, rm: bool) {
+    if !st.visible {
+        st.has_last_frame = false;
+        return;
+    }
     if st.autoplay && st.beats.len > 0 {
         st.autoplay = false;
         if rm {
@@ -431,7 +518,6 @@ fn render_ring(
     let cy = layout.center_y;
     let rad = layout.radius;
 
-    // Pin growth for drop lines
     var check_pin_active = false;
     var check_pin: f32 = 0.0;
     if lanes.has_check {
@@ -451,47 +537,46 @@ fn render_ring(
         else { check_pin_active = false; }
     }
 
-    // Paint vector orbit ring, arrows, connectors, stations, comet trail & dot
     var dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
     let pi_f = PI as f32;
     let tau_f = TAU as f32;
 
-    // Base ring
     pb.add_circle(cx, cy, rad, 48);
     pb.stroke_into(dl, 1.5, p.line, true);
 
-    // Completion arc
     if complete > 0.005 {
         pb.reset();
         pb.add_arc(cx, cy, rad, -pi_f * 0.5, -pi_f * 0.5 + complete * tau_f, 40);
         pb.stroke_into(dl, 1.75, completion_ink, true);
     }
 
-    // Vertical drop connectors from Verify & Act to result slots
-    for k in 0..2 {
+    var k: i64 = 0;
+    while k < 2 {
         let stn = if k == 0 { LoopStation.Verify } else { LoopStation.Act };
         let has_g = if k == 0 { check_pin_active } else { tool_pin_active };
         let g = if k == 0 { check_pin } else { tool_pin };
-        if !layout.split && !has_g { continue; }
-        let a = station_angle(stn);
-        let px_s = cx + cos(a) * rad;
-        let py_s = cy + sin(a) * rad;
-        let ln = max(0.0, ch - py_s - 6.0);
-        pb.reset();
-        pb.add_rect(px_s - 0.5, py_s + 5.0, 1.0, ln + 1.0);
-        pb.fill_into(dl, p.line);
-        if has_g {
+        if layout.split || has_g {
+            let a = station_angle(stn);
+            let px_s = cx + cos(a) * rad;
+            let py_s = cy + sin(a) * rad;
+            let ln = max(0.0, ch - py_s - 6.0);
             pb.reset();
-            pb.add_rect(px_s - 0.5, py_s + 5.0, 1.0, (ln + 1.0) * g);
-            pb.fill_into(dl, blue.opacity(0.45));
+            pb.add_rect(px_s - 0.5, py_s + 5.0, 1.0, ln + 1.0);
+            pb.fill_into(dl, p.line);
+            if has_g {
+                pb.reset();
+                pb.add_rect(px_s - 0.5, py_s + 5.0, 1.0, (ln + 1.0) * g);
+                pb.fill_into(dl, blue.opacity(0.45));
+            }
         }
+        k += 1;
     }
 
-    // Directional tangent arrows along the ring
     let arrow_angles: f32[3] = [-pi_f / 6.0, pi_f * 0.5, 7.0 * pi_f / 6.0];
     let arr_col = if done { completion_ink } else { p.faint };
-    for ai in 0..3 {
+    var ai: i64 = 0;
+    while ai < 3 {
         let a = arrow_angles[ai];
         let rx = cos(a);
         let ry = sin(a);
@@ -504,12 +589,13 @@ fn render_ring(
         pb.line_to(kui_ui::point(ax + tx * 3.0, ay + ty * 3.0));
         pb.line_to(kui_ui::point(ax - tx * 3.0 - rx * 3.0, ay - ty * 3.0 - ry * 3.0));
         pb.stroke_into(dl, 1.35, arr_col, true);
+        ai += 1;
     }
 
-    // Three station nodes (hollow circles)
     let stn_angles: f32[3] = [station_angle(LoopStation.Gather), station_angle(LoopStation.Act), station_angle(LoopStation.Verify)];
     let stn_ring_col = if done { completion_ink } else { p.faint };
-    for si in 0..3 {
+    var si: i64 = 0;
+    while si < 3 {
         let sx = cx + cos(stn_angles[si]) * rad;
         let sy = cy + sin(stn_angles[si]) * rad;
         pb.reset();
@@ -518,9 +604,9 @@ fn render_ring(
         pb.reset();
         pb.add_circle(sx, sy, 4.0, 16);
         pb.fill_into(dl, p.panel);
+        si += 1;
     }
 
-    // Active orbiting dot + 14-segment fading comet trail
     if active {
         if trail > 0.005 {
             var n: i64 = 13;
@@ -578,6 +664,38 @@ fn render_ring(
         kui_ui::text_el(ui, center_status).text_size(12.0).text_color(p.secondary).whitespace_nowrap()
     );
 
+    var verify_box = kui_ui::div(ui)
+        .absolute()
+        .top(if labels_below { lower_y + 12.0 } else { lower_y - 8.0 })
+        .left(0.0)
+        .w(if labels_below { max(48.0, verify_x + 27.0) } else { max(40.0, verify_x - 10.0) })
+        .flex_row()
+        .items_center()
+        .gap(4.0);
+    if labels_below {
+        verify_box = verify_box.justify_center();
+    } else {
+        verify_box = verify_box.justify_end();
+    }
+    verify_box = verify_box
+        .child(kui_ui::text_el(ui, kui::tr(ui, "Verify", "验证")).text_size(lbl_fs).text_color(p.secondary).whitespace_nowrap())
+        .when(!layout.compact) { it.child(kui::glyph_icon(ui, kui::Glyph.Check, 13.0, p.secondary)) };
+
+    var act_box = kui_ui::div(ui)
+        .absolute()
+        .top(if labels_below { lower_y + 12.0 } else { lower_y - 8.0 })
+        .right(0.0)
+        .w(if labels_below { max(48.0, cw - act_x + 27.0) } else { max(40.0, cw - act_x - 10.0) })
+        .flex_row()
+        .items_center()
+        .gap(4.0);
+    if labels_below {
+        act_box = act_box.justify_center();
+    }
+    act_box = act_box
+        .when(!layout.compact) { it.child(kui::glyph_icon(ui, kui::Glyph.Settings, 13.0, p.secondary)) }
+        .child(kui_ui::text_el(ui, kui::tr(ui, "Take action", "执行操作")).text_size(lbl_fs).text_color(p.secondary).whitespace_nowrap());
+
     kui_ui::div(ui)
         .relative()
         .w(cw)
@@ -597,31 +715,8 @@ fn render_ring(
                 .child(kui::glyph_icon(ui, kui::Glyph.Folder, 13.0, p.secondary))
                 .child(kui_ui::text_el(ui, kui::tr(ui, "Gather context", "收集上下文")).text_size(lbl_fs).text_color(p.secondary).whitespace_nowrap())
         )
-        .child(
-            kui_ui::div(ui)
-                .absolute()
-                .top(if labels_below { lower_y + 12.0 } else { lower_y - 8.0 })
-                .left(0.0)
-                .w(if labels_below { verify_x + 27.0 } else { max(40.0, verify_x - 10.0) })
-                .flex_row()
-                .items_center()
-                .justify_end()
-                .gap(4.0)
-                .child(kui_ui::text_el(ui, kui::tr(ui, "Verify", "验证")).text_size(lbl_fs).text_color(p.secondary).whitespace_nowrap())
-                .when(!layout.compact) { it.child(kui::glyph_icon(ui, kui::Glyph.Check, 13.0, p.secondary)) }
-        )
-        .child(
-            kui_ui::div(ui)
-                .absolute()
-                .top(if labels_below { lower_y + 12.0 } else { lower_y - 8.0 })
-                .right(0.0)
-                .w(if labels_below { cw - act_x + 27.0 } else { max(40.0, cw - act_x - 10.0) })
-                .flex_row()
-                .items_center()
-                .gap(4.0)
-                .when(!layout.compact) { it.child(kui::glyph_icon(ui, kui::Glyph.Settings, 13.0, p.secondary)) }
-                .child(kui_ui::text_el(ui, kui::tr(ui, "Take action", "执行操作")).text_size(lbl_fs).text_color(p.secondary).whitespace_nowrap())
-        )
+        .child(verify_box)
+        .child(act_box)
         .child(
             kui_ui::div(ui)
                 .absolute()
@@ -652,10 +747,11 @@ fn render_result_card(
         return kui_ui::div(ui)
             .w_full()
             .h(56.0)
-            .min_w(0.0)
+            .min_w_0()
             .px_pad(12.0)
             .rounded(radius)
             .border_1()
+            .border_dashed()
             .border_color(p.line)
             .flex_row()
             .items_center()
@@ -722,27 +818,93 @@ fn render_result_card(
     kui_ui::div(ui)
         .w_full()
         .h(56.0)
-        .min_w(0.0)
+        .min_w_0()
         .px_pad(12.0)
         .rounded(radius)
         .border_1()
         .border_color(p.line)
-        .opacity(0.28 + entering * 0.72)
         .overflow_hidden()
         .flex_row()
         .items_center()
-        .gap(8.0)
-        .child(icon_el)
         .child(
             kui_ui::div(ui)
-                .flex_1()
-                .min_w(0.0)
-                .flex_col()
-                .gap(1.0)
-                .child(kui_ui::text_el(ui, title_buf).text_size(12.0).font_medium().text_color(p.ink).truncate())
-                .child(kui_ui::text_el(ui, detail_buf).text_size(11.5).text_color(p.secondary).truncate())
+                .relative()
+                .top(6.0 * (1.0 - entering))
+                .opacity(0.28 + entering * 0.72)
+                .w_full()
+                .min_w_0()
+                .flex_row()
+                .items_center()
+                .gap(8.0)
+                .child(icon_el)
+                .child(
+                    kui_ui::div(ui)
+                        .flex_1()
+                        .min_w_0()
+                        .flex_col()
+                        .gap(1.0)
+                        .child(kui_ui::text_el(ui, title_buf).text_size(12.0).font_medium().text_color(p.ink).truncate())
+                        .child(kui_ui::text_el(ui, detail_buf).text_size(11.5).text_color(p.secondary).truncate())
+                )
+                .child(right_badge)
         )
-        .child(right_badge)
+}
+
+fn render_one_context_card(
+    ui: kui_ui::Ui&,
+    item: const LoopIteration&,
+    received: bool,
+    p: kui::Paint,
+    radius: f32,
+) -> kui_ui::El {
+    if received {
+        let ctx_lbl = kui::tr(ui, item.context_en, item.context_zh);
+        let det_lbl = kui::tr(ui, item.detail_en, item.detail_zh);
+        let it_tok = format_tokens(item.tokens);
+        return kui_ui::div(ui)
+            .w_full()
+            .h(56.0)
+            .min_w_0()
+            .px_pad(8.0)
+            .rounded(radius)
+            .border_1()
+            .border_color(p.line)
+            .flex_row()
+            .items_center()
+            .gap(8.0)
+            .child(kui::glyph_icon(ui, kui::Glyph.FileText, 14.0, p.secondary))
+            .child(
+                kui_ui::div(ui)
+                    .flex_1()
+                    .min_w_0()
+                    .flex_col()
+                    .gap(2.0)
+                    .child(
+                        kui_ui::div(ui)
+                            .w_full()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .gap(4.0)
+                            .child(kui_ui::text_el(ui, ctx_lbl).text_size(12.0).font_medium().text_color(p.ink).truncate())
+                            .child(kui_ui::text_el(ui, it_tok).text_size(12.0).text_color(p.secondary).whitespace_nowrap())
+                    )
+                    .child(kui_ui::text_el(ui, det_lbl).text_size(12.0).text_color(p.faint).truncate())
+            );
+    }
+    kui_ui::div(ui)
+        .w_full()
+        .h(56.0)
+        .min_w_0()
+        .px_pad(8.0)
+        .rounded(radius)
+        .border_1()
+        .border_dashed()
+        .border_color(p.line)
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .child(kui_ui::text_el(ui, kui::tr(ui, "Waiting for context", "等待收集上下文")).text_size(12.0).text_color(p.faint).whitespace_nowrap())
 }
 
 fn render_context_cards(
@@ -755,8 +917,11 @@ fn render_context_cards(
     rm: bool,
 ) -> kui_ui::El {
     var total: i64 = 0;
-    for i in 0..min(lanes.gathered, st.iterations.len) {
-        total += st.iterations[i].tokens;
+    let g_lim = min(lanes.gathered, st.iterations.len);
+    var gi: i64 = 0;
+    while gi < g_lim {
+        total += st.iterations[gi].tokens;
+        gi += 1;
     }
     var count = total;
     if !rm && st.playing && st.landed > 0 && st.beats[st.landed - 1].cue == Cue.Gather && lanes.gathered > 0 {
@@ -766,7 +931,7 @@ fn render_context_cards(
     }
 
     var section = kui_ui::div(ui)
-        .min_w(0.0)
+        .min_w_0()
         .flex_col()
         .gap(8.0);
     if layout.horizontal {
@@ -787,58 +952,29 @@ fn render_context_cards(
             .child(kui_ui::text_el(ui, str(tok_s, " tokens")).text_size(12.0).text_color(p.secondary).whitespace_nowrap())
     );
 
-    for i in 0..st.iterations.len {
-        let item = st.iterations[i];
-        let received = i < lanes.gathered;
-        if received {
-            let ctx_lbl = kui::tr(ui, item.context_en, item.context_zh);
-            let det_lbl = kui::tr(ui, item.detail_en, item.detail_zh);
-            let it_tok = format_tokens(item.tokens);
-            section = section.child(
-                kui_ui::div(ui)
-                    .w_full()
-                    .h(54.0)
-                    .px_pad(8.0)
-                    .rounded(radius)
-                    .border_1()
-                    .border_color(p.line)
-                    .flex_row()
-                    .items_center()
-                    .gap(8.0)
-                    .child(kui::glyph_icon(ui, kui::Glyph.FileText, 14.0, p.secondary))
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_1()
-                            .min_w(0.0)
-                            .flex_col()
-                            .gap(2.0)
-                            .child(
-                                kui_ui::div(ui)
-                                    .w_full()
-                                    .flex_row()
-                                    .items_center()
-                                    .justify_between()
-                                    .gap(4.0)
-                                    .child(kui_ui::text_el(ui, ctx_lbl).text_size(12.0).font_medium().text_color(p.ink).truncate())
-                                    .child(kui_ui::text_el(ui, it_tok).text_size(11.5).text_color(p.secondary).whitespace_nowrap())
-                            )
-                            .child(kui_ui::text_el(ui, det_lbl).text_size(11.5).text_color(p.faint).truncate())
-                    )
-            );
-        } else {
-            section = section.child(
-                kui_ui::div(ui)
-                    .w_full()
-                    .h(54.0)
-                    .px_pad(8.0)
-                    .rounded(radius)
-                    .border_1()
-                    .border_color(p.line)
-                    .flex_row()
-                    .items_center()
-                    .justify_center()
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Waiting for context", "等待收集上下文")).text_size(12.0).text_color(p.faint).whitespace_nowrap())
-            );
+    let two_col = !layout.horizontal && !layout.compact;
+    if two_col {
+        var i: i64 = 0;
+        while i < st.iterations.len {
+            var row = kui_ui::div(ui).w_full().flex_row().gap(8.0)
+                .child(kui_ui::div(ui).flex_1().min_w_0().child(
+                    render_one_context_card(ui, st.iterations[i], i < lanes.gathered, p, radius)
+                ));
+            if i + 1 < st.iterations.len {
+                row = row.child(kui_ui::div(ui).flex_1().min_w_0().child(
+                    render_one_context_card(ui, st.iterations[i + 1], (i + 1) < lanes.gathered, p, radius)
+                ));
+            } else {
+                row = row.child(kui_ui::div(ui).flex_1().min_w_0());
+            }
+            section = section.child(row);
+            i += 2;
+        }
+    } else {
+        var i: i64 = 0;
+        while i < st.iterations.len {
+            section = section.child(render_one_context_card(ui, st.iterations[i], i < lanes.gathered, p, radius));
+            i += 1;
         }
     }
     section
@@ -847,10 +983,11 @@ fn render_context_cards(
 fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let radius = kui::surface_radius();
-    let rm = kui::disabled_motion();
-    let blue = if ui.dark_mode { kui_ui::rgb(0x72a5ff) } else { kui_ui::rgb(0x3569d6) };
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
+    let blue = if dark { kui_ui::rgb(0x72a5ff) } else { kui_ui::rgb(0x3569d6) };
+    st.last_event = AgentLoopEvent.None;
 
-    // Handle transport clicks
     let play_id = kui_ui::eid_hash("loop-play");
     let step_id = kui_ui::eid_hash("loop-step");
     let restart_id = kui_ui::eid_hash("loop-restart");
@@ -867,19 +1004,36 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
         loop_restart(st);
         loop_set_playing(st, true);
     }
+
     let speeds: f32[3] = [0.5, 1.0, 2.0];
-    for si in 0..3 {
+    var si: i64 = 0;
+    while si < 3 {
         let sp_id = kui_ui::eid_index(base, 50 + si);
         if ui.was_clicked(sp_id) {
-            st.speed = speeds[si];
-            st.has_last_frame = false;
-            st.last_event = AgentLoopEvent.Speed;
+            set_speed(st, speeds[si]);
         }
+        if ui.is_focused(sp_id) {
+            if ui.key_pressed_named("Left") {
+                let nxt = max(0, si - 1);
+                set_speed(st, speeds[nxt]);
+                ui.focused_eid = kui_ui::eid_index(base, 50 + nxt);
+            } else if ui.key_pressed_named("Right") {
+                let nxt = min(2, si + 1);
+                set_speed(st, speeds[nxt]);
+                ui.focused_eid = kui_ui::eid_index(base, 50 + nxt);
+            }
+        }
+        si += 1;
     }
 
     tick_loop(st, ui, rm);
 
     let done = is_finished(st);
+    // Focus handoff on completion: move focus off disabled loop-step to loop-restart
+    if done && ui.is_focused(step_id) {
+        ui.focused_eid = restart_id;
+    }
+
     let passed = st.iterations.len > 0 && st.iterations[st.iterations.len - 1].passed;
     let status_lbl = if done {
         if passed { kui::tr(ui, "Done", "已完成") } else { kui::tr(ui, "Stopped", "已停止") }
@@ -907,30 +1061,25 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
         p.secondary
     };
 
-    let available = min(710.0, max(320.0, ui.viewport_w - 88.0));
+    let inset: f32 = if ui.viewport_w < 460.0 { 14.0 } else { 24.0 };
+    let measured_w = ui.bounds_of(base).size.width;
+    let outer_pad = kui_ui::clampf((ui.viewport_w - 522.0) * 0.5, 16.0, 52.0);
+    let card_w = if measured_w > 1.0 { measured_w } else { min(760.0, max(220.0, ui.viewport_w - outer_pad * 2.0)) };
+    let available = max(180.0, card_w - inset * 2.0 - 2.0);
     let layout = compute_layout(available);
     let lanes = compute_lanes(st.beats, st.landed);
-    let inset: f32 = if ui.viewport_w < 500.0 { 14.0 } else { 20.0 };
 
-    let title = kui::tr(ui, "Agent loop", "智能体循环");
-    let task_txt = kui::tr(
-        ui,
-        "Find why EU cards fail at checkout, verify the fix, and summarize it for the team.",
-        "查明欧洲银行卡结账失败的原因，验证修复并向团队汇报。",
-    );
-    let summary_txt = kui::tr(
-        ui,
-        "Isolated the fallback route and verified the fix against 12 sample payments.",
-        "已定位备用路由，并用 12 笔样例支付验证了修复。",
-    );
+    let title = if st.title_text.len > 0 { st.title_text } else { kui::tr(ui, "Agent loop", "智能体循环") };
+    let task_txt = if st.task_text.len > 0 { st.task_text } else { kui::tr(ui, "Agent task", "智能体任务") };
+    let summary_txt = if st.summary_text.len > 0 { st.summary_text } else { task_txt };
 
     var results = kui_ui::div(ui).w_full().flex_row().gap(8.0);
     if layout.split {
         results = results
-            .child(kui_ui::div(ui).flex_1().min_w(0.0).child(
+            .child(kui_ui::div(ui).flex_1().min_w_0().child(
                 render_result_card(st, ui, lanes.has_check, lanes.check_idx, lanes.check_beat, kui::tr(ui, "Check results", "检查结果"), p, radius, rm)
             ))
-            .child(kui_ui::div(ui).flex_1().min_w(0.0).child(
+            .child(kui_ui::div(ui).flex_1().min_w_0().child(
                 render_result_card(st, ui, lanes.has_tool, lanes.tool_idx, lanes.tool_beat, kui::tr(ui, "Tool results", "工具结果"), p, radius, rm)
             ));
     } else {
@@ -941,7 +1090,7 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
         results = results.child(render_result_card(st, ui, has_any, idx, b, kui::tr(ui, "Tool and check results", "工具与检查结果"), p, radius, rm));
     }
 
-    var body = kui_ui::div(ui).w_full().min_w(0.0).gap(14.0);
+    var body = kui_ui::div(ui).w_full().min_w_0().gap(16.0);
     if layout.horizontal {
         body = body.flex_row();
     } else {
@@ -951,7 +1100,7 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(
             kui_ui::div(ui)
                 .flex_1()
-                .min_w(0.0)
+                .min_w_0()
                 .flex_col()
                 .items_center()
                 .gap(4.0)
@@ -960,137 +1109,7 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
         )
         .child(render_context_cards(st, ui, lanes, layout, p, radius, rm));
 
-    // Footer transport + speed selector
-    let play_lbl = if st.playing {
-        kui::tr(ui, "Pause", "暂停")
-    } else if done {
-        kui::tr(ui, "Play again", "重播")
-    } else {
-        kui::tr(ui, "Play", "播放")
-    };
-
-    var speed_box = kui_ui::div(ui)
-        .flex_row()
-        .items_center()
-        .gap(3.0)
-        .p(3.0)
-        .rounded(radius)
-        .bg(p.stage);
-    let sp_labels: const u8[:][3] = ["0.5×", "1×", "2×"];
-    for si in 0..3 {
-        let sel = abs(st.speed - speeds[si]) < 0.01;
-        let sp_id = kui_ui::eid_index(base, 50 + si);
-        speed_box = speed_box.child(
-            kui_ui::div(ui)
-                .id_u64(sp_id)
-                .role(kgpui::Role.Button)
-                .aria_label(sp_labels[si])
-                .tab_index(0)
-                .selected(sel)
-                .h(27.0)
-                .min_w(30.0)
-                .px_pad(6.0)
-                .rounded(max(4.0, radius - 2.0))
-                .bg(if sel { p.panel } else { kgpui::transparent_black() })
-                .hover_bg(if sel { p.panel } else { p.hover })
-                .when(sel) { it.shadow_sm() }
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .focus_ring(p.focus)
-                .child(kui_ui::text_el(ui, sp_labels[si]).text_size(12.0).text_color(if sel { p.ink } else { p.secondary }).whitespace_nowrap())
-        );
-    }
-
-    let step_btn = kui_ui::div(ui)
-        .id_u64(step_id)
-        .role(kgpui::Role.Button)
-        .aria_label(kui::tr(ui, "Next step", "下一步"))
-        .tab_index(if done { -1 } else { 0 })
-        .disabled(done)
-        .size(34.0)
-        .flex_none()
-        .rounded_full()
-        .bg(p.panel)
-        .border_1()
-        .border_color(p.line)
-        .hover_bg(if done { p.panel } else { p.hover })
-        .opacity(if done { 0.38 } else { 1.0 })
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .child(kui::glyph_icon(ui, kui::Glyph.Arrow, 15.0, p.ink));
-
-    let footer = kui_ui::div(ui)
-        .w_full()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .flex_wrap()
-        .gap(8.0)
-        .pt(12.0)
-        .border_t_1()
-        .border_color(p.line)
-        .child(
-            kui_ui::div(ui)
-                .flex_row()
-                .items_center()
-                .gap(6.0)
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(play_id)
-                        .role(kgpui::Role.Button)
-                        .aria_label(play_lbl)
-                        .tab_index(0)
-                        .size(34.0)
-                        .flex_none()
-                        .rounded_full()
-                        .bg(p.panel)
-                        .border_1()
-                        .border_color(p.line)
-                        .hover_bg(p.hover)
-                        .flex_row()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .focus_ring(p.focus)
-                        .child(kui::glyph_icon(ui, if st.playing { kui::Glyph.Pause } else { kui::Glyph.Play }, 15.0, p.ink))
-                )
-                .child(step_btn)
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(restart_id)
-                        .role(kgpui::Role.Button)
-                        .aria_label(kui::tr(ui, "Restart", "重新开始"))
-                        .tab_index(0)
-                        .size(34.0)
-                        .flex_none()
-                        .rounded_full()
-                        .bg(p.panel)
-                        .border_1()
-                        .border_color(p.line)
-                        .hover_bg(p.hover)
-                        .flex_row()
-                        .items_center()
-                        .justify_center()
-                        .cursor_pointer()
-                        .focus_ring(p.focus)
-                        .child(kui::glyph_icon(ui, kui::Glyph.Undo, 15.0, p.ink))
-                )
-        )
-        .child(
-            kui_ui::div(ui)
-                .flex_row()
-                .items_center()
-                .gap(8.0)
-                .child(kui_ui::text_el(ui, kui::tr(ui, "Speed", "速度")).text_size(12.0).text_color(p.secondary).whitespace_nowrap())
-                .child(speed_box)
-        );
-
-    kui_ui::div(ui)
+    var root_card = kui_ui::div(ui)
         .id_u64(base)
         .role(kgpui::Role.Group)
         .aria_label(title)
@@ -1102,7 +1121,7 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
         .bg(p.panel)
         .p(inset)
         .flex_col()
-        .gap(14.0)
+        .gap(16.0)
         .child(
             kui_ui::div(ui)
                 .w_full()
@@ -1121,19 +1140,203 @@ fn render(st: AgentLoop&, ui: kui_ui::Ui&) -> kui_ui::El {
                         .child(kui_ui::text_el(ui, status_lbl).text_size(13.0).text_color(status_col).whitespace_nowrap())
                 )
         )
-        .child(kui_ui::text_el(ui, if done { summary_txt } else { task_txt }).text_size(13.5).line_height(20.0).text_color(p.secondary))
-        .child(body)
-        .child(footer)
+        .child(
+            kui_ui::div(ui).w_full().min_h(40.0)
+                .child(kui_ui::text_el(ui, if done { summary_txt } else { task_txt }).text_size(14.0).line_height(20.0).text_color(p.secondary))
+        )
+        .child(body);
+
+    // Hide footer when beats is empty
+    if st.beats.len > 0 {
+        let play_lbl = if st.playing {
+            kui::tr(ui, "Pause", "暂停")
+        } else if done {
+            kui::tr(ui, "Play again", "重播")
+        } else {
+            kui::tr(ui, "Play", "播放")
+        };
+
+        var speed_box = kui_ui::div(ui)
+            .flex_row()
+            .items_center()
+            .gap(3.0)
+            .p(3.0)
+            .rounded(radius)
+            .bg(p.stage);
+        let sp_labels: (const u8[:])[3] = ["0.5×", "1×", "2×"];
+        si = 0;
+        while si < 3 {
+            let sel = abs(st.speed - speeds[si]) < 0.01;
+            let sp_id = kui_ui::eid_index(base, 50 + si);
+            speed_box = speed_box.child(
+                kui_ui::div(ui)
+                    .id_u64(sp_id)
+                    .role(kgpui::Role.Button)
+                    .aria_label(sp_labels[si])
+                    .tab_index(0)
+                    .selected(sel)
+                    .h(27.0)
+                    .min_w(28.0)
+                    .px_pad(4.0)
+                    .rounded(max(4.0, radius - 2.0))
+                    .bg(if sel { p.panel } else { kgpui::transparent_black() })
+                    .hover_bg(if sel { p.panel } else { p.hover })
+                    .when(sel) { it.shadow_sm() }
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .focus_ring(p.focus)
+                    .child(kui_ui::text_el(ui, sp_labels[si]).text_size(12.0).text_color(if sel { p.ink } else { p.secondary }).whitespace_nowrap())
+            );
+            si += 1;
+        }
+
+        let play_bg = if ui.control_pressed(play_id) { p.line } else { p.panel };
+        let step_bg = if !done && ui.control_pressed(step_id) { p.line } else { p.panel };
+        let restart_bg = if ui.control_pressed(restart_id) { p.line } else { p.panel };
+
+        var step_btn = kui_ui::div(ui)
+            .id_u64(step_id)
+            .role(kgpui::Role.Button)
+            .aria_label(kui::tr(ui, "Next step", "下一步"))
+            .tab_index(if done { -1 } else { 0 })
+            .disabled(done)
+            .size(36.0)
+            .flex_none()
+            .rounded_full()
+            .bg(step_bg)
+            .border_1()
+            .border_color(p.line)
+            .hover_bg(if done { p.panel } else { p.hover })
+            .opacity(if done { 0.38 } else { 1.0 })
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .focus_ring(p.focus)
+            .child(kui::glyph_icon(ui, kui::Glyph.Arrow, 15.0, p.ink));
+        if !done {
+            step_btn = step_btn.cursor_pointer();
+        }
+
+        var speed_row = kui_ui::div(ui).flex_row().items_center().gap(8.0);
+        if available >= 340.0 {
+            speed_row = speed_row.child(kui_ui::text_el(ui, kui::tr(ui, "Speed", "速度")).text_size(12.0).text_color(p.secondary).whitespace_nowrap());
+        }
+        speed_row = speed_row.child(speed_box);
+
+        let footer = kui_ui::div(ui)
+            .w_full()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .flex_wrap()
+            .gap(8.0)
+            .pt(12.0)
+            .border_t_1()
+            .border_color(p.line)
+            .child(
+                kui_ui::div(ui)
+                    .flex_row()
+                    .items_center()
+                    .gap(4.0)
+                    .child(
+                        kui_ui::div(ui)
+                            .id_u64(play_id)
+                            .role(kgpui::Role.Button)
+                            .aria_label(play_lbl)
+                            .tab_index(0)
+                            .size(36.0)
+                            .flex_none()
+                            .rounded_full()
+                            .bg(play_bg)
+                            .border_1()
+                            .border_color(p.line)
+                            .hover_bg(p.hover)
+                            .flex_row()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .focus_ring(p.focus)
+                            .child(kui::glyph_icon(ui, if st.playing { kui::Glyph.Pause } else { kui::Glyph.Play }, 15.0, p.ink))
+                    )
+                    .child(step_btn)
+                    .child(
+                        kui_ui::div(ui)
+                            .id_u64(restart_id)
+                            .role(kgpui::Role.Button)
+                            .aria_label(kui::tr(ui, "Restart", "重新开始"))
+                            .tab_index(0)
+                            .size(36.0)
+                            .flex_none()
+                            .rounded_full()
+                            .bg(restart_bg)
+                            .border_1()
+                            .border_color(p.line)
+                            .hover_bg(p.hover)
+                            .flex_row()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .focus_ring(p.focus)
+                            .child(kui::glyph_icon(ui, kui::Glyph.Undo, 15.0, p.ink))
+                    )
+            )
+            .child(speed_row);
+
+        root_card = root_card.child(footer);
+    }
+
+    root_card
 }
 
-var g_demo: AgentLoop = AgentLoop { .. };
+var g_slot0: AgentLoop = AgentLoop { .. };
+var g_slot1: AgentLoop = AgentLoop { .. };
+var g_slot2: AgentLoop = AgentLoop { .. };
+var g_slot3: AgentLoop = AgentLoop { .. };
+var g_slot4: AgentLoop = AgentLoop { .. };
+var g_slot5: AgentLoop = AgentLoop { .. };
+var g_slot6: AgentLoop = AgentLoop { .. };
+var g_slot7: AgentLoop = AgentLoop { .. };
+
+fn demo_slot_ref(slot: i64) -> AgentLoop& {
+    if slot == 1 { return g_slot1; }
+    if slot == 2 { return g_slot2; }
+    if slot == 3 { return g_slot3; }
+    if slot == 4 { return g_slot4; }
+    if slot == 5 { return g_slot5; }
+    if slot == 6 { return g_slot6; }
+    if slot == 7 { return g_slot7; }
+    g_slot0
+}
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    init_agent_loop(g_demo);
+    let slot_idx = if ui.preview_slot >= 0 && ui.preview_slot < 8 { ui.preview_slot } else { 0 };
+    let st .= demo_slot_ref(slot_idx);
+    if kui_ui::begin_demo(ui, "agent-loop", true) || !st.initialized {
+        st.initialized = false;
+        init_agent_loop(st);
+    }
+    set_title(st, kui::tr(ui, "Agent loop", "智能体循环"));
+    set_task(st, kui::tr(
+        ui,
+        "Find why EU cards fail at checkout, verify the fix, and summarize it for the team.",
+        "查明欧洲银行卡结账失败的原因，验证修复并向团队汇报。",
+    ));
+    set_summary(st, kui::tr(
+        ui,
+        "Isolated the fallback route and verified the fix against 12 sample payments.",
+        "已定位备用路由，并用 12 笔样例支付验证了修复。",
+    ));
+
+    let p = kui::paint_get();
+    let pad_x = kui_ui::clampf((ui.viewport_w - 522.0) * 0.5, 16.0, 52.0);
     kui_ui::div(ui)
         .w_full()
-        .p(14.0)
+        .px_pad(pad_x)
+        .py_pad(16.0)
+        .bg(p.stage)
         .flex_col()
         .items_center()
-        .child(render(g_demo, ui))
+        .child(render(st, ui))
 }

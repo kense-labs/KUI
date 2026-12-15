@@ -1,4 +1,5 @@
-// CodeBlock — A labelled source excerpt with clipboard copy feedback and optional fold toggle.
+// CodeBlock — A labelled source excerpt composing CopyButton for clipboard feedback,
+// horizontal scroll, and spring-animated fold disclosure.
 // Pure-K port of KUI registry/src/components/code_block.rs + family_story/navigation.rs.
 
 namespace kui_code_block;
@@ -6,6 +7,7 @@ namespace kui_code_block;
 import std;
 import math;
 import engine.color;
+import engine.motion;
 import engine.style;
 import engine.state;
 import engine.element;
@@ -13,25 +15,26 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 import primitives.glyph;
-import primitives.clipboard;
+import components.copy_button;
 
 struct CodeBlock {
-    id_str: const u8[:],
-    filename: const u8[:],
-    language: const u8[:],
-    source: const u8[:],
+    id_str: const u8[:] = "code-block",
+    filename: const u8[:] = "button.rs",
+    language: const u8[:] = "Rust",
+    source: const u8[:] = "Button::new(\"review\")\n    .label(\"Review changes\").secondary()",
+    copy: kui_copy_button::CopyButton = kui_copy_button::CopyButton { id_str: "copy", .. },
     max_lines: i64 = 0,
     lines: i64 = 1,
     open: bool = false,
-    fold: f32 = 0.0,
-    copied_until: f64 = 0.0,
-    last_time: f64 = 0.0,
+    fold: kui_ui::Slide = kui_ui::Slide {},
 }
 
 fn count_lines(s: const u8[:]) -> i64 {
     var n: i64 = 1;
-    for i in 0..s.len {
+    var i: i64 = 0;
+    while i < s.len {
         if s[i] == '\n' { n += 1; }
+        i += 1;
     }
     n
 }
@@ -41,111 +44,108 @@ fn new(
     filename: const u8[:] = "button.rs",
     language: const u8[:] = "Rust",
     source: const u8[:] = "Button::new(\"review\")\n    .label(\"Review changes\").secondary()",
-    max_lines: i64 = 0,
+    max_lines_in: i64 = 0,
 ) -> CodeBlock {
     CodeBlock {
         id_str: id,
         filename: filename,
         language: language,
         source: source,
-        max_lines: max_lines,
+        copy: kui_copy_button::new(id, source, "Copy code"),
+        max_lines: max_lines_in,
         lines: count_lines(source),
         open: false,
-        fold: 0.0,
-        copied_until: 0.0,
-        last_time: 0.0,
+        fold: kui_ui::slide_new(0.0),
     }
+}
+
+fn max_lines(cb: CodeBlock, max_l: i64) -> CodeBlock {
+    CodeBlock { max_lines: max_l, ..cb }
 }
 
 fn render(cb: CodeBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let still = kui::disabled_motion();
+    let still = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(cb.id_str);
-    let now = kui_ui::now_secs();
-    let dt: f32 = if cb.last_time > 0.0 {
-        clamp((now - cb.last_time) as f32, 0.0, 0.05)
-    } else {
-        0.016
-    };
-    cb.last_time = now;
-
-    let copy_id = kui_ui::eid_child(base, "copy");
+    let panel_id = kui_ui::eid_child(base, "panel");
     let fold_id = kui_ui::eid_child(base, "toggle-source");
+    let source_id = kui_ui::eid_child(base, "source");
 
-    if ui.was_clicked(copy_id) {
-        let _ = kui::clipboard_write(ui, cb.source);
-        cb.copied_until = now + 1.8;
-    }
-
+    cb.lines = count_lines(cb.source);
     let foldable = cb.max_lines > 0 && cb.max_lines < cb.lines;
     if foldable && ui.was_clicked(fold_id) {
         cb.open = !cb.open;
+        cb.fold.duration(if cb.open { 1.0 } else { 0.0 }, 0.32, still);
     }
 
     let target_fold: f32 = if cb.open { 1.0 } else { 0.0 };
-    if still {
-        cb.fold = target_fold;
-    } else {
-        let step = clamp(dt / 0.20, 0.0, 1.0);
-        cb.fold = cb.fold + (target_fold - cb.fold) * step;
+    if cb.fold.to != target_fold {
+        cb.fold.duration(target_fold, 0.32, still);
     }
+    let a_raw, fold_act = cb.fold.value(still);
+    if fold_act { ui.request_animation_frame(); }
+    let a = kui_ui::clamp01(a_raw);
 
-    let copied = now < cb.copied_until;
-    let copy_lbl = if copied {
-        kui::tr(ui, "Copied", "已复制")
-    } else {
-        kui::tr(ui, "Copy code", "复制代码")
-    };
+    // Delegate clipboard write, receipt animation, failure handling, and 1.9s reset to CopyButton!
+    cb.copy.id_str = cb.id_str;
+    cb.copy.text = cb.source;
+    cb.copy.label_str = kui::tr(ui, "Copy code", "复制代码");
+    let copy_el, _ = cb.copy.render_result(ui);
+
     let fold_lbl = if cb.open {
         kui::tr(ui, "Show less", "收起")
     } else {
         kui::tr(ui, "Show all", "显示全部")
     };
 
-    // Split source into display lines
+    // Render ALL source lines inside a horizontally scrollable box with spring-animated fold height
     var src_box = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_child(base, "source"))
+        .id_u64(source_id)
         .tab_index(0)
         .w_full()
         .p(16.0)
         .border_t_1()
         .border_color(p.line)
         .bg(p.stage)
-        .flex_col()
-        .gap(2.0)
-        .overflow_hidden();
-
-    let max_vis: i64 = if foldable && !cb.open { cb.max_lines } else { cb.lines };
-    var line_start: i64 = 0;
-    var line_idx: i64 = 0;
-    for i in 0..(cb.source.len + 1) {
-        let at_end = i == cb.source.len;
-        if at_end || cb.source[i] == '\n' {
-            if line_idx < max_vis {
-                let seg = cb.source[line_start..i];
-                src_box = src_box.child(
-                    kui_ui::text_el(ui, if seg.len == 0 { " " } else { seg })
-                        .text_size(13.0)
-                        .font_mono()
-                        .text_color(p.ink)
-                        .whitespace_nowrap()
-                );
-            }
-            line_start = i + 1;
-            line_idx += 1;
-        }
+        .overflow_x_scroll()
+        .flex_col();
+    if foldable {
+        let vis_lines = cb.max_lines + (cb.lines - cb.max_lines) * a;
+        src_box = src_box.h(33.0 + 20.0 * vis_lines);
+        ui.nodes[src_box.idx].style.overflow_y = kui_ui::Overflow.Hidden;
     }
 
-    let fit_w: f32 = min(536.0, max(280.0, ui.viewport_w - 40.0));
+    var line_start: i64 = 0;
+    var i: i64 = 0;
+    while i <= cb.source.len {
+        let at_end = i == cb.source.len;
+        if at_end || cb.source[i] == '\n' {
+            let seg = cb.source[line_start..i];
+            src_box = src_box.child(
+                kui_ui::text_el(ui, if seg.len == 0 { " " } else { seg })
+                    .h(20.0)
+                    .flex_none()
+                    .text_size(13.0)
+                    .line_height(20.0)
+                    .font_mono()
+                    .text_color(p.ink)
+                    .whitespace_nowrap()
+            );
+            line_start = i + 1;
+        }
+        i += 1;
+    }
+
+    let fit_w: f32 = max(1.0, min(536.0, ui.viewport_w - 24.0));
     var root = kui_ui::div(ui)
-        .id_u64(base)
+        .id_u64(panel_id)
         .w(fit_w)
         .rounded(r)
         .bg(p.panel)
+        .text_color(p.ink)
         .border_1()
         .border_color(p.line)
-        .shadow_sm()
         .overflow_hidden()
         .flex_col()
         .child(
@@ -163,7 +163,7 @@ fn render(cb: CodeBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .child(
                     kui_ui::div(ui)
                         .flex_1()
-                        .min_w(0.0)
+                        .min_w_0()
                         .child(
                             kui_ui::text_el(ui, cb.filename)
                                 .text_size(14.0)
@@ -177,38 +177,7 @@ fn render(cb: CodeBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
                         .text_color(p.faint)
                         .whitespace_nowrap()
                 )
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(copy_id)
-                        .role(kgpui::Role.Button)
-                        .aria_label(copy_lbl)
-                        .tab_index(0)
-                        .flex_none()
-                        .h(28.0)
-                        .px_pad(9.0)
-                        .rounded(r)
-                        .bg(if copied { p.hover } else { p.stage })
-                        .border_1()
-                        .border_color(if copied { p.success } else { p.line })
-                        .flex_row()
-                        .items_center()
-                        .gap(5.0)
-                        .cursor_pointer()
-                        .hover_bg(p.hover)
-                        .focus_ring(p.focus)
-                        .child(kui::glyph_icon(
-                            ui,
-                            if copied { kui::Glyph.Check } else { kui::Glyph.Copy },
-                            13.0,
-                            if copied { p.success } else { p.secondary }
-                        ))
-                        .child(
-                            kui_ui::text_el(ui, copy_lbl)
-                                .text_size(12.0)
-                                .text_color(if copied { p.success } else { p.ink })
-                                .whitespace_nowrap()
-                        )
-                )
+                .child(copy_el)
         )
         .child(src_box);
 
@@ -218,60 +187,44 @@ fn render(cb: CodeBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .id_u64(fold_id)
                 .role(kgpui::Role.Button)
                 .aria_label(fold_lbl)
+                .expanded(cb.open)
                 .tab_index(0)
                 .w_full()
                 .h(34.0)
-                .border_t_1()
-                .border_color(p.line)
+                .px_pad(10.0)
+                .rounded(r)
                 .flex_row()
                 .items_center()
                 .justify_center()
                 .gap(6.0)
                 .cursor_pointer()
                 .hover_bg(p.hover)
+                .active_bg(p.line)
                 .focus_ring(p.focus)
                 .child(
                     kui_ui::text_el(ui, fold_lbl)
-                        .text_size(12.5)
-                        .text_color(p.secondary)
+                        .text_size(13.0)
+                        .text_color(p.ink)
                         .whitespace_nowrap()
                 )
-                .child(kui::glyph_icon(
-                    ui,
-                    if cb.open { kui::Glyph.Up } else { kui::Glyph.Down },
-                    14.0,
-                    p.secondary
-                ))
+                .child(kui::glyph_chevron_rotated(ui, 14.0, p.secondary, a * 3.14159265))
         );
     }
 
     root
 }
 
-var g_cb: CodeBlock = CodeBlock {
-    id_str: "demo-code-block",
-    filename: "button.rs",
-    language: "Rust",
-    source: "Button::new(\"review\")\n    .label(\"Review changes\").secondary()",
-    max_lines: 0,
-    lines: 2,
-    open: false,
-    fold: 0.0,
-    copied_until: 0.0,
-    last_time: 0.0,
-};
-var g_cb_init: bool = false;
+var g_cb: CodeBlock = CodeBlock {};
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !g_cb_init {
+    if ui.begin_demo("demo:code-block") {
         g_cb = new(
             "demo-code-block",
             "button.rs",
             "Rust",
             "Button::new(\"review\")\n    .label(\"Review changes\").secondary()",
-            0
+            0,
         );
-        g_cb_init = true;
     }
     render(g_cb, ui)
 }

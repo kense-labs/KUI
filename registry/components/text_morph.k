@@ -6,6 +6,7 @@ namespace kui_text_morph;
 
 import std;
 import math;
+import kgpui;
 import engine.color;
 import engine.motion;
 import engine.style;
@@ -18,8 +19,7 @@ import primitives.control;
 import primitives.family;
 
 struct GlyphMotion {
-    cp: u32 = 0,
-    bytes: u8[..8] = [],
+    bytes: u8[..32] = [],
     occurrence: i64 = 0,
     position: kui_ui::Slide = kui_ui::Slide {},
     opacity: kui_ui::Slide = kui_ui::Slide {},
@@ -29,20 +29,20 @@ struct GlyphMotion {
 
 struct TextMorph {
     id_str: const u8[:] = "text-morph",
-    current: u8[..128] = [],
-    measured_text: u8[..128] = [],
+    current: u8[..512] = [],
+    measured_text: u8[..512] = [],
     has_measured: bool = false,
     measured_width: f32 = 0.0,
     width: kui_ui::Slide = kui_ui::Slide {},
-    glyphs: GlyphMotion[..96] = [],
     in_view: bool = true,
     host_visible: bool = true,
     font_px: f32 = 20.0,
+    glyphs: GlyphMotion[>..] = [],
 }
 
 // New letters wait 0.05s, then 0.032s per letter, and the stagger stops after eight.
 fn enter_delay(order: i64) -> f32 {
-    0.05 + (min(order, 8) as f32) * 0.032
+    0.05 + min(order, 8) * 0.032
 }
 
 fn new(text: const u8[:], id: const u8[:] = "text-morph") -> TextMorph {
@@ -51,7 +51,7 @@ fn new(text: const u8[:], id: const u8[:] = "text-morph") -> TextMorph {
         width: kui_ui::slide_new(0.0),
         ..
     };
-    let n = min(text.len, 128);
+    let n = min(512, text.len);
     if n > 0 {
         m.current.append(text[0..n]);
         m.measured_text.append(text[0..n]);
@@ -61,39 +61,67 @@ fn new(text: const u8[:], id: const u8[:] = "text-morph") -> TextMorph {
 
 fn buf_eq(a: const u8[:], b: const u8[:]) -> bool {
     if a.len != b.len { return false; }
-    for i in 0..a.len {
+    var i: i64 = 0;
+    while i < a.len {
         if a[i] != b[i] { return false; }
+        i += 1;
     }
     true
 }
 
-fn set_text(st: TextMorph&, text: const u8[:]) {
-    if buf_eq(st.current, text) { return; }
+fn text(st: const TextMorph&) -> const u8[:] {
+    st.current
+}
+
+fn set_text(st: TextMorph&, val: const u8[:]) {
+    let n = min(512, val.len);
+    if buf_eq(st.current, val[0..n]) { return; }
     st.current.resize(0);
-    let n = min(text.len, 128);
-    if n > 0 { st.current.append(text[0..n]); }
+    if n > 0 { st.current.append(val[0..n]); }
+}
+
+fn set_visible(st: TextMorph&, visible: bool) {
+    st.host_visible = visible;
+}
+
+fn copy_glyphs(dst: GlyphMotion[>..]&, src: const GlyphMotion[:]) {
+    dst.resize(src.len, GlyphMotion {});
+    var i: i64 = 0;
+    while i < src.len {
+        dst[i] = src[i];
+        i += 1;
+    }
 }
 
 fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let reduced = kui::disabled_motion() || ui.reduced_motion;
+    let eid = kui_ui::eid_hash(st.id_str);
     let font_px = st.font_px;
     let weight = kui_ui::FontWeight.Medium;
 
-    // Shape current string into codepoint positions.
-    var cps: u32[..64] = [];
-    var byte_starts: i64[..64] = [];
-    var byte_ends: i64[..64] = [];
-    var xs: f32[..64] = [];
+    // Update viewport intersection from previous frame layout bounds.
+    let b = ui.bounds_of(eid);
+    if b.size.width > 0.0 || b.size.height > 0.0 {
+        st.in_view = b.origin.x < ui.viewport_w
+            && b.origin.y < ui.viewport_h
+            && (b.origin.x + b.size.width) > 0.0
+            && (b.origin.y + b.size.height) > 0.0;
+    }
+
+    // Split current string into Unicode extended grapheme clusters and measure positions.
+    var byte_starts: i64[>..] = [];
+    var byte_ends: i64[>..] = [];
+    var xs: f32[>..] = [];
     var cur_x: f32 = 0.0;
     var pos: i64 = 0;
-    while pos < st.current.len && cps.len < 64 {
-        let cp, nxt = kui_ui::utf8_next(st.current, pos);
-        cps.push(cp);
+    while pos < st.current.len {
+        var nxt = kgpui::next_grapheme(st.current, pos);
+        if nxt <= pos { nxt = pos + 1; }
         byte_starts.push(pos);
         byte_ends.push(nxt);
         xs.push(cur_x);
-        cur_x += kui_ui::char_advance_ratio(cp, kui_ui::FontFamily.Sans, weight) * font_px;
+        cur_x += kui_ui::measure_text_width(st.current[pos..nxt], font_px, kui_ui::FontFamily.Sans, weight);
         pos = nxt;
     }
     let target = cur_x;
@@ -109,26 +137,35 @@ fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     if first || changed || font_changed {
-        var old_used: bool[..96] = [];
-        for _ in 0..st.glyphs.len { old_used.push(false); }
+        var old_used: bool[>..] = [];
+        old_used.resize(st.glyphs.len, false);
 
-        var next: GlyphMotion[..96] = [];
+        var next: GlyphMotion[>..] = [];
         var entering: i64 = 0;
 
-        for idx in 0..cps.len {
-            let cp = cps[idx];
+        var idx: i64 = 0;
+        while idx < byte_starts.len {
+            let bs = byte_starts[idx];
+            let be = byte_ends[idx];
+            let g_slice = st.current[bs..be];
             var occ: i64 = 0;
-            for prev_i in 0..idx {
-                if cps[prev_i] == cp { occ += 1; }
+            var prev_i: i64 = 0;
+            while prev_i < idx {
+                if buf_eq(st.current[byte_starts[prev_i]..byte_ends[prev_i]], g_slice) {
+                    occ += 1;
+                }
+                prev_i += 1;
             }
             let target_x = xs[idx];
 
             var found_old: i64 = -1;
-            for oi in 0..st.glyphs.len {
-                if !old_used[oi] && st.glyphs[oi].cp == cp && st.glyphs[oi].occurrence == occ {
+            var oi: i64 = 0;
+            while oi < st.glyphs.len {
+                if !old_used[oi] && buf_eq(st.glyphs[oi].bytes, g_slice) && st.glyphs[oi].occurrence == occ {
                     found_old = oi;
                     break;
                 }
+                oi += 1;
             }
 
             if found_old >= 0 {
@@ -142,7 +179,7 @@ fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
                 }
                 g.opacity.duration(1.0, 0.24, reduced);
                 g.top.duration(0.0, 0.28, reduced);
-                if next.len < 96 { next.push(g); }
+                next.push(g);
             } else {
                 let order = entering;
                 entering += 1;
@@ -153,35 +190,33 @@ fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
                     op.delayed(1.0, 0.28, delay, reduced);
                     tp.delayed(0.0, 0.28, delay, reduced);
                 }
-                var b: u8[..8] = [];
-                let bs = byte_starts[idx];
-                let be = byte_ends[idx];
-                let blen = min(8, be - bs);
-                if blen > 0 { b.append(st.current[bs..(bs + blen)]); }
-                if next.len < 96 {
-                    next.push(GlyphMotion {
-                        cp: cp,
-                        bytes: b,
-                        occurrence: occ,
-                        position: kui_ui::slide_new(target_x),
-                        opacity: op,
-                        top: tp,
-                        present: true,
-                    });
-                }
+                var gbuf: u8[..32] = [];
+                let blen = min(32, be - bs);
+                if blen > 0 { gbuf.append(st.current[bs..(bs + blen)]); }
+                next.push(GlyphMotion {
+                    bytes: gbuf,
+                    occurrence: occ,
+                    position: kui_ui::slide_new(target_x),
+                    opacity: op,
+                    top: tp,
+                    present: true,
+                });
             }
+            idx += 1;
         }
 
-        for oi in 0..st.glyphs.len {
-            if !old_used[oi] {
-                var g = st.glyphs[oi];
+        var oi2: i64 = 0;
+        while oi2 < st.glyphs.len {
+            if !old_used[oi2] {
+                var g = st.glyphs[oi2];
                 g.present = false;
                 g.opacity.duration(0.0, 0.18, reduced);
                 g.top.duration(-2.0, 0.18, reduced);
-                if next.len < 96 { next.push(g); }
+                next.push(g);
             }
+            oi2 += 1;
         }
-        st.glyphs = next;
+        copy_glyphs(st.glyphs, next);
     }
 
     st.has_measured = true;
@@ -196,15 +231,16 @@ fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
     let line_h = font_px * 1.4;
 
     var row = kui_ui::div(ui)
-        .id(st.id_str)
+        .id_u64(eid)
         .role(kgpui::Role.Label)
         .aria_label(st.current)
         .relative()
         .w(width)
         .h(line_h);
 
-    var kept: GlyphMotion[..96] = [];
-    for gi in 0..st.glyphs.len {
+    var kept: GlyphMotion[>..] = [];
+    var gi: i64 = 0;
+    while gi < st.glyphs.len {
         var g = st.glyphs[gi];
         let x, x_act = g.position.value(reduced);
         let op_raw, op_act = g.opacity.value(reduced);
@@ -229,10 +265,11 @@ fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
             );
         }
         if g.present || op > 0.001 {
-            if kept.len < 96 { kept.push(g); }
+            kept.push(g);
         }
+        gi += 1;
     }
-    st.glyphs = kept;
+    copy_glyphs(st.glyphs, kept);
 
     if any_anim {
         ui.request_animation_frame();
@@ -241,7 +278,7 @@ fn render(st: TextMorph&, ui: kui_ui::Ui&) -> kui_ui::El {
 }
 
 var g_demo_morph: TextMorph = TextMorph {};
-var g_demo_inited: bool = false;
+var g_demo_session: i64 = -1;
 var g_demo_zh: bool = false;
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
@@ -250,6 +287,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let sid = kui_ui::eid_hash("demo:text-morph");
     let btn_id = kui_ui::eid_hash("change-text-motion");
     let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+    let fresh = ui.begin_demo("demo:text-morph:session", false) || g_demo_session != ui.kg_session_id;
 
     var step: i64 = 0;
     {
@@ -269,9 +307,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         kui::tr(ui, "Make it simple", "让想法发生")
     };
 
-    if !g_demo_inited || g_demo_zh != zh {
+    if fresh || g_demo_zh != zh {
         g_demo_morph = new(phrase, "text-morph");
-        g_demo_inited = true;
+        g_demo_session = ui.kg_session_id;
         g_demo_zh = zh;
     } else {
         g_demo_morph.set_text(phrase);
@@ -288,12 +326,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let lbl = kui::tr(ui, "Change text", "切换文字");
     let action_btn = kui::face(ui, "change-text-motion", lbl, 36.0, radius, kui::Tone.Surface)
         .px_pad(12.0)
-        .border_1()
-        .border_color(p.line)
-        .hover_bg(p.hover)
         .child(
             kui_ui::text_el(ui, lbl)
-                .text_size(13.0)
+                .text_size(14.0)
                 .font_medium()
                 .text_color(p.ink)
                 .whitespace_nowrap()
@@ -301,13 +336,13 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     kui_ui::div(ui)
         .w_full()
-        .h_full()
+        .min_h(520.0)
         .p(20.0)
         .bg(p.stage)
         .flex_col()
         .gap(32.0)
         .items_center()
         .justify_center()
-        .child(morph_el)
+        .child(kui_ui::div(ui).max_w(max(120.0, ui.viewport_w - 40.0)).overflow_hidden().child(morph_el))
         .child(action_btn)
 }

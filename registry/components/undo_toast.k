@@ -1,4 +1,5 @@
-// UndoToast — Deferred batch removal with countdown ring, undo, and explicit host commit acknowledgement.
+// UndoToast — Deferred batch removal with arbitrary item counts, countdown ring, Cmd/Ctrl+Z undo,
+// optional collection portraits or unread dots, and explicit host commit acknowledgement protocol.
 // Source-to-source pure-K port of KUI registry/src/components/undo_toast.rs & extra_story/inputs.rs.
 
 namespace kui_undo_toast;
@@ -14,11 +15,24 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 import primitives.glyph;
-import components.avatar;
+import primitives.portraits;
 
 enum RemovalKind {
     Archive,
     Delete,
+}
+
+enum UndoToastEventKind {
+    None,
+    CommitRequested,
+    Undone,
+}
+
+struct UndoEntry {
+    key: u8[..48] = [],
+    kind: RemovalKind = RemovalKind.Archive,
+    original_index: i64 = 0,
+    committed: bool = false,
 }
 
 struct UndoItem {
@@ -48,176 +62,307 @@ fn item(
     }
 }
 
+fn make_key48(s: const u8[:]) -> u8[..48] {
+    var b: u8[..48] = [];
+    let n = min(s.len, 48);
+    if n > 0 { b.append(s[0..n]); }
+    b
+}
+
 struct UndoToast {
     id_str: const u8[:],
     label: const u8[:],
-    committed_mask: i64 = 0,
-    pending_mask: i64 = 0,
-    delete_mask: i64 = 0,
-    fail_next: bool = false,
+    use_avatars: bool = false,
+    duration_secs: f32 = 6.0,
+    waiting: bool = false,
+    batch: u64 = 0,
     error_flag: bool = false,
     restored_count: i64 = 0,
-    duration_secs: f32 = 6.0,
+    remaining_s: f64 = 6.0,
+    restored_rem_s: f64 = 0.0,
+    last_tick_s: f64 = -1.0,
+    show_dur: f32 = 0.42,
+    last_event: UndoToastEventKind = UndoToastEventKind.None,
+    last_event_batch: u64 = 0,
+    entries: UndoEntry[>..] = [],
 }
 
 fn new(id: const u8[:] = "undo-toast", label: const u8[:] = "Inbox") -> UndoToast {
     UndoToast {
         id_str: id,
         label: label,
-        committed_mask: 0,
-        pending_mask: 0,
-        delete_mask: 0,
-        fail_next: false,
+        use_avatars: false,
+        duration_secs: 6.0,
+        waiting: false,
+        batch: 0,
         error_flag: false,
         restored_count: 0,
-        duration_secs: 6.0,
+        remaining_s: 6.0,
+        restored_rem_s: 0.0,
+        last_tick_s: -1.0,
+        show_dur: 0.42,
+        last_event: UndoToastEventKind.None,
+        last_event_batch: 0,
+        entries: [],
     }
+}
+
+fn clone_undo_toast(u: const UndoToast&) -> UndoToast {
+    var out = UndoToast {
+        id_str: u.id_str,
+        label: u.label,
+        use_avatars: u.use_avatars,
+        duration_secs: u.duration_secs,
+        waiting: u.waiting,
+        batch: u.batch,
+        error_flag: u.error_flag,
+        restored_count: u.restored_count,
+        remaining_s: u.remaining_s,
+        restored_rem_s: u.restored_rem_s,
+        last_tick_s: u.last_tick_s,
+        show_dur: u.show_dur,
+        last_event: u.last_event,
+        last_event_batch: u.last_event_batch,
+        entries: [],
+    };
+    out.entries.resize(u.entries.len, UndoEntry {});
+    var i: i64 = 0;
+    while i < u.entries.len {
+        out.entries[i] = u.entries[i];
+        i += 1;
+    }
+    out
+}
+
+fn with_duration(u: UndoToast, secs: f32) -> UndoToast {
+    let d = max(0.1, secs);
+    var out = clone_undo_toast(u);
+    out.duration_secs = d;
+    out.remaining_s = d;
+    out
+}
+
+fn with_avatars(u: UndoToast, enabled: bool) -> UndoToast {
+    var out = clone_undo_toast(u);
+    out.use_avatars = enabled;
+    out
+}
+
+fn is_pending_key(u: const UndoToast&, key: const u8[:]) -> bool {
+    var i: i64 = 0;
+    while i < u.entries.len {
+        if !u.entries[i].committed && u.entries[i].key[0..u.entries[i].key.len] == key { return true; }
+        i += 1;
+    }
+    false
+}
+
+fn is_committed_key(u: const UndoToast&, key: const u8[:]) -> bool {
+    var i: i64 = 0;
+    while i < u.entries.len {
+        if u.entries[i].committed && u.entries[i].key[0..u.entries[i].key.len] == key { return true; }
+        i += 1;
+    }
+    false
+}
+
+fn pending_count(u: const UndoToast&) -> i64 {
+    var n: i64 = 0;
+    var i: i64 = 0;
+    while i < u.entries.len {
+        if !u.entries[i].committed { n += 1; }
+        i += 1;
+    }
+    n
 }
 
 fn is_depleted(u: const UndoToast&) -> bool {
-    u.committed_mask != 0 || u.pending_mask != 0
+    u.entries.len > 0
 }
 
 fn refill(u: UndoToast&) {
-    u.committed_mask = 0;
-    u.pending_mask = 0;
-    u.delete_mask = 0;
+    u.waiting = false;
     u.error_flag = false;
     u.restored_count = 0;
+    u.restored_rem_s = 0.0;
+    u.entries.resize(0);
+    u.show_dur = 0.18;
 }
 
-fn popcount_low(mask: i64, n: i64) -> i64 {
-    var c: i64 = 0;
-    for i in 0..n {
-        if (mask & (1 << i)) != 0 { c += 1; }
+fn remove(u: UndoToast&, items: const UndoItem[:], key: const u8[:], kind: RemovalKind) {
+    if u.waiting || u.is_pending_key(key) || u.is_committed_key(key) { return; }
+    var idx: i64 = -1;
+    var i: i64 = 0;
+    while i < items.len {
+        if items[i].key == key { idx = i; break; }
+        i += 1;
     }
-    c
+    if idx < 0 { return; }
+    u.entries.push(UndoEntry { key: make_key48(key), kind: kind, original_index: idx, committed: false });
+    u.error_flag = false;
+    u.restored_count = 0;
+    u.restored_rem_s = 0.0;
+    u.remaining_s = u.duration_secs;
+    u.last_tick_s = kui_ui::now_secs();
+    u.show_dur = 0.42;
 }
 
-fn sender_person(name: const u8[:], idx: i64) -> kui_avatar::Person {
-    let slot = idx % 4;
-    if slot == 0 {
-        return kui_avatar::person_with_art(name, 0x7c53b1, 0xe26094, 0xffc46a);
+fn drop_pending(u: UndoToast&) -> i64 {
+    var write_i: i64 = 0;
+    var dropped: i64 = 0;
+    var i: i64 = 0;
+    while i < u.entries.len {
+        if u.entries[i].committed {
+            if write_i != i { u.entries[write_i] = u.entries[i]; }
+            write_i += 1;
+        } else {
+            dropped += 1;
+        }
+        i += 1;
     }
-    if slot == 1 {
-        return kui_avatar::person_with_art(name, 0x62b39c, 0x65d1c2, 0xf281ba);
+    u.entries.resize(write_i);
+    dropped
+}
+
+fn undo(u: UndoToast&) {
+    let pcount = u.pending_count();
+    if u.waiting || pcount == 0 { return; }
+    u.restored_count = u.drop_pending();
+    u.error_flag = false;
+    u.restored_rem_s = 1.8;
+    u.last_tick_s = kui_ui::now_secs();
+    u.show_dur = 0.18;
+    u.last_event = UndoToastEventKind.Undone;
+}
+
+fn commit(u: UndoToast&) {
+    if u.waiting || u.pending_count() == 0 { return; }
+    u.waiting = true;
+    u.batch += 1;
+    u.last_event = UndoToastEventKind.CommitRequested;
+    u.last_event_batch = u.batch;
+}
+
+// Explicit host acknowledgement: stale batches ignored; failure restores every original row in order.
+fn resolve_commit(u: UndoToast&, batch: u64, success: bool) {
+    if !u.waiting || batch != u.batch { return; }
+    u.waiting = false;
+    if success {
+        var i: i64 = 0;
+        while i < u.entries.len {
+            if !u.entries[i].committed {
+                u.entries[i].committed = true;
+            }
+            i += 1;
+        }
+        u.error_flag = false;
+        u.show_dur = 0.18;
+    } else {
+        u.drop_pending();
+        u.error_flag = true;
+        u.show_dur = 0.20;
     }
-    if slot == 2 {
-        return kui_avatar::person_with_art(name, 0xfa9d6b, 0xe8c956, 0xb8d686);
-    }
-    kui_avatar::person_with_art(name, 0xa6c0c9, 0xd1cbae, 0xa8b8ae)
 }
 
 fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::El {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let is_zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
 
     let base = kui_ui::eid_hash(u.id_str);
     let notice_id = kui_ui::eid_child(base, "notice");
     let undo_btn_id = kui_ui::eid_child(base, "undo");
 
-    let n = min(items.len, 6);
-    var reset_timer = false;
-    var restored_now = false;
+    u.last_event = UndoToastEventKind.None;
 
-    for i in 0..n {
-        let bit = 1 << i;
-        if (u.committed_mask & bit) != 0 || (u.pending_mask & bit) != 0 { continue; }
-        let arch_id = kui_ui::eid_index(base, 100 + i);
-        let del_id = kui_ui::eid_index(base, 200 + i);
-        if ui.was_clicked(arch_id) {
-            u.pending_mask |= bit;
-            u.delete_mask &= ~bit;
-            u.error_flag = false;
-            u.restored_count = 0;
-            reset_timer = true;
-        } else if ui.was_clicked(del_id) {
-            u.pending_mask |= bit;
-            u.delete_mask |= bit;
-            u.error_flag = false;
-            u.restored_count = 0;
-            reset_timer = true;
+    // Cmd/Ctrl+Z global undo shortcut while pending removals exist
+    if !u.waiting && u.pending_count() > 0 {
+        var ki: i64 = 0;
+        while ki < ui.events.len {
+            let kev = ui.events[ki];
+            if kev.kind == kui_ui::UiEventKind.KeyDown && (kev.meta || kev.ctrl) && !kev.shift {
+                let k = ui.event_key_name(kev);
+                if k == "z" || k == "Z" {
+                    u.undo();
+                    break;
+                }
+            }
+            ki += 1;
         }
     }
 
-    if u.pending_mask != 0 && ui.was_clicked(undo_btn_id) {
-        u.restored_count = popcount_low(u.pending_mask, n);
-        u.pending_mask = 0;
-        u.delete_mask = 0;
-        u.error_flag = false;
-        restored_now = true;
+    // Row archive / delete button clicks
+    if !u.waiting {
+        var i: i64 = 0;
+        while i < items.len {
+            let it = items[i];
+            if !u.is_committed_key(it.key) && !u.is_pending_key(it.key) {
+                let arch_id = kui_ui::eid_child(base, str("arch:", it.key));
+                let del_id = kui_ui::eid_child(base, str("del:", it.key));
+                if ui.was_clicked(arch_id) {
+                    u.remove(items, it.key, RemovalKind.Archive);
+                } else if ui.was_clicked(del_id) {
+                    u.remove(items, it.key, RemovalKind.Delete);
+                }
+            }
+            i += 1;
+        }
     }
 
-    let now_s: f32 = kui_ui::now_secs() as f32;
+    if !u.waiting && u.pending_count() > 0 && ui.was_clicked(undo_btn_id) {
+        u.undo();
+    }
+
+    let now_s = kui_ui::now_secs();
+    if u.last_tick_s < 0.0 { u.last_tick_s = now_s; }
+    let dt = max(0.0, now_s - u.last_tick_s);
+    u.last_tick_s = now_s;
+
     let notice_hovered = ui.is_hovered(notice_id) || ui.is_hovered(undo_btn_id);
+    let notice_focused = ui.is_focused(notice_id) || ui.is_focused(undo_btn_id);
+    let notice_paused = notice_hovered || notice_focused;
 
-    var remaining: f32 = u.duration_secs;
+    var timer_anim = false;
+    if !u.waiting && u.pending_count() > 0 {
+        if !notice_paused {
+            u.remaining_s = max(0.0, u.remaining_s - dt);
+            if u.remaining_s <= 0.0 {
+                u.commit();
+            } else {
+                timer_anim = true;
+            }
+        }
+    } else if u.restored_count > 0 && !u.waiting {
+        u.restored_rem_s = max(0.0, u.restored_rem_s - dt);
+        if u.restored_rem_s <= 0.0 {
+            u.restored_count = 0;
+            u.show_dur = 0.18;
+        } else {
+            timer_anim = true;
+        }
+    }
+
     var show_t: f32 = 0.0;
-    var anim = false;
-
+    var motion_anim = false;
     {
         let st .= ui.state_of(base);
         if !st.initialized {
             st.initialized = true;
-            st.float_val = u.duration_secs;
-            st.float_val2 = now_s;
             st.primary_slide.reset(0.0);
         }
-        let dt = clamp(now_s - st.float_val2, 0.0, 0.1);
-        st.float_val2 = now_s;
-
-        if reset_timer {
-            st.float_val = u.duration_secs;
-        }
-        if restored_now {
-            st.float_val = 1.8;
-        }
-
-        if u.pending_mask != 0 {
-            if !notice_hovered {
-                st.float_val = max(0.0, st.float_val - dt);
-                if st.float_val <= 0.0 {
-                    // Deferred host commit acknowledgement
-                    if u.fail_next {
-                        u.fail_next = false;
-                        u.pending_mask = 0;
-                        u.delete_mask = 0;
-                        u.error_flag = true;
-                    } else {
-                        u.committed_mask |= u.pending_mask;
-                        u.pending_mask = 0;
-                        u.delete_mask = 0;
-                        u.error_flag = false;
-                    }
-                } else {
-                    anim = true;
-                }
-            }
-        } else if u.restored_count > 0 {
-            if !restored_now {
-                st.float_val = max(0.0, st.float_val - dt);
-                if st.float_val <= 0.0 {
-                    u.restored_count = 0;
-                } else {
-                    anim = true;
-                }
-            } else {
-                anim = true;
-            }
-        }
-
-        remaining = st.float_val;
-        let want_notice = u.pending_mask != 0 || u.restored_count > 0 || u.error_flag;
-        st.primary_slide.duration(if want_notice { 1.0 } else { 0.0 }, if want_notice { 0.42 } else { 0.18 }, rm);
+        let want_notice = u.pending_count() > 0 || u.waiting || u.restored_count > 0 || u.error_flag;
+        st.primary_slide.duration(if want_notice { 1.0 } else { 0.0 }, if want_notice { u.show_dur } else { 0.18 }, rm);
         let sv, sa = st.primary_slide.value(rm);
         show_t = kui_ui::clamp01(sv);
-        if sa { anim = true; }
+        if sa { motion_anim = true; }
     }
-    if anim && !rm { ui.request_animation_frame(); }
+    // Countdown & restored auto-dismiss MUST still run under reduced motion!
+    if timer_anim || (motion_anim && !rm) { ui.request_animation_frame(); }
 
     let archive_lbl = kui::tr(ui, "Archive", "归档");
     let delete_lbl = kui::tr(ui, "Delete", "删除");
+    let show_actions = ui.viewport_w < 440.0 || ui.focus_visible;
 
     var rows = kui_ui::div(ui)
         .w_full().flex_col()
@@ -225,42 +370,47 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
         .overflow_hidden();
 
     var any_visible = false;
-    var visible_idx: i64 = 0;
-    for i in 0..n {
-        let bit = 1 << i;
-        let hidden = (u.committed_mask & bit) != 0 || (u.pending_mask & bit) != 0;
-        let row_id = kui_ui::eid_index(base, 300 + i);
+    var i: i64 = 0;
+    while i < items.len {
+        let it = items[i];
+        let hidden = u.is_committed_key(it.key) || u.is_pending_key(it.key);
+        let row_id = kui_ui::eid_child(base, str("row:", it.key));
         var amount: f32 = if hidden { 0.0 } else { 1.0 };
         var row_anim = false;
         {
             let rs .= ui.state_of(row_id);
             if !rs.initialized {
                 rs.initialized = true;
-                rs.primary_slide.reset(amount);
+                rs.primary_slide = kui_ui::slide_snappy(amount);
             }
-            rs.primary_slide.duration(if hidden { 0.0 } else { 1.0 }, 0.36, rm);
+            rs.primary_slide.duration(if hidden { 0.0 } else { 1.0 }, 0.40, rm);
             let rv, ra = rs.primary_slide.value(rm);
             amount = kui_ui::clamp01(rv);
             row_anim = ra;
         }
         if row_anim && !rm { ui.request_animation_frame(); }
-        if amount <= 0.01 { continue; }
+        if amount <= 0.001 {
+            i += 1;
+            continue;
+        }
 
         any_visible = true;
-        let it = items[i];
-        let arch_id = kui_ui::eid_index(base, 100 + i);
-        let del_id = kui_ui::eid_index(base, 200 + i);
-        let row_hovered = ui.is_hovered(row_id) || ui.is_hovered(arch_id) || ui.is_hovered(del_id);
+        let arch_id = kui_ui::eid_child(base, str("arch:", it.key));
+        let del_id = kui_ui::eid_child(base, str("del:", it.key));
+        let row_active = ui.is_hovered(row_id) || ui.is_hovered(arch_id) || ui.is_hovered(del_id)
+            || ui.is_focused(arch_id) || ui.is_focused(del_id);
+        let reveal_btns = show_actions || row_active;
 
         var title_line = kui_ui::div(ui).w_full().flex_row().items_center().gap(8.0).min_w(0.0);
         if it.sender.len > 0 {
             title_line = title_line.child(
                 kui_ui::text_el(ui, it.sender)
-                    .text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap()
+                    .text_size(14.0).font_medium().text_color(p.ink)
+                    .max_w(min(200.0, max(90.0, ui.viewport_w * 0.42))).truncate()
             );
         }
         var subj = kui_ui::text_el(ui, it.title)
-            .text_size(13.0)
+            .text_size(14.0)
             .text_color(if it.sender.len == 0 { p.ink } else { p.secondary })
             .whitespace_nowrap();
         if it.sender.len == 0 || it.unread {
@@ -270,7 +420,7 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
             kui_ui::div(ui).flex_1().min_w(0.0).overflow_hidden().child(subj)
         );
 
-        var content = kui_ui::div(ui).flex_1().min_w(0.0).flex_col().gap(2.0).child(title_line);
+        var content = kui_ui::div(ui).flex_1().min_w(0.0).flex_col().gap(1.0).child(title_line);
         if it.description.len > 0 {
             content = content.child(
                 kui_ui::div(ui).w_full().overflow_hidden().child(
@@ -279,53 +429,58 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
             );
         }
 
-        let act_op: f32 = if row_hovered { 1.0 } else { 0.42 };
-        var right = kui_ui::div(ui).flex_none().flex_row().items_center().gap(4.0);
-        if it.meta.len > 0 && !row_hovered {
-            right = right.child(
-                kui_ui::text_el(ui, it.meta).text_size(12.0).text_color(p.faint).whitespace_nowrap().mr(4.0)
+        // Fixed 68x34 right cell so hovering never causes layout shift!
+        var right_cell = kui_ui::div(ui).relative().flex_none().w(68.0).h(34.0);
+        if it.meta.len > 0 && !reveal_btns {
+            right_cell = right_cell.child(
+                kui_ui::div(ui).absolute().inset_0().flex_row().items_center().justify_end()
+                    .child(kui_ui::text_el(ui, it.meta).text_size(12.0).text_color(p.faint).whitespace_nowrap())
             );
         }
-        right = right
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(arch_id)
-                    .role(kgpui::Role.Button)
-                    .aria_label(archive_lbl)
-                    .tab_index(0)
-                    .size(30.0).rounded_full().opacity(act_op)
-                    .hover_bg(p.ink.opacity(0.07))
-                    .flex_row().items_center().justify_center()
-                    .cursor_pointer().focus_ring(p.focus)
-                    .child(kui::glyph_icon(ui, kui::Glyph.Archive, 14.0, p.secondary))
-            )
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(del_id)
-                    .role(kgpui::Role.Button)
-                    .aria_label(delete_lbl)
-                    .tab_index(0)
-                    .size(30.0).rounded_full().opacity(act_op)
-                    .hover_bg(p.ink.opacity(0.07))
-                    .flex_row().items_center().justify_center()
-                    .cursor_pointer().focus_ring(p.focus)
-                    .child(kui::glyph_icon(ui, kui::Glyph.Trash, 14.0, p.secondary))
-            );
+        right_cell = right_cell.child(
+            kui_ui::div(ui)
+                .absolute().inset_0()
+                .flex_row().items_center().justify_end().gap(4.0)
+                .opacity(if reveal_btns { 1.0 } else { 0.0 })
+                .child(
+                    kui_ui::div(ui)
+                        .id_u64(arch_id)
+                        .role(kgpui::Role.Button)
+                        .aria_label(archive_lbl)
+                        .tab_index(0)
+                        .size(32.0).rounded_full()
+                        .hover_bg(p.ink.opacity(0.07))
+                        .flex_row().items_center().justify_center()
+                        .cursor_pointer().focus_ring(p.focus)
+                        .child(kui::glyph_icon(ui, kui::Glyph.Archive, 15.0, p.secondary))
+                )
+                .child(
+                    kui_ui::div(ui)
+                        .id_u64(del_id)
+                        .role(kgpui::Role.Button)
+                        .aria_label(delete_lbl)
+                        .tab_index(0)
+                        .size(32.0).rounded_full()
+                        .hover_bg(p.ink.opacity(0.07))
+                        .flex_row().items_center().justify_center()
+                        .cursor_pointer().focus_ring(p.focus)
+                        .child(kui::glyph_icon(ui, kui::Glyph.Trash, 15.0, p.secondary))
+                )
+        );
 
         var row_el = kui_ui::div(ui)
             .id_u64(row_id)
             .w_full().h(60.0 * amount).overflow_hidden().opacity(amount)
             .px_pad(12.0).hover_bg(p.tray)
             .flex_row().items_center().gap(12.0);
-        if visible_idx > 0 {
-            row_el = row_el.border_t_1().border_color(p.line);
+        if u.use_avatars {
+            row_el = row_el.child(kui::collection_portrait(ui, i, 32.0));
+        } else if it.unread {
+            row_el = row_el.child(kui_ui::div(ui).size(6.0).flex_none().rounded_full().bg(p.bright));
         }
-        row_el = row_el
-            .child(kui_avatar::portrait(ui, sender_person(it.sender, i), 32.0, it.key))
-            .child(content)
-            .child(right);
+        row_el = row_el.child(content).child(right_cell);
         rows = rows.child(row_el);
-        visible_idx += 1;
+        i += 1;
     }
 
     if !any_visible {
@@ -334,7 +489,7 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
                 .w_full().min_h(120.0)
                 .flex_row().items_center().justify_center().gap(8.0)
                 .child(kui::glyph_icon(ui, kui::Glyph.Check, 18.0, p.success))
-                .child(kui_ui::text_el(ui, kui::tr(ui, "All caught up", "已全部处理")).text_size(13.5).text_color(p.secondary))
+                .child(kui_ui::text_el(ui, kui::tr(ui, "All caught up", "已全部处理")).text_size(14.0).text_color(p.secondary))
         );
     }
 
@@ -342,19 +497,26 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
         .id_u64(base)
         .role(kgpui::Role.List)
         .aria_label(u.label)
-        .w_full().flex_col()
+        .w_full().max_w(760.0).flex_col()
         .child(rows);
 
     if show_t > 0.01 {
-        let count = popcount_low(u.pending_mask, n);
-        let all_delete = u.pending_mask != 0 && (u.delete_mask & u.pending_mask) == u.pending_mask;
-        let secs_ceil = max(1, ceil(remaining) as i64);
+        let count = u.pending_count();
+        var all_delete = count > 0;
+        var pi: i64 = 0;
+        while pi < u.entries.len {
+            if !u.entries[pi].committed && u.entries[pi].kind != RemovalKind.Delete { all_delete = false; break; }
+            pi += 1;
+        }
+        let secs_ceil = max(1, ceil(u.remaining_s) as i64);
 
-        let notice_txt: u8[>..] = if u.error_flag {
+        let notice_txt: u8[>..] = if u.waiting {
+            str(kui::tr(ui, "Completing…", "正在完成…"))
+        } else if u.error_flag {
             str(kui::tr(ui, "Could not complete the action; items restored.", "操作失败，项目已恢复。"))
         } else if u.restored_count > 0 {
             str(u.restored_count, " ", kui::tr(ui, "restored", "项已恢复"))
-        } else if ui.chinese {
+        } else if is_zh {
             str(count, " 条会话 ", if all_delete { "已删除" } else { "已归档" }, " · ", secs_ceil, "s")
         } else {
             str(
@@ -368,13 +530,15 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
         };
 
         var left = kui_ui::div(ui).flex_1().min_w(0.0).flex_row().items_center().gap(12.0);
-        if u.restored_count > 0 {
+        if u.waiting {
+            left = left.child(kui::glyph_spinner(ui, 16.0, if rm { 0.25 } else { ((now_s * 1.4) as f32) }, p.secondary));
+        } else if u.restored_count > 0 {
             left = left.child(kui::glyph_icon(ui, kui::Glyph.Check, 16.0, p.success));
-        } else if !u.error_flag && u.pending_mask != 0 {
-            let ring_frac = kui_ui::clamp01(remaining / max(0.1, u.duration_secs));
-            left = left.child(kui::glyph_countdown_ring(ui, 24.0, ring_frac, p.line, p.bright));
+        } else if !u.error_flag && count > 0 {
+            let ring_frac = kui_ui::clamp01((u.remaining_s as f32) / max(0.1, u.duration_secs));
+            left = left.child(kui::glyph_countdown_ring(ui, 24.0, ring_frac, p.bright.opacity(0.22), p.bright));
         }
-        left = left.child(kui_ui::text_el(ui, notice_txt).text_size(13.0).text_color(p.ink));
+        left = left.child(kui_ui::text_el(ui, notice_txt).text_size(14.0).text_color(p.ink));
 
         var toast = kui_ui::div(ui)
             .id_u64(notice_id)
@@ -386,7 +550,7 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
             .flex_row().items_center().justify_between().gap(12.0)
             .child(left);
 
-        if !u.error_flag && u.pending_mask != 0 {
+        if !u.waiting && !u.error_flag && count > 0 {
             let undo_lbl = kui::tr(ui, "Undo", "撤销");
             toast = toast.child(
                 kui_ui::div(ui)
@@ -398,7 +562,7 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
                     .bg(p.tray).hover_bg(p.tray.blend(p.ink.opacity(0.09)))
                     .flex_row().items_center().gap(8.0)
                     .cursor_pointer().focus_ring(p.focus)
-                    .child(kui_ui::text_el(ui, undo_lbl).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
+                    .child(kui_ui::text_el(ui, undo_lbl).text_size(14.0).font_medium().text_color(p.ink).whitespace_nowrap())
                     .child(kui_ui::text_el(ui, "⌘Z").text_size(12.0).text_color(p.faint).whitespace_nowrap())
             );
         }
@@ -408,6 +572,9 @@ fn render(u: UndoToast&, ui: kui_ui::Ui&, items: const UndoItem[:]) -> kui_ui::E
     root
 }
 
+var g_undo_demo: UndoToast = UndoToast { id_str: "undo-toast", label: "Inbox", .. };
+var g_demo_fail_next: bool = false;
+
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r = kui::surface_radius();
@@ -415,28 +582,17 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let refill_id = kui_ui::eid_child(sid, "refill");
     let fail_id = kui_ui::eid_child(sid, "fail-next");
 
-    var u = new("undo-toast", kui::tr(ui, "Inbox", "收件箱"));
-    {
-        let st .= ui.state_of(sid);
-        if st.initialized {
-            let v = st.int_val;
-            u.committed_mask = v & 63;
-            u.pending_mask = (v >> 6) & 63;
-            u.delete_mask = (v >> 12) & 63;
-            u.fail_next = ((v >> 18) & 1) != 0;
-            u.error_flag = ((v >> 19) & 1) != 0;
-            u.restored_count = (v >> 20) & 15;
-        } else {
-            st.initialized = true;
-            st.int_val = 0;
-        }
+    if ui.begin_demo("demo:undo-toast", false) {
+        g_undo_demo = new("undo-toast", "Inbox").with_avatars(true);
+        g_demo_fail_next = false;
     }
+    g_undo_demo.label = kui::tr(ui, "Inbox", "收件箱");
 
-    if u.is_depleted() && ui.was_clicked(refill_id) {
-        u.refill();
+    if g_undo_demo.is_depleted() && ui.was_clicked(refill_id) {
+        g_undo_demo.refill();
     }
     if ui.was_clicked(fail_id) {
-        u.fail_next = !u.fail_next;
+        g_demo_fail_next = !g_demo_fail_next;
     }
 
     let items: UndoItem[6] = [
@@ -490,18 +646,15 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         ),
     ];
 
-    let list_el = u.render(ui, items);
-    let depleted = u.is_depleted();
-
-    {
-        let rw .= ui.state_of(sid);
-        rw.int_val = (u.committed_mask & 63)
-            | ((u.pending_mask & 63) << 6)
-            | ((u.delete_mask & 63) << 12)
-            | (if u.fail_next { 1 << 18 } else { 0 })
-            | (if u.error_flag { 1 << 19 } else { 0 })
-            | ((u.restored_count & 15) << 20);
+    let list_el = g_undo_demo.render(ui, items);
+    // Host-side commit acknowledgement protocol (resolves CommitRequested using demo's fail_next toggle)
+    if g_undo_demo.last_event == UndoToastEventKind.CommitRequested {
+        let should_succeed = !g_demo_fail_next;
+        g_demo_fail_next = false;
+        g_undo_demo.resolve_commit(g_undo_demo.last_event_batch, should_succeed);
     }
+
+    let depleted = g_undo_demo.is_depleted();
 
     var header = kui_ui::div(ui)
         .w_full().px_pad(10.0)
@@ -524,7 +677,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         );
     }
 
-    let fail_lbl: const u8[:] = if u.fail_next {
+    let fail_lbl: const u8[:] = if g_demo_fail_next {
         kui::tr(ui, "Next commit will fail", "下次提交将失败")
     } else {
         kui::tr(ui, "Simulate a failed commit", "模拟一次提交失败")
@@ -548,12 +701,13 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .role(kgpui::Role.Button)
                 .aria_label(fail_lbl)
                 .tab_index(0)
-                .cursor_pointer().px_pad(6.0).py_pad(2.0).rounded(4.0).hover_bg(p.hover)
+                .cursor_pointer().focus_ring(p.focus)
+                .px_pad(6.0).py_pad(2.0).rounded(4.0).hover_bg(p.hover)
                 .child(kui_ui::text_el(ui, fail_lbl).text_size(12.0).text_color(p.secondary).whitespace_nowrap())
         );
 
     kui_ui::div(ui)
-        .w_full().max_w(720.0).p(16.0)
+        .w_full().max_w(554.0).min_h(512.0).p(16.0)
         .rounded(r).border_1().border_color(p.line).bg(p.panel)
         .flex_col().gap(10.0)
         .child(header)

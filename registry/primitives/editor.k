@@ -21,6 +21,7 @@ enum InputMode {
     Search,
     InlineSingle,
     InlineMulti,
+    Combobox,
 }
 
 enum EditEvent {
@@ -28,6 +29,9 @@ enum EditEvent {
     Changed,
     Submitted,
     Cancelled,
+    Blurred,
+    NavigateUp,
+    NavigateDown,
 }
 
 struct Editor {
@@ -41,6 +45,7 @@ struct Editor {
     disabled: bool = false,
     read_only: bool = false,
     invalid: bool = false,
+    was_focused: bool = false,
 }
 
 fn editor_new(id: const u8[:], mode: InputMode = InputMode.Single, placeholder: const u8[:] = "") -> Editor {
@@ -60,6 +65,14 @@ fn set_text(ed: Editor&, s: const u8[:]) {
     if n > 0 { ed.value.append(s[0..n]); }
     ed.cursor = ed.value.len;
     ed.select_all = false;
+}
+
+fn set_text_if_changed(ed: Editor&, s: const u8[:]) {
+    var n = min(s.len, 256);
+    while n > 0 && n < s.len && (s[n] & 0xc0) == 0x80 { n -= 1; }
+    if ed.value != s[0..n] {
+        ed.set_text(s);
+    }
 }
 
 fn text_value(ed: const Editor&) -> const u8[:] {
@@ -121,8 +134,15 @@ fn insert_text(ed: Editor&, text: const u8[:]) {
 
 // Process keyboard and text input events when this editor is focused.
 fn handle_input(ed: Editor&, ui: kui_ui::Ui&, demo_mask: bool = false, command_submit: bool = false) -> EditEvent {
-    if ed.disabled || ed.read_only { return EditEvent.None; }
-    if !ui.is_focused(ed.id) { return EditEvent.None; }
+    if ed.disabled || ed.read_only {
+        let blurred = ed.was_focused;
+        ed.was_focused = false;
+        return if blurred { EditEvent.Blurred } else { EditEvent.None };
+    }
+    let focused = ui.is_focused(ed.id);
+    let blurred = ed.was_focused && !focused;
+    ed.was_focused = focused;
+    if !focused { return if blurred { EditEvent.Blurred } else { EditEvent.None }; }
     var ev_out = EditEvent.None;
     ed.cursor = min(ed.value.len, max(0, ed.cursor));
     while ed.cursor > 0 && ed.cursor < ed.value.len && (ed.value[ed.cursor] & 0xc0) == 0x80 { ed.cursor -= 1; }
@@ -162,7 +182,7 @@ fn handle_input(ed: Editor&, ui: kui_ui::Ui&, demo_mask: bool = false, command_s
                     ed.editor_replace(ed.cursor, following_char(ed.value, ed.cursor), "");
                     ev_out = EditEvent.Changed;
                 }
-            } else if k == "Return" {
+            } else if k == "Return" || k == "Enter" {
                 if command_submit && (ev.ctrl || ev.meta) { ev_out = EditEvent.Submitted; }
                 else if ed.mode == InputMode.Multi || (ed.mode == InputMode.InlineMulti && ev.shift) {
                     if ed.value.len < 256 { ed.insert_text("\n"); ev_out = EditEvent.Changed; }
@@ -171,6 +191,10 @@ fn handle_input(ed: Editor&, ui: kui_ui::Ui&, demo_mask: bool = false, command_s
                 }
             } else if k == "Escape" {
                 ev_out = EditEvent.Cancelled;
+            } else if ed.mode == InputMode.Combobox && k == "Up" {
+                ev_out = EditEvent.NavigateUp;
+            } else if ed.mode == InputMode.Combobox && k == "Down" {
+                ev_out = EditEvent.NavigateDown;
             } else if k == "Left" {
                 ed.cursor = if ed.select_all { 0 } else { previous_char(ed.value, ed.cursor) };
                 ed.select_all = false;
@@ -224,7 +248,9 @@ fn render_editor(ed: Editor&, ui: kui_ui::Ui&) -> kui_ui::El, EditEvent {
                else if focused { c.focus_outline }
                else { c.border };
     let tcol = if empty { c.text_muted } else { c.foreground };
-    let role = if ed.mode == InputMode.Search { kgpui::Role.SearchInput } else { kgpui::Role.TextInput };
+    let role = if ed.mode == InputMode.Search { kgpui::Role.SearchInput }
+               else if ed.mode == InputMode.Combobox { kgpui::Role.ComboBox }
+               else { kgpui::Role.TextInput };
 
     let el = kui_ui::div(ui)
         .id_u64(ed.id)
@@ -264,17 +290,21 @@ fn render_editor(ed: Editor&, ui: kui_ui::Ui&) -> kui_ui::El, EditEvent {
 }
 
 fn edit_input(ed: Editor&, ui: kui_ui::Ui&, demo_mask: bool = false, command_submit: bool = false) -> EditEvent {
-    if ed.read_only || ed.disabled || !ui.is_focused(ed.id) { return EditEvent.None; }
-    var entry = Editor { id: ed.id, mode: ed.mode, value: ed.value, cursor: ed.cursor, select_all: ed.select_all, .. };
-    let ev = entry.handle_input(ui, demo_mask, command_submit);
-    ed.value = entry.value;
-    ed.cursor = entry.cursor;
-    ed.select_all = entry.select_all;
-    ev
+    ed.handle_input(ui, demo_mask, command_submit)
 }
 
 
-fn input_line(ui: kui_ui::Ui&, ed: const Editor&, placeholder: const u8[:], size: f32, height: f32, ink: kgpui::Hsla, muted: kgpui::Hsla, selection: kgpui::Hsla) -> kui_ui::El {
+fn input_line(
+    ui: kui_ui::Ui&,
+    ed: const Editor&,
+    placeholder: const u8[:],
+    size: f32,
+    height: f32,
+    ink: kgpui::Hsla,
+    muted: kgpui::Hsla,
+    selection: kgpui::Hsla,
+    center_text: bool = false,
+) -> kui_ui::El {
     let empty = ed.value.len == 0;
     let focused = ui.is_focused(ed.id);
     var masked_buf: u8[>..] = [];
@@ -290,8 +320,11 @@ fn input_line(ui: kui_ui::Ui&, ed: const Editor&, placeholder: const u8[:], size
         }
     }
     let text: const u8[:] = if empty { placeholder } else if ed.masked { masked_buf } else { ed.value };
+    let role = if ed.mode == InputMode.Search { kgpui::Role.SearchInput }
+               else if ed.mode == InputMode.Combobox { kgpui::Role.ComboBox }
+               else { kgpui::Role.TextInput };
     var line = kui_ui::div(ui).id_u64(ed.id).tab_index(if ed.disabled { -1 } else { 0 }).aria_label(placeholder)
-        .role(if ed.mode == InputMode.Search { kgpui::Role.SearchInput } else { kgpui::Role.TextInput })
+        .role(role)
         .relative().h(height).flex_1().min_w_0().overflow_hidden().cursor_text().flex_row().items_center();
     let x = if ed.masked {
         kui_ui::measure_text_width(caret_prefix, size)
@@ -299,7 +332,19 @@ fn input_line(ui: kui_ui::Ui&, ed: const Editor&, placeholder: const u8[:], size
         kui_ui::measure_text_width(ed.value[0..cur], size)
     };
     let available = ui.bounds_of(ed.id).size.width;
-    let shift = if available > 0.0 { min(0.0, available - x - 2.0) } else { 0.0 };
+    var shift: f32 = 0.0;
+    if center_text {
+        let total_w = kui_ui::measure_text_width(text, size);
+        if available > 0.0 && total_w < available {
+            shift = (available - total_w) * 0.5;
+        } else if available > 0.0 {
+            shift = min(0.0, available - x - 2.0);
+        } else {
+            line = line.justify_center();
+        }
+    } else if available > 0.0 {
+        shift = min(0.0, available - x - 2.0);
+    }
     if focused && ed.select_all {
         line = line.child(kui_ui::div(ui).absolute().inset_0().bg(selection));
     }
@@ -309,6 +354,19 @@ fn input_line(ui: kui_ui::Ui&, ed: const Editor&, placeholder: const u8[:], size
         line = line.child(kui_ui::div(ui).absolute().top((height - size - 3.0) * 0.5).left(x + shift).w(1.2).h(size + 3.0).bg(ink));
     }
     line
+}
+
+fn input_line_centered(
+    ui: kui_ui::Ui&,
+    ed: const Editor&,
+    placeholder: const u8[:],
+    size: f32,
+    height: f32,
+    ink: kgpui::Hsla,
+    muted: kgpui::Hsla,
+    selection: kgpui::Hsla,
+) -> kui_ui::El {
+    input_line(ui, ed, placeholder, size, height, ink, muted, selection, true)
 }
 
 // Frameless auto-growing multiline inline editor matching Rust Editor::new(..., InputMode::InlineMulti).
@@ -447,6 +505,7 @@ struct LongEditor {
     disabled: bool = false,
     read_only: bool = false,
     invalid: bool = false,
+    was_focused: bool = false,
 }
 
 fn long_editor_new(id: const u8[:], mode: InputMode = InputMode.Multi, placeholder: const u8[:] = "") -> LongEditor {
@@ -465,6 +524,14 @@ fn long_set_text(ed: LongEditor&, s: const u8[:]) {
     if n > 0 { ed.value.append(s[0..n]); }
     ed.cursor = ed.value.len;
     ed.select_all = false;
+}
+
+fn long_set_text_if_changed(ed: LongEditor&, s: const u8[:]) {
+    var n = min(s.len, 4096);
+    while n > 0 && n < s.len && (s[n] & 0xc0) == 0x80 { n -= 1; }
+    if ed.value != s[0..n] {
+        ed.long_set_text(s);
+    }
 }
 
 fn long_text_value(ed: const LongEditor&) -> const u8[:] {
@@ -489,7 +556,15 @@ fn long_insert_text(ed: LongEditor&, text: const u8[:]) {
 }
 
 fn long_edit_input(ed: LongEditor&, ui: kui_ui::Ui&, command_submit: bool = false) -> EditEvent {
-    if ed.disabled || ed.read_only || !ui.is_focused(ed.id) { return EditEvent.None; }
+    if ed.disabled || ed.read_only {
+        let blurred = ed.was_focused;
+        ed.was_focused = false;
+        return if blurred { EditEvent.Blurred } else { EditEvent.None };
+    }
+    let focused = ui.is_focused(ed.id);
+    let blurred = ed.was_focused && !focused;
+    ed.was_focused = focused;
+    if !focused { return if blurred { EditEvent.Blurred } else { EditEvent.None }; }
     var ev_out = EditEvent.None;
     ed.cursor = min(ed.value.len, max(0, ed.cursor));
     while ed.cursor > 0 && ed.cursor < ed.value.len && (ed.value[ed.cursor] & 0xc0) == 0x80 { ed.cursor -= 1; }
@@ -529,7 +604,7 @@ fn long_edit_input(ed: LongEditor&, ui: kui_ui::Ui&, command_submit: bool = fals
                     long_editor_replace(ed, ed.cursor, following_char(ed.value, ed.cursor), "");
                     ev_out = EditEvent.Changed;
                 }
-            } else if k == "Return" {
+            } else if k == "Return" || k == "Enter" {
                 if command_submit && (ev.ctrl || ev.meta) { ev_out = EditEvent.Submitted; }
                 else if ed.mode == InputMode.Multi || (ed.mode == InputMode.InlineMulti && ev.shift) {
                     if ed.value.len < 4096 { long_insert_text(ed, "\n"); ev_out = EditEvent.Changed; }
@@ -538,6 +613,10 @@ fn long_edit_input(ed: LongEditor&, ui: kui_ui::Ui&, command_submit: bool = fals
                 }
             } else if k == "Escape" {
                 ev_out = EditEvent.Cancelled;
+            } else if ed.mode == InputMode.Combobox && k == "Up" {
+                ev_out = EditEvent.NavigateUp;
+            } else if ed.mode == InputMode.Combobox && k == "Down" {
+                ev_out = EditEvent.NavigateDown;
             } else if k == "Left" {
                 ed.cursor = if ed.select_all { 0 } else { previous_char(ed.value, ed.cursor) };
                 ed.select_all = false;

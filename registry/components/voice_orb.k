@@ -1,4 +1,5 @@
-// VoiceOrb — Luminous breathing acoustic sphere with multi-lobe aurora shader, orbital ribbons, and session controls.
+// VoiceOrb — Luminous breathing acoustic sphere with multi-lobe aurora shader,
+// orbital ribbons, custom theme accent support, and session controls.
 // Source-to-source pure-K port of KUI `components/voice_orb.rs` and `extra_story/audio.rs`.
 
 namespace kui_voice_orb;
@@ -27,6 +28,13 @@ enum VoiceState {
     Speaking,
 }
 
+enum VoiceOrbEvent {
+    None,
+    Start,
+    End,
+    ToggleMute,
+}
+
 struct OrbMotion {
     breath: f32,
     wobble: f32,
@@ -47,10 +55,16 @@ struct OrbPalette {
 }
 
 struct State {
-    id_str: const u8[:],
+    id_str: const u8[:] = "kui-voice-orb",
     state: VoiceState = VoiceState.Idle,
     muted: bool = false,
     level: f32 = 0.0,
+    transcript: const u8[:] = "",
+    elapsed: i64 = 0,
+    visible: bool = true,
+    host_controlled: bool = false,
+    last_event: VoiceOrbEvent = VoiceOrbEvent.None,
+    clock_dirty: bool = false,
 }
 
 fn new(id: const u8[:] = "kui-voice-orb") -> State {
@@ -59,7 +73,67 @@ fn new(id: const u8[:] = "kui-voice-orb") -> State {
         state: VoiceState.Idle,
         muted: false,
         level: 0.0,
+        transcript: "",
+        elapsed: 0,
+        visible: true,
+        host_controlled: false,
+        last_event: VoiceOrbEvent.None,
+        clock_dirty: false,
     }
+}
+
+fn state_to_i64(s: VoiceState) -> i64 {
+    match s {
+        Idle => 0,
+        Listening => 1,
+        Thinking => 2,
+        Speaking => 3,
+    }
+}
+
+fn state_from_i64(v: i64) -> VoiceState {
+    if v == 1 { return VoiceState.Listening; }
+    if v == 2 { return VoiceState.Thinking; }
+    if v == 3 { return VoiceState.Speaking; }
+    VoiceState.Idle
+}
+
+fn set_state(st: State&, next: VoiceState) {
+    st.host_controlled = true;
+    if st.state != next {
+        st.state = next;
+        st.clock_dirty = true;
+    }
+}
+
+fn set_level(st: State&, level: f32) {
+    st.host_controlled = true;
+    if level != level { st.level = 0.0; return; } // NaN guard
+    st.level = kui_ui::clamp01(level);
+}
+
+fn set_muted(st: State&, muted: bool) {
+    st.host_controlled = true;
+    st.muted = muted;
+}
+
+fn set_transcript(st: State&, txt: const u8[:]) {
+    st.host_controlled = true;
+    st.transcript = txt;
+}
+
+fn set_elapsed(st: State&, secs: i64) {
+    st.host_controlled = true;
+    st.elapsed = max(0, secs);
+}
+
+fn set_visible(st: State&, vis: bool) {
+    st.visible = vis;
+}
+
+// Exact port of Rust orb_scale
+fn orb_scale(grow: f32, breath: f32, t: f32, voice: f32) -> f32 {
+    1.0 + grow + breath * sin(1.25 * t) + 0.9 * voice
 }
 
 fn orb_motion(state_idx: i64, muted: bool) -> OrbMotion {
@@ -78,7 +152,11 @@ fn orb_motion(state_idx: i64, muted: bool) -> OrbMotion {
     OrbMotion { breath: 0.028, wobble: 0.014, flow: 0.42, gain: 0.0, halo: 0.68, grow: 0.0 }
 }
 
-fn orb_palette(state_idx: i64, muted: bool, dark: bool) -> OrbPalette {
+fn wrap01(v: f32) -> f32 {
+    v - floor(v)
+}
+
+fn orb_palette_with_accent(state_idx: i64, muted: bool, dark: bool, custom_accent: kgpui::Hsla) -> OrbPalette {
     if muted {
         return OrbPalette {
             core_a: kui_ui::rgb(if dark { 0x26121b } else { 0x3b1827 }),
@@ -88,6 +166,21 @@ fn orb_palette(state_idx: i64, muted: bool, dark: bool) -> OrbPalette {
             lobe_c: kui_ui::rgb(0x9f1239),
             rim: kui_ui::rgb(0xfda4af),
             aura: kui_ui::rgb(0xf43f5e),
+        };
+    }
+    if custom_accent.a >= 0.01 {
+        let shift_a = kgpui::hsla(wrap01(custom_accent.h + 0.92), kui_ui::clampf(custom_accent.s * 0.95, 0.45, 1.0), 0.62, 1.0);
+        let shift_b = kgpui::hsla(wrap01(custom_accent.h + 0.08), kui_ui::clampf(custom_accent.s * 0.90, 0.45, 1.0), 0.56, 1.0);
+        let core_a = kgpui::hsla(custom_accent.h, kui_ui::clampf(custom_accent.s * 0.70, 0.30, 0.80), 0.18, 1.0);
+        let core_b = kgpui::hsla(wrap01(custom_accent.h + 0.06), 0.55, 0.11, 1.0);
+        return OrbPalette {
+            core_a: core_a,
+            core_b: core_b,
+            lobe_a: shift_a,
+            lobe_b: custom_accent,
+            lobe_c: shift_b,
+            rim: kgpui::hsla(custom_accent.h, 0.75, 0.84, 1.0),
+            aura: custom_accent,
         };
     }
     if state_idx == 1 {
@@ -134,6 +227,12 @@ fn orb_palette(state_idx: i64, muted: bool, dark: bool) -> OrbPalette {
     }
 }
 
+fn orb_palette(state_idx: i64, muted: bool, dark: bool) -> OrbPalette {
+    let t = kui::theme_global();
+    let custom_acc = t.accent.for_mode(t.mode);
+    orb_palette_with_accent(state_idx, muted, dark, custom_acc)
+}
+
 fn sphere_contour_r(theta: f32, r: f32, flow: f32, amp: f32, animate: bool) -> f32 {
     if !animate { return r; }
     let h1 = sin(theta * 3.0 + flow) * amp;
@@ -156,7 +255,7 @@ fn render_orb_canvas(
     let eff_level = if muted { 0.0 } else { level };
     let voice = eff_level * motion.gain;
     let scale = if animate {
-        1.0 + motion.grow + motion.breath * sin(1.25 * phase_t) + 0.9 * voice
+        orb_scale(motion.grow, motion.breath, phase_t, voice)
     } else {
         1.0 + motion.grow
     };
@@ -172,78 +271,113 @@ fn render_orb_canvas(
     var dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
 
-    // 1. Concentric radial aura halos.
+    // 1. Concentric radial aura halos (exact Rust ring alphas: 0.022..0.115)
     let dark_k: f32 = if dark { 1.0 } else { 0.72 };
     let aura_gain = motion.halo * dark_k;
     let ring_scales: f32[5] = [1.50, 1.36, 1.24, 1.13, 1.05];
-    let ring_alphas: f32[5] = [0.024, 0.038, 0.056, 0.084, 0.118];
-    for ri in 0..5 {
+    let ring_alphas: f32[5] = [0.022, 0.036, 0.055, 0.082, 0.115];
+    var ri: i64 = 0;
+    while ri < 5 {
         let rr = r * ring_scales[ri];
         let a = ring_alphas[ri] * aura_gain;
-        let rc = kui_ui::mix_color(pal.aura, pal.lobe_a, (ri as f32) / 4.0).opacity(a);
+        let rc = kui_ui::mix_color(pal.aura, pal.lobe_a, ri / 4.0).opacity(a);
         pb.reset();
-        pb.add_circle(cx, cy, rr, 36);
+        pb.add_circle(cx, cy, rr, 44);
         pb.fill_into(dl, rc);
+        ri += 1;
     }
 
-    // 2. Deep luminous jewel sphere base contour.
-    let segs: i64 = 72;
+    // 2. Deep luminous jewel sphere base contour (112 segs matching Rust)
+    let segs: i64 = 112;
     pb.reset();
-    for si in 0..segs {
-        let theta = tau * (si as f32) / (segs as f32);
+    var si: i64 = 0;
+    while si < segs {
+        let theta = tau * si / segs;
         let rr = sphere_contour_r(theta, r, flow, amp, animate);
         let pt = kgpui::Point { x: cx + cos(theta) * rr, y: cy + sin(theta) * rr };
         if si == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+        si += 1;
     }
     pb.close();
-    pb.fill_into(dl, kui_ui::mix_color(pal.core_a, pal.core_b, 0.45));
+    pb.fill_into(dl, pal.core_b);
 
-    // 3. Four organic breathing aurora lobes.
+    // Subtle upper-left core_a gradient wash inside sphere
+    pb.reset();
+    si = 0;
+    while si < 64 {
+        let theta = tau * si / 64.0;
+        let rr = r * 0.86;
+        let lx = -r * 0.10 + cos(theta) * rr;
+        let ly = -r * 0.10 + sin(theta) * rr;
+        let dist = sqrt(lx * lx + ly * ly);
+        let max_r = sphere_contour_r(atan2(ly, lx), r, flow, amp, animate) * 0.98;
+        let ck = if dist > max_r && dist > 0.001 { max_r / dist } else { 1.0 };
+        let pt = kgpui::Point { x: cx + lx * ck, y: cy + ly * ck };
+        if si == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+        si += 1;
+    }
+    pb.close();
+    pb.fill_into(dl, pal.core_a.opacity(0.68));
+
+    // 3. Four organic breathing aurora lobes (80 pts, feathered outer + bright core)
     let lobe_base: f32[4] = [0.74, 0.70, 0.62, 0.46];
     let lobe_mod: f32[4] = [0.16, 0.19, 0.21, 0.14];
     let lobe_ox: f32[4] = [-0.14, 0.15, -0.08, -0.16];
     let lobe_oy: f32[4] = [-0.12, 0.11, 0.16, -0.18];
-    let lobe_alpha: f32[4] = [0.46, 0.42, 0.36, 0.26];
+    let lobe_alpha: f32[4] = [0.62, 0.56, 0.50, 0.34];
     let lobe_spd: f32[4] = [1.0, -0.82, 1.28, 0.64];
 
-    for li in 0..4 {
+    var li: i64 = 0;
+    while li < 4 {
         let lcol = if li == 0 { pal.lobe_a } else if li == 1 { pal.lobe_b } else if li == 2 { pal.lobe_c } else { pal.rim };
-        let k_phase = if animate { flow * lobe_spd[li] + (li as f32) * 1.57 } else { (li as f32) * 1.15 };
+        let k_phase = if animate { flow * lobe_spd[li] + li * 1.57 } else { li * 1.15 };
         let dx = if animate { lobe_ox[li] + 0.08 * cos(k_phase * 0.7) } else { lobe_ox[li] };
         let dy = if animate { lobe_oy[li] + 0.08 * sin(k_phase * 0.6) } else { lobe_oy[li] };
         let amod = lobe_mod[li] + eff_level * 0.16;
 
-        pb.reset();
-        let lpts: i64 = 52;
-        for j in 0..lpts {
-            let theta = tau * (j as f32) / (lpts as f32);
-            let wave = sin(theta * 2.0 + k_phase) * amod + cos(theta * 3.0 - k_phase * 0.85) * (amod * 0.52);
-            let lr = r * lobe_base[li] * (1.0 + wave);
-            let lx = r * dx + cos(theta) * lr;
-            let ly = r * dy + sin(theta) * lr;
-            let dist = sqrt(lx * lx + ly * ly);
-            let max_r = sphere_contour_r(atan2(ly, lx), r, flow, amp, animate) * 0.95;
-            let clamp_k = if dist > max_r && dist > 0.001 { max_r / dist } else { 1.0 };
-            let pt = kgpui::Point { x: cx + lx * clamp_k, y: cy + ly * clamp_k };
-            if j == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+        // Soft outer glow + focused luminous core to approximate gradient falloff
+        var layer_i: i64 = 0;
+        while layer_i < 2 {
+            let rad_k: f32 = if layer_i == 0 { 1.0 } else { 0.62 };
+            let alpha_k: f32 = if layer_i == 0 { lobe_alpha[li] * 0.52 } else { lobe_alpha[li] * 0.58 };
+            pb.reset();
+            let lpts: i64 = 80;
+            var j: i64 = 0;
+            while j < lpts {
+                let theta = tau * j / lpts;
+                let wave = sin(theta * 2.0 + k_phase) * amod + cos(theta * 3.0 - k_phase * 0.85) * (amod * 0.52);
+                let lr = r * lobe_base[li] * rad_k * (1.0 + wave);
+                let lx = r * dx + cos(theta) * lr;
+                let ly = r * dy + sin(theta) * lr;
+                let dist = sqrt(lx * lx + ly * ly);
+                let max_r = sphere_contour_r(atan2(ly, lx), r, flow, amp, animate) * 0.95;
+                let clamp_k = if dist > max_r && dist > 0.001 { max_r / dist } else { 1.0 };
+                let pt = kgpui::Point { x: cx + lx * clamp_k, y: cy + ly * clamp_k };
+                if j == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+                j += 1;
+            }
+            pb.close();
+            pb.fill_into(dl, lcol.opacity(alpha_k));
+            layer_i += 1;
         }
-        pb.close();
-        pb.fill_into(dl, lcol.opacity(lobe_alpha[li]));
+        li += 1;
     }
 
-    // 4. Orbital harmonic acoustic ribbons.
+    // 4. Orbital harmonic acoustic ribbons (72 pts matching Rust)
     let ribbon_cnt: i64 = if state_idx == 2 { 3 } else { 2 };
-    for rb in 0..ribbon_cnt {
-        let rb_phase = if animate { flow * (1.3 + (rb as f32) * 0.35) + (rb as f32) * 2.1 } else { 0.6 + (rb as f32) * 1.8 };
-        let tilt = 0.32 + (rb as f32) * 0.24;
-        let rot_a = if state_idx == 2 { rb_phase * 0.65 } else { -0.28 + (rb as f32) * 0.42 };
+    var rb: i64 = 0;
+    while rb < ribbon_cnt {
+        let rb_phase = if animate { flow * (1.3 + rb * 0.35) + rb * 2.1 } else { 0.6 + rb * 1.8 };
+        let tilt = 0.32 + rb * 0.24;
+        let rot_a = if state_idx == 2 { rb_phase * 0.65 } else { -0.28 + rb * 0.42 };
         let ca = cos(rot_a);
         let sa = sin(rot_a);
 
         pb.reset();
-        let rpts: i64 = 56;
-        for k in 0..(rpts + 1) {
-            let a = tau * (k as f32) / (rpts as f32);
+        let rpts: i64 = 72;
+        var k: i64 = 0;
+        while k <= rpts {
+            let a = tau * k / rpts;
             let x_raw = cos(a) * r * 0.84;
             let y_wave = sin(a * 2.0 + rb_phase) * r * (0.18 + eff_level * 0.22) + sin(a) * r * tilt;
             let rx = x_raw * ca - y_wave * sa;
@@ -253,20 +387,23 @@ fn render_orb_canvas(
             let ck = if dist > max_r && dist > 0.001 { max_r / dist } else { 1.0 };
             let pt = kgpui::Point { x: cx + rx * ck, y: cy + ry * ck };
             if k == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+            k += 1;
         }
         let rib_c = if rb == 0 { pal.rim } else { pal.lobe_a };
         pb.stroke_into(dl, if rb == 0 { 1.75 } else { 1.2 }, rib_c.opacity(0.55));
+        rb += 1;
     }
 
-    // 5. Pearlescent specular sheen & Fresnel rims.
+    // 5. Pearlescent specular sheen (64 pts, 0.56/0.42 ellipse) & Fresnel rims (inner inset 1.5)
     pb.reset();
-    let spts: i64 = 40;
+    let spts: i64 = 64;
     let cs = cos(-0.55 as f32);
     let ss = sin(-0.55 as f32);
-    for shi in 0..spts {
-        let a = tau * (shi as f32) / (spts as f32);
-        let sx = -r * 0.24 + cos(a) * r * 0.50;
-        let sy = -r * 0.26 + sin(a) * r * 0.36;
+    var shi: i64 = 0;
+    while shi < spts {
+        let a = tau * shi / spts;
+        let sx = -r * 0.24 + cos(a) * r * 0.56;
+        let sy = -r * 0.26 + sin(a) * r * 0.42;
         let rx = sx * cs - sy * ss;
         let ry = sx * ss + sy * cs;
         let dist = sqrt(rx * rx + ry * ry);
@@ -274,25 +411,30 @@ fn render_orb_canvas(
         let ck = if dist > max_r && dist > 0.001 { max_r / dist } else { 1.0 };
         let pt = kgpui::Point { x: cx + rx * ck, y: cy + ry * ck };
         if shi == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+        shi += 1;
     }
     pb.close();
-    pb.fill_into(dl, kui_ui::rgba(0xffffff38));
+    pb.fill_into(dl, kgpui::white().opacity(0.24));
 
     pb.reset();
-    for rmi in 0..(segs + 1) {
-        let theta = tau * ((rmi % segs) as f32) / (segs as f32);
+    var rmi: i64 = 0;
+    while rmi <= segs {
+        let theta = tau * (rmi % segs) / segs;
         let rr = sphere_contour_r(theta, r, flow, amp, animate);
         let pt = kgpui::Point { x: cx + cos(theta) * rr, y: cy + sin(theta) * rr };
         if rmi == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+        rmi += 1;
     }
-    pb.stroke_into(dl, 1.5, kui_ui::rgba(0xffffffa8));
+    pb.stroke_into(dl, 1.5, kgpui::white().opacity(0.66));
 
     pb.reset();
-    for rmi in 0..(segs + 1) {
-        let theta = tau * ((rmi % segs) as f32) / (segs as f32);
-        let rr = sphere_contour_r(theta, r, flow, amp, animate) - 1.6;
+    rmi = 0;
+    while rmi <= segs {
+        let theta = tau * (rmi % segs) / segs;
+        let rr = sphere_contour_r(theta, r, flow, amp, animate) - 1.5;
         let pt = kgpui::Point { x: cx + cos(theta) * rr, y: cy + sin(theta) * rr };
         if rmi == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+        rmi += 1;
     }
     pb.stroke_into(dl, 1.0, pal.rim.opacity(0.38));
 
@@ -316,54 +458,91 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
     let radius = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let animate = !rm && st.visible;
+
     let sid = kui_ui::eid_hash(st.id_str);
     let orb_eid = kui_ui::eid_child(sid, "orb");
     let session_eid = kui_ui::eid_child(sid, "session");
     let mute_eid = kui_ui::eid_child(sid, "mute");
 
-    let clicked_orb = ui.was_clicked(orb_eid);
-    let clicked_session = ui.was_clicked(session_eid);
-    let clicked_mute = ui.was_clicked(mute_eid);
+    let key_act = ui.key_pressed_named("Return") || ui.key_pressed_named("Space");
+    let clicked_orb = ui.was_clicked(orb_eid) || (key_act && ui.is_focused(orb_eid));
+    let clicked_session = ui.was_clicked(session_eid) || (key_act && ui.is_focused(session_eid));
+    let clicked_mute = ui.was_clicked(mute_eid) || (key_act && ui.is_focused(mute_eid));
 
-    var state_idx: i64 = 0;
-    var muted = false;
-    var level: f32 = 0.0;
-    var elapsed_secs: i64 = 0;
+    var state_idx: i64 = state_to_i64(st.state);
+    var muted = st.muted;
+    var level: f32 = st.level;
+    var elapsed_secs: i64 = st.elapsed;
     var phase_t: f32 = 0.0;
-    let animate = !ui.reduced_motion;
+    st.last_event = VoiceOrbEvent.None;
 
     {
         let r .= ui.state_of(sid);
         if !r.initialized {
             r.initialized = true;
-            r.int_val = 0;
-            r.bool_val = false;
+            r.int_val = state_idx;
+            r.bool_val = muted;
             r.float_val = kui_ui::now_secs() as f32;
             r.float_val2 = kui_ui::now_secs() as f32;
         }
+        if st.clock_dirty {
+            r.float_val = kui_ui::now_secs() as f32;
+            st.clock_dirty = false;
+        }
 
-        if clicked_orb || clicked_session {
-            if r.int_val == 0 {
-                r.int_val = 1;
-                r.bool_val = false;
-                r.float_val2 = kui_ui::now_secs() as f32;
-            } else {
-                r.int_val = 0;
-                r.bool_val = false;
+        if st.host_controlled {
+            let active_now = state_idx != 0;
+            if clicked_orb || clicked_session {
+                st.last_event = if active_now { VoiceOrbEvent.End } else { VoiceOrbEvent.Start };
+            } else if clicked_mute && active_now {
+                st.last_event = VoiceOrbEvent.ToggleMute;
             }
-        }
-        if clicked_mute && r.int_val != 0 {
-            r.bool_val = !r.bool_val;
-        }
+            if r.int_val != state_idx {
+                r.int_val = state_idx;
+                r.float_val = kui_ui::now_secs() as f32;
+            }
+            r.bool_val = muted;
+            let now_f = kui_ui::now_secs() as f32;
+            phase_t = if animate { max(0.0, now_f - r.float_val) } else { 0.0 };
+        } else {
+            // Self-contained demo session state machine (Idle -> Listening -> Thinking -> Speaking)
+            if clicked_orb || clicked_session {
+                if r.int_val == 0 {
+                    r.int_val = 1;
+                    r.bool_val = false;
+                    r.float_val = kui_ui::now_secs() as f32;
+                    r.float_val2 = kui_ui::now_secs() as f32;
+                    st.last_event = VoiceOrbEvent.Start;
+                } else {
+                    r.int_val = 0;
+                    r.bool_val = false;
+                    r.float_val = kui_ui::now_secs() as f32;
+                    st.last_event = VoiceOrbEvent.End;
+                }
+            }
+            if clicked_mute && r.int_val != 0 {
+                r.bool_val = !r.bool_val;
+                st.last_event = VoiceOrbEvent.ToggleMute;
+            }
 
-        state_idx = r.int_val;
-        muted = r.bool_val;
-        let now_f = kui_ui::now_secs() as f32;
-        phase_t = if animate { now_f - r.float_val } else { 0.0 };
-        if state_idx != 0 {
-            let sess_el = now_f - r.float_val2;
-            elapsed_secs = if sess_el > 0.0 { sess_el as i64 } else { 0 };
-            level = if muted { 0.0 } else { 0.35 + 0.14 * abs(sin(phase_t * 3.1)) };
+            state_idx = r.int_val;
+            muted = r.bool_val;
+            let now_f = kui_ui::now_secs() as f32;
+            phase_t = if animate { max(0.0, now_f - r.float_val) } else { 0.0 };
+            if state_idx != 0 {
+                let sess_el = max(0.0, now_f - r.float_val2);
+                elapsed_secs = sess_el as i64;
+                if !muted {
+                    let cyc = elapsed_secs % 9;
+                    state_idx = if cyc < 4 { 1 } else if cyc < 6 { 2 } else { 3 };
+                }
+                level = if muted || state_idx == 2 { 0.0 } else { 0.35 + 0.14 * abs(sin(phase_t * 3.1)) };
+            } else {
+                elapsed_secs = 0;
+                level = 0.0;
+            }
         }
     }
 
@@ -372,12 +551,10 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     let active = state_idx != 0;
+    st.state = state_from_i64(state_idx);
     st.muted = muted;
     st.level = level;
-    if state_idx == 1 { st.state = VoiceState.Listening; }
-    else if state_idx == 2 { st.state = VoiceState.Thinking; }
-    else if state_idx == 3 { st.state = VoiceState.Speaking; }
-    else { st.state = VoiceState.Idle; }
+    st.elapsed = elapsed_secs;
 
     let status_lbl = if !active {
         kui::tr(ui, "Ready", "准备就绪")
@@ -391,8 +568,16 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
         kui::tr(ui, "Listening", "正在聆听")
     };
 
-    let transcript = if active {
-        kui::tr(ui, "Sample voice session", "样例语音会话")
+    let transcript = if st.transcript.len > 0 {
+        st.transcript
+    } else if active {
+        if state_idx == 2 {
+            kui::tr(ui, "Checking your schedule…", "正在查看你的日程…")
+        } else if state_idx == 3 {
+            kui::tr(ui, "Your next review starts at 2:00 PM.", "下一次评审将在下午两点开始。")
+        } else {
+            kui::tr(ui, "Sample voice session", "样例语音会话")
+        }
     } else {
         kui::tr(ui, "Tap the orb to start a voice session.", "轻触光球，开始语音对话。")
     };
@@ -401,6 +586,8 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
         .id_u64(orb_eid)
         .role(kgpui::Role.Button)
         .aria_label(if active { kui::tr(ui, "End voice chat", "结束语音对话") } else { kui::tr(ui, "Start voice chat", "开始语音对话") })
+        .tab_index(0)
+        .focus_ring(p.focus)
         .size(208.0)
         .overflow_hidden()
         .flex()
@@ -424,14 +611,18 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
             .border_color(p.line)
             .rounded(radius)
             .bg(p.panel)
+            .shadow_sm()
             .child(
                 kui_ui::div(ui)
                     .id_u64(mute_eid)
                     .role(kgpui::Role.Button)
                     .aria_label(mute_lbl)
+                    .aria_toggled(if muted { kgpui::Toggled.True } else { kgpui::Toggled.False })
+                    .tab_index(0)
+                    .focus_ring(p.focus)
                     .h(38.0)
                     .px_pad(14.0)
-                    .rounded(radius - 2.0)
+                    .rounded(radius)
                     .bg(if muted { p.ink } else if ui.is_hovered(mute_eid) { p.tray } else { kgpui::transparent_black() })
                     .flex()
                     .items_center()
@@ -445,11 +636,12 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
             )
             .child(
                 kui_ui::div(ui)
-                    .min_w(44.0)
+                    .min_w(42.0)
                     .px_pad(8.0)
                     .flex()
                     .justify_center()
                     .text_size(14.0)
+                    .line_height(20.0)
                     .text_color(p.secondary)
                     .whitespace_nowrap()
                     .child(kui_ui::text_el(ui, elapsed_buf)),
@@ -459,10 +651,12 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
                     .id_u64(session_eid)
                     .role(kgpui::Role.Button)
                     .aria_label(end_lbl)
+                    .tab_index(0)
+                    .focus_ring(p.focus)
                     .h(38.0)
                     .px_pad(14.0)
-                    .rounded(radius - 2.0)
-                    .bg(p.danger.opacity(if ui.is_hovered(session_eid) { 0.20 } else { 0.13 }))
+                    .rounded(radius)
+                    .bg(p.danger.opacity(if ui.is_hovered(session_eid) { 0.18 } else { 0.12 }))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -476,30 +670,41 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     } else {
         let start_lbl = kui::tr(ui, "Start voice chat", "开始语音对话");
         controls = kui_ui::div(ui)
-            .id_u64(session_eid)
-            .role(kgpui::Role.Button)
-            .aria_label(start_lbl)
             .h(48.0)
-            .pl(16.0)
-            .pr(20.0)
-            .gap(8.0)
             .rounded(radius)
             .border_1()
             .border_color(p.line)
-            .bg(if ui.is_hovered(session_eid) { p.tray } else { p.panel })
+            .bg(p.panel)
+            .shadow_sm()
             .flex()
             .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .text_size(14.0)
-            .font_medium()
-            .text_color(p.ink)
-            .whitespace_nowrap()
-            .child(kui::glyph_icon(ui, kui::Glyph.Mic, 16.0, p.ink))
-            .child(kui_ui::text_el(ui, start_lbl));
+            .child(
+                kui_ui::div(ui)
+                    .id_u64(session_eid)
+                    .role(kgpui::Role.Button)
+                    .aria_label(start_lbl)
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .h(46.0)
+                    .pl(16.0)
+                    .pr(20.0)
+                    .gap(8.0)
+                    .rounded(radius)
+                    .bg(if ui.is_hovered(session_eid) { p.tray } else { kgpui::transparent_black() })
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .text_size(14.0)
+                    .font_medium()
+                    .text_color(p.ink)
+                    .whitespace_nowrap()
+                    .child(kui::glyph_icon(ui, kui::Glyph.Mic, 16.0, p.ink))
+                    .child(kui_ui::text_el(ui, start_lbl)),
+            );
     }
 
-    let card_w = kui_ui::clampf(ui.viewport_w - 48.0, 296.0, 522.0);
+    let card_w = min(522.0, max(240.0, ui.viewport_w - 32.0));
     let card = kui_ui::div(ui)
         .role(kgpui::Role.Group)
         .aria_label(status_lbl)
@@ -517,13 +722,15 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(orb_btn)
         .child(
             kui_ui::div(ui)
-                .max_w(440.0)
-                .min_h(36.0)
+                .w_full()
+                .max_w(480.0)
+                .min_h(45.0)
                 .flex()
                 .items_center()
                 .justify_center()
                 .text_center()
-                .text_size(15.5)
+                .text_size(16.0)
+                .line_height(22.0)
                 .text_color(p.ink)
                 .child(kui_ui::text_el(ui, transcript)),
         )
@@ -531,7 +738,7 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
 
     kui_ui::div(ui)
         .w_full()
-        .p(20.0)
+        .px_pad(16.0).py_pad(20.0)
         .bg(p.stage)
         .text_color(p.ink)
         .flex()

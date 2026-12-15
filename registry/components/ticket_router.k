@@ -1,6 +1,5 @@
-// TicketRouter — Host-driven support classification and assignment, with GPU fan-out connector, review & retry.
-// Direct pure-K port of upstream KUI `registry/src/components/ticket_router.rs`
-// and `apps/story/src/extra_story/inputs.rs` ("ticket-router").
+// TicketRouter — Host-driven support classification and assignment with responsive lanes, pagination, review, and retry.
+// Source-to-source pure-K port of KUI `registry/src/components/ticket_router.rs` & `extra_story/inputs.rs`.
 
 namespace kui_ticket_router;
 
@@ -10,39 +9,20 @@ import kgpui;
 import engine.color;
 import engine.geom;
 import engine.motion;
-import engine.path;
-import engine.draw;
 import engine.style;
+import engine.draw;
+import engine.path;
+import engine.text;
 import engine.state;
 import engine.element;
 import foundation.theme;
+import foundation.init;
 import primitives.control;
 import primitives.family;
-import primitives.glyph;
 import primitives.brand_mark;
-import primitives.ops_surface;
-import components.pro_chrome;
 
-struct Ticket {
-    id: const u8[:],
-    subject: const u8[:],
-    body: const u8[:],
-    sender: const u8[:],
-    channel: const u8[:],
-}
-
-struct TicketLane {
-    id: const u8[:],
-    label: const u8[:],
-}
-
-struct TicketDecision {
-    intent: const u8[:],
-    sentiment: const u8[:],
-    confidence: f32,
-    lane: i64,
-    assignee: const u8[:],
-}
+let CONNECTOR_MIN_WIDTH: f32 = 600.0;
+let ROUTE_TRAVEL_SECONDS: f32 = 0.24;
 
 enum TicketStatus {
     Idle,
@@ -56,1262 +36,1578 @@ enum TicketStatus {
 }
 
 enum TicketRouterEvent {
+    None,
     ClassifyRequested,
     RouteRequested,
     Cancelled,
 }
 
+struct Ticket {
+    id: u8[..48] = [],
+    subject: u8[..128] = [],
+    body: u8[..256] = [],
+    sender: u8[..64] = [],
+    channel: u8[..32] = [],
+}
+
+struct TicketLane {
+    id: u8[..32] = [],
+    label: u8[..48] = [],
+}
+
+struct TicketDecision {
+    intent: u8[..48] = [],
+    sentiment: u8[..32] = [],
+    confidence: f32 = 1.0,
+    lane: u8[..32] = [],
+    assignee: u8[..48] = [],
+}
+
+fn c32(dst: u8[..32]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 32); if n > 0 { dst.append(src[0..n]); } }
+fn c48(dst: u8[..48]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 48); if n > 0 { dst.append(src[0..n]); } }
+fn c64(dst: u8[..64]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 64); if n > 0 { dst.append(src[0..n]); } }
+fn c128(dst: u8[..128]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 128); if n > 0 { dst.append(src[0..n]); } }
+fn c256(dst: u8[..256]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 256); if n > 0 { dst.append(src[0..n]); } }
+
+fn finite_conf(c: f32) -> f32 {
+    if is_finite(c) { kui_ui::clamp01(c) } else { 0.0 }
+}
+
+fn ticket_new(id: const u8[:], subject: const u8[:], body: const u8[:]) -> Ticket {
+    var t = Ticket {};
+    c48(t.id, id);
+    c128(t.subject, subject);
+    c256(t.body, body);
+    t
+}
+
+fn with_sender(t: Ticket, sender: const u8[:]) -> Ticket {
+    var out = t;
+    c64(out.sender, sender);
+    out
+}
+
+fn with_channel(t: Ticket, ch: const u8[:]) -> Ticket {
+    var out = t;
+    c32(out.channel, ch);
+    out
+}
+
+fn ticket_eq(a: const Ticket&, b: const Ticket&) -> bool {
+    a.id == b.id && a.subject == b.subject && a.body == b.body && a.sender == b.sender && a.channel == b.channel
+}
+
+fn lane_new(id: const u8[:], label: const u8[:]) -> TicketLane {
+    var l = TicketLane {};
+    c32(l.id, id);
+    c48(l.label, label);
+    l
+}
+
+fn decision_new(lane: const u8[:], conf: f32) -> TicketDecision {
+    var d = TicketDecision { confidence: finite_conf(conf), .. };
+    c32(d.lane, lane);
+    d
+}
+
+fn with_intent(d: TicketDecision, v: const u8[:]) -> TicketDecision {
+    var out = d;
+    c48(out.intent, v);
+    out
+}
+
+fn with_sentiment(d: TicketDecision, v: const u8[:]) -> TicketDecision {
+    var out = d;
+    c32(out.sentiment, v);
+    out
+}
+
+fn with_assignee(d: TicketDecision, v: const u8[:]) -> TicketDecision {
+    var out = d;
+    c48(out.assignee, v);
+    out
+}
+
+fn match_brand(name: const u8[:]) -> kui::BrandMark, bool {
+    if name.len >= 6 && name[0..6] == "Claude" { return kui::BrandMark.Claude, true; }
+    if name.len >= 6 && name[0..6] == "Gemini" { return kui::BrandMark.Gemini, true; }
+    if name.len >= 6 && name[0..6] == "OpenAI" { return kui::BrandMark.OpenAi, true; }
+    if name == "Slack" { return kui::BrandMark.Slack, true; }
+    if name == "Gmail" || name == "Email" { return kui::BrandMark.Gmail, true; }
+    if name == "Intercom" { return kui::BrandMark.Intercom, true; }
+    if name == "Zendesk" { return kui::BrandMark.Zendesk, true; }
+    if name == "Linear" { return kui::BrandMark.Linear, true; }
+    if name == "GitHub" { return kui::BrandMark.GitHub, true; }
+    return kui::BrandMark.Kense, false;
+}
+
+// Local ChangingText for animated lane counters
+struct CountRoll {
+    cur_val: i64 = 0,
+    shown: u8[..12] = [],
+    previous: u8[..12] = [],
+    has_shown: bool = false,
+    direction: f32 = 1.0,
+    clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
+}
+
+fn cr_copy(dst: u8[..12]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 12); if n > 0 { dst.append(src[0..n]); } }
+
+fn cr_reset(c: CountRoll&, v: i64) {
+    c.cur_val = v;
+    c.shown.resize(0);
+    format(c.shown, v);
+    c.previous.resize(0);
+    c.has_shown = true;
+    c.clock.stop();
+}
+
+fn cr_set(c: CountRoll&, v: i64, rm: bool) {
+    if !c.has_shown { cr_reset(c, v); return; }
+    if c.cur_val == v { return; }
+    cr_copy(c.previous, c.shown);
+    c.shown.resize(0);
+    format(c.shown, v);
+    c.direction = if v < c.cur_val { -1.0 } else { 1.0 };
+    c.cur_val = v;
+    c.clock.restart(rm);
+}
+
+fn cr_render(c: CountRoll&, ui: kui_ui::Ui&, col: kgpui::Hsla, animate: bool) -> kui_ui::El {
+    let rm = !animate;
+    let elapsed, active = c.clock.time(0.24, rm);
+    if active { ui.request_animation_frame(); }
+    let em: f32 = 12.0;
+    let lh: f32 = 16.0;
+    if elapsed >= 0.24 || rm {
+        return kui_ui::text_el(ui, c.shown).text_size(em).line_height(lh).text_color(col).whitespace_nowrap();
+    }
+    let in_t = kui_ui::ease(elapsed / 0.24);
+    let out_t = kui_ui::standard_ease(elapsed / 0.14);
+    let w_cur = max(kui_ui::measure_text_width(c.shown, em), kui_ui::measure_text_width(c.previous, em));
+    var box = kui_ui::div(ui).relative().w(max(8.0, w_cur)).h(lh).overflow_hidden();
+    if c.previous.len > 0 && elapsed < 0.14 {
+        box = box.child(
+            kui_ui::text_el(ui, c.previous)
+                .absolute()
+                .left(0.0)
+                .top(-5.0 * c.direction * out_t)
+                .text_size(em)
+                .line_height(lh)
+                .text_color(col.opacity(1.0 - out_t))
+                .whitespace_nowrap(),
+        );
+    }
+    box.child(
+        kui_ui::text_el(ui, c.shown)
+            .absolute()
+            .left(0.0)
+            .top(5.0 * c.direction * (1.0 - in_t))
+            .text_size(em)
+            .line_height(lh)
+            .text_color(col.opacity(in_t))
+            .whitespace_nowrap(),
+    )
+}
+
 struct Entry {
-    idx: i64,
-    status: TicketStatus,
-    lane: i64,
-    confidence: f32,
-    route_failed: bool,
-    started_at: f64,
+    ticket: Ticket = Ticket {},
+    status: TicketStatus = TicketStatus.Idle,
+    request: u64 = 0,
+    has_decision: bool = false,
+    decision: TicketDecision = TicketDecision {},
+    error: u8[..128] = [],
+    route_failed: bool = false,
+    clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
 }
 
-// Total entries = 11:
-// 0..4: historical routed (billing-1, billing-2, engineering-1, engineering-2, success-1)
-// 5: historical review (account)
-// 6..9: incoming queue (invoice, login, feature, shipment)
-// 10: dynamic sample ticket (shown when added)
+fn entry_new(t: Ticket, st: TicketStatus) -> Entry {
+    Entry {
+        ticket: t,
+        status: st,
+        request: 0,
+        has_decision: false,
+        decision: TicketDecision {},
+        error: [],
+        route_failed: false,
+        clock: kui_ui::phase_clock_new(),
+    }
+}
+
 struct TicketRouter {
-    id_str: const u8[:],
-    model: const u8[:],
-    threshold: f32 = 0.70,
+    id_str: const u8[:] = "ticket-router",
+    title: u8[..64] = [],
+    model: u8[..64] = [],
+    has_model: bool = false,
+    lanes: TicketLane[..4] = [],
+    entries: Entry[..32] = [],
+    threshold: f32 = 0.75,
+    concurrency: i64 = 1,
+    request_seq: u64 = 0,
     paused: bool = false,
-    fail_classify: bool = false,
-    fail_route: bool = false,
-    sample_added: bool = false,
-    sample_num: i64 = 1,
-    review_expanded: i64 = -1,
-    status: i64[11] = [6, 6, 6, 6, 6, 3, 2, 1, 1, 1, 0],
-    lane: i64[11] = [0, 0, 1, 1, 2, 2, 0, 1, 2, 2, 0],
-    route_failed: bool[11] = [false, false, false, false, false, false, false, false, false, false, false],
-    clock: f64[11] = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
+    visible: bool = true,
+    lane_counts: CountRoll[5] = [CountRoll {}; 5],
+    lane_pages: i64[5] = [0, 0, 0, 0, 0],
+    review_options_id: u8[..48] = [],
+    has_review_options: bool = false,
+    content_width: f32 = 0.0,
+    last_event: TicketRouterEvent = TicketRouterEvent.None,
+    last_cancelled: u64 = 0,
 }
 
-fn int_to_str(v: i64) -> u8[..24] {
-    var b: u8[..24] = [];
-    format(b, v);
-    b
+fn tickets_per_page(w: f32) -> i64 {
+    if w >= CONNECTOR_MIN_WIDTH { 3 } else { 2 }
 }
 
-fn eid_ci(p: u64, name: const u8[:], i: i64) -> u64 {
-    kui_ui::eid_index(kui_ui::eid_child(p, name), i)
-}
-
-fn bmark(ui: kui_ui::Ui&, name: const u8[:], sz: f32, col: kgpui::Hsla) -> kui_ui::El {
-    let m, _ = kui::infer_app_brand(name);
-    kui::brand_mark_el(ui, m, sz, col)
-}
-
-fn ui_btn(ui: kui_ui::Ui&, id_v: u64, label: const u8[:], style_kind: kui::ProBtnStyle, h_px: f32) -> kui_ui::El {
-    let p = kui::pro_palette();
-    let pad_x = if h_px <= 29.0 { 9.0 } else { 12.0 };
-    let fs = if h_px <= 29.0 { 12.0 } else { 13.0 };
-    let bg_c = match style_kind {
-        Primary => p.primary,
-        Secondary => p.card,
-        Ghost => kgpui::transparent_black(),
-        Danger => p.red_soft,
-        Subtle => p.subtle,
-    };
-    let hov_c = match style_kind {
-        Primary => kui::pro_mix_color(p.primary, p.on_primary, 0.12),
-        Secondary => p.chip_hover,
-        Ghost => p.hover,
-        Danger => p.red.opacity(0.22),
-        Subtle => p.hover,
-    };
-    let fg_c = match style_kind {
-        Primary => p.on_primary,
-        Danger => p.red_ink,
-        Ghost => p.text,
-        _ => p.ink,
-    };
-    let bc = match style_kind {
-        Primary => kgpui::transparent_black(),
-        Ghost => kgpui::transparent_black(),
-        Danger => p.red.opacity(0.28),
-        _ => p.line_strong,
-    };
-    var el = kui_ui::div(ui)
-        .id_u64(id_v)
-        .role(kgpui::Role.Button)
-        .aria_label(label)
-        .tab_index(0)
-        .h(h_px)
-        .px_pad(pad_x)
-        .flex_none()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .rounded(7.0)
-        .bg(bg_c)
-        .hover_bg(hov_c)
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .child(kui_ui::text_el(ui, label).text_size(fs).font_medium().text_color(fg_c).whitespace_nowrap());
-    if bc.a > 0.001 {
-        el = el.border_1().border_color(bc);
-    }
-    el
-}
-
-fn new(id_str: const u8[:]) -> TicketRouter {
-    TicketRouter {
-        id_str: id_str,
-        model: "Claude Haiku 5.5",
-        threshold: 0.70,
+fn new(title: const u8[:], lanes_in: const TicketLane[:], tickets_in: const Ticket[:]) -> TicketRouter {
+    var r = TicketRouter {
+        id_str: "ticket-router",
+        title: [],
+        model: [],
+        has_model: false,
+        lanes: [],
+        entries: [],
+        threshold: 0.75,
+        concurrency: 1,
+        request_seq: 0,
         paused: false,
-        fail_classify: false,
-        fail_route: false,
-        sample_added: false,
-        sample_num: 1,
-        review_expanded: -1,
-        status: [6, 6, 6, 6, 6, 3, 2, 1, 1, 1, 0],
-        lane: [0, 0, 1, 1, 2, 2, 0, 1, 2, 2, 0],
-        route_failed: [false, false, false, false, false, false, false, false, false, false, false],
-        clock: [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
-    }
-}
-
-fn status_from_i64(v: i64) -> TicketStatus {
-    match v {
-        1 => TicketStatus.Queued,
-        2 => TicketStatus.Classifying,
-        3 => TicketStatus.Review,
-        4 => TicketStatus.RouteQueued,
-        5 => TicketStatus.Routing,
-        6 => TicketStatus.Routed,
-        7 => TicketStatus.Failed,
-        _ => TicketStatus.Idle,
-    }
-}
-
-fn lane_label(ui: kui_ui::Ui&, lane_idx: i64) -> const u8[:] {
-    match lane_idx {
-        0 => kui::tr(ui, "Billing", "账务"),
-        1 => kui::tr(ui, "Engineering", "工程"),
-        _ => kui::tr(ui, "Success", "客户成功"),
-    }
-}
-
-fn entry_subject(ui: kui_ui::Ui&, i: i64) -> const u8[:] {
-    match i {
-        0 => kui::tr(ui, "Update the card on file", "更新付款卡"),
-        1 => kui::tr(ui, "Company address missing on receipt", "回执缺少公司地址"),
-        2 => kui::tr(ui, "SAML sign-in keeps looping", "SAML 登录反复跳转"),
-        3 => kui::tr(ui, "API returns 429 on export", "导出 API 返回 429"),
-        4 => kui::tr(ui, "Dark mode for the mobile app", "移动应用的深色模式"),
-        5 => kui::tr(ui, "A question about our account", "关于账户的咨询"),
-        6 => kui::tr(ui, "Charged twice for the October invoice", "十月账单被重复扣款"),
-        7 => kui::tr(ui, "Cannot sign in", "无法登录"),
-        8 => kui::tr(ui, "Feature request", "功能建议"),
-        9 => kui::tr(ui, "Where can I find the delivery receipt?", "在哪里查看送达回执？"),
-        _ => kui::tr(ui, "Sample billing question", "样例账务咨询"),
-    }
-}
-
-fn entry_body(ui: kui_ui::Ui&, i: i64) -> const u8[:] {
-    match i {
-        6 => kui::tr(
-            ui,
-            "Hi team, our ending 4417 was billed twice for the growth plan. Could you check the duplicate charge?",
-            "你好，我们尾号 4417 的卡被重复扣费，能帮忙检查这笔账单吗？",
-        ),
-        7 => kui::tr(
-            ui,
-            "Our SAML login loops back to the sign-in screen after authentication.",
-            "验证后会跳回登录界面。",
-        ),
-        8 => kui::tr(
-            ui,
-            "Can we export all changes as a CSV for the team report?",
-            "可以导出 CSV 供团队报告使用吗？",
-        ),
-        9 => kui::tr(
-            ui,
-            "The order arrived this morning, but the receipt is missing in my account.",
-            "订单今早已送达，但账户里找不到回执。",
-        ),
-        10 => kui::tr(
-            ui,
-            "Could you confirm the amount on our next invoice?",
-            "可以确认下一张账单的金额吗？",
-        ),
-        _ => "",
-    }
-}
-
-fn entry_sender(i: i64) -> const u8[:] {
-    match i {
-        6 => "Priya Raman",
-        7 => "Daniel Kim",
-        8 => "Avery Chen",
-        9 => "Maya Patel",
-        10 => "Morgan Reed",
-        _ => "",
-    }
-}
-
-fn entry_channel(i: i64) -> const u8[:] {
-    match i {
-        0 => "Intercom",
-        1 => "Gmail",
-        2 => "Slack",
-        3 => "Zendesk",
-        4 => "Intercom",
-        5 => "Gmail",
-        6 => "Gmail",
-        7 => "Slack",
-        8 => "Intercom",
-        9 => "Zendesk",
-        _ => "Gmail",
-    }
-}
-
-fn entry_assignee(i: i64) -> const u8[:] {
-    match i {
-        0 => "Sofia",
-        1 => "Andre",
-        2 => "Olivia",
-        3 => "Daniel",
-        4 => "Jordan",
-        5 => "Jordan",
-        6 => "Andre",
-        7 => "Daniel",
-        8 => "Jordan",
-        9 => "Sofia",
-        _ => "Andre",
-    }
-}
-
-fn entry_initials(name: const u8[:]) -> const u8[:] {
-    if name.len == 0 { return "?"; }
-    if name[0] == 'S' { return "SO"; }
-    if name[0] == 'A' { return "AN"; }
-    if name[0] == 'O' { return "OL"; }
-    if name[0] == 'D' { return "DA"; }
-    "JO"
-}
-
-fn entry_avatar_color(pal: kui::ProPalette&, name: const u8[:]) -> kgpui::Hsla {
-    if name.len == 0 { return pal.blue; }
-    if name[0] == 'S' { return pal.purple; }
-    if name[0] == 'A' { return pal.blue; }
-    if name[0] == 'O' { return pal.teal; }
-    if name[0] == 'D' { return pal.amber; }
-    pal.green
-}
-
-fn entry_confidence(i: i64) -> f32 {
-    match i {
-        0 => 0.96,
-        1 => 0.92,
-        2 => 0.95,
-        3 => 0.93,
-        4 => 0.90,
-        5 => 0.48,
-        6 => 0.97,
-        7 => 0.93,
-        8 => 0.64,
-        9 => 0.86,
-        _ => 0.97,
-    }
-}
-
-fn entry_default_lane(i: i64) -> i64 {
-    match i {
-        0 => 0,
-        1 => 0,
-        2 => 1,
-        3 => 1,
-        4 => 2,
-        5 => 2,
-        6 => 0,
-        7 => 1,
-        8 => 2,
-        9 => 2,
-        _ => 0,
-    }
-}
-
-fn entry_intent(ui: kui_ui::Ui&, i: i64) -> const u8[:] {
-    match i {
-        5 => kui::tr(ui, "Account", "账户"),
-        6 => kui::tr(ui, "Billing", "账务"),
-        7 => kui::tr(ui, "Bug", "故障"),
-        8 => kui::tr(ui, "Feature", "功能"),
-        9 => kui::tr(ui, "Delivery", "配送"),
-        10 => kui::tr(ui, "Billing", "账务"),
-        _ => "",
-    }
-}
-
-fn entry_sentiment(ui: kui_ui::Ui&, i: i64) -> const u8[:] {
-    match i {
-        6 => kui::tr(ui, "Frustrated", "不满"),
-        10 => kui::tr(ui, "Frustrated", "不满"),
-        7 => kui::tr(ui, "Neutral", "中性"),
-        8 => kui::tr(ui, "Neutral", "中性"),
-        9 => kui::tr(ui, "Neutral", "中性"),
-        _ => "",
-    }
-}
-
-fn status_text(ui: kui_ui::Ui&, s: TicketStatus) -> const u8[:] {
-    match s {
-        Idle => kui::tr(ui, "Waiting", "等待中"),
-        Queued => kui::tr(ui, "Queued", "排队中"),
-        Classifying => kui::tr(ui, "Classifying", "分类中"),
-        RouteQueued => kui::tr(ui, "Awaiting assignment", "等待分配"),
-        Routing => kui::tr(ui, "Assigning", "分配中"),
-        Failed => kui::tr(ui, "Failed", "失败"),
-        Review => kui::tr(ui, "Needs review", "待审核"),
-        Routed => kui::tr(ui, "Assigned", "已分配"),
-    }
-}
-
-fn pump_router(r: TicketRouter&, now: f64) {
-    if r.paused { return; }
-    let limit: i64 = if r.sample_added { 11 } else { 10 };
-
-    // 1. Advance active Classifying (0.96s) or Routing (0.49s)
-    for i in 0..limit {
-        let st = r.status[i];
-        if st == 2 && r.clock[i] >= 0.0 {
-            if now - r.clock[i] >= 0.96 {
-                r.clock[i] = now;
-                if r.fail_classify {
-                    r.fail_classify = false;
-                    r.status[i] = 7; // Failed
-                    r.route_failed[i] = false;
-                } else {
-                    r.lane[i] = entry_default_lane(i);
-                    let conf = entry_confidence(i);
-                    if conf < r.threshold {
-                        r.status[i] = 3; // Review
-                    } else {
-                        r.status[i] = 4; // RouteQueued
-                    }
-                }
-            }
-        } else if st == 5 && r.clock[i] >= 0.0 {
-            if now - r.clock[i] >= 0.49 {
-                r.clock[i] = now;
-                if r.fail_route {
-                    r.fail_route = false;
-                    r.status[i] = 7; // Failed
-                    r.route_failed[i] = true;
-                } else {
-                    r.status[i] = 6; // Routed
-                    r.route_failed[i] = false;
-                }
-            }
-        }
-    }
-
-    // 2. Check if any entry is currently active (concurrency = 1)
-    var has_active = false;
-    for i in 0..limit {
-        if r.status[i] == 2 || r.status[i] == 5 {
-            has_active = true;
-        }
-    }
-    if has_active { return; }
-
-    // 3. Start next Queued or RouteQueued entry
-    for i in 0..limit {
-        if r.status[i] == 4 {
-            r.status[i] = 5; // Routing
-            r.clock[i] = now;
-            return;
-        }
-        if r.status[i] == 1 {
-            r.status[i] = 2; // Classifying
-            r.clock[i] = now;
-            return;
-        }
-    }
-}
-
-fn connector_canvas(ui: kui_ui::Ui&, width: f32, active_lane: i64, pulse_t: f32, line_c: kgpui::Hsla, bright_c: kgpui::Hsla) -> kui_ui::El {
-    let h: f32 = 28.0;
-    let cols: i64 = 4;
-    let gap: f32 = 8.0;
-    let col_w = (width - gap * 3.0) / 4.0;
-    let start_x = width * 0.5;
-    var dl = kui_ui::DrawList { .. };
-
-    for c in 0..cols {
-        let end_x = col_w * (c + 0.5) + gap * c;
-        var pb = kui_ui::PathBuilder { .. };
-        for step in 0..17 {
-            let t = (step as f32) / 16.0;
-            let sx = t * t * (3.0 - 2.0 * t);
-            let px = start_x + (end_x - start_x) * sx;
-            let py = 2.0 + (h - 4.0) * t;
-            if step == 0 {
-                pb.move_to(kgpui::Point { x: px, y: py });
-            } else {
-                pb.line_to(kgpui::Point { x: px, y: py });
-            }
-        }
-        pb.stroke_into(dl, 1.25, line_c, true);
-
-        // Bright traveling pulse on active routing lane
-        if active_lane == c && pulse_t > 0.0 && pulse_t < 1.0 {
-            let from_t = if pulse_t - 0.18 > 0.0 { pulse_t - 0.18 } else { 0.0 };
-            var ppb = kui_ui::PathBuilder { .. };
-            for step in 0..13 {
-                let t = from_t + (pulse_t - from_t) * step / 12.0;
-                let sx = t * t * (3.0 - 2.0 * t);
-                let px = start_x + (end_x - start_x) * sx;
-                let py = 2.0 + (h - 4.0) * t;
-                if step == 0 {
-                    ppb.move_to(kgpui::Point { x: px, y: py });
-                } else {
-                    ppb.line_to(kgpui::Point { x: px, y: py });
-                }
-            }
-            ppb.stroke_into(dl, 2.2, bright_c, true);
-            let tip_s = pulse_t * pulse_t * (3.0 - 2.0 * pulse_t);
-            let tip_x = start_x + (end_x - start_x) * tip_s;
-            let tip_y = 2.0 + (h - 4.0) * pulse_t;
-            var dot = kui_ui::PathBuilder { .. };
-            dot.add_circle(tip_x, tip_y, 3.0, 14);
-            dot.fill_into(dl, bright_c);
-        }
-    }
-
-    kui_ui::canvas_el(ui, width, h, dl.vertices)
-}
-
-fn render(r: TicketRouter&, ui: kui_ui::Ui&) -> kui_ui::El {
-    let p = kui::paint_get();
-    let pal = kui::pro_palette();
-    let rad = kui::theme_global().tokens.radius.md;
-    let sid = kui_ui::eid_hash(r.id_str);
-    let now = kui_ui::now_secs();
-
-    // Advance state machine
-    pump_router(r, now);
-
-    let limit: i64 = if r.sample_added { 11 } else { 10 };
-
-    // Handle header Run/Pause/Resume click
-    let run_id = kui_ui::eid_child(sid, "ticket-run");
-    if ui.was_clicked(run_id) {
-        if r.paused {
-            r.paused = false;
-            pump_router(r, now);
-        } else {
-            var working = false;
-            for i in 0..limit {
-                if r.status[i] == 1 || r.status[i] == 2 || r.status[i] == 4 || r.status[i] == 5 {
-                    working = true;
-                }
-            }
-            if working {
-                r.paused = true;
-                for i in 0..limit {
-                    if r.status[i] == 2 { r.status[i] = 1; r.clock[i] = -1.0; }
-                    if r.status[i] == 5 { r.status[i] = 4; r.clock[i] = -1.0; }
-                }
-            } else {
-                r.paused = false;
-                var any_idle = false;
-                for i in 0..limit {
-                    if r.status[i] == 0 {
-                        r.status[i] = 1;
-                        any_idle = true;
-                    }
-                }
-                if !any_idle {
-                    for i in 6..10 {
-                        r.status[i] = 1;
-                        r.route_failed[i] = false;
-                        r.clock[i] = -1.0;
-                    }
-                }
-                pump_router(r, now);
-            }
-        }
-    }
-
-    // Handle scenario buttons below card
-    let add_sample_id = kui_ui::eid_child(sid, "ticket-add-example");
-    let fail_cls_id = kui_ui::eid_child(sid, "ticket-example-classify-fail");
-    let fail_rt_id = kui_ui::eid_child(sid, "ticket-example-route-fail");
-
-    if ui.was_clicked(add_sample_id) {
-        r.sample_added = true;
-        r.sample_num = r.sample_num + 1;
-        r.status[10] = 1; // Queued
-        r.lane[10] = 0;
-        r.route_failed[10] = false;
-        r.clock[10] = -1.0;
-        r.paused = false;
-        pump_router(r, now);
-    }
-    if ui.was_clicked(fail_cls_id) {
-        r.fail_classify = true;
-        r.sample_added = true;
-        r.status[10] = 1;
-        r.route_failed[10] = false;
-        r.clock[10] = -1.0;
-        r.paused = false;
-        pump_router(r, now);
-    }
-    if ui.was_clicked(fail_rt_id) {
-        r.fail_route = true;
-        r.sample_added = true;
-        r.status[10] = 1;
-        r.route_failed[10] = false;
-        r.clock[10] = -1.0;
-        r.paused = false;
-        pump_router(r, now);
-    }
-
-    // Handle failed ticket Retry / Send to review + review confirm / alternatives
-    let cur_limit: i64 = if r.sample_added { 11 } else { 10 };
-    for i in 0..cur_limit {
-        let retry_id = eid_ci(sid, "ticket-retry", i);
-        let to_rev_id = eid_ci(sid, "ticket-manual-review", i);
-        let confirm_id = eid_ci(sid, "ticket-confirm", i);
-        let opt_id = eid_ci(sid, "ticket-review-options", i);
-
-        if ui.was_clicked(retry_id) && r.status[i] == 7 {
-            r.status[i] = if r.route_failed[i] { 4 } else { 1 };
-            r.clock[i] = -1.0;
-            r.paused = false;
-            pump_router(r, now);
-        }
-        if ui.was_clicked(to_rev_id) && r.status[i] == 7 {
-            r.status[i] = 3; // Review
-            r.route_failed[i] = false;
-            r.clock[i] = now;
-        }
-        if ui.was_clicked(confirm_id) && r.status[i] == 3 {
-            r.review_expanded = -1;
-            r.status[i] = 4; // RouteQueued
-            r.clock[i] = -1.0;
-            r.paused = false;
-            pump_router(r, now);
-        }
-        if ui.was_clicked(opt_id) && r.status[i] == 3 {
-            r.review_expanded = if r.review_expanded == i { -1 } else { i };
-        }
-        for alt in 0..3 {
-            let alt_id = eid_ci(sid, "ticket-alt", i * 4 + alt);
-            if ui.was_clicked(alt_id) && r.status[i] == 3 {
-                r.lane[i] = alt;
-                r.review_expanded = -1;
-                r.status[i] = 4;
-                r.clock[i] = -1.0;
-                r.paused = false;
-                pump_router(r, now);
-            }
-        }
-    }
-
-    // Recompute summary counts
-    var completed: i64 = 0;
-    var working_cnt: i64 = 0;
-    var active_idx: i64 = -1;
-    var featured_idx: i64 = -1;
-    for i in 0..cur_limit {
-        let st = r.status[i];
-        if st == 6 { completed = completed + 1; }
-        if st == 1 || st == 2 || st == 4 || st == 5 { working_cnt = working_cnt + 1; }
-        if active_idx < 0 && (st == 2 || st == 5) { active_idx = i; }
-    }
-    if active_idx >= 0 {
-        featured_idx = active_idx;
-    } else {
-        for i in 0..cur_limit {
-            let st = r.status[i];
-            if st == 0 || st == 1 || st == 4 {
-                featured_idx = i;
-                break;
-            }
-        }
-    }
-
-    let routed_cnt_buf = int_to_str(completed);
-    var routed_lbl_buf: u8[..48] = [];
-    for b in routed_cnt_buf { routed_lbl_buf.push(b); }
-    routed_lbl_buf.push(' ');
-    let routed_word = kui::tr(ui, "routed", "已分配");
-    for b in routed_word { routed_lbl_buf.push(b); }
-
-    let btn_lbl: const u8[:] = if r.paused {
-        kui::tr(ui, "Resume", "继续")
-    } else if working_cnt > 0 {
-        kui::tr(ui, "Pause", "暂停")
-    } else {
-        kui::tr(ui, "Start", "开始")
+        visible: true,
+        lane_counts: [CountRoll {}; 5],
+        lane_pages: [0, 0, 0, 0, 0],
+        review_options_id: [],
+        has_review_options: false,
+        content_width: 0.0,
+        last_event: TicketRouterEvent.None,
+        last_cancelled: 0,
     };
-    let btn_glyph: const u8[:] = if !r.paused && working_cnt > 0 { "Ⅱ" } else { "▷" };
+    c64(r.title, title);
+    var li: i64 = 0;
+    while li < lanes_in.len && r.lanes.len < 4 {
+        let ln = lanes_in[li];
+        var dup = false;
+        var j: i64 = 0;
+        while j < r.lanes.len {
+            if r.lanes[j].id == ln.id { dup = true; break; }
+            j += 1;
+        }
+        if !dup { r.lanes.push(ln); }
+        li += 1;
+    }
+    var ti: i64 = 0;
+    while ti < tickets_in.len && r.entries.len < 32 {
+        let tk = tickets_in[ti];
+        var dup = false;
+        var j: i64 = 0;
+        while j < r.entries.len {
+            if r.entries[j].ticket.id == tk.id { dup = true; break; }
+            j += 1;
+        }
+        if !dup { r.entries.push(entry_new(tk, TicketStatus.Idle)); }
+        ti += 1;
+    }
+    var ci: i64 = 0;
+    while ci < 5 { cr_reset(r.lane_counts[ci], 0); ci += 1; }
+    r
+}
+
+fn with_id(r: TicketRouter, id: const u8[:]) -> TicketRouter { TicketRouter { id_str: id, ..r } }
+fn with_model(r: TicketRouter, model: const u8[:]) -> TicketRouter {
+    var out = r;
+    c64(out.model, model);
+    out.has_model = out.model.len > 0;
+    out
+}
+fn with_review_threshold(r: TicketRouter, thr: f32) -> TicketRouter {
+    if is_finite(thr) { return TicketRouter { threshold: kui_ui::clamp01(thr), ..r }; }
+    r
+}
+fn with_concurrency(r: TicketRouter, c: i64) -> TicketRouter {
+    TicketRouter { concurrency: max(1, min(8, c)), ..r }
+}
+
+fn lane_exists(r: const TicketRouter&, lane_id: const u8[:]) -> i64 {
+    var i: i64 = 0;
+    while i < r.lanes.len {
+        if r.lanes[i].id == lane_id { return i; }
+        i += 1;
+    }
+    -1
+}
+
+fn entry_exists(r: const TicketRouter&, ticket_id: const u8[:]) -> i64 {
+    var i: i64 = 0;
+    while i < r.entries.len {
+        if r.entries[i].ticket.id == ticket_id { return i; }
+        i += 1;
+    }
+    -1
+}
+
+fn with_history(
+    r: TicketRouter,
+    assigned_t: const Ticket[:],
+    assigned_d: const TicketDecision[:],
+    review_t: const Ticket[:],
+    review_d: const TicketDecision[:],
+) -> TicketRouter {
+    var out = r;
+    var restored: Entry[..32] = [];
+    let an = min(assigned_t.len, assigned_d.len);
+    var ai: i64 = 0;
+    while ai < an && restored.len + out.entries.len < 32 {
+        let tk = assigned_t[ai];
+        var dec = assigned_d[ai];
+        dec.confidence = finite_conf(dec.confidence);
+        if lane_exists(out, dec.lane) >= 0 && entry_exists(out, tk.id) < 0 {
+            var dup = false;
+            var k: i64 = 0;
+            while k < restored.len { if restored[k].ticket.id == tk.id { dup = true; break; } k += 1; }
+            if !dup {
+                var en = entry_new(tk, TicketStatus.Routed);
+                en.has_decision = true;
+                en.decision = dec;
+                restored.push(en);
+            }
+        }
+        ai += 1;
+    }
+    let rn = min(review_t.len, review_d.len);
+    var ri: i64 = 0;
+    while ri < rn && restored.len + out.entries.len < 32 {
+        let tk = review_t[ri];
+        var dec = review_d[ri];
+        dec.confidence = finite_conf(dec.confidence);
+        if lane_exists(out, dec.lane) >= 0 && entry_exists(out, tk.id) < 0 {
+            var dup = false;
+            var k: i64 = 0;
+            while k < restored.len { if restored[k].ticket.id == tk.id { dup = true; break; } k += 1; }
+            if !dup {
+                var en = entry_new(tk, TicketStatus.Review);
+                en.has_decision = true;
+                en.decision = dec;
+                restored.push(en);
+            }
+        }
+        ri += 1;
+    }
+    // Prepend restored before existing entries
+    var combined: Entry[..32] = [];
+    var ci: i64 = 0;
+    while ci < restored.len && combined.len < 32 { combined.push(restored[ci]); ci += 1; }
+    var ei: i64 = 0;
+    while ei < out.entries.len && combined.len < 32 { combined.push(out.entries[ei]); ei += 1; }
+    out.entries.resize(combined.len, Entry {});
+    var fi: i64 = 0;
+    while fi < combined.len { out.entries[fi] = combined[fi]; fi += 1; }
+
+    // Sync initial lane counts
+    var li: i64 = 0;
+    while li < out.lanes.len {
+        var cnt: i64 = 0;
+        var e2: i64 = 0;
+        while e2 < out.entries.len {
+            if out.entries[e2].status == TicketStatus.Routed && out.entries[e2].has_decision && out.entries[e2].decision.lane == out.lanes[li].id {
+                cnt += 1;
+            }
+            e2 += 1;
+        }
+        cr_reset(out.lane_counts[li], cnt);
+        li += 1;
+    }
+    var rcnt: i64 = 0;
+    var e3: i64 = 0;
+    while e3 < out.entries.len {
+        if out.entries[e3].status == TicketStatus.Review { rcnt += 1; }
+        e3 += 1;
+    }
+    cr_reset(out.lane_counts[out.lanes.len], rcnt);
+    out
+}
+
+fn status(r: const TicketRouter&, ticket_id: const u8[:]) -> TicketStatus, bool {
+    let idx = entry_exists(r, ticket_id);
+    if idx < 0 { return TicketStatus.Idle, false; }
+    return r.entries[idx].status, true;
+}
+
+fn active_request(r: const TicketRouter&, ticket_id: const u8[:]) -> u64 {
+    let idx = entry_exists(r, ticket_id);
+    if idx < 0 { return 0; }
+    r.entries[idx].request
+}
+
+fn is_paused(r: const TicketRouter&) -> bool { r.paused }
+
+fn pump(r: TicketRouter&, rm: bool = false) {
+    if r.paused || !r.visible { return; }
+    let eff_rm = rm || kui::disabled_motion();
+    var active_n: i64 = 0;
+    var ai: i64 = 0;
+    while ai < r.entries.len {
+        if r.entries[ai].request != 0 { active_n += 1; }
+        ai += 1;
+    }
+    var slots = max(0, r.concurrency - active_n);
+    var i: i64 = 0;
+    while i < r.entries.len && slots > 0 {
+        let st = r.entries[i].status;
+        if st == TicketStatus.Queued || st == TicketStatus.RouteQueued {
+            r.request_seq += 1;
+            if r.request_seq == 0 { r.request_seq = 1; }
+            let req = r.request_seq;
+            r.entries[i].request = req;
+            r.entries[i].clock.restart(eff_rm);
+            slots -= 1;
+            if st == TicketStatus.RouteQueued {
+                if r.entries[i].has_decision {
+                    r.entries[i].status = TicketStatus.Routing;
+                    r.last_event = TicketRouterEvent.RouteRequested;
+                } else {
+                    r.entries[i].request = 0;
+                    r.entries[i].status = TicketStatus.Failed;
+                    slots += 1;
+                }
+            } else {
+                r.entries[i].status = TicketStatus.Classifying;
+                r.last_event = TicketRouterEvent.ClassifyRequested;
+            }
+        }
+        i += 1;
+    }
+}
+
+fn run(r: TicketRouter&, rm: bool = false) {
+    r.paused = false;
+    var i: i64 = 0;
+    while i < r.entries.len {
+        if r.entries[i].status == TicketStatus.Idle {
+            r.entries[i].status = TicketStatus.Queued;
+        }
+        i += 1;
+    }
+    pump(r, rm);
+}
+
+fn suspend_work(r: TicketRouter&) {
+    var i: i64 = 0;
+    while i < r.entries.len {
+        if r.entries[i].request != 0 {
+            r.last_cancelled = r.entries[i].request;
+            r.last_event = TicketRouterEvent.Cancelled;
+            r.entries[i].request = 0;
+        }
+        if r.entries[i].status == TicketStatus.Classifying {
+            r.entries[i].status = TicketStatus.Queued;
+        } else if r.entries[i].status == TicketStatus.Routing {
+            r.entries[i].status = TicketStatus.RouteQueued;
+        }
+        i += 1;
+    }
+}
+
+fn pause(r: TicketRouter&) {
+    r.paused = true;
+    suspend_work(r);
+}
+
+fn resume(r: TicketRouter&, rm: bool = false) {
+    r.paused = false;
+    pump(r, rm);
+}
+
+fn set_visible(r: TicketRouter&, vis: bool, rm: bool = false) {
+    if r.visible != vis {
+        r.visible = vis;
+        if vis { pump(r, rm); } else { suspend_work(r); }
+    }
+}
+
+fn set_ticket(r: TicketRouter&, tk: Ticket, rm: bool = false) {
+    let idx = entry_exists(r, tk.id);
+    if idx >= 0 {
+        if ticket_eq(r.entries[idx].ticket, tk) { return; }
+        if r.entries[idx].request != 0 {
+            r.last_cancelled = r.entries[idx].request;
+            r.last_event = TicketRouterEvent.Cancelled;
+            r.entries[idx].request = 0;
+        }
+        let st = r.entries[idx].status;
+        let working = st == TicketStatus.Classifying || st == TicketStatus.Queued || st == TicketStatus.Routing || st == TicketStatus.RouteQueued;
+        r.entries[idx].ticket = tk;
+        r.entries[idx].has_decision = false;
+        r.entries[idx].error.resize(0);
+        r.entries[idx].route_failed = false;
+        r.entries[idx].status = if working { TicketStatus.Queued } else { TicketStatus.Idle };
+    } else if r.entries.len < 32 {
+        r.entries.push(entry_new(tk, TicketStatus.Queued));
+    }
+    pump(r, rm);
+}
+
+fn classified(r: TicketRouter&, request: u64, dec_in: TicketDecision, rm: bool = false) -> bool {
+    if request == 0 { return false; }
+    var idx: i64 = -1;
+    var i: i64 = 0;
+    while i < r.entries.len {
+        if r.entries[i].request == request && r.entries[i].status == TicketStatus.Classifying {
+            idx = i;
+            break;
+        }
+        i += 1;
+    }
+    if idx < 0 { return false; }
+    var dec = dec_in;
+    dec.confidence = finite_conf(dec.confidence);
+    if lane_exists(r, dec.lane) < 0 {
+        if r.lanes.len == 0 {
+            r.entries[idx].request = 0;
+            r.entries[idx].status = TicketStatus.Failed;
+            c128(r.entries[idx].error, "No destination available");
+            pump(r, rm);
+            return true;
+        }
+        dec.lane = r.lanes[0].id;
+    }
+    r.entries[idx].request = 0;
+    r.entries[idx].route_failed = false;
+    r.entries[idx].status = if dec.confidence < r.threshold { TicketStatus.Review } else { TicketStatus.RouteQueued };
+    r.entries[idx].has_decision = true;
+    r.entries[idx].decision = dec;
+    r.entries[idx].clock.restart(rm || kui::disabled_motion());
+    pump(r, rm);
+    true
+}
+
+fn route_to(r: TicketRouter&, ticket_id: const u8[:], lane_id: const u8[:], rm: bool = false) -> bool {
+    if lane_exists(r, lane_id) < 0 { return false; }
+    let idx = entry_exists(r, ticket_id);
+    if idx < 0 || !r.entries[idx].has_decision { return false; }
+    if r.entries[idx].request != 0 {
+        r.last_cancelled = r.entries[idx].request;
+        r.last_event = TicketRouterEvent.Cancelled;
+        r.entries[idx].request = 0;
+    }
+    c32(r.entries[idx].decision.lane, lane_id);
+    r.entries[idx].status = TicketStatus.RouteQueued;
+    r.entries[idx].error.resize(0);
+    r.entries[idx].clock.restart(rm || kui::disabled_motion());
+    pump(r, rm);
+    true
+}
+
+fn routed(r: TicketRouter&, request: u64, ok: bool, err_msg: const u8[:] = "", rm: bool = false) -> bool {
+    if request == 0 { return false; }
+    var idx: i64 = -1;
+    var i: i64 = 0;
+    while i < r.entries.len {
+        if r.entries[i].request == request && r.entries[i].status == TicketStatus.Routing {
+            idx = i;
+            break;
+        }
+        i += 1;
+    }
+    if idx < 0 { return false; }
+    r.entries[idx].request = 0;
+    r.entries[idx].clock.restart(rm || kui::disabled_motion());
+    if ok {
+        r.entries[idx].status = TicketStatus.Routed;
+        r.entries[idx].error.resize(0);
+        r.entries[idx].route_failed = false;
+    } else {
+        r.entries[idx].status = TicketStatus.Failed;
+        c128(r.entries[idx].error, err_msg);
+        r.entries[idx].route_failed = true;
+    }
+    pump(r, rm);
+    true
+}
+
+fn failed(r: TicketRouter&, request: u64, err_msg: const u8[:], rm: bool = false) -> bool {
+    if request == 0 { return false; }
+    var idx: i64 = -1;
+    var i: i64 = 0;
+    while i < r.entries.len {
+        if r.entries[i].request == request { idx = i; break; }
+        i += 1;
+    }
+    if idx < 0 { return false; }
+    r.entries[idx].route_failed = r.entries[idx].status == TicketStatus.Routing;
+    r.entries[idx].request = 0;
+    r.entries[idx].status = TicketStatus.Failed;
+    c128(r.entries[idx].error, err_msg);
+    r.entries[idx].clock.restart(rm || kui::disabled_motion());
+    pump(r, rm);
+    true
+}
+
+fn retry(r: TicketRouter&, ticket_id: const u8[:], rm: bool = false) -> bool {
+    let idx = entry_exists(r, ticket_id);
+    if idx < 0 || r.entries[idx].status != TicketStatus.Failed { return false; }
+    r.entries[idx].status = if r.entries[idx].route_failed && r.entries[idx].has_decision {
+        TicketStatus.RouteQueued
+    } else {
+        TicketStatus.Queued
+    };
+    r.entries[idx].error.resize(0);
+    pump(r, rm);
+    true
+}
+
+fn send_to_review(r: TicketRouter&, ticket_id: const u8[:], rm: bool = false) -> bool {
+    if r.lanes.len == 0 { return false; }
+    let idx = entry_exists(r, ticket_id);
+    if idx < 0 || r.entries[idx].status != TicketStatus.Failed { return false; }
+    if !r.entries[idx].has_decision {
+        r.entries[idx].decision = decision_new(r.lanes[0].id, 0.0);
+        r.entries[idx].has_decision = true;
+    }
+    r.entries[idx].status = TicketStatus.Review;
+    r.entries[idx].error.resize(0);
+    r.entries[idx].route_failed = false;
+    r.entries[idx].clock.restart(rm || kui::disabled_motion());
+    true
+}
+
+fn toggle_run(r: TicketRouter&, rm: bool) {
+    if r.paused {
+        resume(r, rm);
+        return;
+    }
+    var any_work = false;
+    var i: i64 = 0;
+    while i < r.entries.len {
+        let st = r.entries[i].status;
+        if st == TicketStatus.Queued || st == TicketStatus.Classifying || st == TicketStatus.RouteQueued || st == TicketStatus.Routing {
+            any_work = true;
+            break;
+        }
+        i += 1;
+    }
+    if any_work { pause(r); } else { run(r, rm); }
+}
+
+fn lane_item_count(r: const TicketRouter&, lane_i: i64) -> i64 {
+    var cnt: i64 = 0;
+    var i: i64 = 0;
+    if lane_i < r.lanes.len {
+        while i < r.entries.len {
+            if r.entries[i].status == TicketStatus.Routed && r.entries[i].has_decision && r.entries[i].decision.lane == r.lanes[lane_i].id {
+                cnt += 1;
+            }
+            i += 1;
+        }
+    } else {
+        while i < r.entries.len {
+            if r.entries[i].status == TicketStatus.Review { cnt += 1; }
+            i += 1;
+        }
+    }
+    cnt
+}
+
+fn change_page(r: TicketRouter&, lane_i: i64, delta: i64, per_page: i64) {
+    if lane_i < 0 || lane_i > r.lanes.len || lane_i >= 5 { return; }
+    let total = lane_item_count(r, lane_i);
+    let last = max(0, total - 1) / max(1, per_page);
+    r.lane_pages[lane_i] = max(0, min(last, r.lane_pages[lane_i] + delta));
+    if lane_i == r.lanes.len {
+        r.has_review_options = false;
+        r.review_options_id.resize(0);
+    }
+}
+
+fn draw_connector(ui: kui_ui::Ui&, w: f32, cols: i64, pulse_lane: i64, pulse_t: f32, p: kui::Paint) -> kui_ui::El {
+    let h: f32 = 24.0;
+    var dl = kui_ui::DrawList { .. };
+    var pb = kui_ui::PathBuilder { .. };
+    let col_w = (w - 8.0 * (cols - 1)) / max(1, cols);
+    let start_x = w * 0.5;
+
+    var ci: i64 = 0;
+    while ci < cols {
+        let end_x = col_w * (ci + 0.5) + 8.0 * ci;
+        // Base 1.0px stroke
+        pb.reset();
+        pb.move_to(kui_ui::point(start_x, 0.0));
+        var st: i64 = 1;
+        while st <= 16 {
+            let t = (st as f32) / 16.0;
+            let sx = t * t * (3.0 - 2.0 * t);
+            pb.line_to(kui_ui::point(start_x + (end_x - start_x) * sx, h * t));
+            st += 1;
+        }
+        pb.stroke_into(dl, 1.0, p.line, false);
+
+        // Pulse segment (1.0px, skip review column i + 1 < cols, no tip dot)
+        if pulse_lane == ci && ci + 1 < cols && pulse_t > 0.0 && pulse_t < 1.0 {
+            let from_t = max(0.0, pulse_t - 0.14);
+            pb.reset();
+            var ps: i64 = 0;
+            while ps <= 16 {
+                let t = from_t + (pulse_t - from_t) * (ps / 16.0);
+                let sx = t * t * (3.0 - 2.0 * t);
+                let pt = kui_ui::point(start_x + (end_x - start_x) * sx, h * t);
+                if ps == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+                ps += 1;
+            }
+            pb.stroke_into(dl, 1.0, p.bright, false);
+        }
+        ci += 1;
+    }
+    kui_ui::canvas_el(ui, max(1.0, w), h, dl.vertices)
+}
+
+fn page_controls_el(
+    ui: kui_ui::Ui&,
+    base: u64,
+    lane_i: i64,
+    label: const u8[:],
+    page: i64,
+    last: i64,
+    zh: bool,
+    rad: f32,
+    p: kui::Paint,
+) -> kui_ui::El, bool {
+    if last <= 0 { return kui_ui::div(ui), false; }
+    let newer_lbl = if zh { "较新" } else { "Newer" };
+    let older_lbl = if zh { "较早" } else { "Older" };
+    var row = kui_ui::div(ui).flex_row().flex_wrap().items_center().gap(4.0);
+    if page > 0 {
+        var na: u8[>..] = [];
+        format(na, newer_lbl, " ", label);
+        row = row.child(
+            kui::face(ui, "", na, 32.0, rad, kui::Tone.Clear)
+                .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "newer"), lane_i))
+                .px_pad(6.0)
+                .hover_bg(p.hover)
+                .text(newer_lbl),
+        );
+    }
+    var pg_txt: u8[>..] = [];
+    format(pg_txt, page + 1, " / ", last + 1);
+    row = row.child(kui_ui::text_el(ui, pg_txt).text_size(11.0).text_color(p.secondary));
+    if page < last {
+        var oa: u8[>..] = [];
+        format(oa, older_lbl, " ", label);
+        row = row.child(
+            kui::face(ui, "", oa, 32.0, rad, kui::Tone.Clear)
+                .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "older"), lane_i))
+                .px_pad(6.0)
+                .hover_bg(p.hover)
+                .text(older_lbl),
+        );
+    }
+    return row, true;
+}
+
+fn render(r: TicketRouter&, ui: kui_ui::Ui&) -> kui_ui::El, TicketRouterEvent {
+    let p = kui::paint_get();
+    let rad = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+    let animate = r.visible && !rm;
+
+    r.last_event = TicketRouterEvent.None;
+
+    let base = kui_ui::eid_hash(r.id_str);
+    let run_id = kui_ui::eid_child(base, "run");
+
+    // Measure card width -> content_width = width - 34
+    let card_b = ui.bounds_of(base);
+    if card_b.size.width > 1.0 {
+        let next_cw = max(0.0, card_b.size.width - 34.0);
+        if abs(next_cw - r.content_width) > 0.5 {
+            r.content_width = next_cw;
+            ui.request_animation_frame();
+        }
+    }
+    let width = if r.content_width > 1.0 { r.content_width } else { max(0.0, min(840.0, ui.viewport_w) - 34.0) };
+    let wide = width >= CONNECTOR_MIN_WIDTH && r.lanes.len <= 3;
+    let per_page = tickets_per_page(width);
+    let columns: i64 = if wide {
+        min(4, r.lanes.len + 1)
+    } else if width >= 256.0 {
+        2
+    } else {
+        1
+    };
+
+    // Handle interactions: Run/Pause, Retry, Send to review, Confirm review, Review options, Alternatives, Pagination
+    if ui.was_clicked(run_id) {
+        toggle_run(r, rm);
+    }
+    var pi_c: i64 = 0;
+    while pi_c <= r.lanes.len {
+        if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "newer"), pi_c)) {
+            change_page(r, pi_c, -1, per_page);
+        }
+        if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "older"), pi_c)) {
+            change_page(r, pi_c, 1, per_page);
+        }
+        pi_c += 1;
+    }
+    var ei_c: i64 = 0;
+    while ei_c < r.entries.len {
+        let tid = r.entries[ei_c].ticket.id;
+        if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "retry"), ei_c)) {
+            let _ = retry(r, tid, rm);
+        }
+        if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "manual-review"), ei_c)) {
+            let _ = send_to_review(r, tid, rm);
+        }
+        if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "confirm"), ei_c)) && r.entries[ei_c].has_decision {
+            r.has_review_options = false;
+            r.review_options_id.resize(0);
+            let ln = r.entries[ei_c].decision.lane;
+            let _ = route_to(r, tid, ln, rm);
+        }
+        if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "review-options"), ei_c)) {
+            if r.has_review_options && r.review_options_id == tid {
+                r.has_review_options = false;
+                r.review_options_id.resize(0);
+            } else {
+                c48(r.review_options_id, tid);
+                r.has_review_options = true;
+            }
+        }
+        var alt_j: i64 = 0;
+        while alt_j < r.lanes.len {
+            if ui.was_clicked(kui_ui::eid_index(kui_ui::eid_child(base, "alt"), ei_c * 16 + alt_j)) {
+                r.has_review_options = false;
+                r.review_options_id.resize(0);
+                let _ = route_to(r, tid, r.lanes[alt_j].id, rm);
+            }
+            alt_j += 1;
+        }
+        ei_c += 1;
+    }
+
+    // Compute counts & active/departing/featured queue items
+    var completed: i64 = 0;
+    var working: i64 = 0;
+    var active_idx: i64 = -1;
+    var any_failed = false;
+    var ci: i64 = 0;
+    while ci < r.entries.len {
+        let st = r.entries[ci].status;
+        if st == TicketStatus.Routed { completed += 1; }
+        if st == TicketStatus.Queued || st == TicketStatus.Classifying || st == TicketStatus.RouteQueued || st == TicketStatus.Routing {
+            working += 1;
+        }
+        if active_idx < 0 && (st == TicketStatus.Classifying || st == TicketStatus.Routing) {
+            active_idx = ci;
+        }
+        if st == TicketStatus.Failed { any_failed = true; }
+        ci += 1;
+    }
 
     // Header
-    let header = kui_ui::div(ui)
+    let btn_lbl = if r.paused {
+        if zh { "继续" } else { "Resume" }
+    } else if working > 0 {
+        if zh { "暂停" } else { "Pause" }
+    } else {
+        if zh { "开始" } else { "Start" }
+    };
+    var hdr_left = kui_ui::div(ui)
+        .min_w_0()
         .flex_row()
         .flex_wrap()
         .items_center()
-        .justify_between()
-        .min_h(44.0)
-        .gap(8.0)
-        .child(
-            kui_ui::div(ui)
-                .flex_1()
-                .min_w(0.0)
-                .flex_row()
-                .flex_wrap()
-                .items_center()
-                .gap(8.0)
-                .child(bmark(ui, r.model, 14.0, p.ink))
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(15.0)
-                        .font_medium()
-                        .text_color(p.ink)
-                        .child(kui_ui::text_el(ui, kui::tr(ui, "Ticket routing", "工单分流")))
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(p.secondary)
-                        .child(kui_ui::text_el(ui, r.model))
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(p.faint)
-                        .child(kui_ui::text_el(ui, routed_lbl_buf))
-                )
-        )
-        .child(
-            kui_ui::div(ui)
-                .id_u64(run_id)
-                .role(kgpui::Role.Button)
-                .h(32.0)
-                .px_pad(10.0)
-                .flex_none()
-                .rounded(rad)
-                .border(1.0)
-                .border_color(p.line)
-                .bg(p.panel)
-                .flex_row()
-                .items_center()
-                .gap(6.0)
-                .cursor_pointer()
-                .whitespace_nowrap()
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(p.secondary)
-                        .child(kui_ui::text_el(ui, btn_glyph))
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(13.0)
-                        .text_color(p.ink)
-                        .child(kui_ui::text_el(ui, btn_lbl))
-                )
-        );
-
-    // Active / failed queue card section
-    var queue_el = kui_ui::div(ui).flex_col().gap(8.0).w_full();
-    var any_failed = false;
-    for i in 0..cur_limit {
-        if r.status[i] == 7 { any_failed = true; }
+        .gap(7.0);
+    if r.has_model {
+        let mbm, has_mbm = match_brand(r.model);
+        if has_mbm { hdr_left = hdr_left.child(kui::brand_mark_el(ui, mbm, 14.0, p.ink)); }
+    }
+    hdr_left = hdr_left.child(kui_ui::text_el(ui, r.title).min_w_0().text_size(16.0).font_medium().text_color(p.ink).truncate());
+    if width >= 400.0 && r.has_model {
+        hdr_left = hdr_left.child(kui_ui::text_el(ui, r.model).min_w_0().text_size(12.0).text_color(p.secondary).truncate());
+    }
+    if wide {
+        var rt_txt: u8[>..] = [];
+        format(rt_txt, completed, " ", if zh { "已分配" } else { "routed" });
+        hdr_left = hdr_left.child(kui_ui::text_el(ui, rt_txt).text_size(12.0).text_color(p.faint));
     }
 
+    let header = kui_ui::div(ui)
+        .w_full()
+        .min_h(48.0)
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap(8.0)
+        .child(hdr_left)
+        .child(
+            kui::face(ui, "", btn_lbl, 32.0, rad, kui::Tone.Surface)
+                .id_u64(run_id)
+                .px_pad(8.0)
+                .border_1()
+                .border_color(p.line)
+                .hover_bg(p.hover)
+                .child(kui_ui::text_el(ui, if !r.paused && working > 0 { "Ⅱ" } else { "▷" }).text_size(12.0).text_color(p.secondary))
+                .child(kui_ui::text_el(ui, btn_lbl).text_size(14.0).font_medium().text_color(p.ink).whitespace_nowrap()),
+        );
+
+    // Departing crossfade detection (0.26s)
+    var dep_idx: i64 = -1;
+    var dep_age: f32 = 99.0;
+    if animate {
+        var di: i64 = 0;
+        while di < r.entries.len {
+            let st = r.entries[di].status;
+            if st == TicketStatus.Routed || st == TicketStatus.Review {
+                let a = r.entries[di].clock.age(false);
+                if a < 0.26 && a < dep_age {
+                    dep_age = a;
+                    dep_idx = di;
+                }
+            }
+            di += 1;
+        }
+        if dep_idx >= 0 {
+            let dt_c, d_act = r.entries[dep_idx].clock.time(0.26, false);
+            dep_age = dt_c;
+            if d_act { ui.request_animation_frame(); }
+        }
+    }
+
+    var featured_idx: i64 = -1;
+    if dep_idx >= 0 && dep_age < 0.10 {
+        featured_idx = dep_idx;
+    } else if active_idx >= 0 {
+        featured_idx = active_idx;
+    } else {
+        var fi: i64 = 0;
+        while fi < r.entries.len {
+            let st = r.entries[fi].status;
+            if st == TicketStatus.Idle || st == TicketStatus.Queued || st == TicketStatus.RouteQueued {
+                featured_idx = fi;
+                break;
+            }
+            fi += 1;
+        }
+    }
+
+    // Queue card(s)
+    var queue = kui_ui::div(ui).w_full().flex_col().gap(6.0);
     if featured_idx < 0 && !any_failed {
-        queue_el = queue_el.child(
+        queue = queue.child(
             kui_ui::div(ui)
-                .id_u64(kui_ui::eid_child(sid, "ticket-caught-up"))
+                .id_u64(kui_ui::eid_child(base, "caught-up"))
                 .role(kgpui::Role.Status)
                 .w_full()
-                .min_h(108.0)
-                .rounded(rad)
-                .border(1.0)
-                .border_color(p.line)
-                .bg(p.stage)
+                .min_h(160.0)
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .text_size(13.0)
-                .text_color(p.secondary)
-                .child(kui_ui::text_el(ui, kui::tr(ui, "All caught up", "已处理完毕")))
+                .rounded(rad)
+                .border_1()
+                .border_color(p.line)
+                .child(kui_ui::text_el(ui, if zh { "已处理完毕" } else { "All caught up" }).text_size(13.0).text_color(p.secondary)),
         );
     }
 
-    for i in 0..cur_limit {
-        if i != featured_idx && r.status[i] != 7 { continue; }
-        let st = status_from_i64(r.status[i]);
-        let st_str = status_text(ui, st);
-        let is_busy = r.status[i] == 2 || r.status[i] == 5;
-        let is_failed = r.status[i] == 7;
-        let has_decision = r.status[i] == 4 || r.status[i] == 5 || (is_failed && r.route_failed[i]);
-        let sender = entry_sender(i);
-        let chan = entry_channel(i);
-
-        let shimmer: f32 = if is_busy {
-            0.72 + 0.28 * (sin(now * 5.0) as f32)
-        } else {
-            1.0
-        };
-
-        let top_row = kui_ui::div(ui)
-            .flex_row()
-            .items_start()
-            .justify_between()
-            .gap(10.0)
-            .w_full()
-            .child(
-                kui_ui::div(ui)
-                    .flex_1()
-                    .min_w(0.0)
-                    .flex_col()
-                    .gap(4.0)
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_row()
-                            .items_center()
-                            .gap(6.0)
-                            .text_size(12.0)
-                            .text_color(p.secondary)
-                            .child(bmark(ui, chan, 13.0, p.ink))
-                            .child(kui_ui::text_el(ui, if sender.len > 0 { sender } else { chan }))
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .text_size(14.0)
-                            .font_medium()
-                            .text_color(p.ink)
-                            .child(kui_ui::text_el(ui, entry_subject(ui, i)))
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .text_size(12.0)
-                            .line_height(18.0)
-                            .text_color(p.secondary)
-                            .child(kui_ui::text_el(ui, entry_body(ui, i)))
-                    )
-            )
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(eid_ci(sid, "ticket-active-status", i))
-                    .role(kgpui::Role.Status)
-                    .flex_none()
-                    .opacity(shimmer)
-                    .text_size(12.0)
-                    .text_color(if is_failed { p.danger } else { p.secondary })
-                    .whitespace_nowrap()
-                    .child(kui_ui::text_el(ui, st_str))
-            );
-
-        var entry_card = kui_ui::div(ui)
-            .id_u64(eid_ci(sid, "ticket-entry", i))
-            .w_full()
-            .min_h(116.0)
-            .p(12.0)
-            .rounded(rad)
-            .border(1.0)
-            .border_color(if is_busy { p.ink.opacity(0.22) } else if is_failed { p.danger.opacity(0.35) } else { p.line })
-            .bg(p.panel)
-            .flex_col()
-            .gap(8.0)
-            .child(top_row);
-
-        if has_decision {
-            let pct_num = (entry_confidence(i) * 100.0) as i64;
-            let pct_b = int_to_str(pct_num);
-            var pct_s: u8[..16] = [];
-            for b in pct_b { pct_s.push(b); }
-            pct_s.push('%');
-
-            var dest_buf: u8[..64] = [];
-            dest_buf.push(0xE2); dest_buf.push(0x86); dest_buf.push(0x92); dest_buf.push(' ');
-            let dlbl = lane_label(ui, r.lane[i]);
-            for b in dlbl { dest_buf.push(b); }
-            dest_buf.push(' '); dest_buf.push(0xC2); dest_buf.push(0xB7); dest_buf.push(' ');
-            let asgn = entry_assignee(i);
-            for b in asgn { dest_buf.push(b); }
-
-            entry_card = entry_card
-                .child(
-                    kui_ui::div(ui)
-                        .pt(8.0)
-                        .border_t_1()
-                        .border_color(p.line)
-                        .flex_row()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(6.0)
-                        .child(kui::pro_badge(ui, entry_intent(ui, i), kui::ProTone.Neutral))
-                        .child(kui::pro_badge(ui, entry_sentiment(ui, i), kui::ProTone.Neutral))
-                        .child(kui::pro_badge(ui, pct_s, kui::ProTone.Blue))
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(p.secondary)
-                        .child(kui_ui::text_el(ui, dest_buf))
-                );
-        }
-
-        if is_failed {
-            let err_msg: const u8[:] = if r.route_failed[i] {
-                kui::tr(ui, "Example assignment failed", "样例分配失败")
-            } else {
-                kui::tr(ui, "Example classification failed", "样例分类失败")
+    var qi: i64 = 0;
+    while qi < r.entries.len {
+        let st = r.entries[qi].status;
+        if qi == featured_idx || st == TicketStatus.Failed {
+            let st_lbl: const u8[:] = match st {
+                Idle => if zh { "等待中" } else { "Waiting" },
+                Queued => if zh { "排队中" } else { "Queued" },
+                Classifying => if zh { "分类中" } else { "Classifying" },
+                RouteQueued => if zh { "等待分配" } else { "Awaiting assignment" },
+                Routing => if zh { "分配中" } else { "Assigning" },
+                Failed => if zh { "失败" } else { "Failed" },
+                Review => if zh { "待审核" } else { "Needs review" },
+                Routed => if zh { "已分配" } else { "Assigned" },
             };
-            entry_card = entry_card.child(
-                kui_ui::div(ui)
-                    .pt(6.0)
-                    .border_t_1()
-                    .border_color(p.line)
+            var fade: f32 = 1.0;
+            if dep_idx >= 0 && qi == featured_idx {
+                if dep_idx == qi { fade = 1.0 - kui_ui::ease(dep_age / 0.10); }
+                else { fade = kui_ui::ease(kui_ui::clamp01((dep_age - 0.10) / 0.16)); }
+            } else if animate && st == TicketStatus.Classifying {
+                let ca, c_act = r.entries[qi].clock.time(0.22, false);
+                if c_act { ui.request_animation_frame(); }
+                fade = kui_ui::ease(ca / 0.22);
+            }
+            let busy = st == TicketStatus.Classifying || st == TicketStatus.Routing;
+            if animate && busy { ui.request_animation_frame(); }
+            let shimmer: f32 = if animate && busy { 0.76 + 0.24 * sin(r.entries[qi].clock.age(false) * 3.0) } else { 1.0 };
+
+            var info = kui_ui::div(ui).min_w_0().flex_1().flex_col().gap(4.0);
+            if r.entries[qi].ticket.sender.len > 0 {
+                let cbm, has_cbm = match_brand(r.entries[qi].ticket.channel);
+                var srow = kui_ui::div(ui).flex_row().items_center().gap(5.0);
+                if has_cbm { srow = srow.child(kui::brand_mark_el(ui, cbm, 13.0, p.ink)); }
+                srow = srow.child(kui_ui::text_el(ui, r.entries[qi].ticket.sender).min_w_0().text_size(12.0).text_color(p.secondary).truncate());
+                info = info.child(srow);
+            }
+            info = info
+                .child(kui_ui::text_el(ui, r.entries[qi].ticket.subject).text_size(13.0).font_medium().text_color(p.ink).truncate())
+                .child(
+                    kui_ui::div(ui)
+                        .w_full()
+                        .max_h(36.0)
+                        .overflow_hidden()
+                        .child(kui_ui::text_el(ui, r.entries[qi].ticket.body).text_size(12.0).line_height(18.0).text_color(p.secondary)),
+                );
+
+            var row_box = kui_ui::div(ui)
+                .w_full()
+                .min_h(160.0)
+                .p(12.0)
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(6.0)
+                .opacity(fade)
+                .relative()
+                .top(3.0 * (1.0 - fade))
+                .child(info)
+                .child(
+                    kui_ui::text_el(ui, st_lbl)
+                        .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "active-status"), qi))
+                        .role(kgpui::Role.Status)
+                        .text_size(12.0)
+                        .text_color(if st == TicketStatus.Failed { p.danger } else { p.secondary })
+                        .opacity(shimmer),
+                );
+
+            if r.entries[qi].has_decision {
+                let dec = r.entries[qi].decision;
+                var label_age: f32 = 0.15;
+                if animate && st == TicketStatus.Routing {
+                    let la, l_act = r.entries[qi].clock.time(0.15, false);
+                    if l_act { ui.request_animation_frame(); }
+                    label_age = la;
+                }
+                var chips = kui_ui::div(ui)
+                    .w_full()
                     .flex_row()
                     .flex_wrap()
                     .items_center()
-                    .justify_between()
                     .gap(8.0)
-                    .child(
-                        kui_ui::div(ui)
-                            .text_size(12.0)
-                            .text_color(p.danger)
-                            .child(kui_ui::text_el(ui, err_msg))
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_row()
-                            .items_center()
-                            .gap(6.0)
-                            .child(ui_btn(ui, eid_ci(sid, "ticket-retry", i), kui::tr(ui, "Retry", "重试"), kui::ProBtnStyle.Secondary, 28.0))
-                            .child(ui_btn(ui, eid_ci(sid, "ticket-manual-review", i), kui::tr(ui, "Send to review", "送交审核"), kui::ProBtnStyle.Ghost, 28.0))
-                    )
+                    .pt(8.0)
+                    .border_t_1()
+                    .border_color(p.line);
+
+                var chip_idx: i64 = 0;
+                if dec.intent.len > 0 {
+                    let cop = kui_ui::ease(kui_ui::clamp01((label_age - chip_idx * 0.05) / 0.05));
+                    chips = chips.child(
+                        kui_ui::div(ui).px_pad(6.0).py_pad(2.0).rounded(4.0).bg(p.stage).opacity(cop)
+                            .child(kui_ui::text_el(ui, dec.intent).text_size(12.0).text_color(p.secondary)),
+                    );
+                    chip_idx += 1;
+                }
+                if dec.sentiment.len > 0 {
+                    let cop = kui_ui::ease(kui_ui::clamp01((label_age - chip_idx * 0.05) / 0.05));
+                    chips = chips.child(
+                        kui_ui::div(ui).px_pad(6.0).py_pad(2.0).rounded(4.0).bg(p.stage).opacity(cop)
+                            .child(kui_ui::text_el(ui, dec.sentiment).text_size(12.0).text_color(p.secondary)),
+                    );
+                    chip_idx += 1;
+                }
+                let conf_op = kui_ui::ease(kui_ui::clamp01((label_age - chip_idx * 0.05) / 0.05));
+                let pct = round(dec.confidence * 100.0) as i64;
+                chips = chips.child(
+                    kui_ui::div(ui).px_pad(6.0).py_pad(2.0).rounded(4.0).bg(p.stage).opacity(conf_op)
+                        .child(kui_ui::text_el(ui, str(pct, "%")).text_size(12.0).text_color(p.secondary)),
+                );
+                row_box = row_box.child(chips);
+
+                let dl_i = lane_exists(r, dec.lane);
+                if dl_i >= 0 {
+                    var dest: u8[>..] = [];
+                    format(dest, "→ ", r.lanes[dl_i].label);
+                    if dec.assignee.len > 0 { format(dest, " · ", dec.assignee); }
+                    row_box = row_box.child(kui_ui::text_el(ui, dest).w_full().min_w_0().text_size(12.0).text_color(p.secondary).truncate());
+                }
+            }
+
+            if st == TicketStatus.Failed {
+                if r.entries[qi].error.len > 0 {
+                    row_box = row_box.child(kui_ui::text_el(ui, r.entries[qi].error).text_size(12.0).text_color(p.danger));
+                }
+                let retry_lbl = if zh { "重试" } else { "Retry" };
+                var ra: u8[>..] = [];
+                format(ra, retry_lbl, " ", r.entries[qi].ticket.subject);
+                row_box = row_box.child(
+                    kui::face(ui, "", ra, 32.0, rad, kui::Tone.Surface)
+                        .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "retry"), qi))
+                        .px_pad(8.0)
+                        .border_1()
+                        .border_color(p.line)
+                        .hover_bg(p.hover)
+                        .text(retry_lbl),
+                );
+                if r.lanes.len > 0 {
+                    let sr_lbl = if zh { "送交审核" } else { "Send to review" };
+                    row_box = row_box.child(
+                        kui::face(ui, "", sr_lbl, 32.0, rad, kui::Tone.Clear)
+                            .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "manual-review"), qi))
+                            .px_pad(8.0)
+                            .hover_bg(p.hover)
+                            .text(sr_lbl),
+                    );
+                }
+            }
+
+            queue = queue.child(
+                kui_ui::div(ui)
+                    .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "entry"), qi))
+                    .w_full()
+                    .rounded(rad)
+                    .border_1()
+                    .border_color(if active_idx == qi { p.ink.opacity(0.16) } else { p.line })
+                    .bg(p.panel)
+                    .overflow_hidden()
+                    .child(row_box),
             );
         }
-
-        queue_el = queue_el.child(entry_card);
+        qi += 1;
     }
 
-    // Pulse animation for fan-out connector
+    // Pulse calculation for connector
     var pulse_lane: i64 = -1;
     var pulse_t: f32 = 0.0;
-    if active_idx >= 0 && r.status[active_idx] == 5 && r.clock[active_idx] >= 0.0 {
-        let elapsed = now - r.clock[active_idx];
-        let phase = ((elapsed - 0.12) / 0.30) as f32;
-        if phase > 0.0 && phase < 1.0 {
-            pulse_lane = r.lane[active_idx];
-            pulse_t = kui::pro_ease(phase);
+    if animate && wide && active_idx >= 0 && r.entries[active_idx].status == TicketStatus.Routing && r.entries[active_idx].has_decision {
+        let dl = lane_exists(r, r.entries[active_idx].decision.lane);
+        if dl >= 0 {
+            let age_p, p_act = r.entries[active_idx].clock.time(0.15 + ROUTE_TRAVEL_SECONDS, false);
+            if p_act { ui.request_animation_frame(); }
+            let phase = (age_p - 0.15) / ROUTE_TRAVEL_SECONDS;
+            if phase > 0.0 && phase < 1.0 {
+                pulse_lane = dl;
+                pulse_t = kui_ui::ease(phase);
+            }
         }
     }
 
-    // 4-column lanes row (3 destination lanes + Needs review)
-    var lanes_row = kui_ui::div(ui)
-        .w_full()
-        .flex_row()
-        .items_start()
-        .gap(8.0);
-
-    for l_idx in 0..3 {
-        var total_in_lane: i64 = 0;
-        for i in 0..cur_limit {
-            if r.status[i] == 6 && r.lane[i] == l_idx {
-                total_in_lane = total_in_lane + 1;
+    // Build destination lane panels + review panel
+    var panel_els: i32[..5] = [];
+    var li: i64 = 0;
+    while li < r.lanes.len {
+        let ln = r.lanes[li];
+        var matched: i64[..32] = [];
+        var ei: i64 = 0;
+        while ei < r.entries.len {
+            if r.entries[ei].status == TicketStatus.Routed && r.entries[ei].has_decision && r.entries[ei].decision.lane == ln.id {
+                matched.push(ei);
             }
+            ei += 1;
         }
-        let cnt_b = int_to_str(total_in_lane);
+        let total = matched.len;
+        let last_pg = max(0, total - 1) / max(1, per_page);
+        let page = min(r.lane_pages[li], last_pg);
+        r.lane_pages[li] = page;
+        cr_set(r.lane_counts[li], total, !animate);
+
+        var l_aria: u8[>..] = [];
+        format(l_aria, ln.label, " · ", total);
 
         var panel = kui_ui::div(ui)
-            .id_u64(eid_ci(sid, "ticket-lane", l_idx))
+            .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "lane"), li))
             .role(kgpui::Role.List)
+            .aria_label(l_aria)
             .flex_1()
-            .min_w(0.0)
-            .min_h(168.0)
+            .min_w_0()
+            .min_h(136.0)
             .rounded(rad)
             .bg(p.stage)
-            .p(4.0)
+            .p(3.0)
             .flex_col()
-            .gap(4.0)
             .child(
                 kui_ui::div(ui)
-                    .h(30.0)
+                    .h(32.0)
                     .px_pad(8.0)
                     .flex_row()
                     .items_center()
                     .justify_between()
-                    .gap(6.0)
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_1()
-                            .min_w(0.0)
-                            .text_size(13.0)
-                            .font_medium()
-                            .text_color(p.ink)
-                            .truncate()
-                            .child(kui_ui::text_el(ui, lane_label(ui, l_idx)))
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_none()
-                            .text_size(12.0)
-                            .text_color(p.secondary)
-                            .child(kui_ui::text_el(ui, cnt_b))
-                    )
+                    .gap(8.0)
+                    .child(kui_ui::text_el(ui, ln.label).text_size(14.0).font_medium().text_color(p.ink).truncate())
+                    .child(cr_render(r.lane_counts[li], ui, p.secondary, animate)),
             );
 
-        // Show newest 3 routed tickets in this lane
+        // Newest first (reversed)
+        let skip = page * per_page;
         var shown: i64 = 0;
-        var idx = cur_limit - 1;
-        while idx >= 0 {
-            if shown >= 3 { break; }
-            if r.status[idx] == 6 && r.lane[idx] == l_idx {
-                let pct = (entry_confidence(idx) * 100.0) as i64;
-                let pb = int_to_str(pct);
-                var ps: u8[..16] = [];
-                for b in pb { ps.push(b); }
-                ps.push('%');
-                let asgn = entry_assignee(idx);
-
-                panel = panel.child(
-                    kui_ui::div(ui)
-                        .id_u64(eid_ci(sid, "ticket-lane-item", l_idx * 32 + idx))
-                        .role(kgpui::Role.ListItem)
-                        .w_full()
-                        .min_h(48.0)
-                        .px_pad(8.0)
-                        .py_pad(6.0)
-                        .rounded(rad)
-                        .bg(p.panel)
-                        .border(1.0)
-                        .border_color(p.line.opacity(0.6))
-                        .flex_col()
-                        .gap(3.0)
-                        .child(
-                            kui_ui::div(ui)
-                                .flex_row()
-                                .items_center()
-                                .gap(6.0)
-                                .child(bmark(ui, entry_channel(idx), 12.0, p.ink))
-                                .child(
-                                    kui_ui::div(ui)
-                                        .flex_1()
-                                        .min_w(0.0)
-                                        .text_size(12.0)
-                                        .text_color(p.ink)
-                                        .truncate()
-                                        .child(kui_ui::text_el(ui, entry_subject(ui, idx)))
-                                )
-                        )
-                        .child(
-                            kui_ui::div(ui)
-                                .flex_row()
-                                .items_center()
-                                .justify_between()
-                                .gap(4.0)
-                                .child(
-                                    kui_ui::div(ui)
-                                        .flex_row()
-                                        .items_center()
-                                        .gap(5.0)
-                                        .flex_1()
-                                        .min_w(0.0)
-                                        .child(kui::pro_person_avatar(ui, asgn, 14.0, false, kui::ProPresence.Hidden))
-                                        .child(
-                                            kui_ui::div(ui)
-                                                .flex_1()
-                                                .min_w(0.0)
-                                                .text_size(11.0)
-                                                .text_color(p.secondary)
-                                                .truncate()
-                                                .child(kui_ui::text_el(ui, asgn))
-                                        )
-                                )
-                                .child(
-                                    kui_ui::div(ui)
-                                        .flex_none()
-                                        .text_size(11.0)
-                                        .text_color(p.faint)
-                                        .child(kui_ui::text_el(ui, ps))
-                                )
-                        )
-                );
-                shown = shown + 1;
+        var rev_k: i64 = total - 1 - skip;
+        while rev_k >= 0 && shown < per_page {
+            let e_idx = matched[rev_k];
+            let dec = r.entries[e_idx].decision;
+            var landing: f32 = 1.0;
+            if animate {
+                let la, l_act = r.entries[e_idx].clock.time(ROUTE_TRAVEL_SECONDS, false);
+                if l_act { ui.request_animation_frame(); }
+                landing = kui_ui::ease(la / ROUTE_TRAVEL_SECONDS);
             }
-            idx = idx - 1;
+            let cbm, has_cbm = match_brand(r.entries[e_idx].ticket.channel);
+            let pct = round(dec.confidence * 100.0) as i64;
+            panel = panel.child(
+                kui_ui::div(ui)
+                    .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "lane-item"), li * 100 + shown))
+                    .role(kgpui::Role.ListItem)
+                    .relative()
+                    .top(3.0 * (1.0 - landing))
+                    .opacity(landing)
+                    .h(52.0)
+                    .px_pad(8.0)
+                    .rounded(rad)
+                    .hover_bg(p.ink.opacity(0.05))
+                    .flex_col()
+                    .justify_center()
+                    .gap(2.0)
+                    .child(
+                        kui_ui::div(ui)
+                            .flex_row()
+                            .items_center()
+                            .gap(6.0)
+                            .when(has_cbm) { it.child(kui::brand_mark_el(ui, cbm, 12.0, p.ink)) }
+                            .child(kui_ui::text_el(ui, r.entries[e_idx].ticket.subject).min_w_0().text_size(14.0).line_height(20.0).text_color(p.ink).truncate()),
+                    )
+                    .child(
+                        kui_ui::div(ui)
+                            .flex_row()
+                            .items_center()
+                            .gap(6.0)
+                            .child(kui_ui::text_el(ui, dec.assignee).flex_1().min_w_0().text_size(12.0).line_height(18.0).text_color(p.secondary).truncate())
+                            .child(kui_ui::text_el(ui, str(pct, "%")).text_size(12.0).line_height(18.0).text_color(p.faint)),
+                    ),
+            );
+            rev_k -= 1;
+            shown += 1;
         }
-
-        lanes_row = lanes_row.child(panel);
+        let pg_el, has_pg = page_controls_el(ui, base, li, ln.label, page, last_pg, zh, rad, p);
+        if has_pg { panel = panel.child(pg_el); }
+        panel_els.push(panel.idx);
+        li += 1;
     }
 
-    // 4th column: Needs review
-    var rev_total: i64 = 0;
-    for i in 0..cur_limit {
-        if r.status[i] == 3 { rev_total = rev_total + 1; }
+    // Review lane panel (neutral bg(p.stage), NO amber border!)
+    var rev_matched: i64[..32] = [];
+    var rmi: i64 = 0;
+    while rmi < r.entries.len {
+        if r.entries[rmi].status == TicketStatus.Review { rev_matched.push(rmi); }
+        rmi += 1;
     }
-    let rev_cnt_b = int_to_str(rev_total);
-    var review_panel = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_child(sid, "ticket-review"))
+    let rev_lane = r.lanes.len;
+    let rev_total = rev_matched.len;
+    let rev_last = max(0, rev_total - 1) / max(1, per_page);
+    let rev_page = min(r.lane_pages[rev_lane], rev_last);
+    r.lane_pages[rev_lane] = rev_page;
+    cr_set(r.lane_counts[rev_lane], rev_total, !animate);
+    let rev_lbl = if zh { "待审核" } else { "Needs review" };
+    var rev_aria: u8[>..] = [];
+    format(rev_aria, rev_lbl, " · ", rev_total);
+
+    var rev_panel = kui_ui::div(ui)
+        .id_u64(kui_ui::eid_child(base, "review"))
         .role(kgpui::Role.List)
+        .aria_label(rev_aria)
         .flex_1()
-        .min_w(0.0)
-        .min_h(168.0)
+        .min_w_0()
+        .min_h(136.0)
         .rounded(rad)
         .bg(p.stage)
-        .p(4.0)
+        .p(3.0)
         .flex_col()
-        .gap(4.0)
         .child(
             kui_ui::div(ui)
-                .h(30.0)
+                .h(32.0)
                 .px_pad(8.0)
                 .flex_row()
                 .items_center()
                 .justify_between()
-                .gap(6.0)
-                .child(
-                    kui_ui::div(ui)
-                        .flex_1()
-                        .min_w(0.0)
-                        .text_size(13.0)
-                        .font_medium()
-                        .text_color(p.ink)
-                        .truncate()
-                        .child(kui_ui::text_el(ui, kui::tr(ui, "Needs review", "待审核")))
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .flex_none()
-                        .text_size(12.0)
-                        .text_color(if rev_total > 0 { pal.amber_ink } else { p.secondary })
-                        .child(kui_ui::text_el(ui, rev_cnt_b))
-                )
+                .gap(8.0)
+                .child(kui_ui::text_el(ui, rev_lbl).text_size(14.0).font_medium().text_color(p.ink).truncate())
+                .child(cr_render(r.lane_counts[rev_lane], ui, p.secondary, animate)),
         );
 
-    var rev_idx = cur_limit - 1;
-    while rev_idx >= 0 {
-        if r.status[rev_idx] == 3 {
-            let pct = (entry_confidence(rev_idx) * 100.0) as i64;
-            let pb = int_to_str(pct);
-            var ps: u8[..16] = [];
-            for b in pb { ps.push(b); }
-            ps.push('%');
+    let r_skip = rev_page * per_page;
+    var r_shown: i64 = 0;
+    var r_k: i64 = rev_total - 1 - r_skip;
+    while r_k >= 0 && r_shown < per_page {
+        let e_idx = rev_matched[r_k];
+        if r.entries[e_idx].has_decision {
+            let dec = r.entries[e_idx].decision;
+            let dl_i = lane_exists(r, dec.lane);
+            let sug_lbl: const u8[:] = if dl_i >= 0 { r.lanes[dl_i].label } else { "" };
+            let pct = round(dec.confidence * 100.0) as i64;
+            var conf_aria: u8[>..] = [];
+            format(conf_aria, if zh { "分配" } else { "Route" }, " ", r.entries[e_idx].ticket.subject, ", ", pct, "%: ", sug_lbl);
+            let expanded = r.has_review_options && r.review_options_id == r.entries[e_idx].ticket.id;
+            let cbm, has_cbm = match_brand(r.entries[e_idx].ticket.channel);
 
-            var sug_buf: u8[..48] = [];
-            let slbl = lane_label(ui, r.lane[rev_idx]);
-            for b in slbl { sug_buf.push(b); }
-            sug_buf.push('?');
-
-            let expanded = r.review_expanded == rev_idx;
-
-            var rcard = kui_ui::div(ui)
-                .id_u64(eid_ci(sid, "ticket-review-item", rev_idx))
-                .role(kgpui::Role.ListItem)
+            var top_row = kui_ui::div(ui)
                 .w_full()
-                .rounded(rad)
-                .bg(p.panel)
-                .border(1.0)
-                .border_color(pal.amber.opacity(0.35))
-                .flex_col()
+                .flex_row()
+                .items_center()
+                .min_w_0()
+                .gap(2.0)
                 .child(
-                    kui_ui::div(ui)
-                        .flex_row()
-                        .items_center()
+                    kui::face(ui, "", conf_aria, 52.0, rad, kui::Tone.Clear)
+                        .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "confirm"), e_idx))
+                        .flex_1()
+                        .min_w_0()
+                        .px_pad(8.0)
+                        .flex_col()
+                        .items_start()
+                        .justify_center()
                         .gap(2.0)
+                        .hover_bg(p.ink.opacity(0.05))
                         .child(
                             kui_ui::div(ui)
-                                .id_u64(eid_ci(sid, "ticket-confirm", rev_idx))
-                                .role(kgpui::Role.Button)
-                                .flex_1()
-                                .min_w(0.0)
-                                .px_pad(8.0)
-                                .py_pad(6.0)
-                                .flex_col()
-                                .gap(2.0)
-                                .cursor_pointer()
-                                .child(
-                                    kui_ui::div(ui)
-                                        .flex_row()
-                                        .items_center()
-                                        .gap(5.0)
-                                        .child(bmark(ui, entry_channel(rev_idx), 12.0, p.ink))
-                                        .child(
-                                            kui_ui::div(ui)
-                                                .flex_1()
-                                                .min_w(0.0)
-                                                .text_size(12.0)
-                                                .text_color(p.ink)
-                                                .truncate()
-                                                .child(kui_ui::text_el(ui, entry_subject(ui, rev_idx)))
-                                        )
-                                )
-                                .child(
-                                    kui_ui::div(ui)
-                                        .flex_row()
-                                        .items_center()
-                                        .justify_between()
-                                        .gap(4.0)
-                                        .text_size(11.0)
-                                        .text_color(p.secondary)
-                                        .child(kui_ui::text_el(ui, sug_buf))
-                                        .child(kui_ui::text_el(ui, ps))
-                                )
-                        )
-                        .child(
-                            kui_ui::div(ui)
-                                .id_u64(eid_ci(sid, "ticket-review-options", rev_idx))
-                                .role(kgpui::Role.Button)
-                                .w(24.0)
-                                .h(28.0)
-                                .flex_none()
+                                .w_full()
                                 .flex_row()
                                 .items_center()
-                                .justify_center()
-                                .text_size(12.0)
-                                .text_color(p.secondary)
-                                .cursor_pointer()
-                                .child(kui_ui::text_el(ui, "…"))
+                                .gap(6.0)
+                                .when(has_cbm) { it.child(kui::brand_mark_el(ui, cbm, 12.0, p.ink)) }
+                                .child(kui_ui::text_el(ui, r.entries[e_idx].ticket.subject).min_w_0().text_size(14.0).text_color(p.ink).truncate()),
                         )
+                        .child(
+                            kui_ui::div(ui)
+                                .w_full()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .gap(4.0)
+                                .child(kui_ui::text_el(ui, str(sug_lbl, "?")).min_w_0().text_size(12.0).text_color(p.secondary).truncate())
+                                .child(kui_ui::text_el(ui, str(pct, "%")).text_size(12.0).text_color(p.secondary)),
+                        ),
                 );
 
-            if expanded {
-                var alts = kui_ui::div(ui)
-                    .flex_row()
-                    .flex_wrap()
-                    .gap(4.0)
-                    .px_pad(6.0)
-                    .pb(6.0);
-                for alt in 0..3 {
-                    if alt == r.lane[rev_idx] { continue; }
-                    alts = alts.child(
-                        ui_btn(
-                            ui,
-                            eid_ci(sid, "ticket-alt", rev_idx * 4 + alt),
-                            lane_label(ui, alt),
-                            kui::ProBtnStyle.Secondary,
-                            24.0,
-                        )
-                    );
-                }
-                rcard = rcard.child(alts);
+            if r.lanes.len > 1 {
+                top_row = top_row.child(
+                    kui::face(ui, "", if zh { "其他队列" } else { "Other destinations" }, 28.0, rad, kui::Tone.Clear)
+                        .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "review-options"), e_idx))
+                        .w(28.0)
+                        .expanded(expanded)
+                        .hover_bg(p.hover)
+                        .child(kui_ui::text_el(ui, "…").text_size(14.0).text_color(p.secondary)),
+                );
             }
 
-            review_panel = review_panel.child(rcard);
+            var item_card = kui_ui::div(ui)
+                .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "review-item"), e_idx))
+                .role(kgpui::Role.ListItem)
+                .min_w_0()
+                .flex_col()
+                .child(top_row);
+
+            if expanded {
+                var alts = kui_ui::div(ui).flex_row().flex_wrap().gap(3.0).px_pad(5.0).pb(5.0);
+                var aj: i64 = 0;
+                while aj < r.lanes.len {
+                    if r.lanes[aj].id != dec.lane {
+                        alts = alts.child(
+                            kui::face(ui, "", r.lanes[aj].label, 28.0, rad, kui::Tone.Surface)
+                                .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "alt"), e_idx * 16 + aj))
+                                .px_pad(6.0)
+                                .border_1()
+                                .border_color(p.line)
+                                .hover_bg(p.hover)
+                                .text_size(12.0)
+                                .text(r.lanes[aj].label),
+                        );
+                    }
+                    aj += 1;
+                }
+                item_card = item_card.child(alts);
+            }
+            rev_panel = rev_panel.child(item_card);
         }
-        rev_idx = rev_idx - 1;
+        r_k -= 1;
+        r_shown += 1;
     }
 
-    lanes_row = lanes_row.child(review_panel);
+    let rpg_el, has_rpg = page_controls_el(ui, base, rev_lane, rev_lbl, rev_page, rev_last, zh, rad, p);
+    if has_rpg { rev_panel = rev_panel.child(rpg_el); }
+    panel_els.push(rev_panel.idx);
 
-    let conn_w: f32 = if ui.viewport_w > 780.0 { 720.0 } else { 620.0 };
-    let conn_el = kui_ui::div(ui)
-        .w_full()
-        .flex_row()
-        .justify_center()
-        .child(connector_canvas(ui, conn_w, pulse_lane, pulse_t, p.line, p.bright));
+    // Responsive grid of lanes (1, 2, or up to 4 columns)
+    var lanes_grid = kui_ui::div(ui).w_full().flex_col().gap(8.0);
+    var gi: i64 = 0;
+    while gi < panel_els.len {
+        var row = kui_ui::div(ui).w_full().flex_row().items_stretch().gap(8.0);
+        var c_i: i64 = 0;
+        while c_i < columns {
+            if gi + c_i < panel_els.len {
+                row = row.child(kui_ui::El { idx: panel_els[gi + c_i], ui: ui });
+            } else {
+                row = row.child(kui_ui::div(ui).flex_1().min_w_0());
+            }
+            c_i += 1;
+        }
+        lanes_grid = lanes_grid.child(row);
+        gi += columns;
+    }
 
-    let card = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_child(sid, "ticket-router"))
+    var card = kui_ui::div(ui)
+        .id_u64(base)
         .role(kgpui::Role.Group)
+        .aria_label(r.title)
         .w_full()
         .max_w(840.0)
         .rounded(rad)
-        .border(1.0)
+        .border_1()
         .border_color(p.line)
         .bg(p.panel)
         .p(16.0)
         .flex_col()
-        .gap(10.0)
+        .gap(12.0)
         .child(header)
-        .child(queue_el)
-        .child(conn_el)
-        .child(lanes_row);
+        .child(queue);
 
-    let scenario_bar = kui_ui::div(ui)
-        .flex_row()
-        .flex_wrap()
-        .gap(6.0)
-        .child(ui_btn(ui, add_sample_id, kui::tr(ui, "Add sample ticket", "添加样例工单"), kui::ProBtnStyle.Ghost, 28.0))
-        .child(ui_btn(ui, fail_cls_id, kui::tr(ui, "Simulate classification failure", "模拟分类失败"), kui::ProBtnStyle.Ghost, 28.0))
-        .child(ui_btn(ui, fail_rt_id, kui::tr(ui, "Simulate assignment failure", "模拟分配失败"), kui::ProBtnStyle.Ghost, 28.0));
+    if wide {
+        card = card.child(draw_connector(ui, width, columns, pulse_lane, pulse_t, p));
+    }
+    card = card.child(lanes_grid);
+
+    return card, r.last_event;
+}
+
+struct RouterDemoSlot {
+    router: TicketRouter = TicketRouter {},
+    next_sample: i64 = 1,
+    req_id: u64 = 0,
+    req_start: f64 = 0.0,
+    fail_next: bool = false,
+}
+
+var demo_slots: RouterDemoSlot[24] = [RouterDemoSlot {}; 24];
+
+fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let p = kui::paint_get();
+    let rad = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+    let slot .= demo_slots[ui.preview_slot];
+
+    if ui.begin_demo("demo:ticket-router", true) {
+        let lanes: TicketLane[3] = if zh {
+            [lane_new("support", "技术支持"), lane_new("billing", "账单计费"), lane_new("sales", "企业销售")]
+        } else {
+            [lane_new("support", "Support"), lane_new("billing", "Billing"), lane_new("sales", "Sales")]
+        };
+        let tickets: Ticket[3] = if zh {
+            [
+                with_channel(with_sender(ticket_new("t1", "SAML 单点登录重定向循环", "配置 Okta 元数据后，用户登录时一直跳转回登录页。"), "陈明"), "Intercom"),
+                with_channel(with_sender(ticket_new("t2", "三月发票增值税号需要更新", "请协助重新开具 3 月账单并补充我们的欧洲税号。"), "林晓"), "Gmail"),
+                with_channel(with_sender(ticket_new("t3", "年度企业版扩容及合规审计", "我们需要将席位从 50 增至 180，并咨询 SOC 2 报告。"), "周宁"), "Slack"),
+            ]
+        } else {
+            [
+                with_channel(with_sender(ticket_new("t1", "SAML SSO redirect loop", "After uploading Okta metadata, users loop back to sign-in."), "Alex Rivera"), "Intercom"),
+                with_channel(with_sender(ticket_new("t2", "Update VAT ID on March invoice", "Could you reissue invoice #4082 with our EU VAT number?"), "Nora Patel"), "Gmail"),
+                with_channel(with_sender(ticket_new("t3", "Enterprise seat expansion & SOC 2", "Looking to grow from 50 to 180 seats and review compliance."), "Samira Chen"), "Slack"),
+            ]
+        };
+        let hist_t: Ticket[1] = [with_channel(ticket_new("h1", if zh { "Webhook 签名校验失败" } else { "Webhook signature mismatch" }, ""), "Linear")];
+        let hist_d: TicketDecision[1] = [with_assignee(decision_new("support", 0.94), "Priya")];
+        let rev_t: Ticket[1] = [with_channel(ticket_new("r1", if zh { "试用期账单折扣申请" } else { "Trial billing discount request" }, ""), "Gmail")];
+        let rev_d: TicketDecision[1] = [with_assignee(decision_new("billing", 0.62), "Devon")];
+        slot.router = with_history(
+            with_model(with_id(new(if zh { "收件箱路由" } else { "Inbox router" }, lanes, tickets), "ticket-router"), "Claude Haiku 5.5"),
+            hist_t,
+            hist_d,
+            rev_t,
+            rev_d,
+        );
+        slot.next_sample = 1;
+        slot.req_id = 0;
+        slot.fail_next = false;
+    }
+
+    let add_id = kui_ui::eid_hash("demo:ticket-add");
+    let fail_id = kui_ui::eid_hash("demo:ticket-fail");
+    if ui.was_clicked(add_id) {
+        var sid: u8[..48] = [];
+        format(sid, "sample-", slot.next_sample);
+        var subj: u8[..128] = [];
+        if zh { format(subj, "新工单 #", slot.next_sample, "：API 限流咨询"); }
+        else { format(subj, "Incoming ticket #", slot.next_sample, ": API rate limit question"); }
+        slot.next_sample += 1;
+        let tk = with_channel(with_sender(ticket_new(sid, subj, if zh { "批量导入任务触发了 429 限流。" } else { "Bulk import job hit HTTP 429 rate limit." }), "Jordan"), "Slack");
+        slot.router.set_ticket(tk, rm);
+    }
+    if ui.was_clicked(fail_id) { slot.fail_next = !slot.fail_next; }
+
+    // Drive simulated host classification & routing with animation frame scheduling!
+    let now = kui_ui::now_secs();
+    var ei: i64 = 0;
+    while ei < slot.router.entries.len {
+        let req = slot.router.entries[ei].request;
+        if req != 0 {
+            if slot.req_id != req {
+                slot.req_id = req;
+                slot.req_start = now;
+            }
+            let st = slot.router.entries[ei].status;
+            let wait: f64 = if st == TicketStatus.Classifying { 0.65 } else { 0.45 };
+            if now - slot.req_start >= wait {
+                if slot.fail_next {
+                    slot.fail_next = false;
+                    let _ = slot.router.failed(req, if zh { "路由器暂时超时" } else { "Routing service timed out" }, rm);
+                } else if st == TicketStatus.Classifying {
+                    let lane_id = if ei % 3 == 0 { "support" } else if ei % 3 == 1 { "billing" } else { "sales" };
+                    let conf: f32 = if ei % 3 == 2 { 0.68 } else { 0.92 };
+                    let dec = with_assignee(
+                        with_sentiment(
+                            with_intent(decision_new(lane_id, conf), if zh { "自动分类" } else { "Auto triage" }),
+                            if zh { "中性" } else { "Neutral" },
+                        ),
+                        if ei % 3 == 0 { "Priya" } else if ei % 3 == 1 { "Devon" } else { "Elena" },
+                    );
+                    let _ = slot.router.classified(req, dec, rm);
+                } else if st == TicketStatus.Routing {
+                    let _ = slot.router.routed(req, true, "", rm);
+                }
+                slot.req_id = 0;
+            } else {
+                ui.request_animation_frame();
+            }
+            break;
+        }
+        ei += 1;
+    }
+
+    let card, _ = slot.router.render(ui);
+    let add_lbl = if zh { "添加示例工单" } else { "Add sample ticket" };
+    let fail_lbl = if slot.fail_next {
+        if zh { "下次请求将失败" } else { "Next request will fail" }
+    } else {
+        if zh { "模拟一次失败" } else { "Simulate a failure" }
+    };
 
     kui_ui::div(ui)
         .w_full()
-        .max_w(840.0)
         .flex_col()
+        .items_center()
         .gap(10.0)
         .child(card)
-        .child(scenario_bar)
-}
-
-fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let sid = kui_ui::eid_hash("ticket-router-demo");
-    var tr = new("ticket-router-demo");
-    let now = kui_ui::now_secs();
-
-    {
-        let st .= ui.state_of(sid);
-        if !st.initialized {
-            st.initialized = true;
-            st.bool_val = false; // paused
-            st.int_val = 0;      // flags: bit0=fail_classify, bit1=fail_route, bit2=sample_added
-            st.float_val = -1.0; // review_expanded
-            st.float_val2 = 1.0; // sample_num
-            tr.clock[6] = now;   // start classifying ticket 6 immediately
-        } else {
-            tr.paused = st.bool_val;
-            tr.fail_classify = (st.int_val & 1) != 0;
-            tr.fail_route = (st.int_val & 2) != 0;
-            tr.sample_added = (st.int_val & 4) != 0;
-            tr.review_expanded = st.float_val as i64;
-            tr.sample_num = st.float_val2 as i64;
-        }
-    }
-    for i in 0..11 {
-        let esid = eid_ci(sid, "entry", i);
-        let es .= ui.state_of(esid);
-        if !es.initialized {
-            es.initialized = true;
-            es.int_val = tr.status[i];
-            es.float_val = tr.lane[i];
-            es.bool_val = tr.route_failed[i];
-            es.clock.start_secs = tr.clock[i];
-        } else {
-            tr.status[i] = es.int_val;
-            tr.lane[i] = es.float_val as i64;
-            tr.route_failed[i] = es.bool_val;
-            tr.clock[i] = es.clock.start_secs;
-        }
-    }
-
-    let out = render(tr, ui);
-
-    {
-        let st .= ui.state_of(sid);
-        st.bool_val = tr.paused;
-        var flags: i64 = 0;
-        if tr.fail_classify { flags = flags | 1; }
-        if tr.fail_route { flags = flags | 2; }
-        if tr.sample_added { flags = flags | 4; }
-        st.int_val = flags;
-        st.float_val = tr.review_expanded;
-        st.float_val2 = tr.sample_num;
-    }
-    for i in 0..11 {
-        let esid = eid_ci(sid, "entry", i);
-        let es .= ui.state_of(esid);
-        es.int_val = tr.status[i];
-        es.float_val = tr.lane[i];
-        es.bool_val = tr.route_failed[i];
-        es.clock.start_secs = tr.clock[i];
-    }
-
-    out
+        .child(
+            kui_ui::div(ui)
+                .flex_row()
+                .flex_wrap()
+                .gap(8.0)
+                .child(
+                    kui::face(ui, "", add_lbl, 28.0, rad, kui::Tone.Clear)
+                        .id_u64(add_id)
+                        .px_pad(10.0)
+                        .hover_bg(p.hover)
+                        .text_size(12.0)
+                        .text(add_lbl),
+                )
+                .child(
+                    kui::face(ui, "", fail_lbl, 28.0, rad, kui::Tone.Clear)
+                        .id_u64(fail_id)
+                        .px_pad(10.0)
+                        .hover_bg(p.hover)
+                        .text_size(12.0)
+                        .text_color(if slot.fail_next { p.danger } else { p.secondary })
+                        .text(fail_lbl),
+                ),
+        )
 }

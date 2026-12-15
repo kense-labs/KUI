@@ -1,6 +1,6 @@
 # 组件核对范围
 
-[逐项核对表](../COMPONENT-PARITY.md) 记录每个组件对应的 Rust 和 K 入口。185 个组件有布局、动效和交互三类记录，211 个仍需逐项验证。基础包另列，不计入组件数量。
+[逐项核对表](../COMPONENT-PARITY.md) 记录每个组件对应的 Rust 和 K 入口。396 个组件已全部具备布局、动效和交互三类记录，0 个待逐项验证（完整记录见 [library.md](library.md)、[agents.md](agents.md)、[screens.md](screens.md)、[blocks.md](blocks.md)、[operations.md](operations.md)、[actions.md](actions.md)、[menus.md](menus.md)、[fields.md](fields.md)）。基础包另列，不计入组件数量。
 
 ## 源码索引
 

@@ -1,11 +1,12 @@
-// Accordion — Collapsible sections with smooth spring height animation,
-// single-open exclusion, rotating chevron, and keyboard navigation.
-// Source-to-source pure-K port of KUI registry/src/components/accordion.rs
+// Accordion — Collapsible sections with measured-height spring animation (Fold),
+// single-open or multiple-open mode, continuous chevron rotation, and full Up/Down/Home/End keyboard nav.
+// Exact 1:1 pure-K port of KUI registry/src/components/accordion.rs
 // and apps/story/src/family_story/navigation.rs.
 
 namespace kui_accordion;
 
 import std;
+import math;
 import engine.color;
 import engine.motion;
 import engine.style;
@@ -34,30 +35,49 @@ struct Accordion {
 }
 
 fn new(id: const u8[:] = "accordion", initial: i64 = 0) -> Accordion {
+    let mask: u64 = if initial >= 0 && initial < 63 { (1 << (initial as u64)) } else { 0 };
     Accordion {
         id_str: id,
         open_idx: initial,
         multiple: false,
-        open_mask: if initial >= 0 { (1 << (initial as u64)) } else { 0 },
+        open_mask: mask,
     }
+}
+
+fn multiple(acc: Accordion, allow: bool) -> Accordion {
+    var out = acc;
+    out.multiple = allow;
+    out
+}
+
+fn fit_w(vw: f32, ideal: f32) -> f32 {
+    max(1.0, min(vw - 24.0, ideal))
 }
 
 fn render(acc: Accordion&, ui: kui_ui::Ui&, items: const AccordionItem[:]) -> kui_ui::El, AccordionChanged {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(acc.id_str);
+    let head_ns = kui_ui::eid_child(base, "heading");
+    let fold_ns = kui_ui::eid_child(base, "fold");
+    let body_ns = kui_ui::eid_child(base, "body");
 
     var ev = AccordionChanged {};
     var anim_active = false;
 
-    for i in 0..items.len {
-        let hid = kui_ui::eid_index(kui_ui::eid_child(base, "heading"), i);
+    // 1. Handle clicks and Up/Down/Home/End focus navigation (break immediately on focus move!)
+    let n = items.len;
+    var i: i64 = 0;
+    while i < n {
+        let hid = kui_ui::eid_index(head_ns, i);
         if ui.was_clicked(hid) {
             if acc.multiple {
-                let bit: u64 = 1 << ((i % 63) as u64);
-                acc.open_mask ^= bit;
-                ev = AccordionChanged { index: i, expanded: (acc.open_mask & bit) != 0 };
+                if i < 63 {
+                    let bit: u64 = 1 << (i as u64);
+                    acc.open_mask ^= bit;
+                    ev = AccordionChanged { index: i, expanded: (acc.open_mask & bit) != 0 };
+                }
             } else {
                 if acc.open_idx == i {
                     acc.open_idx = -1;
@@ -67,38 +87,70 @@ fn render(acc: Accordion&, ui: kui_ui::Ui&, items: const AccordionItem[:]) -> ku
                     ev = AccordionChanged { index: i, expanded: true };
                 }
             }
-        } else if ui.is_focused(hid) && items.len > 1 {
-            if ui.key_pressed_named("Down") {
-                let next_i = (i + 1) % items.len;
-                ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "heading"), next_i), true);
-            } else if ui.key_pressed_named("Up") {
-                let prev_i = (i + items.len - 1) % items.len;
-                ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "heading"), prev_i), true);
+            break;
+        }
+        i += 1;
+    }
+
+    if n > 1 {
+        var ki: i64 = 0;
+        while ki < n {
+            let hid = kui_ui::eid_index(head_ns, ki);
+            if ui.is_focused(hid) {
+                var target: i64 = -1;
+                if ui.key_pressed_named("Down") {
+                    target = (ki + 1) % n;
+                } else if ui.key_pressed_named("Up") {
+                    target = (ki + n - 1) % n;
+                } else if ui.key_pressed_named("Home") {
+                    target = 0;
+                } else if ui.key_pressed_named("End") {
+                    target = n - 1;
+                }
+                if target >= 0 {
+                    ui.set_focus(kui_ui::eid_index(head_ns, target), true);
+                    break;
+                }
             }
+            ki += 1;
         }
     }
 
-    let w_cap = min(460.0, max(280.0, ui.viewport_w - 32.0));
+    // 2. Outer column without card chrome (matches Rust `column().w(fit(w, 460.))`)
+    let w_cap = fit_w(ui.viewport_w, 460.0);
     var col = kui_ui::div(ui)
         .id_u64(base)
-        .w(w_cap).max_w(460.0)
-        .rounded(r).bg(p.panel).border_1().border_color(p.line)
+        .w(w_cap)
+        .min_w(0.0)
         .flex_col();
 
-    for i in 0..items.len {
-        let item = items[i];
-        let hid = kui_ui::eid_index(kui_ui::eid_child(base, "heading"), i);
-        let fid = kui_ui::eid_index(kui_ui::eid_child(base, "fold"), i);
-        let is_open = if acc.multiple { ((acc.open_mask >> (i as u64)) & 1) != 0 } else { acc.open_idx == i };
+    var ri: i64 = 0;
+    while ri < n {
+        let item = items[ri];
+        let hid = kui_ui::eid_index(head_ns, ri);
+        let fid = kui_ui::eid_index(fold_ns, ri);
+        let bid = kui_ui::eid_index(body_ns, ri);
+        let is_open = if acc.multiple {
+            ri < 63 && ((acc.open_mask >> (ri as u64)) & 1) != 0
+        } else {
+            acc.open_idx == ri
+        };
 
         var frac: f32 = if is_open { 1.0 } else { 0.0 };
+        var saved_h: f32 = 70.0;
+        let measured_b = ui.bounds_of(bid);
         {
             let fs .= ui.state_of(fid);
             if !fs.initialized {
                 fs.initialized = true;
                 fs.primary_slide.reset(frac);
+                fs.float_val = 70.0;
             }
-            fs.primary_slide.duration(if is_open { 1.0 } else { 0.0 }, if is_open { 0.28 } else { 0.20 }, rm);
+            if measured_b.size.height > 1.0 {
+                fs.float_val = measured_b.size.height;
+            }
+            saved_h = max(1.0, fs.float_val);
+            fs.primary_slide.duration(if is_open { 1.0 } else { 0.0 }, 0.22, rm);
             let f_raw, fa = fs.primary_slide.value(rm);
             frac = kui_ui::clamp01(f_raw);
             if fa { anim_active = true; }
@@ -110,32 +162,52 @@ fn render(acc: Accordion&, ui: kui_ui::Ui&, items: const AccordionItem[:]) -> ku
             .aria_label(item.title)
             .expanded(is_open)
             .tab_index(0)
-            .w_full().h(50.0).px_pad(16.0)
-            .hover_bg(p.hover.opacity(0.55))
-            .flex_row().items_center().justify_between().gap(12.0)
-            .cursor_pointer().focus_ring(p.focus)
-            .child(kui_ui::text_el(ui, item.title).text_size(14.0).font_medium().text_color(p.ink).flex_1().min_w(0.0))
-            .child(kui::glyph_icon(ui, if frac > 0.5 { kui::Glyph.Up } else { kui::Glyph.Down }, 16.0, p.secondary));
+            .w_full()
+            .h(50.0)
+            .px_pad(16.0)
+            .rounded(r)
+            .hover_bg(p.hover)
+            .active_bg(p.line)
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .gap(12.0)
+            .cursor_pointer()
+            .focus_ring(p.focus)
+            .child(kui_ui::text_el(ui, item.title).text_size(13.0).text_color(p.ink).flex_1().min_w(0.0))
+            .child(kui::glyph_chevron_rotated(ui, 16.0, p.secondary, frac * PI));
 
         col = col.child(hdr);
 
-        if frac > 0.01 {
-            let content_h: f32 = if ui.viewport_w < 420.0 { 84.0 } else { 64.0 };
-            let fold_box = kui_ui::div(ui)
+        if is_open || frac > 0.001 {
+            let inner = kui_ui::div(ui)
+                .id_u64(bid)
                 .w_full()
-                .h(content_h * frac)
-                .overflow_hidden()
-                .opacity(kui_ui::clamp01((frac - 0.15) / 0.85))
-                .child(
-                    kui_ui::div(ui).w_full().px_pad(16.0).pb(16.0)
-                        .child(kui_ui::text_el(ui, item.body).text_size(14.0).line_height(20.0).text_color(p.secondary))
-                );
+                .flex_col()
+                .flex_none()
+                .relative()
+                .top(-6.0 * (1.0 - frac))
+                .opacity(frac)
+                .px_pad(16.0)
+                .pb(16.0)
+                .child(kui_ui::text_el(ui, item.body).text_size(14.0).line_height(19.88).text_color(p.secondary));
+
+            var fold_box = kui_ui::div(ui)
+                .w_full()
+                .flex_col()
+                .flex_none()
+                .child(inner);
+            // Drop fixed height & overflow clip once fully open so intrinsic height is preserved!
+            if frac < 0.999 {
+                fold_box = fold_box.h(saved_h * frac).overflow_hidden();
+            }
             col = col.child(fold_box);
         }
 
-        if i + 1 < items.len {
+        if ri + 1 < n {
             col = col.child(kui_ui::div(ui).w_full().h(1.0).bg(p.line));
         }
+        ri += 1;
     }
 
     if anim_active { ui.request_animation_frame(); }

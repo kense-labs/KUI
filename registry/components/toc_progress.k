@@ -1,5 +1,5 @@
 // ReadingOutline (toc-progress) — Scroll-linked article and interactive table of contents
-// with a stepped SVG/vector progress rail and smooth animated section jumps.
+// with a stepped 1px vector progress rail and smooth animated section jumps.
 // Exact 1:1 pure-K source-to-source port of KUI registry/src/components/toc_progress.rs
 // and apps/story/src/family_story/navigation.rs.
 
@@ -11,6 +11,7 @@ import engine.color;
 import engine.geom;
 import engine.motion;
 import engine.style;
+import engine.text;
 import engine.draw;
 import engine.path;
 import engine.state;
@@ -18,21 +19,21 @@ import engine.element;
 import foundation.theme;
 import primitives.control;
 import primitives.family;
-import primitives.nav;
 
 struct ReadingSection {
-    heading: const u8[:],
-    body: const u8[:],
+    heading: const u8[:] = "",
+    body: const u8[:] = "",
     depth: i64 = 0,
 }
 
 struct SectionChanged {
-    index: i64,
+    index: i64 = 0,
+    fired: bool = false,
 }
 
 struct ReadingOutline {
-    id_str: const u8[:],
-    title: const u8[:],
+    id_str: const u8[:] = "toc-progress",
+    title: const u8[:] = "",
     byline: const u8[:] = "",
     current: i64 = 0,
     minutes: i64 = 6,
@@ -62,6 +63,10 @@ fn new(id: const u8[:], title: const u8[:], minutes: i64, byline: const u8[:] = 
     }
 }
 
+fn with_byline(ro: ReadingOutline, byline: const u8[:]) -> ReadingOutline {
+    ReadingOutline { byline: byline, ..ro }
+}
+
 fn render(
     ro: ReadingOutline&,
     ui: kui_ui::Ui&,
@@ -69,7 +74,7 @@ fn render(
 ) -> kui_ui::El, bool {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(ro.id_str);
     let article_eid = kui_ui::eid_child(base, "article");
     let toc_list_eid = kui_ui::eid_child(base, "toc-list");
@@ -80,7 +85,7 @@ fn render(
         return kui_ui::div(ui).id_u64(base), false;
     }
 
-    // Restore retained scroll, reading marker slide, and jump slide
+    // Restore retained scroll, reading marker slide, and jump slide when called statelessly
     {
         let st .= ui.state_of(base);
         if st.initialized {
@@ -99,24 +104,50 @@ fn render(
     }
 
     let desktop = ui.viewport_w >= 560.0;
-    let viewport_h: f32 = if ui.viewport_h < 540.0 { 300.0 } else { 384.0 };
+    let viewport_h: f32 = 416.0;
+    let total_w: f32 = if desktop {
+        max(1.0, min(728.0, ui.viewport_w - 24.0))
+    } else {
+        max(1.0, min(520.0, ui.viewport_w - 24.0))
+    };
+    let art_est_w: f32 = max(120.0, (if desktop { total_w - 212.0 - 12.0 } else { total_w }) - 56.0);
 
-    // Estimate deterministic per-section heights & tops from measured bounds (fallback on frame 1)
+    // Measure per-section heights & tops from actual bounds (UTF-8 aware text wrap fallback on frame 1)
     var sec_tops: f32[>..] = [];
     var sec_heights: f32[>..] = [];
     var acc_y: f32 = 0.0;
-    for i in 0..sections.len {
-        let art_sec_eid = kui_ui::eid_child(base, str("art-", i));
+    var si: i64 = 0;
+    while si < sections.len {
+        let art_sec_eid = kui_ui::eid_child(base, str("art-", si));
         let b = ui.bounds_of(art_sec_eid);
         let h_est: f32 = if b.size.height > 20.0 {
             b.size.height
         } else {
-            let lines = max(2.0, ceil((sections[i].body.len as f32) / (if desktop { 44.0 } else { 36.0 })));
-            28.0 + lines * 22.0 + 24.0
+            let h_sz: f32 = if sections[si].depth == 0 { 17.0 } else { 15.0 };
+            let head_tb = kui_ui::measure_text_wrapped(
+                sections[si].heading,
+                art_est_w,
+                h_sz,
+                h_sz * 1.42,
+                kui_ui::FontFamily.Sans,
+                kui_ui::FontWeight.Regular,
+                false,
+            );
+            let body_tb = kui_ui::measure_text_wrapped(
+                sections[si].body,
+                art_est_w,
+                14.0,
+                22.0,
+                kui_ui::FontFamily.Sans,
+                kui_ui::FontWeight.Regular,
+                false,
+            );
+            head_tb.height + 8.0 + body_tb.height + 20.0
         };
         sec_tops.push(acc_y);
         sec_heights.push(h_est);
         acc_y += h_est;
+        si += 1;
     }
     let content_h = acc_y;
     let max_scroll = max(0.0, content_h - viewport_h);
@@ -126,14 +157,15 @@ fn render(
     let wheel = ui.wheel_delta_y();
     if abs(wheel) > 0.01 && kui_ui::contains(art_bounds, ui.mouse_pos) {
         ro.jump_active = false;
-        ro.scroll_y = kui_ui::clampf(ro.scroll_y - wheel * 28.0, 0.0, max_scroll);
+        ro.scroll_y = kui_ui::clampf(ro.scroll_y - wheel * 32.0, 0.0, max_scroll);
     }
 
     // Handle TOC item clicks -> smooth animated scroll jump (0.30s)
-    for i in 0..sections.len {
-        let tid = kui_ui::eid_child(base, str("section-", i));
+    var ti: i64 = 0;
+    while ti < sections.len {
+        let tid = kui_ui::eid_child(base, str("section-", ti));
         if ui.was_clicked(tid) {
-            let goal = kui_ui::clampf(sec_tops[i], 0.0, max_scroll);
+            let goal = kui_ui::clampf(sec_tops[ti], 0.0, max_scroll);
             ro.jump_slide.reset(ro.scroll_y);
             ro.jump_slide.duration(goal, 0.30, rm);
             ro.jump_goal = goal;
@@ -142,7 +174,9 @@ fn render(
                 ro.scroll_y = goal;
                 ro.jump_active = false;
             }
+            break;
         }
+        ti += 1;
     }
 
     var anim_active = false;
@@ -157,7 +191,7 @@ fn render(
     }
     ro.scroll_y = kui_ui::clampf(ro.scroll_y, 0.0, max_scroll);
 
-    // Compute reading fraction, active section index, and continuous rail marker
+    // Compute reading fraction, active section index (logical_scroll_top), and continuous rail marker
     let fraction: f32 = if max_scroll > 0.0 { kui_ui::clamp01(ro.scroll_y / max_scroll) } else { 0.0 };
     let last = sections.len - 1;
     var active: i64 = 0;
@@ -166,15 +200,17 @@ fn render(
         active = last;
         within = 1.0;
     } else {
-        for i in 0..sections.len {
-            if ro.scroll_y >= sec_tops[i] - 4.0 {
-                active = i;
-                within = kui_ui::clamp01((ro.scroll_y - sec_tops[i]) / max(1.0, sec_heights[i]));
+        var ai: i64 = 0;
+        while ai < sections.len {
+            if ro.scroll_y >= sec_tops[ai] {
+                active = ai;
+                within = kui_ui::clamp01((ro.scroll_y - sec_tops[ai]) / max(1.0, sec_heights[ai]));
             }
+            ai += 1;
         }
     }
 
-    let marker_target = min(last as f32, (active as f32) + within);
+    let marker_target = min(last as f32, active + within);
     ro.reading.duration(marker_target, 0.24, rm);
     let marker, m_act = ro.reading.value(rm);
     if m_act { anim_active = true; }
@@ -183,7 +219,8 @@ fn render(
         changed = true;
     }
 
-    let rem_mins = max(1, ceil((1.0 - fraction) * (ro.minutes as f32)) as i64);
+    // Reaches 0 min left at the bottom (matching Rust `((1. - fraction) * minutes).ceil() as u32`)
+    let rem_mins = max(0, ceil(((1.0 - fraction) * ro.minutes) as f64) as i64);
     let remaining = str(rem_mins, " ", kui::tr(ui, "min left", "分钟读完"));
 
     // Build scrollable article content column
@@ -197,10 +234,10 @@ fn render(
         .id_u64(toc_list_eid)
         .relative()
         .w_full()
-        .flex_col()
-        .gap(2.0);
+        .flex_col();
 
-    for i in 0..sections.len {
+    var i: i64 = 0;
+    while i < sections.len {
         let sec = sections[i];
         let art_sec_eid = kui_ui::eid_child(base, str("art-", i));
         let heading_sz: f32 = if sec.depth == 0 { 17.0 } else { 15.0 };
@@ -213,7 +250,7 @@ fn render(
                 .pb(20.0)
                 .flex_col()
                 .gap(8.0)
-                .child(kui_ui::text_el(ui, sec.heading).text_size(heading_sz).font_medium().text_color(p.ink))
+                .child(kui_ui::text_el(ui, sec.heading).text_size(heading_sz).line_height(heading_sz * 1.42).text_color(p.ink))
                 .child(kui_ui::text_el(ui, sec.body).text_size(14.0).line_height(22.0).text_color(p.secondary))
         );
 
@@ -227,73 +264,78 @@ fn render(
             .selected(is_act)
             .tab_index(0)
             .w_full()
-            .min_h(26.0)
+            .min_h(25.0)
             .py_pad(3.0)
-            .pl(22.0 + 8.0 * (depth_clamped as f32))
-            .pr(6.0)
+            .pl(22.0 + 8.0 * depth_clamped)
+            .pr(10.0)
             .flex_row()
             .items_center()
             .justify_start()
-            .rounded(6.0)
+            .rounded(r)
             .hover_bg(p.hover)
+            .active_bg(p.line)
             .cursor_pointer()
             .focus_ring(p.focus)
             .child(
                 kui_ui::text_el(ui, sec.heading)
-                    .text_size(12.5)
-                    .font_medium()
+                    .text_size(13.0)
                     .text_color(if is_act { p.ink } else { p.secondary })
             );
         toc_rows = toc_rows.child(toc_btn);
+        i += 1;
     }
 
-    // Stepped vector guide rail & moving progress dot (exact port of upstream toc_progress.rs canvas)
+    // Stepped 1px vector guide rail & moving 3px-radius progress dot (non-interactive overlay inside toc_rows)
     let toc_bounds = ui.bounds_of(toc_list_eid);
-    var rail_w: f32 = if desktop { 188.0 } else { 320.0 };
-    var rail_h: f32 = (sections.len as f32) * 28.0;
+    var rail_w: f32 = if desktop { 188.0 } else { max(1.0, total_w - 32.0) };
+    var rail_h: f32 = sections.len * 25.0;
     if toc_bounds.size.width > 10.0 { rail_w = toc_bounds.size.width; }
     if toc_bounds.size.height > 10.0 { rail_h = toc_bounds.size.height; }
 
     var centers_x: f32[>..] = [];
     var centers_y: f32[>..] = [];
-    for i in 0..sections.len {
-        let depth_clamped = min(4, max(0, sections[i].depth));
-        let cx = 10.0 + (depth_clamped as f32) * 8.0;
-        let tid = kui_ui::eid_child(base, str("section-", i));
+    var ci: i64 = 0;
+    while ci < sections.len {
+        let depth_clamped = min(4, max(0, sections[ci].depth));
+        let cx = 10.0 + depth_clamped * 8.0;
+        let tid = kui_ui::eid_child(base, str("section-", ci));
         let rb = ui.bounds_of(tid);
         let cy: f32 = if toc_bounds.size.height > 10.0 && rb.size.height > 4.0 {
             (rb.origin.y - toc_bounds.origin.y) + rb.size.height * 0.5
         } else {
-            (i as f32) * 28.0 + 13.0
+            ci * 25.0 + 12.5
         };
         centers_x.push(cx);
         centers_y.push(cy);
+        ci += 1;
     }
 
     var dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
     if centers_x.len > 0 {
         pb.move_to(kui_ui::point(centers_x[0], centers_y[0]));
-        for i in 0..(centers_x.len - 1) {
-            let x0 = centers_x[i];
-            let y0 = centers_y[i];
-            let x1 = centers_x[i + 1];
-            let y1 = centers_y[i + 1];
+        var seg: i64 = 0;
+        while seg + 1 < centers_x.len {
+            let x0 = centers_x[seg];
+            let y0 = centers_y[seg];
+            let x1 = centers_x[seg + 1];
+            let y1 = centers_y[seg + 1];
             let middle = y0 + (y1 - y0) * 0.5;
             pb.line_to(kui_ui::point(x0, middle - 3.0));
             pb.line_to(kui_ui::point(x1, middle + 3.0));
             pb.line_to(kui_ui::point(x1, y1));
+            seg += 1;
         }
-        pb.stroke_into(dl, 1.25, p.line, false);
+        pb.stroke_into(dl, 1.0, p.line, false);
 
         // Moving dot smoothly tracing the bent segments
-        let m_idx = min(centers_x.len - 1, max(0, floor(marker) as i64));
+        let m_idx = min(centers_x.len - 1, max(0, floor(marker as f64) as i64));
         let nxt_idx = min(centers_x.len - 1, m_idx + 1);
         let fx = centers_x[m_idx];
         let fy = centers_y[m_idx];
         let tx = centers_x[nxt_idx];
         let ty = centers_y[nxt_idx];
-        let frac_part = kui_ui::clamp01(marker - (m_idx as f32));
+        let frac_part = kui_ui::clamp01(marker - m_idx);
         let dot_y = fy + (ty - fy) * frac_part;
         let mid_y = fy + (ty - fy) * 0.5;
         let bend = kui_ui::clamp01((dot_y - mid_y + 3.0) / 6.0);
@@ -311,9 +353,15 @@ fn render(
         .child(kui_ui::canvas_el(ui, rail_w, rail_h, dl.vertices));
     toc_rows = toc_rows.child(rail_canvas);
 
-    // TOC sidebar card
-    var toc_panel = kui::nav_panel(ui)
-        .gap(8.0)
+    // TOC sidebar card (exact Rust nav::panel without extra shadow/gap)
+    var toc_panel = kui_ui::div(ui)
+        .bg(p.panel)
+        .text_color(p.ink)
+        .border_1()
+        .border_color(p.line)
+        .rounded(r)
+        .overflow_hidden()
+        .flex_col()
         .child(
             kui_ui::div(ui)
                 .w_full()
@@ -321,7 +369,7 @@ fn render(
                 .items_center()
                 .justify_between()
                 .gap(8.0)
-                .pb(8.0)
+                .pb(12.0)
                 .child(kui_ui::text_el(ui, kui::tr(ui, "On this page", "本页目录")).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
                 .child(kui_ui::text_el(ui, remaining).text_size(11.0).text_color(p.faint).whitespace_nowrap())
         )
@@ -329,7 +377,7 @@ fn render(
     if desktop {
         toc_panel = toc_panel.w(212.0).flex_none().p(12.0);
     } else {
-        toc_panel = toc_panel.w_full().p(14.0);
+        toc_panel = toc_panel.w_full().p(16.0);
     }
 
     // Article header + scrollable body pane
@@ -340,8 +388,8 @@ fn render(
         .gap(4.0)
         .child(
             kui_ui::text_el(ui, ro.title)
-                .text_size(24.0)
-                .line_height(30.0)
+                .text_size(26.0)
+                .line_height(31.0)
                 .font_medium()
                 .text_color(p.ink)
         );
@@ -349,36 +397,28 @@ fn render(
         art_head = art_head.child(kui_ui::text_el(ui, ro.byline).text_size(12.0).text_color(p.faint));
     }
 
-    // Subtle right scrollbar thumb indicating position
-    var scroll_wrap = kui_ui::div(ui)
+    let scroll_wrap = kui_ui::div(ui)
         .id_u64(article_eid)
         .relative()
         .w_full()
         .h(viewport_h)
-        .overflow_hidden()
+        .overflow_y_scroll()
         .child(art_inner);
-    if max_scroll > 1.0 {
-        let thumb_h = max(28.0, viewport_h * (viewport_h / max(viewport_h, content_h)));
-        let thumb_y = fraction * max(0.0, viewport_h - thumb_h);
-        scroll_wrap = scroll_wrap.child(
-            kui_ui::div(ui)
-                .absolute()
-                .right(2.0)
-                .top(thumb_y)
-                .w(3.0)
-                .h(thumb_h)
-                .rounded_full()
-                .bg(p.faint.opacity(0.35))
-        );
-    }
 
-    var article_panel = kui::nav_panel(ui)
+    var article_panel = kui_ui::div(ui)
+        .bg(p.panel)
+        .text_color(p.ink)
+        .border_1()
+        .border_color(p.line)
+        .rounded(r)
+        .overflow_hidden()
+        .flex_col()
         .p(16.0)
-        .gap(14.0)
+        .gap(16.0)
         .child(art_head)
         .child(scroll_wrap);
     if desktop {
-        article_panel = article_panel.flex_1().min_w(0.0);
+        article_panel = article_panel.flex_1().min_w_0();
     } else {
         article_panel = article_panel.w_full();
     }
@@ -403,7 +443,7 @@ fn render(
     let root = if desktop {
         kui_ui::div(ui)
             .id_u64(base)
-            .w(min(728.0, max(520.0, ui.viewport_w - 32.0)))
+            .w(total_w)
             .flex_row()
             .items_start()
             .gap(12.0)
@@ -412,13 +452,22 @@ fn render(
     } else {
         kui_ui::div(ui)
             .id_u64(base)
-            .w(min(520.0, max(280.0, ui.viewport_w - 32.0)))
+            .w(total_w)
             .flex_col()
             .gap(12.0)
             .child(toc_panel)
             .child(article_panel)
     };
     return root, changed;
+}
+
+fn render_event(
+    ro: ReadingOutline&,
+    ui: kui_ui::Ui&,
+    sections: const ReadingSection[:],
+) -> kui_ui::El, SectionChanged {
+    let el, changed = render(ro, ui, sections);
+    return el, SectionChanged { index: ro.current, fired: changed };
 }
 
 // Upstream NavDemo ("toc-progress") exact story:
@@ -503,8 +552,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         "toc-progress-demo",
         kui::tr(ui, "Reducing checkout cold starts", "缩短结账服务的冷启动时间"),
         6,
-        kui::tr(ui, "Kense Engineering · September 18, 2026", "Kense 工程团队 · 2026 年 9 月 18 日"),
-    );
+    ).with_byline(kui::tr(ui, "Kense Engineering · September 18, 2026", "Kense 工程团队 · 2026 年 9 月 18 日"));
     let view, _ = render(ro, ui, sections);
 
     kui_ui::div(ui)
@@ -512,6 +560,6 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .flex_col()
         .items_center()
         .justify_center()
-        .p(16.0)
+        .p(12.0)
         .child(view)
 }

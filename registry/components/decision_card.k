@@ -1065,7 +1065,7 @@ fn update_interactions(st: DecisionCard&, ui: kui_ui::Ui&, base: u64, zh: bool) 
             Changed => {
                 handled_action = true;
             },
-            None => {},
+            _ => {},
         }
     }
 
@@ -1088,7 +1088,7 @@ fn update_interactions(st: DecisionCard&, ui: kui_ui::Ui&, base: u64, zh: bool) 
             Changed => {
                 handled_action = true;
             },
-            None => {},
+            _ => {},
         }
     }
 

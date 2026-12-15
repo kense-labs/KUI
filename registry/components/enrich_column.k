@@ -1,6 +1,5 @@
-// EnrichColumn — Host-driven enrichment queue for an editable table column with concurrency scheduling.
-// Direct pure-K port of upstream KUI `registry/src/components/enrich_column.rs`
-// and `apps/story/src/extra_story/inputs.rs` ("enrich-column").
+// EnrichColumn — Host-driven concurrent enrichment queue for an editable table column with real Input & Textarea editors.
+// Source-to-source pure-K port of KUI `registry/src/components/enrich_column.rs` & `extra_story/inputs.rs`.
 
 namespace kui_enrich_column;
 
@@ -11,32 +10,18 @@ import engine.color;
 import engine.geom;
 import engine.motion;
 import engine.style;
+import engine.text;
 import engine.state;
 import engine.element;
 import foundation.theme;
+import foundation.init;
 import primitives.control;
 import primitives.family;
-import primitives.glyph;
+import primitives.field;
+import primitives.editor;
 import primitives.brand_mark;
-import primitives.ops_surface;
-import components.pro_chrome;
-
-struct EnrichRow {
-    id: const u8[:],
-    name: const u8[:],
-    domain: const u8[:],
-}
-
-struct EnrichSource {
-    label: const u8[:],
-    href: const u8[:],
-}
-
-struct EnrichResult {
-    value: const u8[:],
-    has_source: bool,
-    source: EnrichSource,
-}
+import components.input;
+import components.textarea;
 
 enum EnrichStatus {
     Idle,
@@ -48,643 +33,733 @@ enum EnrichStatus {
 }
 
 enum EnrichEvent {
+    None,
     Requested,
     Cancelled,
     Changed,
     OpenSource,
 }
 
-struct Cell {
-    row: EnrichRow,
-    status: EnrichStatus,
-    has_value: bool,
-    edited: bool,
-    has_pending: bool,
-    has_source: bool,
-    started_at: f64,
+struct EnrichRow {
+    id: u8[..48] = [],
+    name: u8[..64] = [],
+    domain: u8[..64] = [],
+}
+
+struct EnrichSource {
+    label: u8[..64] = [],
+    href: u8[..128] = [],
+}
+
+struct EnrichResult {
+    value: u8[..256] = [],
+    has_source: bool = false,
+    source: EnrichSource = EnrichSource {},
+}
+
+fn c48(dst: u8[..48]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 48); if n > 0 { dst.append(src[0..n]); } }
+fn c64(dst: u8[..64]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 64); if n > 0 { dst.append(src[0..n]); } }
+fn c128(dst: u8[..128]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 128); if n > 0 { dst.append(src[0..n]); } }
+fn c256(dst: u8[..256]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 256); if n > 0 { dst.append(src[0..n]); } }
+fn c512(dst: u8[..512]&, src: const u8[:]) { dst.resize(0); let n = min(src.len, 512); if n > 0 { dst.append(src[0..n]); } }
+
+fn row_new(id: const u8[:], name: const u8[:]) -> EnrichRow {
+    var r = EnrichRow {};
+    c48(r.id, id);
+    c64(r.name, name);
+    r
+}
+
+fn with_domain(r: EnrichRow, domain: const u8[:]) -> EnrichRow {
+    var out = r;
+    c64(out.domain, domain);
+    out
+}
+
+fn source_new(label: const u8[:], href: const u8[:]) -> EnrichSource {
+    var s = EnrichSource {};
+    c64(s.label, label);
+    c128(s.href, href);
+    s
+}
+
+fn result_new(val: const u8[:]) -> EnrichResult {
+    var r = EnrichResult {};
+    c256(r.value, val);
+    r
+}
+
+fn with_source(r: EnrichResult, src: EnrichSource) -> EnrichResult {
+    EnrichResult { has_source: true, source: src, ..r }
+}
+
+fn row_eq(a: const EnrichRow&, b: const EnrichRow&) -> bool {
+    a.id == b.id && a.name == b.name && a.domain == b.domain
+}
+
+fn set_text_if_changed(f: kui::Field&, text: const u8[:]) {
+    if f.value() != text { f.set_value(text); }
+}
+
+fn brand_for_company(name: const u8[:]) -> kui::BrandMark, bool {
+    if name == "Linear" { return kui::BrandMark.Linear, true; }
+    if name == "Vercel" { return kui::BrandMark.Vercel, true; }
+    if name == "Notion" { return kui::BrandMark.Notion, true; }
+    if name == "Figma" { return kui::BrandMark.Figma, true; }
+    if name == "Stripe" { return kui::BrandMark.Stripe, true; }
+    if name == "Supabase" { return kui::BrandMark.Supabase, true; }
+    if name == "Retool" { return kui::BrandMark.Retool, true; }
+    return kui::BrandMark.Kense, false;
+}
+
+struct EnrichCell {
+    row: EnrichRow = EnrichRow {},
+    input: kui_input::Input = kui_input::Input {},
+    status: EnrichStatus = EnrichStatus.Idle,
+    request: u64 = 0,
+    error: u8[..256] = [],
+    has_source: bool = false,
+    source: EnrichSource = EnrichSource {},
+    before: u8[..256] = [],
+    has_before_source: bool = false,
+    before_source: EnrichSource = EnrichSource {},
+    filled: u8[..256] = [],
+    has_filled: bool = false,
+    pending: EnrichResult = EnrichResult {},
+    has_pending: bool = false,
+    composing: bool = false,
+    clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
 }
 
 struct EnrichColumn {
-    id_str: const u8[:],
-    title: const u8[:],
+    id_str: const u8[:] = "enrich-column",
+    title: u8[..64] = [],
+    prompt: kui_textarea::Textarea = kui_textarea::Textarea {},
+    prompt_composing: bool = false,
+    cells: EnrichCell[..8] = [],
     concurrency: i64 = 2,
+    request_seq: u64 = 0,
+    batch_prompt: u8[..512] = [],
     editor_open: bool = false,
-    fail_once: bool = true,
-    source_note: bool = false,
-    row_status: i64[7] = [0, 0, 0, 0, 0, 0, 0],
-    row_start: f64[7] = [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
-    row_edited: bool[7] = [false, false, false, false, false, false, false],
-    row_had_val: bool[7] = [false, false, false, false, false, false, false],
-    row_before_val: bool[7] = [false, false, false, false, false, false, false],
-    editor_height: kui_ui::Slide,
+    hovered_row: i64 = -1,
+    editor_height: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    last_event: EnrichEvent = EnrichEvent.None,
+    last_cancelled: u64 = 0,
+    last_open_row: u8[..48] = [],
+    last_open_source: EnrichSource = EnrichSource {},
 }
 
-fn eid_ci(p: u64, name: const u8[:], i: i64) -> u64 {
-    kui_ui::eid_index(kui_ui::eid_child(p, name), i)
-}
-
-fn bmark(ui: kui_ui::Ui&, name: const u8[:], sz: f32, col: kgpui::Hsla) -> kui_ui::El {
-    let m, _ = kui::infer_app_brand(name);
-    kui::brand_mark_el(ui, m, sz, col)
-}
-
-fn ui_btn(ui: kui_ui::Ui&, id_v: u64, label: const u8[:], style_kind: kui::ProBtnStyle, h_px: f32) -> kui_ui::El {
-    let p = kui::pro_palette();
-    let pad_x = if h_px <= 29.0 { 9.0 } else { 12.0 };
-    let fs = if h_px <= 29.0 { 12.0 } else { 13.0 };
-    let bg_c = match style_kind {
-        Primary => p.primary,
-        Secondary => p.card,
-        Ghost => kgpui::transparent_black(),
-        Danger => p.red_soft,
-        Subtle => p.subtle,
-    };
-    let hov_c = match style_kind {
-        Primary => kui::pro_mix_color(p.primary, p.on_primary, 0.12),
-        Secondary => p.chip_hover,
-        Ghost => p.hover,
-        Danger => p.red.opacity(0.22),
-        Subtle => p.hover,
-    };
-    let fg_c = match style_kind {
-        Primary => p.on_primary,
-        Danger => p.red_ink,
-        Ghost => p.text,
-        _ => p.ink,
-    };
-    let bc = match style_kind {
-        Primary => kgpui::transparent_black(),
-        Ghost => kgpui::transparent_black(),
-        Danger => p.red.opacity(0.28),
-        _ => p.line_strong,
-    };
-    var el = kui_ui::div(ui)
-        .id_u64(id_v)
-        .role(kgpui::Role.Button)
-        .aria_label(label)
-        .tab_index(0)
-        .h(h_px)
-        .px_pad(pad_x)
-        .flex_none()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .rounded(7.0)
-        .bg(bg_c)
-        .hover_bg(hov_c)
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .child(kui_ui::text_el(ui, label).text_size(fs).font_medium().text_color(fg_c).whitespace_nowrap());
-    if bc.a > 0.001 {
-        el = el.border_1().border_color(bc);
-    }
-    el
-}
-
-fn new(id_str: const u8[:]) -> EnrichColumn {
-    EnrichColumn {
-        id_str: id_str,
-        title: "Company",
+fn new(title: const u8[:], rows: const EnrichRow[:], prompt_txt: const u8[:], zh: bool = false) -> EnrichColumn {
+    var col = EnrichColumn {
+        id_str: "enrich-column",
+        title: [],
+        prompt: kui_textarea::new("enrich-prompt", if zh { "处理指令" } else { "Instruction" }),
+        prompt_composing: false,
+        cells: [],
         concurrency: 2,
+        request_seq: 0,
+        batch_prompt: [],
         editor_open: false,
-        fail_once: true,
-        source_note: false,
-        row_status: [0, 0, 0, 0, 0, 0, 0],
-        row_start: [-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, -1.0],
-        row_edited: [false, false, false, false, false, false, false],
-        row_had_val: [false, false, false, false, false, false, false],
-        row_before_val: [false, false, false, false, false, false, false],
+        hovered_row: -1,
         editor_height: kui_ui::slide_snappy(0.0),
+        last_event: EnrichEvent.None,
+        last_cancelled: 0,
+        last_open_row: [],
+        last_open_source: EnrichSource {},
+    };
+    c64(col.title, title);
+    col.prompt.set_value(prompt_txt);
+    var i: i64 = 0;
+    while i < rows.len && col.cells.len < 8 {
+        let r = rows[i];
+        var dup = false;
+        var j: i64 = 0;
+        while j < col.cells.len {
+            if col.cells[j].row.id == r.id { dup = true; break; }
+            j += 1;
+        }
+        if !dup {
+            var inp = kui_input::new("", "");
+            inp.field.id = kui_ui::eid_hash(r.id);
+            var c = EnrichCell {
+                row: r,
+                input: inp,
+                status: EnrichStatus.Idle,
+                request: 0,
+                error: [],
+                has_source: false,
+                source: EnrichSource {},
+                before: [],
+                has_before_source: false,
+                before_source: EnrichSource {},
+                filled: [],
+                has_filled: false,
+                pending: EnrichResult {},
+                has_pending: false,
+                composing: false,
+                clock: kui_ui::phase_clock_new(),
+            };
+            col.cells.push(c);
+        }
+        i += 1;
+    }
+    col
+}
+
+fn with_id(s: EnrichColumn, id: const u8[:]) -> EnrichColumn {
+    EnrichColumn { id_str: id, ..s }
+}
+
+fn with_concurrency(s: EnrichColumn, count: i64) -> EnrichColumn {
+    EnrichColumn { concurrency: max(1, min(8, count)), ..s }
+}
+
+fn find_row(s: const EnrichColumn&, id: const u8[:]) -> i64 {
+    var i: i64 = 0;
+    while i < s.cells.len {
+        if s.cells[i].row.id == id { return i; }
+        i += 1;
+    }
+    -1
+}
+
+fn status(s: const EnrichColumn&, id: const u8[:]) -> EnrichStatus, bool {
+    let idx = find_row(s, id);
+    if idx < 0 { return EnrichStatus.Idle, false; }
+    return s.cells[idx].status, true;
+}
+
+fn active_request(s: const EnrichColumn&, id: const u8[:]) -> u64 {
+    let idx = find_row(s, id);
+    if idx < 0 { return 0; }
+    s.cells[idx].request
+}
+
+fn field_value(s: const EnrichColumn&, id: const u8[:]) -> const u8[:] {
+    let idx = find_row(s, id);
+    if idx < 0 { return ""; }
+    s.cells[idx].input.value()
+}
+
+fn prompt_value(s: const EnrichColumn&) -> const u8[:] { s.prompt.value() }
+
+fn prompt_ready(s: const EnrichColumn&) -> bool {
+    !s.prompt_composing && trim(s.prompt.value()).len > 0
+}
+
+fn stop(s: EnrichColumn&, rm: bool = false) {
+    let eff_rm = rm || kui::disabled_motion();
+    var i: i64 = 0;
+    while i < s.cells.len {
+        if s.cells[i].request != 0 {
+            s.last_cancelled = s.cells[i].request;
+            s.last_event = EnrichEvent.Cancelled;
+            s.cells[i].request = 0;
+        }
+        if s.cells[i].status == EnrichStatus.Queued || s.cells[i].status == EnrichStatus.Running {
+            s.cells[i].status = EnrichStatus.Idle;
+            s.cells[i].clock.restart(eff_rm);
+        }
+        i += 1;
     }
 }
 
-fn status_from_i64(v: i64) -> EnrichStatus {
-    match v {
-        1 => EnrichStatus.Queued,
-        2 => EnrichStatus.Running,
-        3 => EnrichStatus.Done,
-        4 => EnrichStatus.Failed,
-        5 => EnrichStatus.Review,
-        _ => EnrichStatus.Idle,
+fn pump(s: EnrichColumn&, rm: bool = false) {
+    let eff_rm = rm || kui::disabled_motion();
+    if !prompt_ready(s) || s.prompt.value() != s.batch_prompt {
+        stop(s, eff_rm);
+        return;
+    }
+    var running_n: i64 = 0;
+    var ri: i64 = 0;
+    while ri < s.cells.len {
+        if s.cells[ri].status == EnrichStatus.Running { running_n += 1; }
+        ri += 1;
+    }
+    var slots = max(0, s.concurrency - running_n);
+    var i: i64 = 0;
+    while i < s.cells.len && slots > 0 {
+        if s.cells[i].status == EnrichStatus.Queued {
+            s.request_seq += 1;
+            if s.request_seq == 0 { s.request_seq = 1; }
+            s.cells[i].request = s.request_seq;
+            s.cells[i].status = EnrichStatus.Running;
+            s.cells[i].clock.restart(eff_rm);
+            slots -= 1;
+            s.last_event = EnrichEvent.Requested;
+        }
+        i += 1;
     }
 }
 
-fn status_to_i64(s: EnrichStatus) -> i64 {
-    match s {
-        Idle => 0,
-        Queued => 1,
-        Running => 2,
-        Done => 3,
-        Failed => 4,
-        Review => 5,
-    }
+fn enqueue(s: EnrichColumn&, idx: i64, rm: bool) {
+    c256(s.cells[idx].before, s.cells[idx].input.value());
+    s.cells[idx].has_before_source = s.cells[idx].has_source;
+    s.cells[idx].before_source = s.cells[idx].source;
+    s.cells[idx].has_pending = false;
+    s.cells[idx].error.resize(0);
+    s.cells[idx].status = EnrichStatus.Queued;
+    s.cells[idx].clock.restart(rm || kui::disabled_motion());
 }
 
-fn row_id(i: i64) -> const u8[:] {
-    match i {
-        0 => "linear",
-        1 => "vercel",
-        2 => "notion",
-        3 => "figma",
-        4 => "stripe",
-        5 => "supabase",
-        _ => "retool",
-    }
-}
-
-fn row_name(i: i64) -> const u8[:] {
-    match i {
-        0 => "Linear",
-        1 => "Vercel",
-        2 => "Notion",
-        3 => "Figma",
-        4 => "Stripe",
-        5 => "Supabase",
-        _ => "Retool",
-    }
-}
-
-fn row_domain(i: i64) -> const u8[:] {
-    match i {
-        0 => "linear.app",
-        1 => "vercel.com",
-        2 => "notion.so",
-        3 => "figma.com",
-        4 => "stripe.com",
-        5 => "supabase.com",
-        _ => "retool.com",
-    }
-}
-
-fn row_result_text(ui: kui_ui::Ui&, i: i64) -> const u8[:] {
-    match i {
-        0 => kui::tr(ui, "180 people · Series C", "180 人 · C 轮"),
-        1 => kui::tr(ui, "820 people · Series F", "820 人 · F 轮"),
-        2 => kui::tr(ui, "1,100 people · Series C", "1,100 人 · C 轮"),
-        3 => kui::tr(ui, "1,400 people · Public company", "1,400 人 · 上市公司"),
-        4 => kui::tr(ui, "8,000 people · Series I", "8,000 人 · I 轮"),
-        5 => kui::tr(ui, "180 people · Series D", "180 人 · D 轮"),
-        _ => kui::tr(ui, "360 people · Series C", "360 人 · C 轮"),
-    }
-}
-
-fn row_manual_text(ui: kui_ui::Ui&, i: i64) -> const u8[:] {
-    match i {
-        0 => kui::tr(ui, "185 people · Series C (verified)", "185 人 · C 轮（已核实）"),
-        1 => kui::tr(ui, "800+ people · Series F (note)", "800+ 人 · F 轮（备注）"),
-        2 => kui::tr(ui, "1,100+ people · Enterprise", "1,100+ 人 · 企业级"),
-        3 => kui::tr(ui, "1,400+ people · NYSE: FIG", "1,400+ 人 · 已上市"),
-        4 => kui::tr(ui, "8,000+ people · Global", "8,000+ 人 · 全球"),
-        5 => kui::tr(ui, "200 people · Series D", "200 人 · D 轮"),
-        _ => kui::tr(ui, "350 people · Series C", "350 人 · C 轮"),
-    }
-}
-
-fn status_label(ui: kui_ui::Ui&, s: EnrichStatus) -> const u8[:] {
-    match s {
-        Idle => kui::tr(ui, "Ready", "待处理"),
-        Queued => kui::tr(ui, "Queued", "排队中"),
-        Running => kui::tr(ui, "Working…", "处理中…"),
-        Done => kui::tr(ui, "Done", "已完成"),
-        Failed => kui::tr(ui, "Failed", "失败"),
-        Review => kui::tr(ui, "Review", "待确认"),
-    }
-}
-
-fn pump_queue(s: EnrichColumn&, now: f64) {
-    // Advance running cells past 0.50s
-    for i in 0..7 {
-        if s.row_status[i] == 2 && s.row_start[i] >= 0.0 {
-            let elapsed = now - s.row_start[i];
-            if elapsed >= 0.50 {
-                s.row_start[i] = -1.0;
-                if i == 1 && s.fail_once {
-                    s.fail_once = false;
-                    s.row_status[i] = 4; // Failed
-                } else if s.row_edited[i] {
-                    s.row_status[i] = 5; // Review conflict
-                } else {
-                    s.row_status[i] = 3; // Done
-                    s.row_had_val[i] = true;
-                }
+fn set_prompt_value(s: EnrichColumn&, text: const u8[:], rm: bool = false) {
+    set_text_if_changed(s.prompt.field, text);
+    if s.prompt.value() != s.batch_prompt {
+        var any_active = false;
+        var i: i64 = 0;
+        while i < s.cells.len {
+            if s.cells[i].status == EnrichStatus.Running || s.cells[i].status == EnrichStatus.Queued {
+                any_active = true;
+                break;
             }
+            i += 1;
         }
+        if any_active { stop(s, rm); }
     }
-    // Count running
-    var running_count: i64 = 0;
-    for i in 0..7 {
-        if s.row_status[i] == 2 {
-            running_count = running_count + 1;
-        }
+}
+
+fn set_prompt_composing(s: EnrichColumn&, composing: bool, text: const u8[:]) {
+    s.prompt_composing = composing;
+    if text.len > 0 || !composing {
+        set_text_if_changed(s.prompt.field, text);
     }
-    var slots = s.concurrency - running_count;
-    if slots < 0 { slots = 0; }
-    for i in 0..7 {
-        if slots == 0 { break; }
-        if s.row_status[i] == 1 {
-            s.row_status[i] = 2;
-            s.row_start[i] = now;
-            slots = slots - 1;
+}
+
+fn on_cell_manual_edit(s: EnrichColumn&, idx: i64, rm: bool) {
+    if idx < 0 || idx >= s.cells.len { return; }
+    if s.cells[idx].request != 0 {
+        s.last_cancelled = s.cells[idx].request;
+        s.last_event = EnrichEvent.Cancelled;
+        s.cells[idx].request = 0;
+    }
+    s.cells[idx].status = if s.cells[idx].has_pending { EnrichStatus.Review } else { EnrichStatus.Idle };
+    s.cells[idx].has_filled = false;
+    s.cells[idx].filled.resize(0);
+    s.cells[idx].has_source = false;
+    pump(s, rm);
+}
+
+fn set_field_value(s: EnrichColumn&, id: const u8[:], text: const u8[:], rm: bool = false) {
+    let idx = find_row(s, id);
+    if idx < 0 { return; }
+    if s.cells[idx].input.value() != text {
+        s.cells[idx].input.set_value(text);
+        on_cell_manual_edit(s, idx, rm);
+    }
+}
+
+fn set_field_composing(s: EnrichColumn&, id: const u8[:], composing: bool, text: const u8[:], rm: bool = false) {
+    let idx = find_row(s, id);
+    if idx < 0 { return; }
+    s.cells[idx].composing = composing;
+    if text.len > 0 || !composing {
+        if s.cells[idx].input.value() != text {
+            s.cells[idx].input.set_value(text);
+            on_cell_manual_edit(s, idx, rm);
         }
     }
 }
 
-fn render(s: EnrichColumn&, ui: kui_ui::Ui&) -> kui_ui::El {
-    let p = kui::paint_get();
-    let pal = kui::pro_palette();
-    let rad = kui::theme_global().tokens.radius.md;
-    let sid = kui_ui::eid_hash(s.id_str);
-    let now = kui_ui::now_secs();
-
-    // Advance scheduled enrichment jobs
-    pump_queue(s, now);
-
-    // Check actions
-    let toggle_id = kui_ui::eid_child(sid, "enrich-editor-toggle");
-    let run_all_id = kui_ui::eid_child(sid, "enrich-all");
-    let stop_id = kui_ui::eid_child(sid, "enrich-stop");
-    let undo_id = kui_ui::eid_child(sid, "enrich-undo");
-    let prompt_preset_id = kui_ui::eid_child(sid, "enrich-prompt-preset");
-
-    if ui.was_clicked(toggle_id) {
-        s.editor_open = !s.editor_open;
+fn set_row(s: EnrichColumn&, row: EnrichRow, rm: bool = false) -> bool {
+    let idx = find_row(s, row.id);
+    if idx < 0 { return false; }
+    if row_eq(s.cells[idx].row, row) { return true; }
+    if s.cells[idx].request != 0 {
+        s.last_cancelled = s.cells[idx].request;
+        s.last_event = EnrichEvent.Cancelled;
+        s.cells[idx].request = 0;
     }
+    s.cells[idx].status = EnrichStatus.Idle;
+    s.cells[idx].row = row;
+    s.cells[idx].has_pending = false;
+    s.cells[idx].has_filled = false;
+    s.cells[idx].filled.resize(0);
+    s.cells[idx].has_source = false;
+    pump(s, rm);
+    true
+}
 
-    var any_running = false;
-    for i in 0..7 {
-        if s.row_status[i] == 1 || s.row_status[i] == 2 {
-            any_running = true;
-        }
+fn set_cell(s: EnrichColumn&, id: const u8[:], res: EnrichResult, focused: bool = false, rm: bool = false) -> bool {
+    let idx = find_row(s, id);
+    if idx < 0 || s.cells[idx].composing || focused { return false; }
+    if s.cells[idx].request != 0 {
+        s.last_cancelled = s.cells[idx].request;
+        s.last_event = EnrichEvent.Cancelled;
+        s.cells[idx].request = 0;
     }
+    s.cells[idx].has_filled = false;
+    s.cells[idx].filled.resize(0);
+    s.cells[idx].has_source = res.has_source;
+    s.cells[idx].source = res.source;
+    s.cells[idx].has_pending = false;
+    s.cells[idx].status = EnrichStatus.Done;
+    set_text_if_changed(s.cells[idx].input.field, res.value);
+    pump(s, rm);
+    true
+}
 
-    if any_running {
-        if ui.was_clicked(stop_id) {
-            for i in 0..7 {
-                if s.row_status[i] == 1 || s.row_status[i] == 2 {
-                    s.row_status[i] = 0;
-                    s.row_start[i] = -1.0;
-                }
-            }
-            any_running = false;
-        }
+fn run_all(s: EnrichColumn&, rm: bool = false) -> bool {
+    if !prompt_ready(s) { return false; }
+    stop(s, rm);
+    c512(s.batch_prompt, s.prompt.value());
+    var i: i64 = 0;
+    while i < s.cells.len {
+        enqueue(s, i, rm);
+        i += 1;
+    }
+    pump(s, rm);
+    true
+}
+
+fn run_row(s: EnrichColumn&, id: const u8[:], rm: bool = false) -> bool {
+    if !prompt_ready(s) { return false; }
+    let idx = find_row(s, id);
+    if idx < 0 { return false; }
+    let cur_p = s.prompt.value();
+    if s.batch_prompt != cur_p {
+        stop(s, rm);
+        c512(s.batch_prompt, cur_p);
+    }
+    if s.cells[idx].status == EnrichStatus.Queued || s.cells[idx].status == EnrichStatus.Running {
+        return false;
+    }
+    enqueue(s, idx, rm);
+    pump(s, rm);
+    true
+}
+
+fn write_result(s: EnrichColumn&, idx: i64, res: EnrichResult) {
+    c256(s.cells[idx].filled, res.value);
+    s.cells[idx].has_filled = true;
+    s.cells[idx].has_source = res.has_source;
+    s.cells[idx].source = res.source;
+    s.cells[idx].has_pending = false;
+    s.cells[idx].status = EnrichStatus.Done;
+    set_text_if_changed(s.cells[idx].input.field, res.value);
+    s.last_event = EnrichEvent.Changed;
+}
+
+fn finish(s: EnrichColumn&, request: u64, res: EnrichResult, focused: bool = false, rm: bool = false) -> bool {
+    if request == 0 { return false; }
+    var idx: i64 = -1;
+    var i: i64 = 0;
+    while i < s.cells.len {
+        if s.cells[i].request == request { idx = i; break; }
+        i += 1;
+    }
+    if idx < 0 { return false; }
+    if !prompt_ready(s) || s.prompt.value() != s.batch_prompt {
+        stop(s, rm);
+        return false;
+    }
+    s.cells[idx].request = 0;
+    if s.cells[idx].composing || focused || s.cells[idx].input.value() != s.cells[idx].before {
+        s.cells[idx].pending = res;
+        s.cells[idx].has_pending = true;
+        s.cells[idx].status = EnrichStatus.Review;
     } else {
-        if ui.was_clicked(run_all_id) {
-            s.source_note = false;
-            for i in 0..7 {
-                s.row_before_val[i] = s.row_had_val[i];
-                s.row_status[i] = 1; // Queued
-                s.row_start[i] = -1.0;
+        write_result(s, idx, res);
+    }
+    s.cells[idx].clock.restart(rm || kui::disabled_motion());
+    pump(s, rm);
+    true
+}
+
+fn fail(s: EnrichColumn&, request: u64, err_msg: const u8[:], rm: bool = false) -> bool {
+    if request == 0 { return false; }
+    var idx: i64 = -1;
+    var i: i64 = 0;
+    while i < s.cells.len {
+        if s.cells[i].request == request { idx = i; break; }
+        i += 1;
+    }
+    if idx < 0 { return false; }
+    if !prompt_ready(s) || s.prompt.value() != s.batch_prompt {
+        stop(s, rm);
+        return false;
+    }
+    s.cells[idx].request = 0;
+    c256(s.cells[idx].error, err_msg);
+    s.cells[idx].status = EnrichStatus.Failed;
+    s.cells[idx].clock.restart(rm || kui::disabled_motion());
+    pump(s, rm);
+    true
+}
+
+fn review(s: EnrichColumn&, id: const u8[:], accept: bool, rm: bool = false) -> bool {
+    let idx = find_row(s, id);
+    if idx < 0 || s.cells[idx].composing || !s.cells[idx].has_pending { return false; }
+    let res = s.cells[idx].pending;
+    s.cells[idx].has_pending = false;
+    if accept {
+        write_result(s, idx, res);
+    } else {
+        s.cells[idx].status = EnrichStatus.Idle;
+    }
+    s.cells[idx].clock.restart(rm || kui::disabled_motion());
+    true
+}
+
+fn undo(s: EnrichColumn&, rm: bool = false) {
+    stop(s, rm);
+    var i: i64 = 0;
+    while i < s.cells.len {
+        if !s.cells[i].composing {
+            if s.cells[i].has_filled && s.cells[i].filled == s.cells[i].input.value() {
+                set_text_if_changed(s.cells[i].input.field, s.cells[i].before);
+                s.cells[i].has_source = s.cells[i].has_before_source;
+                s.cells[i].source = s.cells[i].before_source;
             }
-            pump_queue(s, now);
-            any_running = true;
+            s.cells[i].has_filled = false;
+            s.cells[i].filled.resize(0);
+            s.cells[i].has_pending = false;
+            s.cells[i].status = EnrichStatus.Idle;
         }
+        i += 1;
+    }
+}
+
+fn render(s: EnrichColumn&, ui: kui_ui::Ui&) -> kui_ui::El, EnrichEvent {
+    let p = kui::paint_get();
+    let rad = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+
+    s.last_event = EnrichEvent.None;
+
+    let base = kui_ui::eid_hash(s.id_str);
+    let toggle_id = kui_ui::eid_child(base, "editor-toggle");
+    let stop_id = kui_ui::eid_child(base, "stop");
+    let all_id = kui_ui::eid_child(base, "all");
+    let undo_id = kui_ui::eid_child(base, "undo");
+
+    // Animate prompt drawer height with proper reduced-motion check & animation frame request
+    s.editor_height.duration(if s.editor_open { 1.0 } else { 0.0 }, 0.24, rm);
+    let editor_h_raw, ed_moving = s.editor_height.value(rm);
+    if ed_moving { ui.request_animation_frame(); }
+    let editor_h = kui_ui::clamp01(editor_h_raw);
+
+    // Handle footer button clicks
+    if ui.was_clicked(toggle_id) { s.editor_open = !s.editor_open; }
+    var running_any = false;
+    var chk_i: i64 = 0;
+    while chk_i < s.cells.len {
+        if s.cells[chk_i].status == EnrichStatus.Running || s.cells[chk_i].status == EnrichStatus.Queued {
+            running_any = true;
+            break;
+        }
+        chk_i += 1;
+    }
+    if running_any {
+        if ui.was_clicked(stop_id) { stop(s, rm); }
+    } else {
+        if ui.was_clicked(all_id) { let _ = run_all(s, rm); }
+    }
+    if ui.was_clicked(undo_id) { undo(s, rm); }
+
+    // Handle per-row interactions (edit empty cell, run/retry, accept/keep, open source)
+    var ri: i64 = 0;
+    while ri < s.cells.len {
+        let edit_id = kui_ui::eid_index(kui_ui::eid_child(base, "edit"), ri);
+        let run_id = kui_ui::eid_index(kui_ui::eid_child(base, "run"), ri);
+        let acc_id = kui_ui::eid_index(kui_ui::eid_child(base, "accept"), ri);
+        let keep_id = kui_ui::eid_index(kui_ui::eid_child(base, "keep"), ri);
+        let src_id = kui_ui::eid_index(kui_ui::eid_child(base, "source"), ri);
+        let row_id = kui_ui::eid_index(kui_ui::eid_child(base, "row"), ri);
+
+        if ui.is_hovered(row_id) || ui.bounds_of(row_id).contains(ui.mouse_pos) {
+            s.hovered_row = ri;
+        } else if s.hovered_row == ri {
+            s.hovered_row = -1;
+        }
+        if ui.was_clicked(edit_id) {
+            ui.set_focus(kui_ui::eid_child(s.cells[ri].input.field.id, "editor"), ui.click_from_keyboard);
+        }
+        if ui.was_clicked(run_id) {
+            let _ = run_row(s, s.cells[ri].row.id, rm);
+        }
+        if ui.was_clicked(acc_id) {
+            let _ = review(s, s.cells[ri].row.id, true, rm);
+        }
+        if ui.was_clicked(keep_id) {
+            let _ = review(s, s.cells[ri].row.id, false, rm);
+        }
+        if s.cells[ri].has_source && ui.was_clicked(src_id) {
+            c48(s.last_open_row, s.cells[ri].row.id);
+            s.last_open_source = s.cells[ri].source;
+            s.last_event = EnrichEvent.OpenSource;
+        }
+        ri += 1;
     }
 
-    if ui.was_clicked(undo_id) {
-        s.source_note = false;
-        for i in 0..7 {
-            if s.row_status[i] == 1 || s.row_status[i] == 2 {
-                s.row_start[i] = -1.0;
-            }
-            if !s.row_edited[i] {
-                s.row_had_val[i] = s.row_before_val[i];
-            }
-            s.row_status[i] = 0;
-        }
-        any_running = false;
-    }
-
-    // Per-row click handlers
-    for i in 0..7 {
-        let r_run_id = eid_ci(sid, "enrich-run", i);
-        let r_edit_id = eid_ci(sid, "enrich-edit", i);
-        let r_acc_id = eid_ci(sid, "enrich-accept", i);
-        let r_keep_id = eid_ci(sid, "enrich-keep", i);
-        let r_src_id = eid_ci(sid, "enrich-source", i);
-
-        if ui.was_clicked(r_run_id) {
-            s.row_before_val[i] = s.row_had_val[i];
-            s.row_status[i] = 1;
-            s.row_start[i] = -1.0;
-            pump_queue(s, now);
-            any_running = true;
-        }
-        if ui.was_clicked(r_edit_id) {
-            s.row_edited[i] = !s.row_edited[i];
-            if s.row_edited[i] {
-                s.row_had_val[i] = true;
-                if s.row_status[i] == 3 {
-                    s.row_status[i] = 0;
-                }
-            }
-        }
-        if ui.was_clicked(r_acc_id) {
-            s.row_edited[i] = false;
-            s.row_had_val[i] = true;
-            s.row_status[i] = 3;
-        }
-        if ui.was_clicked(r_keep_id) {
-            s.row_status[i] = 0;
-        }
-        if ui.was_clicked(r_src_id) {
-            s.source_note = true;
-        }
-    }
-
-    // Instruction text persisted via text_state
-    let prompt_key = kui_ui::eid_child(sid, "enrich-prompt");
-    let default_inst = kui::tr(
-        ui,
-        "Find each company's team size and latest funding round",
-        "查找每家公司的团队规模与最新一轮融资",
-    );
-    let alt_inst = kui::tr(
-        ui,
-        "Find headquarters city, team size, and latest funding stage",
-        "查找总部城市、团队规模与最新融资阶段",
-    );
-    if ui.was_clicked(prompt_preset_id) {
-        let cur = ui.read_text_state(prompt_key, default_inst);
-        if cur.len == default_inst.len {
-            ui.write_text_state(prompt_key, alt_inst);
-        } else {
-            ui.write_text_state(prompt_key, default_inst);
-        }
-    }
-    let inst_buf = ui.read_text_state(prompt_key, default_inst);
-
-    // Smooth slide animation for editor panel
-    s.editor_height.duration(if s.editor_open { 1.0 } else { 0.0 }, 0.24, false);
-    let eh_raw, _, _ = s.editor_height.sample(now);
-    let editor_h = kui_ui::clamp01(eh_raw);
-
-    // Recompute running status after clicks
-    any_running = false;
-    var done_count: i64 = 0;
-    for i in 0..7 {
-        if s.row_status[i] == 1 || s.row_status[i] == 2 {
-            any_running = true;
-        }
-        if s.row_status[i] == 3 {
-            done_count = done_count + 1;
-        }
-    }
-
-    // Header row
-    let title_str = kui::tr(ui, "Company", "公司");
-    let header = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_child(sid, "enrich-header"))
-        .role(kgpui::Role.Row)
-        .flex_row()
-        .items_center()
-        .min_h(56.0)
-        .px_pad(12.0)
-        .py_pad(8.0)
-        .gap(12.0)
-        .child(
-            kui_ui::div(ui)
-                .id_u64(kui_ui::eid_child(sid, "enrich-title"))
-                .role(kgpui::Role.ColumnHeader)
-                .w(176.0)
-                .flex_none()
-                .pr(8.0)
-                .border_r_1()
-                .border_color(p.line)
-                .text_size(12.0)
-                .text_color(p.secondary)
-                .child(kui_ui::text_el(ui, title_str))
-        )
-        .child(
-            kui_ui::div(ui)
-                .id_u64(kui_ui::eid_child(sid, "enrich-result-header"))
-                .role(kgpui::Role.ColumnHeader)
-                .flex_1()
-                .min_w(0.0)
-                .flex_col()
-                .gap(2.0)
-                .child(
-                    kui_ui::div(ui)
-                        .flex_row()
-                        .items_center()
-                        .gap(8.0)
-                        .child(
-                            kui_ui::div(ui)
-                                .text_size(14.0)
-                                .font_medium()
-                                .text_color(p.ink)
-                                .child(kui_ui::text_el(ui, kui::tr(ui, "Enrichment", "补全结果")))
-                        )
-                        .child(
-                            kui::pro_badge(
-                                ui,
-                                if any_running {
-                                    kui::tr(ui, "Running", "运行中")
-                                } else if done_count > 0 {
-                                    kui::tr(ui, "Enriched", "已补全")
-                                } else {
-                                    kui::tr(ui, "2 concurrent", "并发 2")
-                                },
-                                if any_running { kui::ProTone.Blue } else if done_count > 0 { kui::ProTone.Green } else { kui::ProTone.Neutral },
-                            )
-                        )
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(p.secondary)
-                        .truncate()
-                        .child(kui_ui::text_el(ui, inst_buf))
-                )
-        );
+    let tbl_w = min(760.0, max(240.0, ui.viewport_w - 32.0));
+    let cell_w = max(120.0, tbl_w * 0.56);
 
     // Build rows
     var rows_el = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_child(sid, "enrich-rows"))
+        .id_u64(kui_ui::eid_child(base, "rows"))
         .role(kgpui::Role.RowGroup)
         .flex_col()
         .w_full();
 
-    for i in 0..7 {
-        let st = status_from_i64(s.row_status[i]);
-        let st_lbl = status_label(ui, st);
-        let is_running = s.row_status[i] == 2;
-        let is_queued = s.row_status[i] == 1;
-        let is_failed = s.row_status[i] == 4;
-        let is_review = s.row_status[i] == 5;
-        let is_done = s.row_status[i] == 3;
-        let has_val = s.row_had_val[i];
-        let is_edited = s.row_edited[i];
-
-        let pulse = if is_running {
-            0.05 + 0.04 * (sin(now * 6.0 + i) as f32)
-        } else {
-            0.0
-        };
-        let row_bg = if is_running {
-            p.bright.opacity(pulse)
-        } else if is_failed {
-            p.danger.opacity(0.05)
-        } else if is_review {
-            pal.amber.opacity(0.06)
-        } else {
-            p.panel.opacity(0.0)
+    var i: i64 = 0;
+    while i < s.cells.len {
+        let age, clk_act = s.cells[i].clock.time(0.16, rm);
+        if clk_act || (s.cells[i].status == EnrichStatus.Running && !rm) {
+            ui.request_animation_frame();
+        }
+        let fade = kui_ui::ease(age / 0.16);
+        let st_txt: const u8[:] = match s.cells[i].status {
+            Idle => if zh { "待处理" } else { "Ready" },
+            Queued => if zh { "排队中" } else { "Queued" },
+            Running => if zh { "处理中…" } else { "Working…" },
+            Done => if zh { "已完成" } else { "Done" },
+            Failed => if zh { "失败" } else { "Failed" },
+            Review => if zh { "待确认" } else { "Review" },
         };
 
-        // Value cell column
+        let ed_id = kui_ui::eid_child(s.cells[i].input.field.id, "editor");
+        let editing = ui.is_focused(ed_id);
+        let has_val = s.cells[i].input.value().len > 0;
+
         var val_col = kui_ui::div(ui)
-            .id_u64(eid_ci(sid, "enrich-cell", i))
+            .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "cell"), i))
             .role(kgpui::Role.Cell)
+            .min_w_0()
             .flex_1()
-            .min_w(0.0)
             .flex_col()
             .gap(4.0);
 
-        let r_edit_id = eid_ci(sid, "enrich-edit", i);
-        if has_val {
-            let val_text: const u8[:] = if is_edited {
-                row_manual_text(ui, i)
-            } else {
-                row_result_text(ui, i)
-            };
-            val_col = val_col.child(
-                kui_ui::div(ui)
-                    .id_u64(r_edit_id)
-                    .role(kgpui::Role.Button)
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .gap(8.0)
-                    .min_h(30.0)
-                    .px_pad(8.0)
-                    .rounded(rad)
-                    .border(1.0)
-                    .border_color(if is_edited { pal.blue } else { p.line })
-                    .bg(p.stage)
-                    .cursor_pointer()
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_1()
-                            .min_w(0.0)
-                            .text_size(13.0)
-                            .text_color(p.ink)
-                            .truncate()
-                            .child(kui_ui::text_el(ui, val_text))
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_none()
-                            .text_size(11.0)
-                            .text_color(if is_edited { pal.blue } else { p.faint })
-                            .whitespace_nowrap()
-                            .child(kui_ui::text_el(
-                                ui,
-                                if is_edited { kui::tr(ui, "Edited", "已编辑") } else { kui::tr(ui, "Edit", "编辑") }
-                            ))
-                    )
-            );
-            if !is_done && s.row_status[i] != 0 {
-                val_col = val_col.child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(if is_failed { p.danger } else { p.secondary })
-                        .child(kui_ui::text_el(ui, st_lbl))
-                );
+        if editing || has_val {
+            // Render real Input control (compact inline-style wrapper)
+            s.cells[i].input.field.label = s.cells[i].row.name;
+            let inp_el, inp_ev = s.cells[i].input.field.render_control(ui, cell_w);
+            if inp_ev == kui::FieldEvent.Changed {
+                on_cell_manual_edit(s, i, rm);
             }
+            val_col = val_col.child(inp_el);
         } else {
+            let edit_id = kui_ui::eid_index(kui_ui::eid_child(base, "edit"), i);
             val_col = val_col.child(
                 kui_ui::div(ui)
-                    .id_u64(r_edit_id)
+                    .id_u64(edit_id)
                     .role(kgpui::Role.Button)
+                    .aria_label(s.cells[i].row.name)
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .min_w_0()
+                    .min_h(30.0)
                     .flex_row()
                     .items_center()
-                    .gap(6.0)
-                    .min_h(30.0)
                     .cursor_pointer()
-                    .text_size(12.0)
-                    .text_color(if is_failed { p.danger } else { p.secondary })
-                    .child(kui_ui::text_el(ui, st_lbl))
+                    .opacity(fade)
+                    .child(
+                        kui_ui::text_el(ui, st_txt)
+                            .text_size(12.0)
+                            .text_color(if s.cells[i].status == EnrichStatus.Failed { p.danger } else { p.secondary }),
+                    ),
             );
         }
 
-        if is_failed {
+        if has_val && s.cells[i].status != EnrichStatus.Done && s.cells[i].status != EnrichStatus.Idle {
             val_col = val_col.child(
-                kui_ui::div(ui)
+                kui_ui::text_el(ui, st_txt)
                     .text_size(12.0)
-                    .text_color(p.danger)
-                    .child(kui_ui::text_el(
-                        ui,
-                        kui::tr(ui, "Sample lookup failed; retry.", "样例查询失败，请重试。")
-                    ))
+                    .text_color(p.secondary)
+                    .opacity(fade),
             );
         }
-
-        if is_review {
-            var sug_buf: u8[..128] = [];
-            let sug_prefix = kui::tr(ui, "Suggested", "建议值");
-            for b in sug_prefix { sug_buf.push(b); }
-            sug_buf.push(':'); sug_buf.push(' ');
-            let sug_val = row_result_text(ui, i);
-            for b in sug_val { sug_buf.push(b); }
-
+        if s.cells[i].status == EnrichStatus.Failed && s.cells[i].error.len > 0 {
+            val_col = val_col.child(
+                kui_ui::text_el(ui, s.cells[i].error)
+                    .text_size(12.0)
+                    .text_color(p.danger),
+            );
+        }
+        if s.cells[i].has_pending {
+            var sug_txt: u8[>..] = [];
+            format(sug_txt, if zh { "建议值" } else { "Suggested" }, ": ", s.cells[i].pending.value);
+            let acc_lbl = if zh { "使用建议" } else { "Use suggestion" };
+            let keep_lbl = if zh { "保留当前值" } else { "Keep mine" };
             val_col = val_col
-                .child(
-                    kui_ui::div(ui)
-                        .text_size(12.0)
-                        .text_color(p.ink)
-                        .child(kui_ui::text_el(ui, sug_buf))
-                )
+                .child(kui_ui::text_el(ui, sug_txt).text_size(12.0).text_color(p.ink))
                 .child(
                     kui_ui::div(ui)
                         .flex_row()
                         .flex_wrap()
                         .gap(6.0)
                         .child(
-                            ui_btn(
-                                ui,
-                                eid_ci(sid, "enrich-accept", i),
-                                kui::tr(ui, "Use suggestion", "使用建议"),
-                                kui::ProBtnStyle.Secondary,
-                                28.0,
-                            )
+                            kui::face(ui, "", acc_lbl, 32.0, rad, kui::Tone.Clear)
+                                .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "accept"), i))
+                                .px_pad(8.0)
+                                .hover_bg(p.hover)
+                                .text(acc_lbl),
                         )
                         .child(
-                            ui_btn(
-                                ui,
-                                eid_ci(sid, "enrich-keep", i),
-                                kui::tr(ui, "Keep mine", "保留当前值"),
-                                kui::ProBtnStyle.Ghost,
-                                28.0,
-                            )
-                        )
+                            kui::face(ui, "", keep_lbl, 32.0, rad, kui::Tone.Clear)
+                                .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "keep"), i))
+                                .px_pad(8.0)
+                                .hover_bg(p.hover)
+                                .text(keep_lbl),
+                        ),
                 );
         }
-
-        if is_done {
+        if s.cells[i].has_source {
+            var src_txt: u8[>..] = [];
+            format(src_txt, s.cells[i].source.label, " ↗");
             val_col = val_col.child(
-                kui_ui::div(ui)
-                    .id_u64(eid_ci(sid, "enrich-source", i))
-                    .role(kgpui::Role.Button)
-                    .flex_row()
-                    .items_center()
+                kui::face(ui, "", if zh { "打开来源" } else { "Open source" }, 32.0, rad, kui::Tone.Clear)
+                    .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "source"), i))
+                    .justify_start()
+                    .max_w(168.0)
+                    .px_pad(4.0)
+                    .py_pad(4.0)
                     .gap(4.0)
-                    .px_pad(6.0)
-                    .py_pad(2.0)
-                    .rounded(rad)
-                    .bg(p.tray)
-                    .text_size(11.0)
-                    .text_color(p.secondary)
-                    .cursor_pointer()
-                    .whitespace_nowrap()
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Sample source ↗", "样例来源 ↗")))
+                    .hover_bg(p.tray)
+                    .child(kui_ui::text_el(ui, src_txt).text_size(12.0).line_height(16.0).text_color(p.secondary).truncate()),
             );
         }
 
-        // Row container
+        let row_bg = if s.cells[i].status == EnrichStatus.Running {
+            p.bright.opacity(0.05)
+        } else if s.cells[i].status == EnrichStatus.Failed {
+            p.danger.opacity(0.04)
+        } else if s.hovered_row == i {
+            p.hover.opacity(0.32)
+        } else {
+            kgpui::transparent_black()
+        };
+
+        let bm, has_bm = brand_for_company(s.cells[i].row.name);
+        var name_hdr = kui_ui::div(ui)
+            .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "name"), i))
+            .role(kgpui::Role.RowHeader)
+            .w_pct(0.30)
+            .min_w_0()
+            .flex_none()
+            .flex_col()
+            .border_r_1()
+            .border_color(p.line)
+            .pr(8.0)
+            .child(
+                kui_ui::div(ui)
+                    .flex_row()
+                    .items_center()
+                    .gap(8.0)
+                    .when(has_bm) { it.child(kui::brand_mark_el(ui, bm, 16.0, p.ink)) }
+                    .child(kui_ui::text_el(ui, s.cells[i].row.name).min_w_0().text_size(14.0).line_height(17.0).font_medium().text_color(p.ink).truncate()),
+            );
+        if s.cells[i].row.domain.len > 0 {
+            name_hdr = name_hdr.child(
+                kui_ui::text_el(ui, s.cells[i].row.domain).text_size(12.0).line_height(14.0).text_color(p.secondary).truncate(),
+            );
+        }
+
         var row_el = kui_ui::div(ui)
-            .id_u64(eid_ci(sid, "enrich-row", i))
+            .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "row"), i))
             .role(kgpui::Role.Row)
             .w_full()
-            .min_h(46.0)
+            .min_h(45.0)
             .flex_row()
             .items_center()
             .gap(12.0)
@@ -693,261 +768,236 @@ fn render(s: EnrichColumn&, ui: kui_ui::Ui&) -> kui_ui::El {
             .border_t_1()
             .border_color(p.line)
             .bg(row_bg)
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(eid_ci(sid, "enrich-name", i))
-                    .role(kgpui::Role.RowHeader)
-                    .w(176.0)
-                    .flex_none()
-                    .flex_col()
-                    .gap(1.0)
-                    .border_r_1()
-                    .border_color(p.line)
-                    .pr(8.0)
-                    .child(
-                        kui_ui::div(ui)
-                            .flex_row()
-                            .items_center()
-                            .gap(8.0)
-                            .child(bmark(ui, row_name(i), 16.0, p.ink))
-                            .child(
-                                kui_ui::div(ui)
-                                    .flex_1()
-                                    .min_w(0.0)
-                                    .text_size(14.0)
-                                    .font_medium()
-                                    .text_color(p.ink)
-                                    .truncate()
-                                    .child(kui_ui::text_el(ui, row_name(i)))
-                            )
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .text_size(11.0)
-                            .text_color(p.secondary)
-                            .truncate()
-                            .child(kui_ui::text_el(ui, row_domain(i)))
-                    )
-            )
+            .child(name_hdr)
             .child(val_col);
 
-        if !is_running && !is_queued {
+        if s.cells[i].status != EnrichStatus.Running && s.cells[i].status != EnrichStatus.Queued {
+            let btn_lbl = if s.cells[i].status == EnrichStatus.Failed {
+                if zh { "重试" } else { "Retry" }
+            } else {
+                if zh { "运行" } else { "Run" }
+            };
+            var aria_lbl: u8[>..] = [];
+            format(aria_lbl, btn_lbl, " ", s.cells[i].row.name);
             row_el = row_el.child(
-                ui_btn(
-                    ui,
-                    eid_ci(sid, "enrich-run", i),
-                    if is_failed { kui::tr(ui, "Retry", "重试") } else { kui::tr(ui, "Run", "运行") },
-                    kui::ProBtnStyle.Secondary,
-                    30.0,
-                )
-            );
-        } else {
-            row_el = row_el.child(
-                kui_ui::div(ui)
-                    .flex_none()
-                    .w(44.0)
-                    .flex_row()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        kui_ui::div(ui)
-                            .size(8.0)
-                            .rounded(4.0)
-                            .bg(if is_running { pal.blue } else { p.faint })
-                    )
+                kui::face(ui, "", aria_lbl, 32.0, rad, kui::Tone.Surface)
+                    .id_u64(kui_ui::eid_index(kui_ui::eid_child(base, "run"), i))
+                    .px_pad(8.0)
+                    .border_1()
+                    .border_color(p.line)
+                    .hover_bg(p.tray)
+                    .text(btn_lbl),
             );
         }
 
         rows_el = rows_el.child(row_el);
+        i += 1;
     }
 
-    // Actions footer
+    // Header + animated prompt drawer
+    let header = kui_ui::div(ui)
+        .id_u64(kui_ui::eid_child(base, "header"))
+        .role(kgpui::Role.Row)
+        .w_full()
+        .min_h(60.0)
+        .px_pad(12.0)
+        .py_pad(6.0)
+        .flex_row()
+        .items_center()
+        .gap(12.0)
+        .child(
+            kui_ui::div(ui)
+                .id_u64(kui_ui::eid_child(base, "title"))
+                .role(kgpui::Role.ColumnHeader)
+                .w_pct(0.30)
+                .flex_none()
+                .min_w_0()
+                .pr(8.0)
+                .border_r_1()
+                .border_color(p.line)
+                .child(kui_ui::text_el(ui, s.title).text_size(12.0).text_color(p.secondary).truncate()),
+        )
+        .child(
+            kui_ui::div(ui)
+                .id_u64(kui_ui::eid_child(base, "result-header"))
+                .role(kgpui::Role.ColumnHeader)
+                .min_w_0()
+                .flex_1()
+                .flex_col()
+                .child(kui_ui::text_el(ui, if zh { "补全结果" } else { "Enrichment" }).text_size(14.0).text_color(p.ink))
+                .child(kui_ui::text_el(ui, s.prompt.value()).text_size(12.0).text_color(p.secondary).truncate()),
+        );
+
     let toggle_lbl = if s.editor_open {
-        kui::tr(ui, "Close editor", "关闭编辑")
+        if zh { "关闭编辑" } else { "Close editor" }
     } else {
-        kui::tr(ui, "Edit instruction", "编辑指令")
+        if zh { "编辑指令" } else { "Edit instruction" }
     };
     var actions = kui_ui::div(ui)
         .flex_row()
         .flex_wrap()
-        .items_center()
         .gap(8.0)
-        .child(ui_btn(ui, toggle_id, toggle_lbl, kui::ProBtnStyle.Ghost, 32.0));
-
-    if any_running {
+        .child(
+            kui::face(ui, "", toggle_lbl, 32.0, rad, kui::Tone.Clear)
+                .id_u64(toggle_id)
+                .px_pad(8.0)
+                .hover_bg(p.hover)
+                .text(toggle_lbl),
+        );
+    if running_any {
+        let lbl = if zh { "停止" } else { "Stop" };
         actions = actions.child(
-            ui_btn(ui, stop_id, kui::tr(ui, "Stop", "停止"), kui::ProBtnStyle.Secondary, 32.0)
+            kui::face(ui, "", lbl, 32.0, rad, kui::Tone.Surface)
+                .id_u64(stop_id)
+                .px_pad(8.0)
+                .border_1()
+                .border_color(p.line)
+                .hover_bg(p.hover)
+                .text(lbl),
         );
     } else {
+        let lbl = if zh { "全部运行" } else { "Run all" };
         actions = actions.child(
-            ui_btn(ui, run_all_id, kui::tr(ui, "Run all", "全部运行"), kui::ProBtnStyle.Primary, 32.0)
+            kui::face(ui, "", lbl, 32.0, rad, kui::Tone.Primary)
+                .id_u64(all_id)
+                .px_pad(8.0)
+                .text(lbl),
         );
     }
-
+    let undo_lbl = if zh { "撤销" } else { "Undo" };
     actions = actions.child(
-        ui_btn(ui, undo_id, kui::tr(ui, "Undo", "撤销"), kui::ProBtnStyle.Ghost, 32.0)
+        kui::face(ui, "", if zh { "撤销填写" } else { "Undo fill" }, 32.0, rad, kui::Tone.Clear)
+            .id_u64(undo_id)
+            .px_pad(8.0)
+            .hover_bg(p.hover)
+            .text(undo_lbl),
     );
 
-    // Table card
-    var card = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_child(sid, "enrich-column"))
+    var table = kui_ui::div(ui)
+        .id_u64(base)
         .role(kgpui::Role.Table)
+        .aria_label(s.title)
         .w_full()
         .max_w(760.0)
         .rounded(rad)
-        .border(1.0)
+        .border_1()
         .border_color(p.line)
         .bg(p.panel)
         .flex_col()
         .child(header);
 
-    if editor_h > 0.01 {
-        card = card.child(
+    if editor_h > 0.001 {
+        s.prompt.field.label = if zh { "处理指令" } else { "Instruction" };
+        let pr_el, pr_ev = s.prompt.field.render_control(ui, max(120.0, tbl_w - 40.0));
+        if pr_ev == kui::FieldEvent.Changed && s.prompt.value() != s.batch_prompt && running_any {
+            stop(s, rm);
+        }
+        table = table.child(
             kui_ui::div(ui)
                 .w_full()
-                .px_pad(16.0)
-                .pb(12.0)
-                .flex_col()
-                .gap(8.0)
-                .child(
-                    kui_ui::div(ui)
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            kui_ui::div(ui)
-                                .text_size(12.0)
-                                .font_medium()
-                                .text_color(p.secondary)
-                                .child(kui_ui::text_el(ui, kui::tr(ui, "Instruction", "处理指令")))
-                        )
-                        .child(
-                            ui_btn(
-                                ui,
-                                prompt_preset_id,
-                                kui::tr(ui, "Switch prompt", "切换指令"),
-                                kui::ProBtnStyle.Ghost,
-                                24.0,
-                            )
-                        )
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .w_full()
-                        .min_h(52.0)
-                        .p(10.0)
-                        .rounded(rad)
-                        .border(1.0)
-                        .border_color(p.line)
-                        .bg(p.stage)
-                        .text_size(13.0)
-                        .text_color(p.ink)
-                        .child(kui_ui::text_el(ui, inst_buf))
-                )
+                .h(152.0 * editor_h)
+                .px_pad(20.0)
+                .pb(16.0)
+                .overflow_hidden()
+                .child(pr_el),
         );
     }
 
-    card = card
+    table = table
         .child(rows_el)
-        .child(
-            kui_ui::div(ui)
-                .border_t_1()
-                .border_color(p.line)
-                .p(10.0)
-                .child(actions)
-        );
+        .child(kui_ui::div(ui).w_full().border_t_1().border_color(p.line).p(8.0).child(actions));
 
-    var wrap = kui_ui::div(ui)
-        .w_full()
-        .flex_col()
-        .gap(10.0)
-        .child(card);
-
-    if s.source_note {
-        wrap = wrap.child(
-            kui_ui::div(ui)
-                .text_size(12.0)
-                .text_color(p.secondary)
-                .child(kui_ui::text_el(
-                    ui,
-                    kui::tr(
-                        ui,
-                        "Sample source selected; no page was opened.",
-                        "已选择样例来源，未打开网页。",
-                    )
-                ))
-        );
-    }
-
-    wrap
+    return table, s.last_event;
 }
 
+struct EnrichDemoSlot {
+    col: EnrichColumn = EnrichColumn {},
+    req_seen: u64[8] = [0, 0, 0, 0, 0, 0, 0, 0],
+    req_start: f64[8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    failed_once: bool = false,
+}
+
+var demo_slots: EnrichDemoSlot[24] = [EnrichDemoSlot {}; 24];
+
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let sid = kui_ui::eid_hash("enrich-column-demo");
-    var col = new("enrich-column-demo");
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+    let slot .= demo_slots[ui.preview_slot];
+
+    if ui.begin_demo("demo:enrich-column", true) {
+        let rows: EnrichRow[5] = [
+            with_domain(row_new("linear", "Linear"), "linear.app"),
+            with_domain(row_new("vercel", "Vercel"), "vercel.com"),
+            with_domain(row_new("notion", "Notion"), "notion.so"),
+            with_domain(row_new("figma", "Figma"), "figma.com"),
+            with_domain(row_new("stripe", "Stripe"), "stripe.com"),
+        ];
+        slot.col = with_concurrency(
+            with_id(
+                new(
+                    if zh { "客户" } else { "Accounts" },
+                    rows,
+                    if zh { "用一句话总结主要产品定位与目标团队。" } else { "Summarize primary product focus and target team in one line." },
+                    zh,
+                ),
+                "enrich-column",
+            ),
+            2,
+        );
+        var k: i64 = 0;
+        while k < 8 { slot.req_seen[k] = 0; slot.req_start[k] = 0.0; k += 1; }
+        slot.failed_once = false;
+    }
+
+    // Drive simulated enrichment queue (0.50s per running cell, requesting animation frames!)
     let now = kui_ui::now_secs();
+    let answers: (const u8[:])[5] = if zh {
+        [
+            "面向研发团队的问题追踪与迭代规划平台",
+            "面向前端与全栈团队的云端部署与预览平台",
+            "融合文档、知识库与项目管理的协作工作区",
+            "支持实时多人协作的界面设计与原型工具",
+            "面向互联网企业的支付与计费基础设施",
+        ]
+    } else {
+        [
+            "Issue tracking and cycle planning for software teams",
+            "Frontend cloud and preview deployments for web teams",
+            "Connected docs, wikis, and projects workspace",
+            "Collaborative interface design and prototyping tool",
+            "Online payments and billing infrastructure for platforms",
+        ]
+    };
+    let srcs: (const u8[:])[5] = ["linear.app", "vercel.com", "notion.so", "figma.com", "stripe.com"];
 
-    // Load persisted state across frames
-    {
-        let st .= ui.state_of(sid);
-        if !st.initialized {
-            st.initialized = true;
-            st.bool_val = false; // editor_open
-            st.int_val = 1;      // bit0=fail_once, bit1=source_note
-            st.primary_slide = kui_ui::slide_snappy(0.0);
-            // Seed initial state: Linear Done, Vercel Queued/Ready for user to click Run all
-            col.row_status[0] = 3;
-            col.row_had_val[0] = true;
-        } else {
-            col.editor_open = st.bool_val;
-            col.fail_once = (st.int_val & 1) != 0;
-            col.source_note = (st.int_val & 2) != 0;
-            col.editor_height = st.primary_slide;
+    var ci: i64 = 0;
+    while ci < slot.col.cells.len {
+        let req = slot.col.cells[ci].request;
+        if req != 0 {
+            if slot.req_seen[ci] != req {
+                slot.req_seen[ci] = req;
+                slot.req_start[ci] = now;
+            }
+            if now - slot.req_start[ci] >= 0.50 {
+                let ed_id = kui_ui::eid_child(slot.col.cells[ci].input.field.id, "editor");
+                if ci == 2 && !slot.failed_once {
+                    slot.failed_once = true;
+                    let _ = slot.col.fail(req, if zh { "来源站点请求超时" } else { "Source lookup timed out" }, rm);
+                } else {
+                    let res = with_source(result_new(answers[ci]), source_new(srcs[ci], str("https://", srcs[ci])));
+                    let _ = slot.col.finish(req, res, ui.is_focused(ed_id), rm);
+                }
+            } else {
+                ui.request_animation_frame();
+            }
         }
-    }
-    for i in 0..7 {
-        let rsid = eid_ci(sid, "row-state", i);
-        let rs .= ui.state_of(rsid);
-        if !rs.initialized {
-            rs.initialized = true;
-            rs.int_val = col.row_status[i];
-            rs.bool_val = col.row_had_val[i];
-            rs.clock.start_secs = -1.0;
-            rs.float_val = 0.0; // bit0=edited, bit1=before_val
-        } else {
-            col.row_status[i] = rs.int_val;
-            col.row_had_val[i] = rs.bool_val;
-            col.row_start[i] = rs.clock.start_secs;
-            let flags = rs.float_val as i64;
-            col.row_edited[i] = (flags & 1) != 0;
-            col.row_before_val[i] = (flags & 2) != 0;
-        }
+        ci += 1;
     }
 
-    let _ = now;
-    let out = render(col, ui);
-
-    // Persist state back
-    {
-        let st .= ui.state_of(sid);
-        st.bool_val = col.editor_open;
-        var mask: i64 = 0;
-        if col.fail_once { mask = mask | 1; }
-        if col.source_note { mask = mask | 2; }
-        st.int_val = mask;
-        st.primary_slide = col.editor_height;
-    }
-    for i in 0..7 {
-        let rsid = eid_ci(sid, "row-state", i);
-        let rs .= ui.state_of(rsid);
-        rs.int_val = col.row_status[i];
-        rs.bool_val = col.row_had_val[i];
-        rs.clock.start_secs = col.row_start[i];
-        var f: i64 = 0;
-        if col.row_edited[i] { f = f | 1; }
-        if col.row_before_val[i] { f = f | 2; }
-        rs.float_val = f;
-    }
-
-    out
+    let tbl_el, _ = slot.col.render(ui);
+    kui_ui::div(ui)
+        .w_full()
+        .flex_col()
+        .items_center()
+        .child(tbl_el)
 }

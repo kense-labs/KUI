@@ -447,7 +447,7 @@ fn render_faq_items(en: bool, count: i64) -> u8[>..] {
     let a1 = tr(en, "No. KUI is written 100% in K on top of official KGPUI v1.1.2. The same source renders natively on macOS Metal, Windows D3D12, Linux Vulkan, and browser Canvas2D.", "不需要。KUI 100% 使用 K 语言编写并直接运行于官方 KGPUI v1.1.2 之上，同一份源码即可在 macOS Metal、Windows D3D12、Linux Vulkan 与浏览器 Canvas2D 中原生渲染。");
 
     let q2 = tr(en, "How do I install a component?", "如何将组件安装到我的项目？");
-    let a2 = tr(en, "Run kui init once in your K workspace, then run kui add <name> (for example kui add approval-card). You can also import kui/registry directly as a K module.", "在 K 工程目录执行一次 kui init，随后运行 kui add <组件名>（例如 kui add approval-card）即可复制源码；也可以直接通过 import kui from \"./kui/registry\" 引用完整组件库。");
+    let a2 = tr(en, "Run kui init once in your K workspace, then run kui add <name> (for example kui add approval-card). You can also declare kui and kgpui ^1.1.2 in k.kcl and write import kui; directly.", "在 K 工程目录执行一次 kui init，随后运行 kui add <组件名>（例如 kui add approval-card）即可复制源码；也可以直接在 k.kcl 中引入 kui 与 kgpui ^1.1.2 后使用 import kui;。");
 
     let q3 = tr(en, "Does it work with KWork, Claude Code, Cursor, or Codex?", "能配合 KWork、Claude Code、Cursor 或 Codex 使用吗？");
     let a3 = tr(en, "Yes. Point your coding agent to /llms.txt or any /md/<component>.md spec. Agents can search all components, inspect props, and run kui add cleanly without keys.", "可以。直接让编程智能体读取 /llms.txt 或任意组件的 /md/<id>.md 规格文件，即可自动选型、查看 API 并通过 kui add 安装源码，无需额外密钥。");

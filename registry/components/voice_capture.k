@@ -15,11 +15,12 @@ import engine.style;
 import engine.state;
 import engine.element;
 import foundation.theme;
+import primitives.control;
+import primitives.family;
 import primitives.pro_icons;
 import components.pro_chrome;
 
 let ICON_OPTION_SVG: const u8[:] = "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\"><path d=\"M4 7h4.5l5 10H20M14.5 7H20\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
-let ICON_RETURN_SVG: const u8[:] = "<svg viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"none\"><path d=\"M18 6v4.5a2.5 2.5 0 0 1-2.5 2.5H6m3.5-3.5L6 13l3.5 3.5\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 
 // Default 68-bar speech rhythm profile (`<= 3` represents quiet breath pauses).
 let DEFAULT_VOICE_PROFILE: u8[68] = [
@@ -35,6 +36,10 @@ enum VoicePhase {
     Done,
 }
 
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
+
 // ── Upstream Speech Rhythm & Timer Math ──────────────────────────────────────
 
 fn format_voice_timer(seconds_in: i64) -> u8[..16] {
@@ -42,10 +47,21 @@ fn format_voice_timer(seconds_in: i64) -> u8[..16] {
     let mins = seconds / 60;
     let secs = seconds % 60;
     var out: u8[..16] = [];
-    if mins >= 10 {
-        out.push(('0' + ((mins / 10) % 10)) as u8);
+    if mins == 0 {
+        out.push('0');
+    } else {
+        var rev: u8[..10] = [];
+        var m = mins;
+        while m > 0 {
+            rev.push(('0' + (m % 10)) as u8);
+            m = m / 10;
+        }
+        var i = rev.len - 1;
+        while i >= 0 {
+            out.push(rev[i]);
+            i -= 1;
+        }
     }
-    out.push(('0' + (mins % 10)) as u8);
     out.push(':');
     out.push(('0' + (secs / 10)) as u8);
     out.push(('0' + (secs % 10)) as u8);
@@ -54,7 +70,7 @@ fn format_voice_timer(seconds_in: i64) -> u8[..16] {
 
 fn bar_harmonic(elapsed_ms: f32, idx: i64) -> f32 {
     let period = (640 + ((idx * 53) % 5) * 110) as f32;
-    let shifted = elapsed_ms + (idx as f32) * 70.0;
+    let shifted = elapsed_ms + idx * 70.0;
     let n = (shifted - floor(shifted / period) * period) / period;
     let tau = TAU as f32;
     let raw = 0.66 + 0.36 * sin(tau * n) + 0.12 * sin(2.0 * tau * n + 1.0);
@@ -67,7 +83,7 @@ fn bar_height_px(weight: u8, idx: i64, moving: bool, elapsed_ms: f32, loudness: 
     let wave = if moving { bar_harmonic(elapsed_ms, idx) } else { bar_harmonic(0.0, idx) };
     let gain = max(0.0, min(2.0, loudness));
     if gain <= 0.02 { return min_dot; }
-    let raw = (weight as f32) * 1.6 * wave * gain;
+    let raw = weight * 1.6 * wave * gain;
     let rounded = max(min_dot, round(raw));
     let ri = rounded as i64;
     let parity_adj = if ((ri - 2) % 2) != 0 { rounded + 1.0 } else { rounded };
@@ -110,17 +126,14 @@ fn render_fading_panel_canvas(
     let fade_w = min(132.0, bw * 0.34);
     let solid_w = max(r + 12.0, bw - fade_w);
 
-    // Soft elevation shadow under solid portion
     pb.reset();
     add_left_rounded_rect(pb, 2.0, 6.0, solid_w, max(1.0, bh - 2.0), r);
     pb.fill_into(dl, shadow_col);
 
-    // Solid left panel body
     pb.reset();
     add_left_rounded_rect(pb, 0.0, 0.0, solid_w, bh, r);
     pb.fill_into(dl, panel_bg);
 
-    // Top, left, bottom 1px border on solid portion
     let k = 0.5522848 * r;
     pb.reset();
     pb.move_to(kui_ui::point(solid_w, 0.5));
@@ -139,14 +152,13 @@ fn render_fading_panel_canvas(
     pb.line_to(kui_ui::point(solid_w, bh - 0.5));
     pb.stroke_into(dl, 1.0, border_col, false);
 
-    // Right horizontal quadratic fade-out tail (28 slices)
     let slices: i64 = 28;
-    let slice_w = fade_w / (slices as f32);
+    let slice_w = fade_w / slices;
     for i in 0..slices {
-        let u = ((i as f32) + 0.5) / (slices as f32);
+        let u = (i + 0.5) / slices;
         let fade = (1.0 - u) * (1.0 - u);
         if fade <= 0.004 { continue; }
-        let sx = solid_w + (i as f32) * slice_w;
+        let sx = solid_w + i * slice_w;
         let sw = slice_w + 0.4;
 
         pb.reset();
@@ -157,7 +169,6 @@ fn render_fading_panel_canvas(
         pb.add_rect(sx, 0.0, sw, bh);
         pb.fill_into(dl, panel_bg.opacity(panel_bg.a * fade));
 
-        // Top & bottom fading border strokes
         pb.reset();
         pb.add_rect(sx, 0.0, sw, 1.0);
         pb.fill_into(dl, border_col.opacity(border_col.a * fade));
@@ -179,6 +190,7 @@ fn render_well_canvas(
     moving: bool,
     active_ms: f32,
     loudness: f32,
+    custom_bars: const u8[:],
 ) -> kui_ui::El {
     var dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
@@ -186,30 +198,29 @@ fn render_well_canvas(
     let fade_w = min(126.0, bw * 0.34);
     let solid_w = max(r + 8.0, bw - fade_w);
 
-    // Quiet well solid left region
     pb.reset();
     add_left_rounded_rect(pb, 0.0, 0.0, solid_w, bh, r);
     pb.fill_into(dl, well_bg);
 
-    // Quadratic right-edge fade tail (20 slices)
     let slices: i64 = 20;
-    let slice_w = fade_w / (slices as f32);
+    let slice_w = fade_w / slices;
     for i in 0..slices {
-        let u = ((i as f32) + 0.5) / (slices as f32);
+        let u = (i + 0.5) / slices;
         let fade = (1.0 - u) * (1.0 - u);
         if fade <= 0.005 { continue; }
-        let sx = solid_w + (i as f32) * slice_w;
+        let sx = solid_w + i * slice_w;
         pb.reset();
         pb.add_rect(sx, 0.0, slice_w + 0.4, bh);
         pb.fill_into(dl, well_bg.opacity(well_bg.a * fade));
     }
 
-    // 68 vertical waveform bars (`2px` wide, `5px` pitch starting at `20px`)
     let bar_w: f32 = 2.0;
     let pitch: f32 = 5.0;
     let start_x: f32 = 20.0;
-    for idx in 0..68 {
-        let bx = start_x + (idx as f32) * pitch;
+    let bar_count: i64 = if custom_bars.len > 0 { custom_bars.len } else { 68 };
+    var idx: i64 = 0;
+    while idx < bar_count {
+        let bx = start_x + idx * pitch;
         if bx + bar_w > bw - 6.0 { break; }
         let right_fade = if bx <= solid_w {
             1.0
@@ -217,12 +228,17 @@ fn render_well_canvas(
             let u = kui_ui::clamp01((bx - solid_w) / fade_w);
             (1.0 - u) * (1.0 - u)
         };
-        if right_fade <= 0.02 { continue; }
-        let h = min(bh - 12.0, bar_height_px(DEFAULT_VOICE_PROFILE[idx], idx, moving, active_ms, loudness));
+        if right_fade <= 0.02 {
+            idx += 1;
+            continue;
+        }
+        let weight = if custom_bars.len > 0 { custom_bars[idx] } else { DEFAULT_VOICE_PROFILE[idx % 68] };
+        let h = min(bh - 12.0, bar_height_px(weight, idx, moving, active_ms, loudness));
         let by = round((bh - h) * 0.5);
         pb.reset();
         pb.add_rounded_rect(bx, by, bar_w, h, 1.0, 1.0);
         pb.fill_into(dl, bar_tint.opacity(bar_tint.a * right_fade));
+        idx += 1;
     }
 
     kui_ui::canvas_el(ui, bw, bh, dl.vertices)
@@ -254,112 +270,248 @@ fn render_kbd_cap(ui: kui_ui::Ui&, label: const u8[:], is_opt: bool, bg: kgpui::
     cap
 }
 
-// ── VoiceCapture State & Component ───────────────────────────────────────────
+// ── VoiceCapture State & Builders ────────────────────────────────────────────
 
-fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&) -> f32 {
-    let v, act = s.value(ui.reduced_motion);
+fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&, reduced: bool) -> f32 {
+    let v, act = s.value(reduced);
     if act { ui.request_animation_frame(); }
     v
 }
 
 struct VoiceCapture {
-    id: u64,
+    id: u64 = 0,
     playing: bool = true,
     paused: bool = false,
     start_seconds: i64 = 14,
     loudness: f32 = 1.0,
+    custom_bars: u8[..128] = [],
+    loading: bool = false,
+    empty: bool = false,
     confirmed_at: f64 = -10.0,
     boost_at: f64 = -10.0,
-    amp_slide: kui_ui::Slide = kui_ui::slide_new(1.0),
-    boost_slide: kui_ui::Slide = kui_ui::slide_snappy(0.0),
-    state_slide: kui_ui::Slide = kui_ui::slide_snappy(0.0),
+    amp_slide: kui_ui::Slide = kui_ui::Slide {},
+    boost_slide: kui_ui::Slide = kui_ui::Slide {},
+    state_slide: kui_ui::Slide = kui_ui::Slide {},
     started_at: f64 = 0.0,
     accumulated_ms: f64 = 0.0,
     segment_started_at: f64 = 0.0,
+    event_paused: bool = false,
+    event_confirmed: bool = false,
+    event_cancelled: bool = false,
+    event_elapsed_seconds: i64 = 0,
 }
 
-var vc_state: VoiceCapture = VoiceCapture { id: 0, .. };
-var vc_init: bool = false;
+fn new(id: const u8[:] = "voice-capture") -> VoiceCapture {
+    let now = kui_ui::now_secs();
+    VoiceCapture {
+        id: kui_ui::eid_hash(id),
+        amp_slide: kui_ui::slide_new(1.0),
+        boost_slide: kui_ui::slide_snappy(0.0),
+        state_slide: kui_ui::slide_snappy(0.0),
+        started_at: now,
+        segment_started_at: now,
+        ..
+    }
+}
 
-fn toggle_pause(st: VoiceCapture&, now: f64) {
+fn with_playing(st: VoiceCapture, on: bool) -> VoiceCapture {
+    var out = st; out.playing = on; out
+}
+fn with_start_seconds(st: VoiceCapture, secs: i64) -> VoiceCapture {
+    var out = st; out.start_seconds = max(0, secs); out
+}
+fn with_loudness(st: VoiceCapture, l: f32) -> VoiceCapture {
+    var out = st;
+    out.loudness = kui_ui::clampf(l, 0.0, 2.0);
+    out.amp_slide.reset(out.loudness);
+    out
+}
+fn with_bars(st: VoiceCapture, bars: const u8[:]) -> VoiceCapture {
+    var out = st;
+    let n = min(128, bars.len);
+    out.custom_bars.resize(n, 0);
+    var i: i64 = 0;
+    while i < n { out.custom_bars[i] = bars[i]; i += 1; }
+    out
+}
+fn with_loading(st: VoiceCapture, on: bool) -> VoiceCapture {
+    var out = st; out.loading = on; out
+}
+fn with_empty(st: VoiceCapture, on: bool) -> VoiceCapture {
+    var out = st; out.empty = on; out
+}
+fn set_loudness(st: VoiceCapture&, l: f32) {
+    st.loudness = kui_ui::clampf(l, 0.0, 2.0);
+}
+fn is_paused(st: const VoiceCapture&) -> bool { st.paused }
+
+fn current_seconds(st: const VoiceCapture&, ui: const kui_ui::Ui&) -> i64 {
+    let reduced = is_reduced(ui);
+    var active_ms: f32 = 0.0;
+    if st.playing && !reduced {
+        if st.paused {
+            active_ms = st.accumulated_ms as f32;
+        } else {
+            active_ms = (st.accumulated_ms + max(0.0, (kui_ui::now_secs() - st.segment_started_at) * 1000.0)) as f32;
+        }
+    }
+    st.start_seconds + (floor(active_ms / 1000.0) as i64)
+}
+
+fn pulse_waveform(st: VoiceCapture&, now: f64, reduced: bool) {
+    // Rust parity: pulsing waveform while paused unpauses dictation!
     if st.paused {
         st.paused = false;
         st.confirmed_at = -10.0;
         st.segment_started_at = now;
+    }
+    if reduced { return; }
+    st.boost_at = now;
+    // Exact Rust boost peak: 0.09s peak (at 80ms > 0.6), held 180ms, decayed 0.38s
+    st.boost_slide.duration(1.0, 0.09, false);
+}
+
+fn toggle_pause(st: VoiceCapture&, now: f64, reduced: bool = false) {
+    if st.paused {
+        st.paused = false;
+        st.confirmed_at = -10.0;
+        st.segment_started_at = now;
+        pulse_waveform(st, now, reduced);
     } else {
         st.accumulated_ms += max(0.0, (now - st.segment_started_at) * 1000.0);
         st.paused = true;
+        st.confirmed_at = -10.0;
     }
+    st.event_paused = true;
 }
 
-fn confirm_voice(st: VoiceCapture&, now: f64) {
-    if !st.paused {
-        st.accumulated_ms += max(0.0, (now - st.segment_started_at) * 1000.0);
-        st.segment_started_at = now;
-    }
-    st.paused = false;
+fn confirm_voice(st: VoiceCapture&, now: f64, elapsed_secs: i64 = 0) {
+    // Rust parity: confirm preserves `st.paused` and does NOT mutate `accumulated_ms`!
     st.confirmed_at = now;
+    st.event_confirmed = true;
+    st.event_elapsed_seconds = elapsed_secs;
 }
 
-fn cancel_voice(st: VoiceCapture&, now: f64) {
-    st.paused = true;
+fn cancel_voice(st: VoiceCapture&, now: f64, reduced: bool = false) {
+    // Rust parity: cancel resets to live recording (`paused = false`) & decays boost over 0.16s!
+    st.paused = false;
     st.confirmed_at = -10.0;
     st.accumulated_ms = 0.0;
     st.segment_started_at = now;
-}
-
-fn pulse_waveform(st: VoiceCapture&, now: f64, reduced: bool) {
-    if reduced { return; }
-    st.boost_at = now;
-    st.boost_slide.duration(1.0, 0.07, false);
+    st.boost_at = -10.0;
+    st.boost_slide.duration(0.0, 0.16, reduced);
+    st.event_cancelled = true;
 }
 
 fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::pro_palette();
     let dark = p.dark;
-    let reduced = ui.reduced_motion;
+    let reduced = is_reduced(ui);
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let now = kui_ui::now_secs();
     let total_elapsed_s = max(0.0, (now - st.started_at) as f32);
+    st.event_paused = false;
+    st.event_confirmed = false;
+    st.event_cancelled = false;
+
+    if st.loading {
+        let phase = if reduced { 0.0 } else {
+            let f = (now as f32) / 1.4;
+            ui.request_animation_frame();
+            f - floor(f)
+        };
+        let sk_w = min(380.0, max(260.0, ui.viewport_w - 32.0));
+        return kui_ui::div(ui)
+            .id_u64(st.id)
+            .w_full()
+            .min_h(160.0)
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_skeleton_bar_shimmer(ui, sk_w, 124.0, 20.0, phase));
+    }
+
+    if st.empty {
+        return kui_ui::div(ui)
+            .id_u64(st.id)
+            .w_full()
+            .min_h(160.0)
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_empty_state(
+                ui,
+                kui::ProIcon.Mic,
+                kui::tr(ui, "Microphone idle", "麦克风待机"),
+                kui::tr(ui, "Start dictation to capture live audio.", "开始语音输入以实时捕捉波形。"),
+            ));
+    }
 
     let well_id = kui_ui::eid_child(st.id, "well-pulse");
     let rec_id = kui_ui::eid_child(st.id, "rec-toggle");
     let done_id = kui_ui::eid_child(st.id, "done-btn");
     let cancel_id = kui_ui::eid_child(st.id, "cancel-btn");
 
-    // 1. Handle interactions (clicks + keyboard shortcuts)
-    if ui.was_clicked(rec_id) {
-        toggle_pause(st, now);
+    var pre_active_ms: f32 = 0.0;
+    if st.playing && !reduced {
+        if st.paused {
+            pre_active_ms = st.accumulated_ms as f32;
+        } else {
+            pre_active_ms = (st.accumulated_ms + max(0.0, (now - st.segment_started_at) * 1000.0)) as f32;
+        }
+    }
+    let pre_secs = st.start_seconds + (floor(pre_active_ms / 1000.0) as i64);
+
+    // 1. Handle interactions (clicks + focus-guarded native K keyboard shortcuts including Alt+Space!)
+    var btn_clicked = false;
+    if ui.was_clicked(rec_id) && !ui.click_from_keyboard {
+        toggle_pause(st, now, reduced);
         ui.request_animation_frame();
-    } else if ui.was_clicked(done_id) {
-        confirm_voice(st, now);
+        btn_clicked = true;
+    } else if ui.was_clicked(done_id) && !ui.click_from_keyboard {
+        confirm_voice(st, now, pre_secs);
         ui.request_animation_frame();
-    } else if ui.was_clicked(cancel_id) {
-        cancel_voice(st, now);
+        btn_clicked = true;
+    } else if ui.was_clicked(cancel_id) && !ui.click_from_keyboard {
+        cancel_voice(st, now, reduced);
         ui.request_animation_frame();
-    } else if ui.was_clicked(well_id) {
+        btn_clicked = true;
+    } else if ui.was_clicked(well_id) && !ui.click_from_keyboard {
         pulse_waveform(st, now, reduced);
         ui.request_animation_frame();
+        btn_clicked = true;
     }
 
-    if ui.key_pressed_named("Escape") || ui.key_pressed_named("escape") {
-        cancel_voice(st, now);
-        ui.request_animation_frame();
-    } else if ui.key_pressed_named("Enter") || ui.key_pressed_named("enter") {
-        confirm_voice(st, now);
-        ui.request_animation_frame();
-    } else if ui.key_pressed_named(" ") || ui.key_pressed_named("space") {
-        toggle_pause(st, now);
-        ui.request_animation_frame();
-    } else if ui.key_pressed_named("ArrowUp") || ui.key_pressed_named("up") || ui.key_pressed_named("b") || ui.key_pressed_named("B") {
-        pulse_waveform(st, now, reduced);
-        ui.request_animation_frame();
+    let focused_any = ui.is_focused(st.id) || ui.is_focused(well_id) || ui.is_focused(rec_id) || ui.is_focused(done_id) || ui.is_focused(cancel_id);
+    if !btn_clicked && focused_any {
+        var ev_i: i64 = 0;
+        while ev_i < ui.events.len {
+            let ev = ui.events[ev_i];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let kn = ui.event_key_name(ev);
+                if kn == "Escape" {
+                    cancel_voice(st, now, reduced);
+                    ui.request_animation_frame();
+                } else if kn == "Return" || (kn == "Space" && ev.alt) {
+                    confirm_voice(st, now, pre_secs);
+                    ui.request_animation_frame();
+                } else if kn == "Space" {
+                    toggle_pause(st, now, reduced);
+                    ui.request_animation_frame();
+                } else if kn == "Up" || kn == "b" || kn == "B" {
+                    pulse_waveform(st, now, reduced);
+                    ui.request_animation_frame();
+                }
+            }
+            ev_i += 1;
+        }
     }
 
-    // Decay waveform click-boost cleanly after 70ms peak
+    // Decay waveform click-boost cleanly after 180ms hold over 0.38s (matches Rust test #3!)
     if st.boost_at >= 0.0 {
         let boost_age = (now - st.boost_at) as f32;
-        if boost_age >= 0.07 {
-            st.boost_slide.duration(0.0, 0.42, reduced);
+        if boost_age >= 0.18 {
+            st.boost_slide.duration(0.0, 0.38, reduced);
             st.boost_at = -10.0;
         } else {
             ui.request_animation_frame();
@@ -388,7 +540,7 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         Done => false,
     };
     let moving = st.playing && !reduced && is_rec_or_trans;
-    if moving || st.confirmed_at >= 0.0 {
+    if moving || (!reduced && st.confirmed_at >= 0.0) {
         ui.request_animation_frame();
     }
 
@@ -404,11 +556,11 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         Transcribing => 0.66,
         Done => 1.0,
     };
-    st.amp_slide.duration(target_amp, 0.24, reduced);
-    st.state_slide.duration(target_state_val, 0.24, reduced);
-    let sprung_amp = slide_get(st.amp_slide, ui);
-    let boost_t = kui_ui::clamp01(slide_get(st.boost_slide, ui));
-    let state_t = kui_ui::clamp01(slide_get(st.state_slide, ui));
+    if abs(st.amp_slide.to - target_amp) > 0.002 { st.amp_slide.duration(target_amp, 0.24, reduced); }
+    if abs(st.state_slide.to - target_state_val) > 0.002 { st.state_slide.duration(target_state_val, 0.24, reduced); }
+    let sprung_amp = slide_get(st.amp_slide, ui, reduced);
+    let boost_t = kui_ui::clamp01(slide_get(st.boost_slide, ui, reduced));
+    let state_t = kui_ui::clamp01(slide_get(st.state_slide, ui, reduced));
     let eff_loudness = max(0.0, min(2.0, sprung_amp + 0.68 * boost_t));
 
     var active_ms: f32 = 0.0;
@@ -442,18 +594,18 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         Paused => kui::pro_mix_color(bar_col, kui_ui::rgb(0xa855f7), boost_t * 0.28),
     };
 
-    // 4. Breathing / morphing indicator
+    // 4. Breathing / morphing indicator (uses animated pro_check_draw on Done!)
     let rec_hovered = ui.is_hovered(rec_id);
     var dot_alpha: f32 = 1.0;
     match voice_phase {
         Paused => { dot_alpha = 0.88; },
         Transcribing => {
-            dot_alpha = 0.65 + 0.35 * cos((total_elapsed_s / 0.55) * (TAU as f32));
+            dot_alpha = 0.65 + 0.35 * cos((total_elapsed_s / 0.55) * TAU);
         },
         Done => { dot_alpha = 1.0; },
         Recording => {
             if moving {
-                dot_alpha = 0.675 + 0.325 * cos((total_elapsed_s / 1.6) * (TAU as f32));
+                dot_alpha = 0.675 + 0.325 * cos((total_elapsed_s / 1.6) * TAU);
             }
         },
     }
@@ -467,7 +619,7 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
     var rec_indicator = kui_ui::div(ui);
     match voice_phase {
         Done => {
-            rec_indicator = kui::pro_icon(ui, kui::ProIcon.Check, 12.0, p.green);
+            rec_indicator = kui::pro_check_draw(ui, kui_ui::eid_child(st.id, "done-chk"), true, 12.0, false, p.green);
         },
         Paused => {
             rec_indicator = kui::pro_icon(ui, kui::ProIcon.Play, 10.0, dot_color);
@@ -490,8 +642,11 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         .id_u64(rec_id)
         .role(kgpui::Role.Button)
         .aria_label(rec_aria)
+        .tab_index(0)
+        .focus_ring(p.focus)
         .cursor_pointer()
         .flex_none()
+        .ml(-4.0)
         .min_w(46.0)
         .h(24.0)
         .px_pad(5.0)
@@ -514,7 +669,6 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .text_size(12.0)
                 .line_height(16.0)
                 .font_medium()
-                .font_mono()
                 .text_color(ink_col)
                 .whitespace_nowrap()
         );
@@ -535,10 +689,13 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     let done_hov = ui.is_hovered(done_id);
-    let done_btn = kui_ui::div(ui)
+    let compact = ui.viewport_w < 370.0;
+    var done_btn = kui_ui::div(ui)
         .id_u64(done_id)
         .role(kgpui::Role.Button)
         .aria_label(kui::tr(ui, "Done", "完成"))
+        .tab_index(0)
+        .focus_ring(p.focus)
         .cursor_pointer()
         .flex_none()
         .h(24.0)
@@ -548,27 +705,25 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         .flex_row()
         .items_center()
         .gap(4.0)
-        .child(
-            kui_ui::text_el(ui, done_label)
-                .text_size(12.0)
-                .line_height(16.0)
-                .font_medium()
-                .text_color(done_color)
-                .whitespace_nowrap()
-        )
-        .child(
-            kui_ui::div(ui)
-                .ml(2.0)
-                .flex_none()
-                .child(render_kbd_cap(ui, "⌥", true, key_bg, muted_col))
-        )
-        .child(render_kbd_cap(ui, "Space", false, key_bg, muted_col));
+        .child(kui::pro_swap_label(ui, kui_ui::eid_child(st.id, "done-lbl"), done_label, 12.0, done_color, true));
+    if !compact {
+        done_btn = done_btn
+            .child(
+                kui_ui::div(ui)
+                    .ml(2.0)
+                    .flex_none()
+                    .child(render_kbd_cap(ui, "⌥", true, key_bg, muted_col))
+            )
+            .child(render_kbd_cap(ui, "Space", false, key_bg, muted_col));
+    }
 
     let cancel_hov = ui.is_hovered(cancel_id);
-    let cancel_btn = kui_ui::div(ui)
+    var cancel_btn = kui_ui::div(ui)
         .id_u64(cancel_id)
         .role(kgpui::Role.Button)
         .aria_label(kui::tr(ui, "Cancel", "取消"))
+        .tab_index(0)
+        .focus_ring(p.focus)
         .cursor_pointer()
         .flex_none()
         .h(24.0)
@@ -585,27 +740,30 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .font_medium()
                 .text_color(muted_col)
                 .whitespace_nowrap()
-        )
-        .child(
+        );
+    if !compact {
+        cancel_btn = cancel_btn.child(
             kui_ui::div(ui)
                 .ml(2.0)
                 .flex_none()
                 .child(render_kbd_cap(ui, "Esc", false, key_bg, muted_col))
         );
+    }
 
     let footer = kui_ui::div(ui)
         .relative()
         .h(36.0)
-        .px_pad(6.0)
+        .px_pad(10.0)
         .flex_row()
         .items_center()
-        .gap(10.0)
+        .gap(if compact { 8.0 } else { 12.0 })
         .child(rec_btn)
         .child(kui_ui::div(ui).w(1.0).h(12.0).bg(sep_col).flex_none())
         .child(done_btn)
         .child(cancel_btn);
 
-    let panel_w: f32 = 468.0;
+    // Responsive panel width (zero horizontal overflow at 320px/390px mobile!)
+    let panel_w: f32 = min(468.0, max(280.0, ui.viewport_w - 24.0));
     let panel_h: f32 = 126.0;
     let well_w: f32 = panel_w - 12.0;
     let well_h: f32 = 80.0;
@@ -614,12 +772,14 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         .id_u64(well_id)
         .role(kgpui::Role.Button)
         .aria_label(kui::tr(ui, "Voice loudness waveform", "语音音量波形"))
+        .tab_index(0)
+        .focus_ring(p.focus)
         .cursor_pointer()
         .relative()
         .w(well_w)
         .h(well_h)
         .flex_none()
-        .child(render_well_canvas(ui, well_w, well_h, well_bg, bar_tint, moving, active_ms, eff_loudness));
+        .child(render_well_canvas(ui, well_w, well_h, well_bg, bar_tint, moving, active_ms, eff_loudness, st.custom_bars[..]));
 
     let panel = kui_ui::div(ui)
         .relative()
@@ -640,57 +800,58 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(well_interactive)
         .child(footer);
 
-    // 5. Drifting blue-purple-pink radial under-glow
-    let drift_x = if moving { 6.0 - 6.0 * cos((total_elapsed_s / 9.0) * (PI as f32)) } else { 0.0 };
+    // 5. Drifting blue-purple-pink radial under-glow (`top(114) 376x68` scaled proportionally)
+    let drift_x = if moving { 6.0 - 6.0 * cos((total_elapsed_s / 9.0) * PI) } else { 0.0 };
     let base_glow: f32 = if dark { 0.50 } else { 0.68 };
     let glow_opacity = max(0.15, min(0.88, base_glow * (1.0 - 0.35 * state_t) + 0.18 * boost_t));
     let glow_blue = if dark { kui_ui::rgb(0x4fb0fe) } else { kui_ui::rgb(0x0190fe) };
     let glow_purple = if dark { kui_ui::rgb(0xb98af0) } else { kui_ui::rgb(0xa651f0) };
     let glow_pink = if dark { kui_ui::rgb(0xf06db5) } else { kui_ui::rgb(0xee3e9e) };
+    let g_sc = panel_w / 468.0;
 
     let glow_layer = kui_ui::div(ui)
         .absolute()
-        .left(8.0 + drift_x)
-        .top(108.0)
-        .w(376.0)
-        .h(74.0)
+        .left(8.0 * g_sc + drift_x)
+        .top(114.0)
+        .w(376.0 * g_sc)
+        .h(68.0)
         .child(
             kui_ui::div(ui)
                 .absolute()
                 .left(0.0)
-                .top(6.0)
-                .child(kui_ui::radial_glow_el(ui, 180.0, 62.0, glow_blue.opacity(0.56 * glow_opacity)))
-        )
-        .child(
-            kui_ui::div(ui)
-                .absolute()
-                .left(98.0)
                 .top(4.0)
-                .child(kui_ui::radial_glow_el(ui, 184.0, 62.0, glow_purple.opacity(0.52 * glow_opacity)))
+                .child(kui_ui::radial_glow_el(ui, 180.0 * g_sc, 60.0, glow_blue.opacity(0.56 * glow_opacity)))
         )
         .child(
             kui_ui::div(ui)
                 .absolute()
-                .left(198.0)
+                .left(98.0 * g_sc)
                 .top(2.0)
-                .child(kui_ui::radial_glow_el(ui, 174.0, 60.0, glow_pink.opacity(0.48 * glow_opacity)))
+                .child(kui_ui::radial_glow_el(ui, 184.0 * g_sc, 60.0, glow_purple.opacity(0.52 * glow_opacity)))
+        )
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .left(198.0 * g_sc)
+                .top(2.0)
+                .child(kui_ui::radial_glow_el(ui, 174.0 * g_sc, 58.0, glow_pink.opacity(0.48 * glow_opacity)))
         );
 
     let stack = kui_ui::div(ui)
         .relative()
         .w(panel_w)
         .pt(20.0)
-        .pb(56.0)
+        .pb(52.0)
         .child(glow_layer)
         .child(panel);
 
-    let stage_bg = if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) };
     kui_ui::div(ui)
         .id_u64(st.id)
-        .role(kgpui::Role.Region)
         .aria_label(kui::tr(ui, "Voice dictation panel", "语音听写面板"))
-        .size_full()
-        .bg(stage_bg)
+        .tab_index(0)
+        .focus_ring(p.focus)
+        .rounded(14.0)
+        .w_full()
         .flex_col()
         .items_center()
         .justify_center()
@@ -699,15 +860,46 @@ fn render_voice_capture(st: VoiceCapture&, ui: kui_ui::Ui&) -> kui_ui::El {
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !vc_init {
-        let now = kui_ui::now_secs();
-        vc_state = VoiceCapture {
-            id: kui_ui::eid_hash("voice-capture"),
-            started_at: now,
-            segment_started_at: now,
-            ..
-        };
-        vc_init = true;
+    let sid0 = kui_ui::eid_hash("demo:voice_capture:main");
+    let sid1 = kui_ui::eid_hash("demo:voice_capture:time");
+    var st = new("voice-capture");
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            st.playing = (r0.int_val & 1) != 0;
+            st.paused = ((r0.int_val >> 1) & 1) != 0;
+            st.amp_slide = r0.primary_slide;
+            st.boost_slide = r0.secondary_slide;
+            st.state_slide = r0.hover_slide;
+            st.accumulated_ms = r0.float_val;
+            st.confirmed_at = r0.clock.start_secs;
+            st.boost_at = r0.clock2.start_secs;
+        }
     }
-    render_voice_capture(vc_state, ui)
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            st.started_at = r1.clock.start_secs;
+            st.segment_started_at = r1.clock2.start_secs;
+        }
+    }
+    let el = render_voice_capture(st, ui);
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = (if st.playing { 1 } else { 0 }) | (if st.paused { 2 } else { 0 });
+        r0.primary_slide = st.amp_slide;
+        r0.secondary_slide = st.boost_slide;
+        r0.hover_slide = st.state_slide;
+        r0.float_val = st.accumulated_ms as f32;
+        r0.clock.start_secs = st.confirmed_at;
+        r0.clock2.start_secs = st.boost_at;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.clock.start_secs = st.started_at;
+        r1.clock2.start_secs = st.segment_started_at;
+    }
+    el
 }

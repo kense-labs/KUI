@@ -1,5 +1,5 @@
-// Read, reply to and resolve a discussion in context.
-// Direct pure-K port of upstream KUI `registry/src/components/comment_thread.rs`
+// CommentThread — Read, reply to and resolve a discussion in context.
+// Direct 1:1 pure-K port of upstream KUI `registry/src/components/comment_thread.rs`
 // and `apps/story/src/family_story/operations.rs` ("comment-thread").
 
 namespace kui_comment_thread;
@@ -18,510 +18,612 @@ import primitives.control;
 import primitives.family;
 import primitives.glyph;
 import primitives.editor;
+import primitives.ops_surface;
 
 struct Comment {
+    key: i64 = 0,
+    parent: i64 = 0, // 0 = top-level
+    author: u8[..64] = [],
+    text: u8[..256] = [],
+    age: u8[..32] = [],
+    likes: i64 = 0,
+    mine: bool = false,
+}
+
+fn make_comment(
     key: i64,
-    parent: i64, // 0 = top-level
-    author: u8[..48],
-    text: u8[..256],
-    age: u8[..24],
+    parent: i64,
+    author: const u8[:],
+    text: const u8[:],
+    age: const u8[:],
     likes: i64,
     mine: bool,
-}
-
-fn make_comment(key: i64, parent: i64, author: const u8[:], text: const u8[:], age: const u8[:], likes: i64, mine: bool) -> Comment {
-    var a: u8[..48] = [];
-    a.append(author);
+) -> Comment {
+    var a: u8[..64] = [];
+    a.append(author[0..min(author.len, 64)]);
     var t: u8[..256] = [];
-    t.append(text);
-    var ag: u8[..24] = [];
-    ag.append(age);
-    return Comment { key: key, parent: parent, author: a, text: t, age: ag, likes: likes, mine: mine };
+    t.append(text[0..min(text.len, 256)]);
+    var ag: u8[..32] = [];
+    ag.append(age[0..min(age.len, 32)]);
+    Comment { key: key, parent: parent, author: a, text: t, age: ag, likes: likes, mine: mine }
 }
 
-fn is_blank(raw: const u8[:]) -> bool {
-    for b in raw {
-        if b != 32 && b != 9 && b != 10 && b != 13 { return false; }
+enum CommentEventKind {
+    None,
+    Post,
+    Edit,
+    Delete,
+    Like,
+    Resolve,
+}
+
+struct CommentEvent {
+    kind: CommentEventKind = CommentEventKind.None,
+    key: i64 = 0,
+    parent: i64 = 0,
+    resolved: bool = false,
+    body: u8[..256] = [],
+}
+
+struct ReplyFold {
+    key: i64 = 0,
+    open_prev: bool = true,
+    slide: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    height: f32 = 74.0,
+}
+
+struct CommentThread {
+    id_str: const u8[:] = "comment-thread",
+    subject: u8[..128] = [],
+    comments: Comment[..64] = [],
+    resolved: bool = false,
+    reply_key: i64 = 0,
+    editing_key: i64 = 0,
+    hidden: i64[..64] = [],
+    folds: ReplyFold[..64] = [],
+    draft: kui::Editor = kui::Editor { id: 0, .. },
+}
+
+fn is_zh(ui: const kui_ui::Ui&) -> bool {
+    ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese
+}
+
+fn tr(ui: const kui_ui::Ui&, en: const u8[:], zh: const u8[:]) -> const u8[:] {
+    if is_zh(ui) { zh } else { en }
+}
+
+fn new(id: const u8[:], subject: const u8[:], comments: const Comment[:]) -> CommentThread {
+    var subj: u8[..128] = [];
+    subj.append(subject[0..min(subject.len, 128)]);
+    var draft_name: u8[..96] = [];
+    draft_name.append(id[0..min(id.len, 80)]);
+    draft_name.append(":draft");
+    var ct = CommentThread {
+        id_str: id,
+        subject: subj,
+        resolved: false,
+        reply_key: 0,
+        editing_key: 0,
+        draft: kui::editor_new(draft_name, kui::InputMode.Single, "Write a comment…"),
+        ..
+    };
+    let nc = min(comments.len, 64);
+    ct.comments.resize(nc, Comment {});
+    var i: i64 = 0;
+    while i < nc {
+        ct.comments[i] = comments[i];
+        i += 1;
     }
-    return true;
+    ct
 }
 
-fn avatar_pill(ui: kui_ui::Ui&, author: const u8[:], idx: i64, p: kui::Paint) -> kui_ui::El {
-    let hues: u32[5] = [0x6572e4, 0x5da37f, 0xeb992e, 0xd96b8a, 0x4b93d6];
-    let col = kui_ui::rgb(hues[idx % 5]);
-    var init_s: u8[..4] = [];
-    if author.len > 0 { init_s.push(author[0]); }
-    return kui_ui::div(ui)
+fn trim_slice(raw: const u8[:]) -> const u8[:] {
+    var s: i64 = 0;
+    while s < raw.len && (raw[s] == 32 || raw[s] == 9 || raw[s] == 10 || raw[s] == 13) { s += 1; }
+    var e = raw.len;
+    while e > s && (raw[e - 1] == 32 || raw[e - 1] == 9 || raw[e - 1] == 10 || raw[e - 1] == 13) { e -= 1; }
+    raw[s..e]
+}
+
+fn utf8_initials(name: const u8[:]) -> u8[..16] {
+    var out: u8[..16] = [];
+    var count: i64 = 0;
+    var in_word = false;
+    var i: i64 = 0;
+    while i < name.len && count < 2 {
+        let b = name[i];
+        let ws = b == 32 || b == 9 || b == 10 || b == 13;
+        if ws {
+            in_word = false;
+            i += 1;
+        } else {
+            var clen: i64 = 1;
+            if b >= 0xF0 { clen = 4; }
+            else if b >= 0xE0 { clen = 3; }
+            else if b >= 0xC0 { clen = 2; }
+            if i + clen > name.len { clen = name.len - i; }
+            if !in_word {
+                in_word = true;
+                if out.len + clen <= 16 {
+                    out.append(name[i..i + clen]);
+                }
+                count += 1;
+            }
+            i += clen;
+        }
+    }
+    out
+}
+
+fn avatar_pill(ui: kui_ui::Ui&, author: const u8[:], idx: i64) -> kui_ui::El {
+    let p = kui::paint_get();
+    let hues: u32[5] = [0x8a65ac, 0x327982, 0xab6b49, 0x5f71a1, 0x997536];
+    let col = kui_ui::rgb(hues[((idx % 5) + 5) % 5]);
+    kui_ui::div(ui)
         .flex_none()
-        .size(22.0)
+        .size(28.0)
         .rounded_full()
         .bg(col.opacity(0.18))
         .flex_row()
         .items_center()
         .justify_center()
-        .child(kui_ui::text_el(ui, init_s).text_size(11.0).font_semibold().text_color(col));
+        .child(kui_ui::text_el(ui, utf8_initials(author)).text_size(10.0).text_color(p.ink))
 }
 
-fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+fn ops_rect_badge(ui: kui_ui::Ui&, label: const u8[:]) -> kui_ui::El {
     let p = kui::paint_get();
+    let r = kui::surface_radius();
+    kui_ui::div(ui)
+        .flex_none()
+        .px_pad(6.0)
+        .rounded(r)
+        .bg(p.stage)
+        .flex_row()
+        .items_center()
+        .child(kui_ui::text_el(ui, label).text_size(11.0).text_color(p.ink).whitespace_nowrap())
+}
+
+fn is_hidden(ct: const CommentThread&, parent_key: i64) -> bool {
+    var i: i64 = 0;
+    while i < ct.hidden.len {
+        if ct.hidden[i] == parent_key { return true; }
+        i += 1;
+    }
+    false
+}
+
+fn toggle_hidden(ct: CommentThread&, parent_key: i64) {
+    var i: i64 = 0;
+    while i < ct.hidden.len {
+        if ct.hidden[i] == parent_key {
+            var j = i;
+            while j + 1 < ct.hidden.len {
+                ct.hidden[j] = ct.hidden[j + 1];
+                j += 1;
+            }
+            ct.hidden.resize(ct.hidden.len - 1, 0);
+            return;
+        }
+        i += 1;
+    }
+    if ct.hidden.len < 64 {
+        let idx = ct.hidden.len;
+        ct.hidden.resize(idx + 1, 0);
+        ct.hidden[idx] = parent_key;
+    }
+}
+
+fn fold_slot(ct: CommentThread&, key: i64, open_init: bool) -> i64 {
+    var i: i64 = 0;
+    while i < ct.folds.len {
+        if ct.folds[i].key == key { return i; }
+        i += 1;
+    }
+    if ct.folds.len >= 64 { return 63; }
+    let idx = ct.folds.len;
+    ct.folds.resize(idx + 1, ReplyFold {});
+    var f = ReplyFold { key: key, open_prev: open_init, height: 74.0, .. };
+    f.slide.reset(if open_init { 1.0 } else { 0.0 });
+    ct.folds[idx] = f;
+    idx
+}
+
+fn apply_event(ct: CommentThread&, ev: const CommentEvent&, ui: const kui_ui::Ui&, default_author: const u8[:] = "Emma") {
+    match ev.kind {
+        Post => {
+            var max_k: i64 = 0;
+            var i: i64 = 0;
+            while i < ct.comments.len {
+                if ct.comments[i].key > max_k { max_k = ct.comments[i].key; }
+                i += 1;
+            }
+            if ct.comments.len < 64 {
+                let idx = ct.comments.len;
+                ct.comments.resize(idx + 1, Comment {});
+                ct.comments[idx] = make_comment(max_k + 1, ev.parent, default_author, ev.body, tr(ui, "Now", "刚刚"), 0, true);
+            }
+        },
+        Edit => {
+            var i: i64 = 0;
+            while i < ct.comments.len {
+                if ct.comments[i].key == ev.key && ct.comments[i].mine {
+                    ct.comments[i].text.resize(0);
+                    ct.comments[i].text.append(ev.body);
+                    break;
+                }
+                i += 1;
+            }
+        },
+        Delete => {
+            var kept: i64 = 0;
+            var i: i64 = 0;
+            while i < ct.comments.len {
+                if ct.comments[i].key != ev.key && ct.comments[i].parent != ev.key {
+                    if kept != i { ct.comments[kept] = ct.comments[i]; }
+                    kept += 1;
+                }
+                i += 1;
+            }
+            ct.comments.resize(kept, Comment {});
+        },
+        Like => {
+            var i: i64 = 0;
+            while i < ct.comments.len {
+                if ct.comments[i].key == ev.key {
+                    ct.comments[i].likes += 1;
+                    break;
+                }
+                i += 1;
+            }
+        },
+        Resolve => {},
+        None => {},
+    }
+}
+
+fn resolve_btn_id(id_str: const u8[:]) -> u64 { kui_ui::eid_child(kui_ui::eid_hash(id_str), "resolve") }
+fn cancel_btn_id(id_str: const u8[:]) -> u64 { kui_ui::eid_child(kui_ui::eid_hash(id_str), "cancel") }
+fn send_btn_id(id_str: const u8[:]) -> u64 { kui_ui::eid_child(kui_ui::eid_hash(id_str), "send") }
+fn like_btn_id(id_str: const u8[:], key: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id_str), "like"), key) }
+fn reply_btn_id(id_str: const u8[:], key: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id_str), "reply"), key) }
+fn replies_btn_id(id_str: const u8[:], key: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id_str), "replies"), key) }
+fn edit_btn_id(id_str: const u8[:], key: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id_str), "edit"), key) }
+fn delete_btn_id(id_str: const u8[:], key: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id_str), "delete"), key) }
+fn fold_shell_id(id_str: const u8[:], key: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id_str), "fold-shell"), key) }
+
+fn render_inner(ct: CommentThread&, ui: kui_ui::Ui&, auto_apply: bool) -> kui_ui::El, CommentEvent {
+    let p = kui::paint_get();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let r_surf = kui::surface_radius();
+    let radius_md = kui::theme_global().tokens.radius.md;
 
-    let root_eid = kui_ui::eid_hash("comment-thread");
-    let aux_eid = kui_ui::eid_child(root_eid, "aux");
-    let resolve_eid = kui_ui::eid_child(root_eid, "resolve");
-    let cancel_eid = kui_ui::eid_child(root_eid, "cancel");
-    let send_eid = kui_ui::eid_child(root_eid, "send");
-    let draft_id = "comment-thread-draft";
-    let draft_eid = kui_ui::eid_hash(draft_id);
+    let root_eid = kui_ui::eid_hash(ct.id_str);
+    let thread_eid = kui_ui::eid_child(root_eid, "thread");
+    let resolve_eid = resolve_btn_id(ct.id_str);
+    let cancel_eid = cancel_btn_id(ct.id_str);
+    let send_eid = send_btn_id(ct.id_str);
+    let inner_base = kui_ui::eid_child(root_eid, "comment-inner");
 
-    let like_base = kui_ui::eid_child(root_eid, "like");
-    let reply_base = kui_ui::eid_child(root_eid, "reply");
-    let tog_rep_base = kui_ui::eid_child(root_eid, "replies");
-    let edit_base = kui_ui::eid_child(root_eid, "edit");
-    let del_base = kui_ui::eid_child(root_eid, "delete");
-    let slot_base = kui_ui::eid_child(root_eid, "slot");
+    var emitted = CommentEvent {};
 
-    // State:
-    // root_eid: bool_val = resolved, int_val = reply_key (0 none), float_val = editing_key (0 none), float_val2 = extra_count
-    // aux_eid: int_val = hidden_parent_mask (bits 0..15) | (deleted_mask << 16)
-    var resolved = false;
-    var reply_key: i64 = 0;
-    var editing_key: i64 = 0;
-    var extra_count: i64 = 0;
-    var hidden_mask: i64 = 0;
-    var deleted_mask: i64 = 0;
-
-    {
-        let st .= ui.state_of(root_eid);
-        if !st.initialized {
-            st.initialized = true;
-            st.bool_val = false;
-            st.int_val = 0;
-            st.float_val = 0.0;
-            st.float_val2 = 0.0;
-        }
-        resolved = st.bool_val;
-        reply_key = st.int_val;
-        editing_key = (st.float_val + 0.5) as i64;
-        extra_count = (st.float_val2 + 0.5) as i64;
-    }
-    {
-        let ax .= ui.state_of(aux_eid);
-        if !ax.initialized {
-            ax.initialized = true;
-            ax.int_val = 0;
-        }
-        hidden_mask = ax.int_val & 0xffff;
-        deleted_mask = (ax.int_val >> 16) & 0xffff;
-    }
-
+    // 1. Handle interactions BEFORE rendering header & list (zero 1-frame state lag).
     if ui.was_clicked(resolve_eid) {
-        resolved = !resolved;
+        ct.resolved = !ct.resolved;
+        emitted = CommentEvent { kind: CommentEventKind.Resolve, resolved: ct.resolved, .. };
     }
     if ui.was_clicked(cancel_eid) {
-        reply_key = 0;
-        editing_key = 0;
-        ui.write_text_state(draft_eid, "");
+        ct.reply_key = 0;
+        ct.editing_key = 0;
+        kui::set_text(ct.draft, "");
     }
 
-    // Build full comments list (4 base + up to 8 user-posted)
-    var comments: Comment[..12] = [];
-    let base_keys: i64[4] = [1, 2, 3, 4];
-    let base_parents: i64[4] = [0, 1, 1, 0];
-    let base_authors: const u8[:][4] = ["Jasmine", "Emma", "Marcus", "Daniel"];
-    let base_en: const u8[:][4] = [
-        "Can the headline fit on one line on mobile?",
-        "Yes. The shorter version is in the draft.",
-        "That reads better at small sizes.",
-        "I’ll update the social image after approval.",
-    ];
-    let base_zh: const u8[:][4] = [
-        "标题能在移动端放进一行吗？",
-        "可以，草稿里已有较短的版本。",
-        "这个在小尺寸下更易读。",
-        "批准后我会更新分享图片。",
-    ];
-    let base_mine: bool[4] = [false, true, false, false];
-    let base_likes: i64[4] = [2, 0, 0, 0];
-
-    for bi in 0..4 {
-        let k = base_keys[bi];
-        let par = base_parents[bi];
-        let is_del = ((deleted_mask >> k) & 1) != 0 || (par > 0 && ((deleted_mask >> par) & 1) != 0);
-        if is_del { continue; }
-        let se = kui_ui::eid_index(slot_base, k);
-        var extra_likes: i64 = 0;
-        var has_edited = false;
-        {
-            let ss .= ui.state_of(se);
-            extra_likes = ss.int_val;
-            has_edited = ss.bool_val;
+    var ci: i64 = 0;
+    while ci < ct.comments.len {
+        let k = ct.comments[ci].key;
+        let mine = ct.comments[ci].mine;
+        if ui.was_clicked(like_btn_id(ct.id_str, k)) {
+            emitted = CommentEvent { kind: CommentEventKind.Like, key: k, .. };
         }
-        let default_txt = kui::tr(ui, base_en[bi], base_zh[bi]);
-        let txt_val = if has_edited { ui.read_text_state(se, default_txt) } else {
-            var tmp: u8[..256] = [];
-            tmp.append(default_txt);
-            tmp
-        };
-        comments.push(make_comment(k, par, base_authors[bi], txt_val, "1h", base_likes[bi] + extra_likes, base_mine[bi]));
+        if !ct.resolved && ui.was_clicked(reply_btn_id(ct.id_str, k)) {
+            ct.editing_key = 0;
+            ct.reply_key = k;
+            ui.set_focus(ct.draft.id, false);
+        }
+        if ui.was_clicked(replies_btn_id(ct.id_str, k)) {
+            toggle_hidden(ct, k);
+        }
+        if mine && !ct.resolved && ui.was_clicked(edit_btn_id(ct.id_str, k)) {
+            ct.editing_key = k;
+            ct.reply_key = 0;
+            kui::set_text(ct.draft, ct.comments[ci].text);
+            ui.set_focus(ct.draft.id, false);
+        }
+        if mine && !ct.resolved && ui.was_clicked(delete_btn_id(ct.id_str, k)) {
+            if ct.editing_key == k { ct.editing_key = 0; }
+            if ct.reply_key == k { ct.reply_key = 0; }
+            emitted = CommentEvent { kind: CommentEventKind.Delete, key: k, .. };
+        }
+        ci += 1;
     }
 
-    for ei in 0..extra_count {
-        let k = 5 + ei;
-        let se = kui_ui::eid_index(slot_base, k);
-        var par: i64 = 0;
-        var extra_likes: i64 = 0;
-        {
-            let ss .= ui.state_of(se);
-            par = (ss.float_val + 0.5) as i64;
-            extra_likes = ss.int_val;
-        }
-        let is_del = ((deleted_mask >> k) & 1) != 0 || (par > 0 && ((deleted_mask >> par) & 1) != 0);
-        if is_del { continue; }
-        let body = ui.read_text_state(se, "");
-        comments.push(make_comment(k, par, "Emma", body, kui::tr(ui, "Now", "刚刚"), extra_likes, true));
+    // 2. Process composer input (preserving cursor & selection cleanly across frames!)
+    let ph = tr(ui, "Write a comment…", "写一条评论…");
+    ct.draft.placeholder = ph;
+    var ed_ev = kui::EditEvent.None;
+    if !ct.resolved {
+        ed_ev = kui::edit_input(ct.draft, ui);
     }
-
-    // Handle per-comment clicks (like, reply, toggle replies, edit, delete)
-    for i in 0..comments.len {
-        let k = comments[i].key;
-        if ui.was_clicked(kui_ui::eid_index(like_base, k)) {
-            let se = kui_ui::eid_index(slot_base, k);
-            {
-                let ss .= ui.state_of(se);
-                ss.int_val = ss.int_val + 1;
-            }
-            comments[i].likes = comments[i].likes + 1;
-        }
-        if !resolved && ui.was_clicked(kui_ui::eid_index(reply_base, k)) {
-            editing_key = 0;
-            reply_key = k;
-        }
-        if ui.was_clicked(kui_ui::eid_index(tog_rep_base, k)) {
-            hidden_mask = hidden_mask ^ (1 << k);
-        }
-        if comments[i].mine && !resolved && ui.was_clicked(kui_ui::eid_index(edit_base, k)) {
-            editing_key = k;
-            reply_key = 0;
-            ui.write_text_state(draft_eid, comments[i].text);
-        }
-        if comments[i].mine && !resolved && ui.was_clicked(kui_ui::eid_index(del_base, k)) {
-            deleted_mask = deleted_mask | (1 << k);
-            if editing_key == k { editing_key = 0; }
-            if reply_key == k { reply_key = 0; }
-        }
-    }
-
-    // Render composer editor if not resolved
-    let draft_cur = ui.read_text_state(draft_eid, "");
-    var ed = kui::editor_new(draft_id, kui::InputMode.Single, kui::tr(ui, "Write a comment…", "写一条评论…"));
-    kui::set_text(ed, draft_cur);
-    let ed_el, ed_ev = kui::render_editor(ed, ui);
-    let ed_txt = kui::text_value(ed);
     let submitted = match ed_ev { Submitted => true, _ => false };
-
-    if !resolved && (ui.was_clicked(send_eid) || submitted) && !is_blank(ed_txt) {
-        if editing_key > 0 {
-            let se = kui_ui::eid_index(slot_base, editing_key);
-            ui.write_text_state(se, ed_txt);
-            {
-                let ss .= ui.state_of(se);
-                ss.bool_val = true;
+    if !ct.resolved && (ui.was_clicked(send_eid) || submitted) {
+        let trimmed = trim_slice(kui::text_value(ct.draft));
+        if trimmed.len > 0 {
+            var body_buf: u8[..256] = [];
+            body_buf.append(trimmed[0..min(trimmed.len, 256)]);
+            if ct.editing_key > 0 {
+                let ek = ct.editing_key;
+                ct.editing_key = 0;
+                emitted = CommentEvent { kind: CommentEventKind.Edit, key: ek, body: body_buf, .. };
+            } else {
+                let pk = ct.reply_key;
+                ct.reply_key = 0;
+                emitted = CommentEvent { kind: CommentEventKind.Post, parent: pk, body: body_buf, .. };
             }
-            editing_key = 0;
-            ui.write_text_state(draft_eid, "");
-        } else if extra_count < 8 {
-            let new_k = 5 + extra_count;
-            let se = kui_ui::eid_index(slot_base, new_k);
-            ui.write_text_state(se, ed_txt);
-            {
-                let ss .= ui.state_of(se);
-                ss.float_val = reply_key;
-                ss.int_val = 0;
-            }
-            extra_count = extra_count + 1;
-            reply_key = 0;
-            ui.write_text_state(draft_eid, "");
+            kui::set_text(ct.draft, "");
         }
-    } else {
-        ui.write_text_state(draft_eid, ed_txt);
     }
 
-    {
-        let st .= ui.state_of(root_eid);
-        st.bool_val = resolved;
-        st.int_val = reply_key;
-        st.float_val = editing_key;
-        st.float_val2 = extra_count;
-    }
-    {
-        let ax .= ui.state_of(aux_eid);
-        ax.int_val = (hidden_mask & 0xffff) | ((deleted_mask & 0xffff) << 16);
+    if emitted.kind != CommentEventKind.None {
+        if auto_apply {
+            apply_event(ct, emitted, ui);
+        } else {
+            ui.request_animation_frame();
+        }
     }
 
-    // Build thread list
+    // 3. Build thread list with smooth ReplyFold (unclips overflow_hidden once settled!)
     var list_el = kui_ui::div(ui)
+        .id_u64(thread_eid)
         .w_full()
-        .max_h(360.0)
+        .min_w(0.0)
+        .max_h(380.0)
         .overflow_y_scroll()
         .flex_col()
-        .gap(10.0);
+        .gap(8.0);
 
-    for i in 0..comments.len {
-        let c = comments[i];
+    var i: i64 = 0;
+    while i < ct.comments.len {
+        let c = ct.comments[i];
         let k = c.key;
-        if ((deleted_mask >> k) & 1) != 0 { continue; }
-        if c.parent > 0 && ((hidden_mask >> c.parent) & 1) != 0 { continue; }
+        let is_open = c.parent == 0 || !is_hidden(ct, c.parent);
+        let fidx = fold_slot(ct, k, is_open);
+        let target: f32 = if is_open { 1.0 } else { 0.0 };
+        if ct.folds[fidx].open_prev != is_open {
+            ct.folds[fidx].open_prev = is_open;
+            ct.folds[fidx].slide.duration(target, 0.24, rm);
+        }
+        let amt_raw, moving = ct.folds[fidx].slide.value(rm);
+        let amt = kui_ui::clamp01(amt_raw);
+        if moving { ui.request_animation_frame(); }
+
+        let inner_id = kui_ui::eid_index(inner_base, k);
+        let mh = ui.bounds_of(inner_id).size.height;
+        if mh > 0.5 { ct.folds[fidx].height = mh; }
+        let fold_h = ct.folds[fidx].height;
+
+        if !is_open && amt <= 0.001 {
+            i += 1;
+            continue;
+        }
 
         var has_replies = false;
-        for j in 0..comments.len {
-            if comments[j].parent == k { has_replies = true; }
+        var j: i64 = 0;
+        while j < ct.comments.len {
+            if ct.comments[j].parent == k {
+                has_replies = true;
+                break;
+            }
+            j += 1;
         }
-        let replies_hidden = ((hidden_mask >> k) & 1) != 0;
+        let replies_hidden = is_hidden(ct, k);
 
-        let leid = kui_ui::eid_index(like_base, k);
-        let reid = kui_ui::eid_index(reply_base, k);
-        let teid = kui_ui::eid_index(tog_rep_base, k);
-        let eeid = kui_ui::eid_index(edit_base, k);
-        let deid = kui_ui::eid_index(del_base, k);
-
-        var like_txt: u8[>..] = [];
+        var like_txt: u8[..32] = [];
         format(like_txt, "♡ ", c.likes);
 
         var acts = kui_ui::div(ui)
             .flex_row()
             .flex_wrap()
             .items_center()
-            .gap(6.0)
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(leid)
-                    .flex_none()
-                    .h(26.0)
-                    .px_pad(8.0)
-                    .rounded(r_surf)
-                    .border_1()
-                    .border_color(p.line)
-                    .bg(if ui.is_hovered(leid) { p.hover } else { p.panel })
-                    .cursor_pointer()
-                    .flex_row()
-                    .items_center()
-                    .child(kui_ui::text_el(ui, like_txt).text_size(12.0).text_color(p.ink).whitespace_nowrap())
-            );
+            .gap(8.0)
+            .child(kui::ops_text_action(ui, like_btn_id(ct.id_str, k), like_txt, false));
 
-        if !resolved {
-            acts = acts.child(
-                kui_ui::div(ui)
-                    .id_u64(reid)
-                    .flex_none()
-                    .h(26.0)
-                    .px_pad(8.0)
-                    .rounded(r_surf)
-                    .border_1()
-                    .border_color(p.line)
-                    .bg(if ui.is_hovered(reid) { p.hover } else { p.panel })
-                    .cursor_pointer()
-                    .flex_row()
-                    .items_center()
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Reply", "回复")).text_size(12.0).text_color(p.ink).whitespace_nowrap())
-            );
+        if !ct.resolved {
+            acts = acts.child(kui::ops_text_action(ui, reply_btn_id(ct.id_str, k), tr(ui, "Reply", "回复"), false));
         }
 
         if has_replies {
             let tog_lbl = if replies_hidden {
-                kui::tr(ui, "Show replies", "展开回复")
+                tr(ui, "Show replies", "展开回复")
             } else {
-                kui::tr(ui, "Hide replies", "收起回复")
+                tr(ui, "Hide replies", "收起回复")
             };
-            acts = acts.child(
-                kui_ui::div(ui)
-                    .id_u64(teid)
-                    .flex_none()
-                    .h(26.0)
-                    .px_pad(8.0)
-                    .rounded(r_surf)
-                    .border_1()
-                    .border_color(p.line)
-                    .bg(if ui.is_hovered(teid) { p.hover } else { p.panel })
-                    .cursor_pointer()
-                    .flex_row()
-                    .items_center()
-                    .child(kui_ui::text_el(ui, tog_lbl).text_size(12.0).text_color(p.ink).whitespace_nowrap())
-            );
+            acts = acts.child(kui::ops_text_action(ui, replies_btn_id(ct.id_str, k), tog_lbl, false));
         }
 
-        if c.mine && !resolved {
+        if c.mine && !ct.resolved {
             acts = acts
                 .child(
-                    kui_ui::div(ui)
-                        .id_u64(eeid)
-                        .flex_none()
-                        .size(26.0)
-                        .rounded(r_surf)
-                        .border_1()
-                        .border_color(p.line)
-                        .bg(if ui.is_hovered(eeid) { p.hover } else { p.panel })
-                        .cursor_pointer()
-                        .flex_row()
-                        .items_center()
-                        .justify_center()
-                        .child(kui::glyph_icon(ui, kui::Glyph.Edit, 12.5, p.ink))
+                    kui::ops_action(ui, edit_btn_id(ct.id_str, k), tr(ui, "Edit", "编辑"), false)
+                        .size(30.0)
+                        .child(kui::glyph_icon(ui, kui::Glyph.Edit, 16.0, p.secondary))
                 )
                 .child(
-                    kui_ui::div(ui)
-                        .id_u64(deid)
-                        .flex_none()
-                        .size(26.0)
-                        .rounded(r_surf)
-                        .border_1()
-                        .border_color(p.line)
-                        .bg(if ui.is_hovered(deid) { p.hover } else { p.panel })
-                        .cursor_pointer()
-                        .flex_row()
-                        .items_center()
-                        .justify_center()
-                        .child(kui::glyph_icon(ui, kui::Glyph.Trash, 12.5, p.ink))
+                    kui::ops_action(ui, delete_btn_id(ct.id_str, k), tr(ui, "Delete", "删除"), false)
+                        .size(30.0)
+                        .child(kui::glyph_icon(ui, kui::Glyph.Trash, 16.0, p.secondary))
                 );
         }
 
         var row_col = kui_ui::div(ui)
             .w_full()
+            .min_w(0.0)
             .flex_col()
-            .gap(4.0);
+            .gap(3.0);
         if c.parent > 0 {
-            row_col = row_col.ml(22.0).pl(10.0).border_l_1().border_color(p.line);
+            row_col = row_col.pl(8.0).border_l_1().border_color(p.line);
         }
         row_col = row_col
             .child(
                 kui_ui::div(ui)
+                    .min_w(0.0)
                     .flex_row()
                     .items_center()
                     .gap(8.0)
-                    .child(avatar_pill(ui, c.author, i, p))
-                    .child(kui_ui::text_el(ui, c.author).text_size(13.0).font_medium().text_color(p.ink))
-                    .child(kui_ui::text_el(ui, c.age).text_size(12.0).text_color(p.secondary))
+                    .child(avatar_pill(ui, c.author, i))
+                    .child(kui::ops_title(ui, c.author))
+                    .child(kui::ops_note(ui, c.age))
             )
-            .child(kui_ui::text_el(ui, c.text).text_size(13.5).text_color(p.ink))
+            .child(kui_ui::text_el(ui, c.text).min_w(0.0).text_size(14.0).line_height(20.0).text_color(p.ink))
             .child(acts);
 
-        list_el = list_el.child(row_col);
+        let wrapped_row = kui_ui::div(ui)
+            .id_u64(inner_id)
+            .w_full()
+            .min_w(0.0)
+            .when(c.parent > 0) { it.pl(22.0) }
+            .child(row_col);
+
+        let shell = kui_ui::div(ui)
+            .id_u64(fold_shell_id(ct.id_str, k))
+            .mt(-8.0 * (1.0 - amt))
+            .w_full()
+            .flex_none()
+            .when(amt < 0.999) { it.h(fold_h * amt).overflow_hidden() }
+            .opacity(amt)
+            .child(wrapped_row);
+
+        list_el = list_el.child(shell);
+        i += 1;
     }
 
-    var cnt_str: u8[>..] = [];
-    format(cnt_str, comments.len);
-    let res_lbl = if resolved { kui::tr(ui, "Reopen", "重新打开") } else { kui::tr(ui, "Resolve", "标为已解决") };
+    var cnt_str: u8[..24] = [];
+    format(cnt_str, ct.comments.len);
+    let res_lbl = if ct.resolved { tr(ui, "Reopen", "重新打开") } else { tr(ui, "Resolve", "标为已解决") };
 
     let header = kui_ui::div(ui)
         .w_full()
+        .min_w(0.0)
         .flex_row()
         .items_center()
         .gap(8.0)
-        .child(
-            kui_ui::text_el(ui, kui::tr(ui, "Hero headline", "首页标题"))
-                .flex_1()
-                .min_w(0.0)
-                .text_size(15.0)
-                .font_medium()
-                .text_color(p.ink)
-        )
-        .child(
-            kui_ui::div(ui)
-                .flex_none()
-                .h(22.0)
-                .px_pad(7.0)
-                .rounded_full()
-                .bg(p.tray)
-                .flex_row()
-                .items_center()
-                .child(kui_ui::text_el(ui, cnt_str).text_size(11.5).font_medium().text_color(p.secondary).whitespace_nowrap())
-        )
-        .child(
-            kui_ui::div(ui)
-                .id_u64(resolve_eid)
-                .flex_none()
-                .h(32.0)
-                .px_pad(10.0)
-                .rounded(r_surf)
-                .border_1()
-                .border_color(p.line)
-                .bg(if ui.is_hovered(resolve_eid) { p.hover } else { p.panel })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .child(kui_ui::text_el(ui, res_lbl).text_size(13.0).text_color(p.ink).whitespace_nowrap())
-        );
+        .child(kui::ops_title(ui, ct.subject).flex_1())
+        .child(ops_rect_badge(ui, cnt_str))
+        .child(kui::ops_text_action(ui, resolve_eid, res_lbl, false));
 
     var panel = kui_ui::div(ui)
         .id_u64(root_eid)
         .w_full()
         .max_w(522.0)
         .p(16.0)
-        .rounded(r_surf)
+        .rounded(radius_md)
         .border_1()
         .border_color(p.line)
         .bg(p.panel)
         .flex_col()
         .gap(12.0)
         .child(header)
-        .child(kui_ui::div(ui).w_full().h(1.0).bg(p.line))
+        .child(kui::ops_divider(ui))
         .child(list_el);
 
-    if !resolved {
-        if reply_key > 0 || editing_key > 0 {
+    if !ct.resolved {
+        if ct.reply_key > 0 || ct.editing_key > 0 {
             panel = panel.child(
-                kui_ui::div(ui)
-                    .id_u64(cancel_eid)
-                    .flex_none()
-                    .h(28.0)
-                    .px_pad(10.0)
-                    .rounded(r_surf)
-                    .border_1()
-                    .border_color(p.line)
-                    .bg(if ui.is_hovered(cancel_eid) { p.hover } else { p.panel })
-                    .cursor_pointer()
-                    .flex_row()
-                    .items_center()
-                    .child(
-                        kui_ui::text_el(ui, kui::tr(ui, "Cancel reply or edit", "取消回复或编辑"))
-                            .text_size(12.0)
-                            .text_color(p.secondary)
-                            .whitespace_nowrap()
-                    )
+                kui_ui::div(ui).flex_row().items_center()
+                    .child(kui::ops_text_action(ui, cancel_eid, tr(ui, "Cancel reply or edit", "取消回复或编辑"), false))
             );
         }
-        let prim_bg, prim_fg = kui::tone_colors(p, kui::Tone.Primary);
+        let ed_el = kui::input_line(
+            ui,
+            ct.draft,
+            ph,
+            14.0,
+            20.0,
+            p.ink,
+            p.secondary,
+            p.focus.opacity(0.25),
+        );
+        let input_box = kui_ui::div(ui)
+            .flex_1()
+            .min_w(0.0)
+            .h(36.0)
+            .px_pad(8.0)
+            .rounded(r_surf)
+            .border_1()
+            .border_color(p.line)
+            .bg(p.panel)
+            .flex_row()
+            .items_center()
+            .child(ed_el);
         panel = panel.child(
             kui_ui::div(ui)
                 .w_full()
+                .min_w(0.0)
                 .flex_row()
                 .items_center()
                 .gap(8.0)
-                .child(kui_ui::div(ui).flex_1().min_w(0.0).child(ed_el))
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(send_eid)
-                        .flex_none()
-                        .h(34.0)
-                        .px_pad(14.0)
-                        .rounded(r_surf)
-                        .bg(if ui.is_hovered(send_eid) { kui::primary_hover(p, 0.1) } else { prim_bg })
-                        .cursor_pointer()
-                        .flex_row()
-                        .items_center()
-                        .child(
-                            kui_ui::text_el(ui, kui::tr(ui, "Send", "发送"))
-                                .text_size(13.0)
-                                .font_medium()
-                                .text_color(prim_fg)
-                                .whitespace_nowrap()
-                        )
-                )
+                .child(input_box)
+                .child(kui::ops_text_action(ui, send_eid, tr(ui, "Send", "发送"), true))
         );
     }
 
-    return kui_ui::div(ui)
+    return panel, emitted;
+}
+
+fn render(ct: CommentThread&, ui: kui_ui::Ui&) -> kui_ui::El, CommentEvent {
+    render_inner(ct, ui, false)
+}
+
+// ---------------------------------------------------------------------------
+// Story / Showcase Demo (matches KUI apps/story/src/family_story/operations.rs)
+// ---------------------------------------------------------------------------
+
+var preview_states: CommentThread[24] = [CommentThread {}; 24];
+
+fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let slot = clamp(ui.preview_slot, 0, 23);
+    var dk: u8[..48] = [];
+    format(dk, "demo:comment_thread:s", slot);
+    let reset = kui_ui::begin_demo(ui, dk, true);
+    let ct .= preview_states[slot];
+    if reset {
+        var init_comments: Comment[>..] = [];
+        init_comments.resize(4, Comment {});
+        init_comments[0] = make_comment(
+            1, 0, "Jasmine",
+            tr(ui, "Can the headline fit on one line on mobile?", "标题能在移动端放进一行吗？"),
+            "1h", 2, false,
+        );
+        init_comments[1] = make_comment(
+            2, 1, "Emma",
+            tr(ui, "Yes. The shorter version is in the draft.", "可以，草稿里已有较短的版本。"),
+            "1h", 0, true,
+        );
+        init_comments[2] = make_comment(
+            3, 1, "Marcus",
+            tr(ui, "That reads better at small sizes.", "这个在小尺寸下更易读。"),
+            "1h", 0, false,
+        );
+        init_comments[3] = make_comment(
+            4, 0, "Daniel",
+            tr(ui, "I’ll update the social image after approval.", "批准后我会更新分享图片。"),
+            "1h", 0, false,
+        );
+        ct = new("comment-thread", tr(ui, "Hero headline", "首页标题"), init_comments);
+    }
+
+    let panel, _ = render_inner(ct, ui, true);
+    kui_ui::div(ui)
         .w_full()
         .flex_col()
         .items_center()
-        .child(panel);
+        .child(panel)
 }

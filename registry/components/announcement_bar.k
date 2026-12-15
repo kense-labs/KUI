@@ -1,4 +1,4 @@
-// AnnouncementBar — Dismissible announcement strip with optional action, countdown, rotation ring, and Surface/Inverted tones.
+// AnnouncementBar — Dismissible announcement strip with optional action, countdown, rotation ring, smooth height collapse, and Surface/Inverted tones.
 // Source-to-source pure-K port of KUI registry/src/components/announcement_bar.rs & extra_story/inputs.rs.
 
 namespace kui_announcement_bar;
@@ -31,6 +31,14 @@ fn announcement(id: const u8[:], message: const u8[:], action: const u8[:] = "",
     Announcement { id: id, message: message, action: action, countdown_secs: countdown_secs }
 }
 
+fn with_action(a: Announcement, action: const u8[:]) -> Announcement {
+    Announcement { action: action, ..a }
+}
+
+fn with_countdown(a: Announcement, secs: i64) -> Announcement {
+    Announcement { countdown_secs: max(0, secs), ..a }
+}
+
 enum AnnouncementEvent {
     None,
     Action,
@@ -41,7 +49,15 @@ struct AnnouncementBar {
     id_str: const u8[:],
     tone: AnnouncementTone = AnnouncementTone.Surface,
     active: i64 = 0,
+    prev_active: i64 = -1,
     dismissed: bool = false,
+    user_paused: bool = false,
+    last_action_id: u8[..64] = [],
+    start_time_s: f64 = -1.0,
+    last_tick_s: f64 = -1.0,
+    rot_elapsed_s: f64 = 0.0,
+    measured_h: f32 = 0.0,
+    measured_w: f32 = 0.0,
 }
 
 fn new(id: const u8[:] = "announcement-bar", tone: AnnouncementTone = AnnouncementTone.Surface) -> AnnouncementBar {
@@ -49,8 +65,32 @@ fn new(id: const u8[:] = "announcement-bar", tone: AnnouncementTone = Announceme
         id_str: id,
         tone: tone,
         active: 0,
+        prev_active: -1,
         dismissed: false,
+        user_paused: false,
+        last_action_id: [],
+        start_time_s: -1.0,
+        last_tick_s: -1.0,
+        rot_elapsed_s: 0.0,
+        measured_h: 0.0,
+        measured_w: 0.0,
     }
+}
+
+fn with_tone(bar: AnnouncementBar, tone: AnnouncementTone) -> AnnouncementBar {
+    AnnouncementBar { tone: tone, ..bar }
+}
+
+fn is_dismissed(bar: const AnnouncementBar&) -> bool {
+    bar.dismissed
+}
+
+fn dismiss(bar: AnnouncementBar&) {
+    bar.dismissed = true;
+}
+
+fn reopen(bar: AnnouncementBar&) {
+    bar.dismissed = false;
 }
 
 fn format_two_digits(out: u8[>..]&, v: i64) {
@@ -93,7 +133,7 @@ fn format_countdown(secs_in: i64) -> u8[>..] {
 fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:]) -> kui_ui::El, AnnouncementEvent {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
 
     let base = kui_ui::eid_hash(bar.id_str);
     let strip_id = kui_ui::eid_child(base, "strip");
@@ -105,14 +145,38 @@ fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:
         return kui_ui::div(ui).id_u64(base), AnnouncementEvent.None;
     }
 
+    if bar.active < 0 || bar.active >= messages.len {
+        bar.active = 0;
+    }
+
+    let now_s = kui_ui::now_secs();
+    if bar.start_time_s < 0.0 {
+        bar.start_time_s = now_s;
+        bar.last_tick_s = now_s;
+    }
+
+    // Track natural measured inner strip size (before height collapse)
+    let sb = ui.bounds_of(strip_id);
+    if sb.size.height > 1.0 && (!bar.dismissed || bar.measured_h <= 1.0) {
+        bar.measured_h = sb.size.height;
+    }
+    if sb.size.width > 1.0 {
+        bar.measured_w = sb.size.width;
+    }
+
     var ev = AnnouncementEvent.None;
     var manual_advance = false;
+    bar.last_action_id.resize(0);
     if !bar.dismissed {
         if messages.len > 1 && ui.was_clicked(next_id) {
+            bar.prev_active = bar.active;
             bar.active = (bar.active + 1) % messages.len;
             manual_advance = true;
         }
         if ui.was_clicked(act_id) {
+            let aid = messages[bar.active].id;
+            let n = min(aid.len, 64);
+            if n > 0 { bar.last_action_id.append(aid[0..n]); }
             ev = AnnouncementEvent.Action;
         }
         if ui.was_clicked(dismiss_id) {
@@ -121,18 +185,15 @@ fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:
         }
     }
 
-    if bar.active < 0 || bar.active >= messages.len {
-        bar.active = 0;
-    }
-
     let hovered = ui.is_hovered(strip_id) || ui.is_hovered(act_id) || ui.is_hovered(next_id) || ui.is_hovered(dismiss_id);
-    let now_s: f32 = kui_ui::now_secs() as f32;
+    let focused = ui.is_focused(strip_id) || ui.is_focused(act_id) || ui.is_focused(next_id) || ui.is_focused(dismiss_id);
+    let paused = hovered || focused || bar.user_paused;
 
     var visibility: f32 = if bar.dismissed { 0.0 } else { 1.0 };
     var content_op: f32 = 1.0;
     var rot_progress: f32 = 1.0;
-    var elapsed_total: f32 = 0.0;
-    var anim = false;
+    var motion_anim = false;
+    var timer_anim = false;
 
     {
         let st .= ui.state_of(base);
@@ -140,47 +201,55 @@ fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:
             st.initialized = true;
             st.primary_slide.reset(if bar.dismissed { 0.0 } else { 1.0 });
             st.secondary_slide.reset(1.0);
-            st.float_val = 0.0;
-            st.float_val2 = now_s;
-            st.clock.restart(false);
+            st.float_val = bar.measured_h;
         }
+        if bar.measured_h > 1.0 {
+            st.float_val = bar.measured_h;
+        } else if st.float_val > 1.0 {
+            bar.measured_h = st.float_val;
+        }
+
         if manual_advance {
-            st.float_val = 0.0;
+            bar.rot_elapsed_s = 0.0;
             st.secondary_slide.reset(0.0);
             st.secondary_slide.duration(1.0, 0.46, rm);
         }
 
-        let dt = clamp(now_s - st.float_val2, 0.0, 0.1);
-        st.float_val2 = now_s;
-        if !bar.dismissed && !hovered && messages.len > 1 {
-            st.float_val += dt;
-            if st.float_val >= 6.0 {
-                st.float_val = 0.0;
-                bar.active = (bar.active + 1) % messages.len;
+        let dt = max(0.0, now_s - bar.last_tick_s);
+        bar.last_tick_s = now_s;
+
+        if !bar.dismissed && !paused && messages.len > 1 {
+            bar.rot_elapsed_s += dt;
+            if bar.rot_elapsed_s >= 6.0 {
+                let steps = floor(bar.rot_elapsed_s / 6.0) as i64;
+                bar.rot_elapsed_s = bar.rot_elapsed_s - steps * 6.0;
+                bar.prev_active = bar.active;
+                bar.active = (bar.active + steps) % messages.len;
                 st.secondary_slide.reset(0.0);
                 st.secondary_slide.duration(1.0, 0.46, rm);
             }
-            anim = true;
+            timer_anim = true;
         }
-        rot_progress = kui_ui::clamp01(1.0 - st.float_val / 6.0);
-        let age, _ = st.clock.time(86400.0, false);
-        elapsed_total = age;
+        rot_progress = kui_ui::clamp01((1.0 - bar.rot_elapsed_s / 6.0) as f32);
 
         st.primary_slide.duration(if bar.dismissed { 0.0 } else { 1.0 }, 0.44, rm);
         let vv, va = st.primary_slide.value(rm);
         let cv, ca = st.secondary_slide.value(rm);
         visibility = kui_ui::clamp01(vv);
         content_op = kui_ui::clamp01(cv);
-        if va || ca { anim = true; }
+        if va || ca { motion_anim = true; }
     }
 
     let msg = messages[bar.active];
     if msg.countdown_secs > 0 && !bar.dismissed {
-        anim = true;
+        timer_anim = true;
     }
-    if anim && !rm { ui.request_animation_frame(); }
+    // Countdowns and rotation MUST keep ticking even under reduced motion!
+    if timer_anim || (motion_anim && !rm) {
+        ui.request_animation_frame();
+    }
 
-    if visibility <= 0.01 {
+    if visibility <= 0.001 && bar.dismissed {
         return kui_ui::div(ui).id_u64(base).w_full().h(0.0).overflow_hidden(), ev;
     }
 
@@ -189,43 +258,58 @@ fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:
     let fg_c = if inverted { p.inverse } else { p.ink };
     let muted_c = if inverted { p.inverse.opacity(0.66) } else { p.secondary };
     let hover_c = if inverted { p.inverse.opacity(0.10) } else { p.hover };
-    let compact = ui.viewport_w <= 560.0;
+    let eff_w = if bar.measured_w > 1.0 { bar.measured_w } else { ui.viewport_w };
+    let compact = eff_w <= 560.0;
+    let left_pad: f32 = if compact { 14.0 } else { 16.0 };
     let controls_w: f32 = if messages.len > 1 { 66.0 } else { 32.0 };
 
-    var center = kui_ui::div(ui)
-        .flex_1().min_w(0.0)
+    var next_row = kui_ui::div(ui)
+        .w_full().min_w(0.0)
         .flex_row().flex_wrap().items_center()
-        .gap(12.0).py_pad(4.0)
+        .gap_x(if compact { 10.0 } else { 12.0 }).gap_y(2.0).py_pad(6.0)
         .opacity(content_op)
         .child(kui_ui::text_el(ui, msg.message).text_size(14.0).text_color(fg_c));
     if !compact {
-        center = center.justify_center();
+        next_row = next_row.justify_center();
     }
 
     if msg.countdown_secs > 0 {
-        let rem = max(0, msg.countdown_secs - (floor(elapsed_total) as i64));
+        let elapsed_total = max(0.0, now_s - bar.start_time_s);
+        let rem_f = max(0.0, msg.countdown_secs - elapsed_total);
+        let rem = ceil(rem_f) as i64;
         let time_str = format_countdown(rem);
-        center = center.child(
+        next_row = next_row.child(
             kui_ui::div(ui).flex_row().items_center().gap(6.0).flex_none()
-                .child(kui_ui::text_el(ui, kui::tr(ui, "Ends in", "剩余")).text_size(13.0).text_color(muted_c).whitespace_nowrap())
-                .child(kui_ui::text_el(ui, time_str).text_size(13.0).font_mono().font_medium().text_color(fg_c).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, kui::tr(ui, "Ends in", "剩余")).text_size(14.0).text_color(muted_c).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, time_str).text_size(14.0).font_medium().text_color(fg_c).whitespace_nowrap())
         );
     }
 
     if msg.action.len > 0 {
-        center = center.child(
+        next_row = next_row.child(
             kui_ui::div(ui)
                 .id_u64(act_id)
                 .role(kgpui::Role.Button)
                 .aria_label(msg.action)
                 .tab_index(0)
-                .flex_none().h(26.0).px_pad(8.0).rounded(r)
+                .flex_none().h(20.0).px_pad(4.0).rounded(r)
                 .hover_bg(hover_c)
                 .flex_row().items_center().gap(4.0)
                 .cursor_pointer().focus_ring(p.focus)
-                .child(kui_ui::text_el(ui, msg.action).text_size(13.5).font_medium().text_color(fg_c).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, msg.action).text_size(14.0).font_medium().text_color(fg_c).whitespace_nowrap())
                 .child(kui::glyph_icon(ui, kui::Glyph.Arrow, 13.0, fg_c))
         );
+    }
+
+    var contents = kui_ui::div(ui).relative().min_w(0.0).flex_1().child(next_row);
+    if content_op < 0.999 && bar.prev_active >= 0 && bar.prev_active < messages.len && bar.prev_active != bar.active {
+        var prev_layer = kui_ui::div(ui)
+            .absolute().inset_0()
+            .flex_row().items_center()
+            .opacity(1.0 - content_op)
+            .child(kui_ui::text_el(ui, messages[bar.prev_active].message).text_size(14.0).text_color(fg_c));
+        if !compact { prev_layer = prev_layer.justify_center(); }
+        contents = contents.child(prev_layer);
     }
 
     var controls = kui_ui::div(ui).flex_none().flex_row().items_center().gap(2.0);
@@ -240,7 +324,7 @@ fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:
                 .size(32.0).rounded(16.0).hover_bg(hover_c)
                 .flex_row().items_center().justify_center()
                 .cursor_pointer().focus_ring(p.focus)
-                .child(kui::glyph_countdown_ring(ui, 20.0, rot_progress, muted_c.opacity(0.28), muted_c))
+                .child(kui::glyph_countdown_ring(ui, 20.0, rot_progress, muted_c.opacity(0.22), muted_c))
         );
     }
     let dismiss_lbl = kui::tr(ui, "Dismiss announcement", "关闭公告");
@@ -259,26 +343,32 @@ fn render(bar: AnnouncementBar&, ui: kui_ui::Ui&, messages: const Announcement[:
     var strip = kui_ui::div(ui)
         .id_u64(strip_id)
         .role(kgpui::Role.Status)
-        .w_full().min_h(44.0)
-        .pl(if compact { 14.0 } else { 16.0 }).pr(8.0).py_pad(6.0)
-        .rounded(r).bg(bg_c)
+        .w_full().flex_none().min_h(44.0)
+        .pl(left_pad).pr(8.0).py_pad(6.0)
+        .bg(bg_c)
         .flex_row().items_center().gap(12.0);
 
     if !inverted {
-        strip = strip.border_1().border_color(p.line);
+        strip = strip.border_b_1().border_color(p.line);
     }
     if !compact {
         strip = strip.child(kui_ui::div(ui).flex_none().w(controls_w));
     }
-    strip = strip.child(center).child(controls);
+    strip = strip.child(contents).child(controls);
 
-    let root = kui_ui::div(ui)
+    var root = kui_ui::div(ui)
         .id_u64(base)
-        .w_full().overflow_hidden().opacity(visibility)
-        .child(strip);
+        .w_full().flex_none().overflow_hidden().opacity(visibility);
+    if bar.measured_h > 1.0 && (bar.dismissed || visibility < 0.999) {
+        root = root.h(bar.measured_h * visibility);
+    }
+    root = root.child(strip);
 
     return root, ev;
 }
+
+var g_ann_bar: AnnouncementBar = AnnouncementBar { id_str: "announcement-bar", .. };
+var g_ann_acted: bool = false;
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
@@ -286,24 +376,14 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let sid = kui_ui::eid_hash("demo:announcement-bar");
     let reopen_id = kui_ui::eid_child(sid, "reopen");
 
-    var bar = new("announcement-bar", AnnouncementTone.Surface);
-    var acted = false;
-    {
-        let st .= ui.state_of(sid);
-        if st.initialized {
-            bar.active = st.int_val & 7;
-            acted = ((st.int_val >> 3) & 1) != 0;
-            bar.dismissed = st.bool_val;
-        } else {
-            st.initialized = true;
-            st.int_val = 0;
-            st.bool_val = false;
-        }
+    if ui.begin_demo("demo:announcement-bar", false) {
+        g_ann_bar = new("announcement-bar", AnnouncementTone.Surface);
+        g_ann_acted = false;
     }
 
-    if bar.dismissed && ui.was_clicked(reopen_id) {
-        bar.dismissed = false;
-        acted = false;
+    if g_ann_bar.dismissed && ui.was_clicked(reopen_id) {
+        g_ann_bar.reopen();
+        g_ann_acted = false;
     }
 
     let messages: Announcement[1] = [
@@ -315,23 +395,17 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         ),
     ];
 
-    let bar_el, ev = bar.render(ui, messages);
+    let bar_el, ev = g_ann_bar.render(ui, messages);
     if ev == AnnouncementEvent.Action {
-        acted = true;
-    }
-
-    {
-        let rw .= ui.state_of(sid);
-        rw.int_val = (bar.active & 7) | (if acted { 1 << 3 } else { 0 });
-        rw.bool_val = bar.dismissed;
+        g_ann_acted = true;
     }
 
     var root = kui_ui::div(ui)
-        .w_full().max_w(640.0)
+        .w_full().max_w(554.0)
         .flex_col().items_center().gap(10.0)
         .child(bar_el);
 
-    if bar.dismissed {
+    if g_ann_bar.dismissed {
         let reopen_lbl = kui::tr(ui, "Show announcement", "重新显示公告");
         root = root.child(
             kui_ui::div(ui)
@@ -344,9 +418,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .border_1().border_color(p.line)
                 .flex_row().items_center().justify_center()
                 .cursor_pointer().focus_ring(p.focus)
-                .child(kui_ui::text_el(ui, reopen_lbl).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, reopen_lbl).text_size(14.0).font_medium().text_color(p.ink).whitespace_nowrap())
         );
-    } else if acted {
+    } else if g_ann_acted {
         root = root.child(
             kui_ui::text_el(ui, kui::tr(ui, "Opening release notes…", "正在打开更新说明…"))
                 .text_size(12.0).text_color(p.secondary)

@@ -1,5 +1,5 @@
-// DictationButton — Expandable voice dictation pill with Idle -> Requesting -> Listening (16-bar live
-// GPU audio level meter & interim transcript) -> Transcribing -> ConfirmInsert -> Error lifecycle.
+// DictationButton — Expandable voice dictation pill with Idle -> Requesting -> Listening
+// (16-bar audio level meter & provisional transcript) -> Transcribing -> ConfirmInsert -> Error lifecycle.
 // Direct pure-K port of upstream KUI `registry/src/components/dictation_button.rs`
 // and `apps/story/src/extra_story/speech.rs` ("dictation-button").
 
@@ -20,8 +20,6 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 import primitives.glyph;
-import primitives.pro_icons;
-import components.pro_chrome;
 
 enum DictationPhase {
     Idle,
@@ -48,33 +46,71 @@ enum DictationEvent {
 }
 
 struct DictationButton {
-    id_str: const u8[:],
-    phase: DictationPhase = DictationPhase.Listening,
-    interim_en: const u8[:] = " feels natural.",
-    interim_zh: const u8[:] = "，自然顺手。",
-    final_en: const u8[:] = "A thoughtful interface",
-    final_zh: const u8[:] = "让界面更好用",
-    error_en: const u8[:] = "Microphone is blocked in this sample.",
-    error_zh: const u8[:] = "此样例中的麦克风权限已禁用。",
-    elapsed_secs: i64 = 4,
-    level: f32 = 0.68,
+    id_str: const u8[:] = "dictation-button",
+    phase: DictationPhase = DictationPhase.Idle,
+    interim_en: const u8[:] = "",
+    interim_zh: const u8[:] = "",
+    final_en: const u8[:] = "",
+    final_zh: const u8[:] = "",
+    error_en: const u8[:] = "",
+    error_zh: const u8[:] = "",
+    elapsed_secs: i64 = 0,
+    level: f32 = 0.0,
     anchor_changed: bool = false,
-    session_id: i64 = 1,
-    session_active: bool = true,
+    session_id: i64 = 0,
+    session_active: bool = false,
+    pending: bool = false,
+    awaiting_final: bool = false,
+    insertion_id: i64 = 0,
+    insertion_pending: bool = false,
     last_event: DictationEvent = DictationEvent.None,
+    last_insert_text: const u8[:] = "",
+    last_insert_target: InsertionTarget = InsertionTarget.Original,
 }
 
-fn new(id: const u8[:]) -> DictationButton {
+fn new(id: const u8[:] = "dictation-button") -> DictationButton {
     DictationButton {
         id_str: id,
-        phase: DictationPhase.Listening,
-        elapsed_secs: 4,
-        level: 0.68,
+        phase: DictationPhase.Idle,
+        interim_en: "",
+        interim_zh: "",
+        final_en: "",
+        final_zh: "",
+        error_en: "",
+        error_zh: "",
+        elapsed_secs: 0,
+        level: 0.0,
         anchor_changed: false,
-        session_id: 1,
-        session_active: true,
+        session_id: 0,
+        session_active: false,
+        pending: false,
+        awaiting_final: false,
+        insertion_id: 0,
+        insertion_pending: false,
         last_event: DictationEvent.None,
+        last_insert_text: "",
+        last_insert_target: InsertionTarget.Original,
     }
+}
+
+// Pure guards matching Rust dictation_button unit tests
+fn current_session(active: bool, cur_id: i64, id: i64) -> bool {
+    active && cur_id == id
+}
+
+fn current_insertion(
+    sess_active: bool,
+    cur_sess: i64,
+    sess: i64,
+    ins_pending: bool,
+    cur_ins: i64,
+    ins: i64,
+) -> bool {
+    sess_active && cur_sess == sess && ins_pending && cur_ins == ins
+}
+
+fn final_is_pending(ph: DictationPhase, awaiting_final: bool, sess_active: bool) -> bool {
+    ph == DictationPhase.Transcribing && awaiting_final && sess_active
 }
 
 fn phase_to_i64(ph: DictationPhase) -> i64 {
@@ -97,9 +133,42 @@ fn phase_from_i64(i: i64) -> DictationPhase {
     DictationPhase.Idle
 }
 
+fn set_phase(db: DictationButton&, ph: DictationPhase) {
+    db.phase = ph;
+    db.session_active = ph != DictationPhase.Idle;
+    if ph == DictationPhase.Idle {
+        db.pending = false;
+        db.awaiting_final = false;
+        db.insertion_pending = false;
+        db.anchor_changed = false;
+    }
+}
+
+fn set_transcript(db: DictationButton&, final_en: const u8[:], interim_en: const u8[:], final_zh: const u8[:] = "", interim_zh: const u8[:] = "") {
+    db.final_en = final_en;
+    db.interim_en = interim_en;
+    db.final_zh = if final_zh.len > 0 { final_zh } else { final_en };
+    db.interim_zh = if interim_zh.len > 0 { interim_zh } else { interim_en };
+}
+
+fn set_level(db: DictationButton&, lvl: f32) {
+    if lvl != lvl { db.level = 0.0; return; }
+    db.level = kui_ui::clamp01(lvl);
+}
+
+fn set_error(db: DictationButton&, err_en: const u8[:], err_zh: const u8[:] = "") {
+    db.error_en = err_en;
+    db.error_zh = if err_zh.len > 0 { err_zh } else { err_en };
+    db.phase = DictationPhase.Error;
+    db.pending = false;
+    db.awaiting_final = false;
+    db.insertion_pending = false;
+}
+
 fn fmt_mmss(buf: u8[..16]&, secs: i64) {
-    let mins = secs / 60;
-    let rem = secs - mins * 60;
+    let s = max(0, secs);
+    let mins = s / 60;
+    let rem = s - mins * 60;
     if mins >= 10 { buf.push('0' + ((mins / 10) % 10) as u8); }
     buf.push('0' + (mins % 10) as u8);
     buf.push(':');
@@ -107,37 +176,52 @@ fn fmt_mmss(buf: u8[..16]&, secs: i64) {
     buf.push('0' + (rem % 10) as u8);
 }
 
-fn level_meter_canvas(ui: kui_ui::Ui&, level: f32, now: f64, color: kgpui::Hsla) -> kui_ui::El {
-    // 16 live oscillating rounded audio level bars matching upstream dictation_button.rs.
+fn level_meter_canvas(ui: kui_ui::Ui&, level: f32, elapsed_secs: i64, now: f64, rm: bool, color: kgpui::Hsla) -> kui_ui::El {
+    // 16 rounded audio level bars matching Rust dictation_button.rs L497-499
     let w: f32 = 82.0;
     let h: f32 = 20.0;
     var dl = kui_ui::DrawList { .. };
-    let t = now as f32;
-    let eff_lvl = if level < 0.28 { 0.28 } else { level };
+    let phase_arg: f32 = if rm {
+        elapsed_secs * 0.85
+    } else {
+        elapsed_secs * 0.85 + ((now as f32) * 2.4)
+    };
+    let eff_lvl = if level < 0.28 { 0.28 } else { kui_ui::clamp01(level) };
     var i: i64 = 0;
     while i < 16 {
-        let wave = abs(sin(i * 1.37 + t * 4.2)) * 0.65 + abs(cos(i * 0.73 + t * 1.9)) * 0.35;
+        let fi = i as f32;
+        let wave = abs(sin(fi * 1.37 + phase_arg)) * 0.65 + abs(cos(fi * 0.73)) * 0.35;
         let raw_h = 4.0 + wave * eff_lvl * 15.0;
-        let bar_h = max(4.0, min(19.0, raw_h));
-        let bx = 1.0 + i * 5.0;
+        let bar_h = kui_ui::clampf(raw_h, 4.0, 19.0);
+        let bx = 1.0 + fi * 5.0;
         let by = (h - bar_h) * 0.5;
         var pb = kui_ui::PathBuilder { .. };
         pb.add_rounded_rect(bx, by, 2.5, bar_h, 1.25, 1.25);
         pb.fill_into(dl, color);
-        i = i + 1;
+        i += 1;
     }
     kui_ui::canvas_el(ui, w, h, dl.vertices)
 }
 
+fn trim_leading_space(s: const u8[:]) -> const u8[:] {
+    var start: i64 = 0;
+    while start < s.len && s[start] == ' ' {
+        start += 1;
+    }
+    s[start..s.len]
+}
+
 fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
-    let r = 10.0;
+    let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let root_id = kui_ui::eid_hash(db.id_str);
     let now = kui_ui::now_secs();
 
     let ph_i = phase_to_i64(db.phase);
     let target_w: f32 = if ph_i == 0 { 36.0 } else { 224.0 };
     var pill_w = target_w;
+    var needs_raf = false;
     {
         let st .= ui.state_of(root_id);
         if !st.initialized {
@@ -146,30 +230,57 @@ fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
             st.primary_slide = kui_ui::slide_new(target_w);
         } else if st.int_val != ph_i {
             st.int_val = ph_i;
-            st.primary_slide.duration(target_w, 0.24, false);
+            st.primary_slide.duration(target_w, 0.24, rm);
         }
-        let pos, _, _ = st.primary_slide.sample(now);
+        let pos, active_s = st.primary_slide.value(rm);
         pill_w = pos;
+        if active_s { needs_raf = true; }
+    }
+    if ph_i == 2 && !rm {
+        needs_raf = true;
+    }
+    if needs_raf {
+        ui.request_animation_frame();
     }
 
     db.last_event = DictationEvent.None;
 
-    var root = kui_ui::div(ui)
-        .id_u64(root_id).role(kgpui::Role.Group)
-        .flex().flex_col().gap(8.0).items_end();
+    let start_id = kui_ui::eid_child(root_id, "start");
+    let cancel_id = kui_ui::eid_child(root_id, "cancel");
+    let fin_id = kui_ui::eid_child(root_id, "finalize");
+    let orig_id = kui_ui::eid_child(root_id, "orig");
+    let curr_id = kui_ui::eid_child(root_id, "curr");
+    let retry_id = kui_ui::eid_child(root_id, "retry");
 
-    // Provisional transcript line (settled in p.ink + interim in p.secondary) when listening or confirming.
-    if ph_i == 2 || ph_i == 4 {
+    let key_act = ui.key_pressed_named("Return") || ui.key_pressed_named("Space");
+    // Escape cancels any non-Idle dictation phase!
+    if ph_i != 0 && ui.key_pressed_named("Escape") {
+        db.last_event = DictationEvent.Cancel;
+    }
+
+    var root = kui_ui::div(ui)
+        .id_u64(root_id)
+        .role(kgpui::Role.Group)
+        .aria_label(kui::tr(ui, "Dictation", "语音听写"))
+        .flex().flex_col().gap(8.0).items_start();
+
+    // Provisional transcript line (settled in p.ink + interim in p.secondary) in Listening / Transcribing / ConfirmInsert
+    if ph_i == 2 || ph_i == 3 || ph_i == 4 {
         let settled_txt: const u8[:] = kui::tr(ui, db.final_en, db.final_zh);
-        let interim_txt: const u8[:] = kui::tr(ui, db.interim_en, db.interim_zh);
-        var tr_row = kui_ui::div(ui)
-            .flex().flex_wrap().items_center().gap(2.0)
-            .text_size(13.0).line_height(19.0)
-            .child(kui_ui::div(ui).text_color(p.ink).text(settled_txt));
-        if ph_i == 2 && interim_txt.len > 0 {
-            tr_row = tr_row.child(kui_ui::div(ui).text_color(p.secondary).text(interim_txt));
+        let interim_raw: const u8[:] = kui::tr(ui, db.interim_en, db.interim_zh);
+        let interim_txt: const u8[:] = trim_leading_space(interim_raw);
+        if settled_txt.len > 0 || interim_txt.len > 0 {
+            var tr_row = kui_ui::div(ui)
+                .flex().flex_wrap().items_center().gap(4.0)
+                .text_size(13.0).line_height(19.0);
+            if settled_txt.len > 0 {
+                tr_row = tr_row.child(kui_ui::div(ui).text_color(p.ink).text(settled_txt));
+            }
+            if interim_txt.len > 0 {
+                tr_row = tr_row.child(kui_ui::div(ui).text_color(p.secondary).text(interim_txt));
+            }
+            root = root.child(tr_row);
         }
-        root = root.child(tr_row);
     }
 
     if ph_i == 4 {
@@ -179,26 +290,20 @@ fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .text(kui::tr(
                     ui,
                     "Insertion position changed. Choose where to insert.",
-                    "插入位置已改变，请选择插入位置。"
+                    "插入位置已改变，请选择插入位置。",
                 ))
         );
     }
 
-    if ph_i == 5 {
+    let err_txt = kui::tr(ui, db.error_en, db.error_zh);
+    if (ph_i == 5 || ph_i == 4) && err_txt.len > 0 {
         root = root.child(
             kui_ui::div(ui)
                 .role(kgpui::Role.Alert)
                 .text_size(12.0).line_height(17.0).text_color(p.danger)
-                .text(kui::tr(ui, db.error_en, db.error_zh))
+                .text(err_txt)
         );
     }
-
-    let start_id = kui_ui::eid_child(root_id, "start");
-    let cancel_id = kui_ui::eid_child(root_id, "cancel");
-    let fin_id = kui_ui::eid_child(root_id, "finalize");
-    let orig_id = kui_ui::eid_child(root_id, "orig");
-    let curr_id = kui_ui::eid_child(root_id, "curr");
-    let retry_id = kui_ui::eid_child(root_id, "retry");
 
     var pill = kui_ui::div(ui)
         .w(pill_w).h(36.0).flex_none()
@@ -206,32 +311,49 @@ fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
         .overflow_hidden();
 
     if ph_i == 0 {
-        if ui.was_clicked(start_id) { db.last_event = DictationEvent.Start; }
-        pill = pill.rounded(999.0).child(
+        if db.last_event == DictationEvent.None && (ui.was_clicked(start_id) || (key_act && ui.is_focused(start_id))) {
+            db.last_event = DictationEvent.Start;
+        }
+        pill = pill.rounded_full().child(
             kui_ui::div(ui)
-                .id_u64(start_id).role(kgpui::Role.Button).cursor_pointer()
-                .w(36.0).h(36.0).flex_none().rounded(999.0)
-                .bg(p.tray).border_1().border_color(p.line)
+                .id_u64(start_id)
+                .role(kgpui::Role.Button)
+                .aria_label(kui::tr(ui, "Start dictation", "开始听写"))
+                .tab_index(0)
+                .focus_ring(p.focus)
+                .cursor_pointer()
+                .w(36.0).h(36.0).flex_none().rounded_full()
+                .bg(p.tray).hover_bg(p.hover).border_1().border_color(p.line)
                 .flex().items_center().justify_center()
                 .child(kui::glyph_icon(ui, kui::Glyph.Mic, 16.0, p.ink))
         );
     } else if ph_i == 2 {
-        if ui.was_clicked(cancel_id) { db.last_event = DictationEvent.Cancel; }
-        if ui.was_clicked(fin_id) { db.last_event = DictationEvent.Finalize; }
+        if db.last_event == DictationEvent.None {
+            if ui.was_clicked(cancel_id) || (key_act && ui.is_focused(cancel_id)) {
+                db.last_event = DictationEvent.Cancel;
+            } else if ui.was_clicked(fin_id) || (key_act && ui.is_focused(fin_id)) {
+                db.last_event = DictationEvent.Finalize;
+            }
+        }
         var mmss: u8[..16] = [];
         fmt_mmss(mmss, db.elapsed_secs);
-        let live_lvl: f32 = 0.42 + 0.36 * abs(sin((now * 2.6) as f32));
         pill = pill
-            .rounded(999.0).bg(p.tray).border_1().border_color(p.line)
+            .rounded_full().bg(p.tray).border_1().border_color(p.line)
             .px_pad(4.0).gap(6.0)
             .child(
                 kui_ui::div(ui)
-                    .id_u64(cancel_id).role(kgpui::Role.Button).cursor_pointer()
-                    .w(28.0).h(28.0).flex_none().rounded(999.0)
+                    .id_u64(cancel_id)
+                    .role(kgpui::Role.Button)
+                    .aria_label(kui::tr(ui, "Cancel dictation", "取消听写"))
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .cursor_pointer()
+                    .w(28.0).h(28.0).flex_none().rounded_full()
+                    .hover_bg(p.hover)
                     .flex().items_center().justify_center()
                     .child(kui::glyph_icon(ui, kui::Glyph.Close, 14.0, p.secondary))
             )
-            .child(level_meter_canvas(ui, live_lvl, now, p.ink.opacity(0.84)))
+            .child(level_meter_canvas(ui, db.level, db.elapsed_secs, now, rm, p.ink.opacity(0.84)))
             .child(
                 kui_ui::div(ui)
                     .w(34.0).flex_none().text_center()
@@ -240,45 +362,75 @@ fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
             )
             .child(
                 kui_ui::div(ui)
-                    .id_u64(fin_id).role(kgpui::Role.Button).cursor_pointer()
-                    .w(28.0).h(28.0).flex_none().rounded(999.0)
-                    .bg(p.bright)
+                    .id_u64(fin_id)
+                    .role(kgpui::Role.Button)
+                    .aria_label(kui::tr(ui, "Insert transcript", "插入听写文本"))
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .cursor_pointer()
+                    .w(28.0).h(28.0).flex_none().rounded_full()
+                    .bg(p.bright).hover_bg(kui::primary_hover(p, 0.12))
                     .flex().items_center().justify_center()
                     .child(kui::glyph_icon(ui, kui::Glyph.Check, 15.0, p.inverse))
             );
     } else if ph_i == 4 {
-        if ui.was_clicked(orig_id) { db.last_event = DictationEvent.InsertOriginal; }
-        if ui.was_clicked(curr_id) { db.last_event = DictationEvent.InsertCurrent; }
+        if db.last_event == DictationEvent.None {
+            if ui.was_clicked(orig_id) || (key_act && ui.is_focused(orig_id)) {
+                db.last_event = DictationEvent.InsertOriginal;
+                db.last_insert_target = InsertionTarget.Original;
+            } else if ui.was_clicked(curr_id) || (key_act && ui.is_focused(curr_id)) {
+                db.last_event = DictationEvent.InsertCurrent;
+                db.last_insert_target = InsertionTarget.Current;
+            }
+        }
         pill = pill
             .rounded(r).bg(p.tray).border_1().border_color(p.line)
-            .px_pad(4.0).gap(4.0)
+            .px_pad(3.0).gap(4.0)
             .child(
                 kui_ui::div(ui)
-                    .id_u64(orig_id).role(kgpui::Role.Button).cursor_pointer()
-                    .flex_1().h(28.0).px_pad(8.0).rounded(7.0)
+                    .id_u64(orig_id)
+                    .role(kgpui::Role.Button)
+                    .aria_label(kui::tr(ui, "Insert at original position", "在原位置插入"))
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .cursor_pointer()
+                    .flex_1().h(30.0).px_pad(8.0).rounded(r)
+                    .hover_bg(p.hover)
                     .flex().items_center().justify_center()
-                    .text_size(12.5).whitespace_nowrap().text_color(p.ink)
+                    .text_size(14.0).whitespace_nowrap().text_color(p.ink)
                     .text(kui::tr(ui, "Original", "原位置"))
             )
             .child(
                 kui_ui::div(ui)
-                    .id_u64(curr_id).role(kgpui::Role.Button).cursor_pointer()
-                    .flex_1().h(28.0).px_pad(8.0).rounded(7.0)
-                    .bg(p.bright)
+                    .id_u64(curr_id)
+                    .role(kgpui::Role.Button)
+                    .aria_label(kui::tr(ui, "Insert at current position", "在当前位置插入"))
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .cursor_pointer()
+                    .flex_1().h(30.0).px_pad(8.0).rounded(r)
+                    .bg(p.bright).hover_bg(kui::primary_hover(p, 0.12))
                     .flex().items_center().justify_center()
-                    .text_size(12.5).font_medium().whitespace_nowrap().text_color(p.inverse)
+                    .text_size(14.0).font_medium().whitespace_nowrap().text_color(p.inverse)
                     .text(kui::tr(ui, "Current", "当前位置"))
             );
     } else if ph_i == 5 {
-        if ui.was_clicked(retry_id) { db.last_event = DictationEvent.Retry; }
+        if db.last_event == DictationEvent.None && (ui.was_clicked(retry_id) || (key_act && ui.is_focused(retry_id))) {
+            db.last_event = DictationEvent.Retry;
+        }
         pill = pill
             .rounded(r).bg(p.tray).border_1().border_color(p.line)
             .child(
                 kui_ui::div(ui)
-                    .id_u64(retry_id).role(kgpui::Role.Button).cursor_pointer()
-                    .w_full().h(36.0).px_pad(14.0)
+                    .id_u64(retry_id)
+                    .role(kgpui::Role.Button)
+                    .aria_label(kui::tr(ui, "Try again", "重试"))
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .cursor_pointer()
+                    .w_full().h(36.0).px_pad(14.0).hover_bg(p.hover)
                     .flex().items_center().justify_center().gap(6.0)
-                    .text_size(13.5).font_medium().text_color(p.ink)
+                    .text_size(14.0).line_height(20.0).font_medium().text_color(p.ink)
                     .text(kui::tr(ui, "Try again", "重试"))
             );
     } else {
@@ -288,9 +440,9 @@ fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
             kui::tr(ui, "Inserting…", "正在插入…")
         };
         pill = pill
-            .rounded(999.0).bg(p.tray).border_1().border_color(p.line)
-            .px_pad(12.0).justify_center()
-            .child(kui_ui::div(ui).text_size(12.5).text_color(p.secondary).text(wait_lbl));
+            .rounded_full().bg(p.tray).border_1().border_color(p.line)
+            .px_pad(12.0)
+            .child(kui_ui::div(ui).text_size(14.0).text_color(p.secondary).text(wait_lbl));
     }
 
     root.child(pill)
@@ -298,27 +450,28 @@ fn render(db: DictationButton&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
-    let r = 10.0;
+    let r = kui::surface_radius();
     let demo_id = kui_ui::eid_hash("dictation_demo_host");
     let mode_id = kui_ui::eid_child(demo_id, "draft_mode");
+    let draft_id = kui_ui::eid_child(demo_id, "draft_text");
     let now = kui_ui::now_secs();
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
 
-    // Persistent demo state:
-    // demo_id: int_val = phase (default 2=Listening), bool_val = mic_blocked, clock.start_secs = listen start
-    // mode_id: int_val = draft state (0=initial, 1=appended, 2=prepended, 3=cleared), bool_val = anchor_changed
     var ph_i: i64 = 2;
     var mic_blocked = false;
     var elapsed_s: i64 = 4;
-    var draft_state: i64 = 0;
     var anchor_changed = false;
+    var cleared = false;
 
+    let init_draft = kui::tr(ui, "Hi Priya — thanks for sending the notes.", "你好 Priya，感谢发来纪要。");
     {
         let st .= ui.state_of(demo_id);
         if !st.initialized {
             st.initialized = true;
-            st.int_val = 2; // Starts in Listening just like upstream extra_story/speech.rs!
+            st.int_val = 2; // Story starts in Listening matching extra_story/speech.rs
             st.bool_val = false;
             st.clock.start_secs = now - 4.0;
+            ui.write_text_state(draft_id, init_draft);
         }
         ph_i = st.int_val;
         mic_blocked = st.bool_val;
@@ -331,17 +484,25 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         let ms .= ui.state_of(mode_id);
         if !ms.initialized {
             ms.initialized = true;
-            ms.int_val = 0;
-            ms.bool_val = false;
+            ms.int_val = 0; // cleared flag
+            ms.bool_val = false; // anchor_changed
         }
-        draft_state = ms.int_val;
+        cleared = ms.int_val != 0;
         anchor_changed = ms.bool_val;
     }
 
     var db = new("dictation_btn_demo");
     db.phase = phase_from_i64(ph_i);
+    db.final_en = "A thoughtful interface";
+    db.interim_en = " feels natural.";
+    db.final_zh = "让界面更好用";
+    db.interim_zh = "，自然顺手。";
+    db.error_en = if ph_i == 5 { "Microphone is blocked in this sample." } else { "" };
+    db.error_zh = if ph_i == 5 { "此样例中的麦克风权限已禁用。" } else { "" };
     db.elapsed_secs = elapsed_s;
+    db.level = 0.68;
     db.anchor_changed = anchor_changed;
+    db.session_active = ph_i != 0;
 
     let btn_el = render(db, ui);
 
@@ -355,17 +516,22 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let allow_clicked = ui.was_clicked(allow_id);
     let block_clicked = ui.was_clicked(block_id);
 
-    // Apply dictation lifecycle events & host demo controls cleanly.
     var next_ph = ph_i;
     var next_blocked = mic_blocked;
-    var next_draft = draft_state;
     var next_anchor = anchor_changed;
+    var next_cleared = cleared;
     var reset_clock = false;
 
     if allow_clicked { next_blocked = false; }
     if block_clicked { next_blocked = true; }
     if move_clicked && ph_i == 2 { next_anchor = true; }
-    if clear_clicked && ph_i == 0 { next_draft = 3; }
+    if clear_clicked && ph_i == 0 {
+        next_cleared = true;
+        ui.write_text_state(draft_id, "");
+    }
+
+    let snippet = kui::tr(ui, "A thoughtful interface feels natural.", "让界面更好用，自然顺手。");
+    let cur_draft = ui.read_text_state(draft_id, init_draft);
 
     match db.last_event {
         .Start => {
@@ -385,18 +551,42 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 next_ph = 4;
             } else {
                 next_ph = 0;
-                next_draft = if draft_state == 3 { 4 } else { 1 };
+                var next_buf: u8[>..] = [];
+                if cur_draft.len > 0 && !next_cleared {
+                    if zh { format(next_buf, cur_draft, snippet); }
+                    else { format(next_buf, cur_draft, " ", snippet); }
+                } else {
+                    format(next_buf, snippet);
+                }
+                ui.write_text_state(draft_id, next_buf);
+                next_cleared = false;
             }
         },
         .InsertOriginal => {
             next_ph = 0;
             next_anchor = false;
-            next_draft = if draft_state == 3 { 4 } else { 1 };
+            var next_buf: u8[>..] = [];
+            if cur_draft.len > 0 && !next_cleared {
+                if zh { format(next_buf, cur_draft, snippet); }
+                else { format(next_buf, cur_draft, " ", snippet); }
+            } else {
+                format(next_buf, snippet);
+            }
+            ui.write_text_state(draft_id, next_buf);
+            next_cleared = false;
         },
         .InsertCurrent => {
             next_ph = 0;
             next_anchor = false;
-            next_draft = if draft_state == 3 { 4 } else { 2 };
+            var next_buf: u8[>..] = [];
+            if cur_draft.len > 0 && !next_cleared {
+                if zh { format(next_buf, snippet, cur_draft); }
+                else { format(next_buf, snippet, " ", cur_draft); }
+            } else {
+                format(next_buf, snippet);
+            }
+            ui.write_text_state(draft_id, next_buf);
+            next_cleared = false;
         },
         .None => {},
     }
@@ -409,7 +599,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     }
     {
         let ms .= ui.state_of(mode_id);
-        ms.int_val = next_draft;
+        ms.int_val = if next_cleared { 1 } else { 0 };
         ms.bool_val = next_anchor;
     }
 
@@ -420,40 +610,25 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         kui::tr(ui, "Click mic to dictate", "点击麦克风开始听写")
     };
 
-    let draft_txt: const u8[:] = if draft_state == 0 {
-        kui::tr(ui, "Hi Priya — thanks for sending the notes.", "你好 Priya，感谢发来纪要。")
-    } else if draft_state == 1 {
-        kui::tr(
-            ui,
-            "Hi Priya — thanks for sending the notes. A thoughtful interface feels natural.",
-            "你好 Priya，感谢发来纪要。让界面更好用，自然顺手。"
-        )
-    } else if draft_state == 2 {
-        kui::tr(
-            ui,
-            "A thoughtful interface feels natural. Hi Priya — thanks for sending the notes.",
-            "让界面更好用，自然顺手。你好 Priya，感谢发来纪要。"
-        )
-    } else if draft_state == 4 {
-        kui::tr(ui, "A thoughtful interface feels natural.", "让界面更好用，自然顺手。")
-    } else {
-        kui::tr(ui, "Draft a reply to Priya", "起草给 Priya 的回复")
-    };
+    let shown_draft_buf = ui.read_text_state(draft_id, init_draft);
+    let is_placeholder = next_cleared || shown_draft_buf.len == 0;
+    let placeholder_txt = kui::tr(ui, "Draft a reply to Priya", "起草给 Priya 的回复");
 
+    let card_w = min(540.0, max(240.0, ui.viewport_w - 24.0));
     let card = kui_ui::div(ui)
-        .w(540.0).flex_none().p(16.0)
+        .w(card_w).max_w(540.0).p(16.0)
         .rounded(r).border_1().border_color(p.line).bg(p.panel)
         .flex().flex_col().gap(12.0)
         .child(
             kui_ui::div(ui)
                 .w_full().pb(10.0).border_b_1().border_color(p.line)
-                .flex().items_center().justify_between().gap(8.0)
+                .flex().flex_wrap().items_center().justify_between().gap(8.0)
                 .child(
                     kui_ui::div(ui).flex().items_center().gap(6.0)
                         .child(kui_ui::div(ui).text_size(13.0).text_color(p.faint).text(kui::tr(ui, "To", "收件人")))
                         .child(
                             kui_ui::div(ui)
-                                .px_pad(8.0).py_pad(2.0).rounded(999.0).bg(p.tray)
+                                .px_pad(8.0).py_pad(2.0).rounded_full().bg(p.tray)
                                 .text_size(12.0).font_medium().text_color(p.ink)
                                 .text("Priya Nair")
                         )
@@ -469,22 +644,27 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             kui_ui::div(ui)
                 .w_full().min_h(46.0).px_pad(2.0)
                 .text_size(14.0).line_height(21.0)
-                .text_color(if draft_state == 3 { p.secondary } else { p.ink })
-                .text(draft_txt)
+                .text_color(if is_placeholder { p.secondary } else { p.ink })
+                .text(if is_placeholder { placeholder_txt } else { shown_draft_buf })
         )
         .child(
             kui_ui::div(ui)
                 .w_full().pt(10.0).border_t_1().border_color(p.line)
-                .flex().items_end().justify_between().gap(8.0)
+                .flex().flex_wrap().items_end().justify_between().gap(8.0)
                 .child(
                     kui_ui::div(ui)
-                        .id_u64(move_id).role(kgpui::Role.Button).cursor_pointer()
+                        .id_u64(move_id)
+                        .role(kgpui::Role.Button)
+                        .aria_label(kui::tr(ui, "Move insertion position", "移动插入位置"))
+                        .tab_index(0)
+                        .focus_ring(p.focus)
+                        .cursor_pointer()
                         .h(32.0).px_pad(10.0).flex_none()
                         .flex().items_center().justify_center().gap(5.0)
-                        .rounded(8.0)
-                        .bg(if anchor_changed { kui_ui::mix_color(p.panel, p.bright, 0.12) } else { p.tray })
-                        .border_1().border_color(if anchor_changed { p.bright.opacity(0.45) } else { p.line })
-                        .text_size(12.0).whitespace_nowrap()
+                        .rounded(r)
+                        .bg(if anchor_changed { p.hover } else { kgpui::transparent_black() })
+                        .hover_bg(p.hover)
+                        .text_size(12.5).whitespace_nowrap()
                         .text_color(if anchor_changed { p.ink } else { p.secondary })
                         .text(kui::tr(ui, "Move insertion position", "移动插入位置"))
                 )
@@ -493,9 +673,14 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                         .child(btn_el)
                         .child(
                             kui_ui::div(ui)
-                                .id_u64(clear_id).role(kgpui::Role.Button).cursor_pointer()
-                                .w(32.0).h(32.0).flex_none().rounded(8.0)
-                                .border_1().border_color(p.line).bg(p.tray)
+                                .id_u64(clear_id)
+                                .role(kgpui::Role.Button)
+                                .aria_label(kui::tr(ui, "Clear draft", "清空草稿"))
+                                .tab_index(0)
+                                .focus_ring(p.focus)
+                                .cursor_pointer()
+                                .w(32.0).h(32.0).flex_none().rounded(r)
+                                .hover_bg(p.hover)
                                 .flex().items_center().justify_center()
                                 .child(kui::glyph_icon(ui, kui::Glyph.Close, 14.0, p.secondary))
                         )
@@ -503,31 +688,35 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         );
 
     let mic_toggle = kui_ui::div(ui)
+        .role(kgpui::Role.RadioGroup)
+        .aria_label(kui::tr(ui, "Microphone permission", "麦克风权限"))
         .flex().items_center().gap(4.0).p(3.0)
-        .rounded(999.0).bg(p.panel).border_1().border_color(p.line)
+        .rounded_full().bg(p.panel).border_1().border_color(p.line)
         .child(
             kui_ui::div(ui)
-                .id_u64(allow_id).role(kgpui::Role.RadioButton).cursor_pointer()
-                .h(30.0).px_pad(12.0).rounded(999.0).flex_none()
+                .id_u64(allow_id).role(kgpui::Role.RadioButton).checked(!mic_blocked).tab_index(0).focus_ring(p.focus).cursor_pointer()
+                .aria_label(kui::tr(ui, "Mic allowed", "麦克风可用"))
+                .h(30.0).px_pad(12.0).rounded_full().flex_none()
                 .flex().items_center().justify_center()
-                .bg(if !mic_blocked { p.tray } else { p.panel.opacity(0.0) })
+                .bg(if !mic_blocked { p.tray } else { kgpui::transparent_black() })
                 .text_size(12.5).whitespace_nowrap()
                 .text_color(if !mic_blocked { p.ink } else { p.secondary })
                 .text(kui::tr(ui, "Mic allowed", "麦克风可用"))
         )
         .child(
             kui_ui::div(ui)
-                .id_u64(block_id).role(kgpui::Role.RadioButton).cursor_pointer()
-                .h(30.0).px_pad(12.0).rounded(999.0).flex_none()
+                .id_u64(block_id).role(kgpui::Role.RadioButton).checked(mic_blocked).tab_index(0).focus_ring(p.focus).cursor_pointer()
+                .aria_label(kui::tr(ui, "Mic blocked", "麦克风禁用"))
+                .h(30.0).px_pad(12.0).rounded_full().flex_none()
                 .flex().items_center().justify_center()
-                .bg(if mic_blocked { p.tray } else { p.panel.opacity(0.0) })
+                .bg(if mic_blocked { p.tray } else { kgpui::transparent_black() })
                 .text_size(12.5).whitespace_nowrap()
                 .text_color(if mic_blocked { p.ink } else { p.secondary })
                 .text(kui::tr(ui, "Mic blocked", "麦克风禁用"))
         );
 
     kui_ui::div(ui)
-        .w_full().py_pad(20.0).px_pad(12.0)
+        .w_full().min_h(480.0).bg(p.stage).py_pad(20.0).px_pad(12.0)
         .flex().flex_col().items_center().justify_center().gap(14.0)
         .child(card)
         .child(mic_toggle)

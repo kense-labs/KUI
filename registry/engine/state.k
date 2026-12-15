@@ -92,6 +92,10 @@ struct UiNode {
 
     aria_offset: i32 = 0,
     aria_len: i32 = 0,
+    aria_value_offset: i32 = 0,
+    aria_value_len: i32 = 0,
+    aria_desc_offset: i32 = 0,
+    aria_desc_len: i32 = 0,
 
     // Computed layout geometry mirrored from official `kgpui::Tree.nodes[tree_idx].bounds`
     layout_bounds: Bounds = Bounds {},
@@ -217,6 +221,7 @@ root struct Ui {
     focused_eid: u64 = 0,
     focus_visible: bool = false,
     clicked_eid: u64 = 0,
+    click_from_keyboard: bool = false,
     right_clicked_eid: u64 = 0,
     double_clicked_eid: u64 = 0,
     active_cursor: kgpui::CursorStyle = kgpui::CursorStyle.Arrow,
@@ -273,6 +278,7 @@ fn begin_frame(ui: Ui&, w: f32, h: f32, scale: f32 = 1.0) {
     ui.has_tooltip = false;
     ui.tooltip_text.resize(0);
     ui.active_cursor = kgpui::CursorStyle.Arrow;
+    if ui.clicked_eid == 0 { ui.click_from_keyboard = false; }
     ui.needs_redraw = false;
 }
 
@@ -282,6 +288,7 @@ fn clear_events(ui: Ui&) {
     ui.event_keys.resize(0);
     ui.events_dispatched = false;
     ui.clicked_eid = 0;
+    ui.click_from_keyboard = false;
     ui.right_clicked_eid = 0;
     ui.double_clicked_eid = 0;
 }
@@ -334,8 +341,46 @@ fn was_clicked(ui: const Ui&, id: u64) -> bool {
     id != 0 && ui.clicked_eid == id
 }
 
+fn was_clicked_pointer(ui: const Ui&, eid: u64) -> bool {
+    eid != 0 && ui.clicked_eid == eid && !ui.click_from_keyboard
+}
+
+fn was_clicked_keyboard(ui: const Ui&, eid: u64) -> bool {
+    eid != 0 && ui.clicked_eid == eid && ui.click_from_keyboard
+}
+
 fn was_right_clicked(ui: const Ui&, id: u64) -> bool {
     id != 0 && ui.right_clicked_eid == id
+}
+
+fn mouse_down_in(ui: const Ui&, b: Bounds) -> bool {
+    for ev in ui.events {
+        if ev.kind == UiEventKind.MouseDown && b.contains(point(ev.x, ev.y)) {
+            return true;
+        }
+    }
+    false
+}
+
+fn mouse_down_outside(ui: const Ui&, b: Bounds) -> bool {
+    for ev in ui.events {
+        if ev.kind == UiEventKind.MouseDown && !b.contains(point(ev.x, ev.y)) {
+            return true;
+        }
+    }
+    false
+}
+
+fn mouse_down_outside2(ui: const Ui&, a: Bounds, b: Bounds) -> bool {
+    for ev in ui.events {
+        if ev.kind == UiEventKind.MouseDown {
+            let pt = point(ev.x, ev.y);
+            if !a.contains(pt) && !b.contains(pt) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn is_hovered(ui: const Ui&, id: u64) -> bool {

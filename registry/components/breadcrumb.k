@@ -45,12 +45,18 @@ fn with_limit(b: Breadcrumb, n: i64) -> Breadcrumb {
     out
 }
 
+fn fit_w(vw: f32, ideal: f32) -> f32 {
+    max(1.0, min(vw - 24.0, ideal))
+}
+
 fn navigate_to(b: Breadcrumb&, ui: kui_ui::Ui&, total: i64, target_idx: i64) -> bool {
     if target_idx < 0 || target_idx >= total { return false; }
     let base = kui_ui::eid_hash(b.id_str);
-    let rm = kui::disabled_motion();
-    for i in 0..total {
-        let pid = kui_ui::eid_child(base, str("pres-", i));
+    let pres_ns = kui_ui::eid_child(base, "pres");
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    var i: i64 = 0;
+    while i < total {
+        let pid = kui_ui::eid_index(pres_ns, i);
         let target: f32 = if i <= target_idx { 1.0 } else { 0.0 };
         let dur: f32 = if i <= target_idx { 0.20 } else { 0.10 };
         {
@@ -66,6 +72,7 @@ fn navigate_to(b: Breadcrumb&, ui: kui_ui::Ui&, total: i64, target_idx: i64) -> 
                 st.primary_slide.reset(target);
             }
         }
+        i += 1;
     }
     b.current = target_idx;
     b.more = false;
@@ -87,19 +94,19 @@ fn crumb_button(
         .aria_label(name)
         .tab_index(0)
         .h(28.0)
-        .px_pad(6.0)
+        .px_pad(4.0)
         .flex_none()
         .flex_row()
         .items_center()
         .justify_center()
         .rounded(r)
         .hover_bg(p.hover)
+        .active_bg(p.line)
         .cursor_pointer()
         .focus_ring(p.focus)
         .child(
             kui_ui::text_el(ui, name)
                 .text_size(13.0)
-                .font_medium()
                 .text_color(fg)
                 .whitespace_nowrap()
         )
@@ -112,48 +119,69 @@ fn render(
 ) -> kui_ui::El, i64 {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(b.id_str);
+    let pres_ns = kui_ui::eid_child(base, "pres");
+    let crumb_ns = kui_ui::eid_child(base, "crumb");
+    let mcrumb_ns = kui_ui::eid_child(base, "mcrumb");
     let more_eid = kui_ui::eid_child(base, "more");
+    let drop_eid = kui_ui::eid_child(base, "drop");
     var navigated: i64 = -1;
 
-    if segments.len == 0 {
+    let total = segments.len;
+    if total == 0 {
         return kui_ui::div(ui).id_u64(base), -1;
     }
     if b.current < 0 { b.current = 0; }
-    if b.current >= segments.len { b.current = segments.len - 1; }
+    if b.current >= total { b.current = total - 1; }
 
     // Ensure every segment's presence slide is initialized on first mount
-    for i in 0..segments.len {
-        let pid = kui_ui::eid_child(base, str("pres-", i));
+    var init_i: i64 = 0;
+    while init_i < total {
+        let pid = kui_ui::eid_index(pres_ns, init_i);
         let st .= ui.state_of(pid);
         if !st.initialized {
             st.initialized = true;
-            st.primary_slide.reset(if i <= b.current { 1.0 } else { 0.0 });
+            st.primary_slide.reset(if init_i <= b.current { 1.0 } else { 0.0 });
         }
+        init_i += 1;
     }
     b.mounted = true;
 
-    // Check clicks on overflow trigger & crumb items
+    // Overflow trigger click, Escape & outside click dismissal
     if ui.was_clicked(more_eid) {
         b.more = !b.more;
-    }
-    for i in 0..segments.len {
-        let cid = kui_ui::eid_child(base, str("crumb-", i));
-        let mcid = kui_ui::eid_child(base, str("mcrumb-", i));
-        if ui.was_clicked(cid) || ui.was_clicked(mcid) {
-            if navigate_to(b, ui, segments.len, i) {
-                navigated = i;
-            }
+    } else if b.more && ui.key_pressed_named("Escape") {
+        b.more = false;
+        ui.set_focus(more_eid, true);
+    } else if b.more {
+        let more_b = ui.bounds_of(more_eid);
+        let drop_b = ui.bounds_of(drop_eid);
+        if more_b.size.width > 0.0 && ui.mouse_down_outside2(more_b, drop_b) {
+            b.more = false;
         }
+    }
+
+    var ci: i64 = 0;
+    while ci < total {
+        let cid = kui_ui::eid_index(crumb_ns, ci);
+        let mcid = kui_ui::eid_index(mcrumb_ns, ci);
+        if ui.was_clicked(cid) || ui.was_clicked(mcid) {
+            if navigate_to(b, ui, total, ci) {
+                navigated = ci;
+            }
+            break;
+        }
+        ci += 1;
     }
 
     // Sample all presence slides
     var alphas: f32[>..] = [];
     var anim_active = false;
-    for i in 0..segments.len {
-        let pid = kui_ui::eid_child(base, str("pres-", i));
-        var a: f32 = if i <= b.current { 1.0 } else { 0.0 };
+    var si: i64 = 0;
+    while si < total {
+        let pid = kui_ui::eid_index(pres_ns, si);
+        var a: f32 = if si <= b.current { 1.0 } else { 0.0 };
         var act = false;
         {
             let st .= ui.state_of(pid);
@@ -163,6 +191,7 @@ fn render(
         }
         alphas.push(a);
         if act { anim_active = true; }
+        si += 1;
     }
     if anim_active { ui.request_animation_frame(); }
 
@@ -180,15 +209,18 @@ fn render(
         .flex_col()
         .gap(4.0);
 
-    for i in 0..segments.len {
-        let a = alphas[i];
-        if i >= n && a < 0.001 {
+    var ri: i64 = 0;
+    while ri < total {
+        let a = alphas[ri];
+        if ri >= n && a < 0.001 {
+            ri += 1;
             continue;
         }
-        if i > 0 && i <= hidden {
-            let mcid = kui_ui::eid_child(base, str("mcrumb-", i));
-            menu = menu.child(crumb_button(ui, mcid, segments[i], i == b.current));
-            if i != 1 {
+        if ri > 0 && ri <= hidden {
+            let mcid = kui_ui::eid_index(mcrumb_ns, ri);
+            menu = menu.child(crumb_button(ui, mcid, segments[ri], ri == b.current));
+            if ri != 1 {
+                ri += 1;
                 continue;
             }
             let show_path_lbl = kui::tr(ui, "Show path", "显示路径");
@@ -198,58 +230,57 @@ fn render(
                 .aria_label(show_path_lbl)
                 .expanded(b.more)
                 .tab_index(0)
-                .h(28.0)
-                .px_pad(8.0)
+                .h(34.0)
+                .px_pad(10.0)
                 .flex_none()
                 .flex_row()
                 .items_center()
                 .justify_center()
                 .rounded(r)
-                .bg(if b.more { p.hover } else { kgpui::transparent_black() })
                 .hover_bg(p.hover)
+                .active_bg(p.line)
                 .cursor_pointer()
                 .focus_ring(p.focus)
-                .child(kui_ui::text_el(ui, "…").text_size(14.0).font_medium().text_color(p.secondary));
+                .child(kui_ui::text_el(ui, "…").text_size(13.0).text_color(p.ink));
             trail = trail.child(more_btn);
         } else {
-            let cid = kui_ui::eid_child(base, str("crumb-", i));
-            var cb = crumb_button(ui, cid, segments[i], i == b.current)
+            let cid = kui_ui::eid_index(crumb_ns, ri);
+            var cb = crumb_button(ui, cid, segments[ri], ri == b.current)
                 .relative()
                 .left(-8.0 * (1.0 - a))
                 .opacity(a);
-            if i >= n {
+            if ri >= n {
                 cb = cb.tab_index(-1);
             }
             trail = trail.child(cb);
         }
 
-        if i + 1 < segments.len && alphas[i + 1] > 0.001 {
+        if ri + 1 < total && alphas[ri + 1] > 0.001 {
             trail = trail.child(
                 kui_ui::div(ui)
                     .flex_none()
                     .flex_row()
                     .items_center()
-                    .opacity(alphas[i + 1])
                     .child(kui::glyph_icon(ui, kui::Glyph.Slash, 12.0, p.faint))
             );
         }
+        ri += 1;
     }
 
     var root = kui_ui::div(ui)
         .id_u64(base)
         .role(kgpui::Role.Navigation)
         .aria_label(kui::tr(ui, "Breadcrumb", "面包屑导航"))
-        .max_w(ui.viewport_w - 32.0)
+        .max_w(ui.viewport_w)
         .flex_col()
         .items_start()
-        .gap(6.0)
         .child(trail);
 
     if b.more && hidden > 0 {
         let drop = kui::nav_panel(ui)
+            .id_u64(drop_eid)
             .p(4.0)
-            .gap(2.0)
-            .shadow_sm()
+            .gap(0.0)
             .child(menu);
         root = root.child(drop);
     }
@@ -258,7 +289,7 @@ fn render(
 }
 
 // Upstream NavDemo ("breadcrumb") exact story:
-// Trail starting at Projects / Launch / Design review with drill-down path rows below.
+// Default limit: 9999 (collapses to 3 on <480px viewport), starting at segment 2 ("Design review").
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r = kui::surface_radius();
@@ -288,7 +319,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         id_str: "breadcrumb-demo",
         current: current,
         mounted: mounted,
-        limit: 4,
+        limit: 9999,
         more: more_open,
     };
 
@@ -297,7 +328,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     var drill_idx: i64 = -1;
     var k = current + 1;
     while k < 5 && k <= current + 2 {
-        let peid = kui_ui::eid_child(path_base, str("p-", k));
+        let peid = kui_ui::eid_index(path_base, k);
         if ui.was_clicked(peid) {
             drill_idx = k;
         }
@@ -316,7 +347,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         st.bool_val = bc.more;
     }
 
-    let panel_w = min(480.0, max(280.0, ui.viewport_w - 32.0));
+    let panel_w = fit_w(ui.viewport_w, 480.0);
     var shell = kui::nav_panel(ui)
         .w(panel_w)
         .p(12.0)
@@ -325,7 +356,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     var j = bc.current + 1;
     while j < 5 && j <= bc.current + 2 {
-        let peid = kui_ui::eid_child(path_base, str("p-", j));
+        let peid = kui_ui::eid_index(path_base, j);
         let name = segments[j];
         let row_btn = kui_ui::div(ui)
             .id_u64(peid)
@@ -339,21 +370,15 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             .items_center()
             .justify_between()
             .rounded(r)
-            .bg(p.stage)
             .hover_bg(p.hover)
+            .active_bg(p.line)
             .cursor_pointer()
             .focus_ring(p.focus)
-            .child(kui_ui::text_el(ui, name).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
-            .child(kui_ui::text_el(ui, "›").text_size(14.0).text_color(p.secondary));
+            .child(kui_ui::text_el(ui, name).text_size(13.0).text_color(p.ink).whitespace_nowrap())
+            .child(kui_ui::text_el(ui, "›").text_size(13.0).text_color(p.ink));
         shell = shell.child(row_btn);
         j += 1;
     }
 
-    kui_ui::div(ui)
-        .size_full()
-        .flex_col()
-        .items_center()
-        .justify_center()
-        .p(16.0)
-        .child(shell)
+    shell
 }

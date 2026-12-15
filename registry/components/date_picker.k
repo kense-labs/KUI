@@ -1,25 +1,15 @@
-// DatePicker — Civil date field with calendar popover, min/max bounds, Clear action, and bilingual formatting.
-// Source-to-source pure-K port of KUI `registry/src/components/date_picker.rs`,
-// `primitives/form_dates.rs`, and `family_story/forms.rs`.
+// DatePicker — Civil date field with floating FormReveal calendar popover, min/max bounds,
+// RollingValue label, 0.30s post-pick close delay, sliding cursor, and Clear action.
+// Delegates directly to `kui::date_control_render` (`primitives/form_dates.k`).
+// Exact 1:1 port of KUI `registry/src/components/date_picker.rs` & `family_story/forms.rs`.
 
 namespace kui_date_picker;
 
 import std;
 import os;
-import math;
-import kgpui;
-import engine.color;
-import engine.geom;
-import engine.motion;
-import engine.style;
 import engine.state;
 import engine.element;
-import foundation.init;
-import foundation.theme;
 import primitives.control;
-import primitives.family;
-import primitives.glyph;
-import primitives.pro_icons;
 import primitives.form_dates;
 
 fn civil_serial(d: kui::CivilDate) -> i64 { kui::civil_serial(d) }
@@ -28,25 +18,11 @@ fn add_days(d: kui::CivilDate, n: i32) -> kui::CivilDate { kui::add_days(d, n) }
 fn add_months(d: kui::CivilDate, n: i32) -> kui::CivilDate { kui::add_months(d, n) }
 
 fn format_civil(d: kui::CivilDate, zh: bool) -> u8[>..] {
-    var out: u8[>..] = [];
-    if zh {
-        format(out, d.year, "年", d.month, "月", d.day, "日");
-    } else {
-        let m_abbr: const u8[:][12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        let mi = max(0, min(11, d.month - 1));
-        format(out, m_abbr[mi], " ", d.day, ", ", d.year);
-    }
-    out
+    kui::civil_format(d, zh)
 }
 
 fn format_month_heading(m: kui::CivilDate, zh: bool) -> u8[>..] {
-    var out: u8[>..] = [];
-    if zh {
-        format(out, m.year, "年", m.month, "月");
-    } else {
-        format(out, kui::month_name(m.month, false), " ", m.year);
-    }
-    out
+    kui::date_control_month_heading(m, zh)
 }
 
 struct DatePicker {
@@ -56,407 +32,191 @@ struct DatePicker {
     today: kui::CivilDate = kui::CivilDate { year: 2026, month: 10, day: 14 },
     view: kui::CivilDate = kui::CivilDate { year: 2026, month: 10, day: 1 },
     selected: kui::CivilDate = kui::CivilDate { year: 2026, month: 10, day: 17 },
-    has_value: bool = true,
+    has_value: bool = false,
     has_min: bool = false,
-    min_date: kui::CivilDate = kui::CivilDate { year: 1970, month: 1, day: 1 },
+    min_date: kui::CivilDate = kui::CivilDate { year: 1, month: 1, day: 1 },
+    has_max: bool = false,
+    max_date: kui::CivilDate = kui::CivilDate { year: 9999, month: 12, day: 31 },
     open: bool = false,
+    ctrl: kui::DateControl = kui::DateControl { id_str: "", label: "", .. },
 }
 
 fn new(id: const u8[:], label: const u8[:], today: kui::CivilDate) -> DatePicker {
+    let dc = kui::date_control_new(id, label, today, true, false);
     DatePicker {
         id_str: id,
         label: label,
         description: "",
         today: today,
-        view: kui::CivilDate { year: today.year, month: today.month, day: 1 },
+        view: dc.view,
         selected: today,
         has_value: false,
         has_min: false,
-        min_date: kui::CivilDate { year: 1970, month: 1, day: 1 },
+        min_date: kui::CivilDate { year: 1, month: 1, day: 1 },
+        has_max: false,
+        max_date: kui::CivilDate { year: 9999, month: 12, day: 31 },
         open: false,
+        ctrl: dc,
     }
+}
+
+fn with_value(dp: DatePicker, span: kui::DateSpan) -> DatePicker {
+    var out = dp;
+    out.ctrl = kui::with_value(out.ctrl, span);
+    out.has_value = true;
+    out.selected = out.ctrl.value.start;
+    out.view = out.ctrl.view;
+    out
+}
+
+fn with_date(dp: DatePicker, d: kui::CivilDate) -> DatePicker {
+    with_value(dp, kui::date_span_new(d, d))
+}
+
+fn with_bounds(
+    dp: DatePicker,
+    has_min: bool,
+    min_d: kui::CivilDate,
+    has_max: bool,
+    max_d: kui::CivilDate,
+) -> DatePicker {
+    var out = dp;
+    out.ctrl = kui::with_bounds(out.ctrl, has_min, min_d, has_max, max_d);
+    out.has_min = out.ctrl.has_min;
+    out.min_date = out.ctrl.min_date;
+    out.has_max = out.ctrl.has_max;
+    out.max_date = out.ctrl.max_date;
+    out.view = out.ctrl.view;
+    out
+}
+
+fn with_description(dp: DatePicker, desc: const u8[:]) -> DatePicker {
+    var out = dp;
+    out.description = desc;
+    out.ctrl = kui::with_description(out.ctrl, desc);
+    out
+}
+
+fn value(dp: const DatePicker&) -> kui::DateSpan, bool {
+    return dp.ctrl.value, dp.ctrl.has_value;
+}
+
+fn sync_fields_to_ctrl(dp: DatePicker&) {
+    if dp.ctrl.id_str.len == 0 {
+        dp.ctrl = kui::date_control_new(dp.id_str, dp.label, dp.today, true, false);
+    }
+    dp.ctrl.is_field = true;
+    dp.ctrl.is_range = false;
+    dp.ctrl.label = dp.label;
+    dp.ctrl.help = dp.description;
+    dp.ctrl.today = dp.today;
+    if dp.has_min != dp.ctrl.has_min || dp.has_max != dp.ctrl.has_max
+        || (dp.has_min && !kui::date_eq(dp.min_date, dp.ctrl.min_date))
+        || (dp.has_max && !kui::date_eq(dp.max_date, dp.ctrl.max_date))
+    {
+        kui::date_control_set_bounds(dp.ctrl, dp.has_min, dp.min_date, dp.has_max, dp.max_date);
+        dp.has_min = dp.ctrl.has_min;
+        dp.min_date = dp.ctrl.min_date;
+        dp.has_max = dp.ctrl.has_max;
+        dp.max_date = dp.ctrl.max_date;
+    }
+    if dp.has_value && (!dp.ctrl.has_value || !kui::date_eq(dp.selected, dp.ctrl.value.start)) {
+        kui::date_control_set_value(dp.ctrl, kui::date_span_new(dp.selected, dp.selected));
+    } else if !dp.has_value && dp.ctrl.has_value {
+        dp.ctrl.has_value = false;
+    }
+    if dp.open != dp.ctrl.open {
+        dp.ctrl.open = dp.open;
+    }
+}
+
+// Wrap the trigger child with a passive layout-only alias node ("trigger") behind it
+// so legacy callers using `eid_child(base, "trigger")` resolve the exact trigger bounds
+// while pointer clicks still land on `date_control_trigger_id(id)` ("open") on top.
+fn attach_trigger_bounds_alias(ui: kui_ui::Ui&, root_idx: i32, base: u64) {
+    let open_id = kui_ui::eid_child(base, "open");
+    let alias_id = kui_ui::eid_child(base, "trigger");
+    var child_idx = ui.nodes[root_idx].first_child;
+    while child_idx >= 0 {
+        if ui.nodes[child_idx].eid == open_id {
+            let wrap = kui_ui::div(ui).id_u64(alias_id).w_full().flex_col();
+            let prev = ui.nodes[child_idx].prev_sibling;
+            let next = ui.nodes[child_idx].next_sibling;
+            ui.nodes[wrap.idx].parent = root_idx;
+            ui.nodes[wrap.idx].prev_sibling = prev;
+            ui.nodes[wrap.idx].next_sibling = next;
+            if prev >= 0 {
+                ui.nodes[prev].next_sibling = wrap.idx;
+            } else {
+                ui.nodes[root_idx].first_child = wrap.idx;
+            }
+            if next >= 0 {
+                ui.nodes[next].prev_sibling = wrap.idx;
+            } else {
+                ui.nodes[root_idx].last_child = wrap.idx;
+            }
+            ui.nodes[wrap.idx].first_child = child_idx;
+            ui.nodes[wrap.idx].last_child = child_idx;
+            ui.nodes[wrap.idx].child_count = 1;
+            ui.nodes[child_idx].parent = wrap.idx;
+            ui.nodes[child_idx].prev_sibling = -1;
+            ui.nodes[child_idx].next_sibling = -1;
+            return;
+        }
+        child_idx = ui.nodes[child_idx].next_sibling;
+    }
+}
+
+fn render_event(dp: DatePicker&, ui: kui_ui::Ui&) -> kui_ui::El, kui::DateEvent {
+    sync_fields_to_ctrl(dp);
+    let el, ev = kui::date_control_render(dp.ctrl, ui);
+    dp.view = dp.ctrl.view;
+    dp.has_value = dp.ctrl.has_value;
+    dp.selected = dp.ctrl.value.start;
+    dp.open = dp.ctrl.open;
+    attach_trigger_bounds_alias(ui, el.idx, kui_ui::eid_hash(dp.id_str));
+    return kui_ui::El { idx: el.idx, ui: ui }, ev;
 }
 
 fn render(dp: DatePicker&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
-    let p = kui::paint_get();
-    let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
-    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
-    let base = kui_ui::eid_hash(dp.id_str);
-    let trig_id = kui_ui::eid_child(base, "trigger");
-    let prev_id = kui_ui::eid_child(base, "prev");
-    let next_id = kui_ui::eid_child(base, "next");
-    let today_id = kui_ui::eid_child(base, "today");
-    let clear_id = kui_ui::eid_child(base, "clear");
-    let anim_id = kui_ui::eid_child(base, "anim");
-
-    let grid_id = kui_ui::eid_child(base, "grid");
-    let was_open = dp.open;
-    var active = if dp.has_value { dp.selected } else { dp.today };
-    if was_open && ui.state_of(grid_id).initialized { active = civil_from_serial(ui.state_of(grid_id).int_val); }
-    var changed = false;
-
-    if dp.open && ui.mouse_down_left && !ui.bounds_of(base).contains(ui.mouse_pos) {
-        dp.open = false;
-    }
-    if ui.was_clicked(trig_id) || (!dp.open && ui.is_focused(trig_id) && ui.key_pressed_named("Down")) {
-        dp.open = !dp.open;
-    }
-    if dp.open && ui.key_pressed_named("Escape") {
-        dp.open = false;
-    }
-
-    if dp.open && !was_open {
-        if dp.has_min && kui::date_cmp(active, dp.min_date) < 0 { active = dp.min_date; }
-        dp.view = active;
-        ui.set_focus(grid_id, ui.focus_visible || ui.key_pressed_named("Down"));
-    } else if dp.open && ui.is_focused(grid_id) {
-        let next, moved = kui::date_cursor_key(ui, active);
-        if moved {
-            active = if dp.has_min && kui::date_cmp(next, dp.min_date) < 0 { dp.min_date } else { next };
-            dp.view = active;
-            ui.set_focus(grid_id, true);
-        } else if kui::date_activate(ui) {
-            changed = !dp.has_value || !kui::date_eq(dp.selected, active);
-            dp.selected = active;
-            dp.has_value = true;
-            dp.open = false;
-        }
-    }
-    let prev_disabled = dp.has_min && (dp.view.year * 12 + dp.view.month) <= (dp.min_date.year * 12 + dp.min_date.month);
-    if dp.open {
-        if !prev_disabled && ui.was_clicked(prev_id) {
-            dp.view = add_months(dp.view, -1);
-        }
-        if ui.was_clicked(next_id) {
-            dp.view = add_months(dp.view, 1);
-        }
-        if ui.was_clicked(prev_id) || ui.was_clicked(next_id) {
-            active = dp.view;
-            if dp.has_min && kui::date_cmp(active, dp.min_date) < 0 { active = dp.min_date; }
-        }
-        if ui.was_clicked(today_id) {
-            dp.selected = dp.today;
-            dp.has_value = true;
-            dp.view = kui::CivilDate { year: dp.today.year, month: dp.today.month, day: 1 };
-            dp.open = false;
-            changed = true;
-        }
-        if ui.was_clicked(clear_id) {
-            if dp.has_value {
-                dp.has_value = false;
-                changed = true;
-            }
-            dp.open = false;
-        }
-    }
-
-    let first_of_month = kui::CivilDate { year: dp.view.year, month: dp.view.month, day: 1 };
-    let first_wd = kui::weekday_sun0(first_of_month);
-    let grid_start = add_days(first_of_month, -first_wd);
-
-    if dp.open {
-        for idx in 0..42 {
-            let d = add_days(grid_start, idx as i32);
-            let allowed = !dp.has_min || kui::date_cmp(d, dp.min_date) >= 0;
-            let cid = kui_ui::eid_index(kui_ui::eid_child(base, "day"), idx);
-            if allowed && ui.was_clicked(cid) {
-                dp.selected = d;
-                dp.has_value = true;
-                dp.view = kui::CivilDate { year: d.year, month: d.month, day: 1 };
-                dp.open = false;
-                changed = true;
-            }
-        }
-    }
-
-    if was_open && !dp.open && !ui.mouse_down_left { ui.set_focus(trig_id, kui::date_activate(ui) || ui.key_pressed_named("Escape")); }
-    ui.state_of(grid_id).initialized = true;
-    ui.state_of(grid_id).int_val = civil_serial(active);
-    var reveal: f32 = if dp.open { 1.0 } else { 0.0 };
-    var need_anim = false;
-    {
-        let st .= ui.state_of(anim_id);
-        if !st.initialized {
-            st.initialized = true;
-            st.primary_slide = kui_ui::slide_snappy(reveal);
-        }
-        st.primary_slide.duration(if dp.open { 1.0 } else { 0.0 }, if dp.open { 0.24 } else { 0.14 }, rm);
-        let rv, ra = st.primary_slide.value(rm);
-        reveal = kui_ui::clamp01(rv);
-        if ra { need_anim = true; }
-    }
-    if need_anim { ui.request_animation_frame(); }
-
-    let w_px: f32 = min(340.0, max(1.0, ui.viewport_w - (if ui.viewport_w < 532.0 { 34.0 } else { 16.0 })));
-    var title_buf: u8[>..] = [];
-    if dp.has_value {
-        title_buf = format_civil(dp.selected, zh);
-    } else {
-        title_buf.append(kui::tr(ui, "Select date", "选择日期"));
-    }
-
-    let trigger = kui_ui::div(ui)
-        .id_u64(trig_id)
-        .role(kgpui::Role.Button)
-        .aria_label(dp.label)
-        .expanded(dp.open)
-        .tab_index(0)
-        .w_full()
-        .h(44.0)
-        .px_pad(12.0)
-        .rounded(r)
-        .bg(p.panel)
-        .border_1()
-        .border_color(if ui.is_hovered(trig_id) { p.faint } else { p.line })
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .flex_row()
-        .items_center()
-        .gap(9.0)
-        .child(kui::pro_icon(ui, kui::ProIcon.Calendar, 16.0, p.faint))
-        .child(
-            kui_ui::text_el(ui, title_buf)
-                .text_size(14.0)
-                .font_medium()
-                .text_color(if dp.has_value { p.ink } else { p.faint })
-                .flex_1()
-                .min_w(0.0)
-                .truncate()
-        )
-        .child(kui::glyph_icon(ui, if dp.open { kui::Glyph.Up } else { kui::Glyph.Down }, 14.0, p.faint));
-
-    var root = kui_ui::div(ui)
-        .id_u64(base)
-        .w(w_px)
-        .flex_col()
-        .gap(8.0);
-
-    if dp.label.len > 0 {
-        root = root.child(
-            kui_ui::text_el(ui, dp.label)
-                .text_size(14.0)
-                .font_medium()
-                .text_color(p.ink)
-        );
-    }
-    root = root.child(trigger);
-
-    if dp.open || reveal > 0.02 {
-        let pop_w: f32 = if ui.viewport_w <= 360.0 { w_px } else { 320.0 };
-        let inset: f32 = if ui.viewport_w <= 360.0 { 12.0 } else { 16.0 };
-        let gap_px: f32 = 4.0;
-        let cell: f32 = (pop_w - 2.0 * inset - 2.0 - gap_px * 6.0) / 7.0;
-
-        var prev_btn = kui_ui::div(ui)
-            .id_u64(prev_id)
-            .role(kgpui::Role.Button)
-            .aria_label(kui::tr(ui, "Previous month", "上个月"))
-            .tab_index(if prev_disabled { -1 } else { 0 })
-            .size(30.0)
-            .flex_none()
-            .rounded(r)
-            .flex_row().items_center().justify_center()
-            .child(kui_ui::text_el(ui, "‹").text_size(17.0).text_color(p.secondary));
-        if prev_disabled { prev_btn = prev_btn.opacity(0.36); } else { prev_btn = prev_btn.hover_bg(p.hover).cursor_pointer(); }
-
-        let next_btn = kui_ui::div(ui)
-            .id_u64(next_id)
-            .role(kgpui::Role.Button)
-            .aria_label(kui::tr(ui, "Next month", "下个月"))
-            .tab_index(0)
-            .size(30.0)
-            .flex_none()
-            .rounded(r)
-            .hover_bg(p.hover)
-            .cursor_pointer()
-            .flex_row().items_center().justify_center()
-            .child(kui_ui::text_el(ui, "›").text_size(17.0).text_color(p.secondary));
-
-        let today_btn = kui_ui::div(ui)
-            .id_u64(today_id)
-            .role(kgpui::Role.Button)
-            .aria_label(kui::tr(ui, "Today", "今天"))
-            .tab_index(0)
-            .h(26.0)
-            .px_pad(8.0)
-            .flex_none()
-            .rounded(r)
-            .border_1()
-            .border_color(p.line)
-            .bg(p.panel)
-            .hover_bg(p.hover)
-            .cursor_pointer()
-            .flex_row().items_center().justify_center()
-            .child(kui_ui::text_el(ui, kui::tr(ui, "Today", "今天")).text_size(12.0).text_color(p.ink).whitespace_nowrap());
-
-        let head = kui_ui::div(ui)
-            .w_full()
-            .h(32.0)
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .child(kui_ui::text_el(ui, format_month_heading(dp.view, zh)).text_size(15.0).font_medium().text_color(p.ink))
-            .child(
-                kui_ui::div(ui).flex_row().items_center().gap(2.0).flex_none()
-                    .child(today_btn).child(prev_btn).child(next_btn)
-            );
-
-        let wdays_en: const u8[:][7] = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-        let wdays_zh: const u8[:][7] = ["日", "一", "二", "三", "四", "五", "六"];
-        var wrow = kui_ui::div(ui).w_full().h(22.0).mt(8.0).mb(4.0).flex_row().gap(gap_px);
-        for wi in 0..7 {
-            let lbl = if zh { wdays_zh[wi] } else { wdays_en[wi] };
-            wrow = wrow.child(
-                kui_ui::div(ui).w(cell).flex_none().flex_row().items_center().justify_center()
-                    .child(kui_ui::text_el(ui, lbl).text_size(12.0).text_color(p.faint))
-            );
-        }
-
-        var grid = kui_ui::div(ui).id_u64(grid_id).role(kgpui::Role.Grid).tab_index(0).w_full().flex_col().gap(gap_px);
-        for wk in 0..6 {
-            var row_el = kui_ui::div(ui).w_full().h(cell).flex_row().gap(gap_px);
-            for dow in 0..7 {
-                let idx = wk * 7 + dow;
-                let d = add_days(grid_start, idx as i32);
-                let allowed = !dp.has_min || kui::date_cmp(d, dp.min_date) >= 0;
-                let in_month = d.month == dp.view.month;
-                let is_sel = dp.has_value && kui::date_eq(d, dp.selected);
-                let is_today = kui::date_eq(d, dp.today);
-                let cid = kui_ui::eid_index(kui_ui::eid_child(base, "day"), idx);
-                let txt_col = if is_sel { p.inverse } else if !in_month { p.faint } else { p.ink };
-
-                var cell_el = kui_ui::div(ui)
-                    .id_u64(cid)
-                    .role(kgpui::Role.GridCell).aria_label(format_civil(d, zh))
-                    .selected(is_sel)
-                    .relative()
-                    .w(cell)
-                    .h(cell)
-                    .flex_none()
-                    .rounded(r)
-                    .bg(if is_sel { p.bright } else { kgpui::transparent_black() })
-                    .flex_row().items_center().justify_center()
-                    .child(kui_ui::text_el(ui, str(d.day)).text_size(13.0).text_color(txt_col));
-
-                if !is_sel && kui::date_eq(d, active) && ui.is_focus_visible(grid_id) {
-                    cell_el = cell_el.border_1().border_color(p.faint);
-                }
-                if !allowed { cell_el = cell_el.opacity(0.36); }
-                else if !is_sel { cell_el = cell_el.hover_bg(p.hover).cursor_pointer(); }
-                else { cell_el = cell_el.cursor_pointer(); }
-
-                if is_today {
-                    cell_el = cell_el.child(
-                        kui_ui::div(ui).absolute().bottom(3.0).size(4.0).rounded_full()
-                            .bg(if is_sel { p.inverse } else { p.ink })
-                    );
-                }
-                row_el = row_el.child(cell_el);
-            }
-            grid = grid.child(row_el);
-        }
-
-        var status_str: u8[>..] = [];
-        if dp.has_value {
-            status_str.append(kui::tr(ui, "Selected ", "已选择 "));
-            status_str.append(format_civil(dp.selected, zh));
-        } else {
-            status_str.append(kui::tr(ui, "Choose a day", "选择一天"));
-        }
-
-        let footer = kui_ui::div(ui)
-            .w_full()
-            .mt(6.0)
-            .pt(10.0)
-            .border_t_1()
-            .border_color(p.line)
-            .flex_row()
-            .items_center()
-            .justify_between()
-            .gap(8.0)
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(clear_id)
-                    .role(kgpui::Role.Button)
-                    .aria_label(kui::tr(ui, "Clear", "清除"))
-                    .tab_index(0)
-                    .h(26.0)
-                    .px_pad(8.0)
-                    .rounded(r)
-                    .border_1()
-                    .border_color(p.line)
-                    .hover_bg(p.hover)
-                    .cursor_pointer()
-                    .flex_none()
-                    .flex_row().items_center().justify_center()
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Clear", "清除")).text_size(12.0).text_color(p.ink).whitespace_nowrap())
-            )
-            .child(kui_ui::text_el(ui, status_str).text_size(12.0).text_color(p.secondary).truncate());
-
-        let popover = kui_ui::div(ui)
-            .w(pop_w)
-            .p(inset)
-            .rounded(r)
-            .bg(p.panel)
-            .border_1()
-            .border_color(p.line)
-            .shadow_lg()
-            .opacity(reveal)
-            .flex_col()
-            .child(head)
-            .child(wrow)
-            .child(grid)
-            .child(footer);
-        root = root.child(popover);
-    } else if dp.description.len > 0 {
-        root = root.child(
-            kui_ui::text_el(ui, dp.description)
-                .text_size(12.0).line_height(17.0)
-                .text_color(p.faint)
-        );
-    }
-
-    return root, changed;
+    let el, ev = render_event(dp, ui);
+    return el, ev.changed;
 }
 
+var dp_demos: DatePicker[24] = [DatePicker { id_str: "kui-date-picker-demo", label: "Launch date", .. }; 24];
+
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let sid = kui_ui::eid_hash("demo:date-picker:state");
-    let today = civil_from_serial(time_ns() / 86400000000000);
-    let default_d = add_days(today, 3);
+    let slot = max(0, min(23, ui.preview_slot));
+    let dp .= dp_demos[slot];
 
-    var dp = new("kui-date-picker-demo", kui::tr(ui, "Launch date", "发布日期"), today);
-    dp.description = kui::tr(ui, "Pick the date for the review handoff.", "选择评审交接的日期。");
-    dp.has_min = true;
-    dp.min_date = today;
-
-    {
-        let st .= ui.state_of(sid);
-        if !st.initialized {
-            st.initialized = true;
-            st.int_val = civil_serial(default_d);
-            st.bool_val = false;
-            st.float_val = default_d.year * 12 + default_d.month;
-            st.float_val2 = 1.0; // has_value
-        }
-        dp.selected = civil_from_serial(st.int_val);
-        dp.open = st.bool_val;
-        dp.has_value = st.float_val2 > 0.5;
-        let ym = round(st.float_val) as i32;
-        let yr = (ym - 1) / 12;
-        let mo = ym - yr * 12;
-        dp.view = kui::CivilDate { year: yr, month: max(1, min(12, mo)), day: 1 };
+    if ui.begin_demo("demo:date-picker:session") {
+        let today = civil_from_serial(time_ns() / 86400000000000);
+        let default_d = add_days(today, 3);
+        dp = new("kui-date-picker-demo", "Launch date", today);
+        dp.has_min = true;
+        dp.min_date = today;
+        dp.has_max = false;
+        dp.max_date = kui::CivilDate { year: 9999, month: 12, day: 31 };
+        kui::date_control_set_bounds(dp.ctrl, true, today, false, dp.max_date);
+        dp.has_value = true;
+        dp.selected = default_d;
+        kui::date_control_set_value(dp.ctrl, kui::date_span_new(default_d, default_d));
+        dp.view = dp.ctrl.view;
     }
+    dp.label = kui::tr(ui, "Launch date", "发布日期");
+    dp.description = kui::tr(ui, "Pick the date for the review handoff.", "选择评审交接的日期。");
 
     let el, _ = dp.render(ui);
 
+    // Mirror state into legacy state key for existing test compatibility.
+    let sid = kui_ui::eid_hash("demo:date-picker:state");
     {
         let st .= ui.state_of(sid);
+        st.initialized = true;
         st.int_val = civil_serial(dp.selected);
         st.bool_val = dp.open;
         st.float_val = dp.view.year * 12 + dp.view.month;
         st.float_val2 = if dp.has_value { 1.0 } else { 0.0 };
     }
-
     el
 }

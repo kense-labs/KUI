@@ -17,16 +17,23 @@ import primitives.family;
 import primitives.glyph;
 
 struct PageChanged {
-    page: i64,
+    page: i64 = 1,
+    fired: bool = false,
+}
+
+struct PageOpacity {
+    page: i64 = 0,
+    slide: kui_ui::Slide = kui_ui::Slide {},
 }
 
 struct Pagination {
-    id_str: const u8[:],
+    id_str: const u8[:] = "pagination",
     count: i64 = 1,
     page: i64 = 1,
     first: i64 = 1,
     belt: kui_ui::Slide = kui_ui::Slide {},
     marker: kui_ui::Slide = kui_ui::Slide {},
+    opacities: PageOpacity[..32] = [],
 }
 
 fn first_for(page: i64, count: i64) -> i64 {
@@ -40,76 +47,95 @@ fn numbers_end(first: i64, count: i64) -> i64 {
 }
 
 fn slots(page: i64, first: i64) -> f32 {
-    (page - first) as f32
+    page - first
+}
+
+fn page(pg: const Pagination&) -> i64 {
+    pg.page
+}
+
+fn find_opacity(pg: const Pagination&, n: i64) -> i64 {
+    var i: i64 = 0;
+    while i < pg.opacities.len {
+        if pg.opacities[i].page == n { return i; }
+        i += 1;
+    }
+    -1
 }
 
 fn new(id: const u8[:], count_in: i64, page_in: i64) -> Pagination {
     let count = max(1, count_in);
-    let page = max(1, min(count, page_in));
-    let first = first_for(page, count);
+    let cur_page = max(1, min(count, page_in));
+    let first = first_for(cur_page, count);
+    var ops: PageOpacity[..32] = [];
+    let end_p = numbers_end(first, count);
+    var n = first;
+    while n <= end_p && ops.len < 32 {
+        ops.push(PageOpacity { page: n, slide: kui_ui::slide_new(1.0) });
+        n += 1;
+    }
     Pagination {
         id_str: id,
         count: count,
-        page: page,
+        page: cur_page,
         first: first,
         belt: kui_ui::slide_new(0.0),
-        marker: kui_ui::slide_new((page - first) as f32),
+        marker: kui_ui::slide_new(cur_page - first),
+        opacities: ops,
     }
 }
 
 fn select_page(pg: Pagination&, ui: kui_ui::Ui&, next_in: i64) -> bool {
-    let page = max(1, min(pg.count, next_in));
-    if page == pg.page { return false; }
-    let rm = kui::disabled_motion();
-    let base = kui_ui::eid_hash(pg.id_str);
-    let first = first_for(page, pg.count);
+    let target = max(1, min(pg.count, next_in));
+    if target == pg.page { return false; }
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let first = first_for(target, pg.count);
     let old_first = pg.first;
 
     if first != old_first {
         let delta = slots(first, old_first);
-        let end_new = numbers_end(first, pg.count);
-        let end_old = numbers_end(old_first, pg.count);
-
+        if abs(delta) > 5.0 {
+            pg.opacities.resize(0);
+        }
         // Rebase every label together so rapid reversals never alter neighbor spacing
         pg.belt.translate(kui_ui::clampf(delta, -5.0, 5.0));
         pg.belt.duration(0.0, 0.4, rm);
 
-        // Fade out pages leaving the visible 5-slot window
-        var p_old = old_first;
-        while p_old <= end_old {
-            if p_old < first || p_old > end_new {
-                let oid = kui_ui::eid_child(base, str("op-", p_old));
-                let ost .= ui.state_of(oid);
-                if abs(delta) > 5.0 {
-                    ost.primary_slide.reset(0.0);
-                } else {
-                    if !ost.initialized {
-                        ost.initialized = true;
-                        ost.primary_slide.reset(1.0);
-                    }
-                    ost.primary_slide.duration(0.0, 0.09, rm);
-                }
+        let end_new = numbers_end(first, pg.count);
+
+        // Fade out any previously tracked page outside the new visible 5-slot window
+        var i: i64 = 0;
+        while i < pg.opacities.len {
+            let p_n = pg.opacities[i].page;
+            if p_n < first || p_n > end_new {
+                pg.opacities[i].slide.duration(0.0, 0.09, rm);
             }
-            p_old += 1;
+            i += 1;
         }
-        // Fade in pages entering the visible 5-slot window
+
+        // Fade in pages in the visible 5-slot window
         var p_new = first;
         while p_new <= end_new {
-            let oid = kui_ui::eid_child(base, str("op-", p_new));
-            let ost .= ui.state_of(oid);
-            if !ost.initialized {
-                ost.initialized = true;
-                ost.primary_slide.reset(0.0);
+            let idx = find_opacity(pg, p_new);
+            if idx >= 0 {
+                pg.opacities[idx].slide.duration(1.0, 0.2, rm);
+            } else if pg.opacities.len < 32 {
+                var sl = kui_ui::slide_new(0.0);
+                sl.duration(1.0, 0.2, rm);
+                pg.opacities.push(PageOpacity { page: p_new, slide: sl });
             }
-            ost.primary_slide.duration(1.0, 0.2, rm);
             p_new += 1;
         }
     }
 
     pg.first = first;
-    pg.page = page;
-    pg.marker.duration(slots(page, first), 0.32, rm);
+    pg.page = target;
+    pg.marker.duration(slots(target, first), 0.32, rm);
     true
+}
+
+fn select(pg: Pagination&, ui: kui_ui::Ui&, next_in: i64) -> bool {
+    select_page(pg, ui, next_in)
 }
 
 fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
@@ -119,34 +145,18 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     let selected_bg = p.panel.blend(accent.opacity(0.16));
     let selected_ink = theme.accent.visible_ink(p.ink.blend(accent), selected_bg, 4.5);
     let radius = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(pg.id_str);
     let prev_eid = kui_ui::eid_child(base, "prev");
     let next_eid = kui_ui::eid_child(base, "next");
     var changed = false;
 
-    // Restore retained belt & marker slides
-    {
-        let st .= ui.state_of(base);
-        if st.initialized {
-            pg.belt = st.primary_slide;
-            pg.marker = st.secondary_slide;
-            pg.first = max(1, st.int_val);
-        } else {
-            pg.belt.reset(0.0);
-            pg.marker.reset(slots(pg.page, pg.first));
-        }
-    }
-
-    // Ensure currently visible page opacities are initialized to 1.0 on first mount
-    let cur_end = numbers_end(pg.first, pg.count);
+    // Ensure currently visible pages exist in pg.opacities
+    let init_end = numbers_end(pg.first, pg.count);
     var init_n = pg.first;
-    while init_n <= cur_end {
-        let oid = kui_ui::eid_child(base, str("op-", init_n));
-        let ost .= ui.state_of(oid);
-        if !ost.initialized {
-            ost.initialized = true;
-            ost.primary_slide.reset(1.0);
+    while init_n <= init_end {
+        if find_opacity(pg, init_n) < 0 && pg.opacities.len < 32 {
+            pg.opacities.push(PageOpacity { page: init_n, slide: kui_ui::slide_new(1.0) });
         }
         init_n += 1;
     }
@@ -158,13 +168,14 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     if pg.page < pg.count && ui.was_clicked(next_eid) {
         if select_page(pg, ui, pg.page + 1) { changed = true; }
     }
-    let click_lo = max(1, pg.first - 2);
-    let click_hi = min(pg.count, pg.first + 6);
+    let click_lo = pg.first;
+    let click_hi = numbers_end(pg.first, pg.count);
     var cn = click_lo;
     while cn <= click_hi {
         let peid = kui_ui::eid_child(base, str("page-", cn));
         if ui.was_clicked(peid) {
             if select_page(pg, ui, cn) { changed = true; }
+            break;
         }
         cn += 1;
     }
@@ -172,10 +183,10 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     // Compute exact bounded 5-slot geometry matching upstream pagination.rs
     let visible = min(pg.count, 5);
     let gap_px: f32 = 4.0;
-    let fit_w = min(276.0, max(120.0, ui.viewport_w - 32.0));
-    let side = kui_ui::clampf((fit_w - gap_px * ((visible + 1) as f32)) / ((visible + 2) as f32), 1.0, 36.0);
+    let fit_w = max(1.0, min(276.0, ui.viewport_w - 24.0));
+    let side = kui_ui::clampf((fit_w - gap_px * (visible + 1)) / (visible + 2), 1.0, 36.0);
     let step = side + gap_px;
-    let width = step * (visible as f32) - gap_px;
+    let width = step * visible - gap_px;
 
     let marker_val, marker_active = pg.marker.value(rm);
     let offset, belt_active = pg.belt.value(rm);
@@ -202,56 +213,49 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
 
     let first = pg.first;
     let range_end = numbers_end(first, pg.count);
-    let scan_lo = max(1, first - 5);
-    let scan_hi = min(pg.count, range_end + 5);
     let page_word = kui::tr(ui, "Page", "页码");
 
-    var n = scan_lo;
-    while n <= scan_hi {
+    // Prune fully faded out pages and render all retained pages (even >5 slots away while mid-fade)
+    var kept: PageOpacity[..32] = [];
+    var oi: i64 = 0;
+    while oi < pg.opacities.len {
+        var entry = pg.opacities[oi];
+        let n = entry.page;
         let in_range = n >= first && n <= range_end;
-        let oid = kui_ui::eid_child(base, str("op-", n));
-        var a: f32 = if in_range { 1.0 } else { 0.0 };
-        var a_act = false;
-        {
-            let ost .= ui.state_of(oid);
-            if ost.initialized {
-                let av, active = ost.primary_slide.value(rm);
-                a = kui_ui::clamp01(av);
-                a_act = active;
-            }
-        }
-        if a_act { anim_active = true; }
-
+        let av, a_act = entry.slide.value(rm);
+        let a = kui_ui::clamp01(av);
         if in_range || (!rm && a > 0.001) {
+            if a_act { anim_active = true; }
+            kept.push(entry);
             let at = (slots(n, first) + offset) * step;
             let name = str(n);
             if in_range {
                 let peid = kui_ui::eid_child(base, str("page-", n));
                 let is_sel = pg.page == n;
                 let fg = if is_sel { selected_ink } else { p.ink };
-                var btn = kui_ui::div(ui)
-                    .id_u64(peid)
-                    .role(kgpui::Role.Button)
-                    .aria_label(str(page_word, " ", n))
-                    .selected(is_sel)
-                    .tab_index(0)
-                    .absolute()
-                    .top(0.0)
-                    .left(at)
-                    .w(side)
-                    .h(36.0)
-                    .flex_row()
-                    .items_center()
-                    .justify_center()
-                    .rounded(radius)
-                    .opacity(a)
-                    .cursor_pointer()
-                    .focus_ring(p.focus)
-                    .child(kui_ui::text_el(ui, name).text_size(13.0).font_medium().text_color(fg).whitespace_nowrap());
-                if !is_sel {
-                    btn = btn.hover_bg(p.hover);
-                }
-                body = body.child(btn);
+                body = body.child(
+                    kui_ui::div(ui)
+                        .id_u64(peid)
+                        .role(kgpui::Role.Button)
+                        .aria_label(str(page_word, " ", n))
+                        .selected(is_sel)
+                        .tab_index(0)
+                        .absolute()
+                        .top(0.0)
+                        .left(at)
+                        .w(side)
+                        .h(36.0)
+                        .flex_row()
+                        .items_center()
+                        .justify_center()
+                        .rounded(radius)
+                        .opacity(a)
+                        .hover_bg(p.hover)
+                        .active_bg(p.line)
+                        .cursor_pointer()
+                        .focus_ring(p.focus)
+                        .child(kui_ui::text_el(ui, name).text_size(13.0).text_color(fg).whitespace_nowrap())
+                );
             } else {
                 body = body.child(
                     kui_ui::div(ui)
@@ -268,17 +272,15 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
                 );
             }
         }
-        n += 1;
+        oi += 1;
+    }
+    pg.opacities.resize(kept.len, PageOpacity {});
+    var ki: i64 = 0;
+    while ki < kept.len {
+        pg.opacities[ki] = kept[ki];
+        ki += 1;
     }
 
-    // Save retained state
-    {
-        let st .= ui.state_of(base);
-        st.initialized = true;
-        st.primary_slide = pg.belt;
-        st.secondary_slide = pg.marker;
-        st.int_val = pg.first;
-    }
     if anim_active { ui.request_animation_frame(); }
 
     let prev_dis = pg.page <= 1;
@@ -300,7 +302,7 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     if prev_dis {
         prev_btn = prev_btn.opacity(0.35);
     } else {
-        prev_btn = prev_btn.hover_bg(p.hover).cursor_pointer();
+        prev_btn = prev_btn.hover_bg(p.hover).active_bg(p.line).cursor_pointer();
     }
 
     let next_dis = pg.page >= pg.count;
@@ -322,7 +324,7 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     if next_dis {
         next_btn = next_btn.opacity(0.35);
     } else {
-        next_btn = next_btn.hover_bg(p.hover).cursor_pointer();
+        next_btn = next_btn.hover_bg(p.hover).active_bg(p.line).cursor_pointer();
     }
 
     let root = kui_ui::div(ui)
@@ -339,28 +341,20 @@ fn render(pg: Pagination&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     return root, changed;
 }
 
+var g_pg: Pagination = Pagination {};
+
 // Upstream NavDemo ("pagination") exact story:
 // 24 pages starting on page 2 with "Showing projects 11–20" / "显示项目 11–20".
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
-    let sid = kui_ui::eid_hash("demo:pagination");
-    var page: i64 = 2;
-    {
-        let r .= ui.state_of(sid);
-        if r.initialized { page = max(1, min(24, r.int_val)); }
+    if ui.begin_demo("demo:pagination") {
+        g_pg = new("pagination-demo", 24, 2);
     }
 
-    var pg = new("pagination-demo", 24, page);
-    let view, _ = render(pg, ui);
+    let view, _ = render(g_pg, ui);
 
-    {
-        let r .= ui.state_of(sid);
-        r.initialized = true;
-        r.int_val = pg.page;
-    }
-
-    let lo = (pg.page - 1) * 10 + 1;
-    let hi = pg.page * 10;
+    let lo = (g_pg.page - 1) * 10 + 1;
+    let hi = g_pg.page * 10;
     let summary = str(kui::tr(ui, "Showing projects", "显示项目"), " ", lo, "–", hi);
 
     kui_ui::div(ui)

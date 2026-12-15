@@ -14,10 +14,19 @@ import engine.style;
 import engine.state;
 import engine.element;
 import foundation.theme;
+import primitives.control;
+import primitives.family;
 import primitives.pro_icons;
+import primitives.brand_mark;
 import components.pro_chrome;
 
 // ── Upstream Channel Specs & Comet Math ──────────────────────────────────────
+
+struct OutreachChannel {
+    id_str: const u8[:] = "",
+    name: const u8[:] = "",
+    accent_hex: u32 = 0xff8a96,
+}
 
 struct TileSpec {
     x: f32,
@@ -29,6 +38,14 @@ struct TileSpec {
     accent_hex: u32,
 }
 
+fn default_outreach_channels() -> OutreachChannel[3] {
+    [
+        OutreachChannel { id_str: "gmail", name: "Gmail", accent_hex: 0xff8a96 },
+        OutreachChannel { id_str: "slack", name: "Slack", accent_hex: 0xc8a8e5 },
+        OutreachChannel { id_str: "notion", name: "Notion", accent_hex: 0x8e9dff },
+    ]
+}
+
 fn tile_spec(b: i64) -> TileSpec {
     if b == 0 {
         return TileSpec { x: 44.0, y: 130.0, side: 56.0, rx: 12.0, id_str: "gmail", name: "Gmail", accent_hex: 0xff8a96 };
@@ -37,6 +54,10 @@ fn tile_spec(b: i64) -> TileSpec {
         return TileSpec { x: 128.0, y: 120.0, side: 64.0, rx: 14.0, id_str: "slack", name: "Slack", accent_hex: 0xc8a8e5 };
     }
     TileSpec { x: 220.0, y: 130.0, side: 56.0, rx: 12.0, id_str: "notion", name: "Notion", accent_hex: 0x8e9dff }
+}
+
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
 }
 
 // Evaluate `cubic-bezier(0.7, 0.0, 0.3, 1.0)` matching upstream pulse easing.
@@ -177,11 +198,13 @@ fn paint_comet_along(
     var cum: f32[..64] = [];
     var total: f32 = 0.0;
     cum.push(0.0);
-    for i in 1..n {
+    var i: i64 = 1;
+    while i < n {
         let dx = xs[i] - xs[i - 1];
         let dy = ys[i] - ys[i - 1];
         total += sqrt(dx * dx + dy * dy);
         cum.push(total);
+        i += 1;
     }
     if total < 0.001 { return; }
 
@@ -198,21 +221,26 @@ fn paint_comet_along(
         var sample_x = xs[0];
         pb.reset();
         var started = false;
-        for i in 0..(n - 1) {
-            let a_s = cum[i];
-            let b_s = cum[i + 1];
+        var j: i64 = 0;
+        while j < n - 1 {
+            let a_s = cum[j];
+            let b_s = cum[j + 1];
             if a_s <= mid_s && mid_s <= b_s {
                 let u = max(0.0, min(1.0, (mid_s - a_s) / max(1e-5, b_s - a_s)));
-                sample_x = xs[i] + (xs[i + 1] - xs[i]) * u;
+                sample_x = xs[j] + (xs[j + 1] - xs[j]) * u;
             }
-            if b_s <= s0 || a_s >= s1 { continue; }
+            if b_s <= s0 || a_s >= s1 {
+                j += 1;
+                continue;
+            }
             let seg_len = max(1e-5, b_s - a_s);
             let u0 = max(0.0, min(1.0, (s0 - a_s) / seg_len));
             let u1 = max(0.0, min(1.0, (s1 - a_s) / seg_len));
-            let p0 = kui_ui::point((xs[i] + (xs[i + 1] - xs[i]) * u0) * s, (ys[i] + (ys[i + 1] - ys[i]) * u0) * s);
-            let p1 = kui_ui::point((xs[i] + (xs[i + 1] - xs[i]) * u1) * s, (ys[i] + (ys[i + 1] - ys[i]) * u1) * s);
+            let p0 = kui_ui::point((xs[j] + (xs[j + 1] - xs[j]) * u0) * s, (ys[j] + (ys[j + 1] - ys[j]) * u0) * s);
+            let p1 = kui_ui::point((xs[j] + (xs[j + 1] - xs[j]) * u1) * s, (ys[j] + (ys[j + 1] - ys[j]) * u1) * s);
             if !started { pb.move_to(p0); started = true; }
             pb.line_to(p1);
+            j += 1;
         }
         if started {
             let col = pulse_gradient_color(sample_x).with_alpha(min(1.0, rel_alphas[li] * max_opacity));
@@ -239,38 +267,144 @@ fn branch_phase_state(cycle_t: f32) -> bool, f32, bool, f32, f32 {
     var glow: f32 = 0.0;
     if t >= 0.20 && t <= 0.72 {
         let u = (t - 0.20) / 0.52;
-        glow = max(0.0, min(1.0, sin(u * (PI as f32))));
+        glow = max(0.0, min(1.0, sin(u * PI)));
     }
     return has_line, lp, has_wrap, wp, glow;
 }
 
-fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&) -> f32 {
-    let v, act = s.value(ui.reduced_motion);
+fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&, reduced: bool) -> f32 {
+    let v, act = s.value(reduced);
     if act { ui.request_animation_frame(); }
     v
 }
 
-// ── State ────────────────────────────────────────────────────────────────────
+// Bare multi-color channel SVG artwork directly inside destination tile (NO nested pro_app_tile box!)
+fn render_channel_artwork(ui: kui_ui::Ui&, channel_id: const u8[:], width: f32, dark: bool) -> kui_ui::El {
+    let ink = if dark { kui_ui::rgb(0xededef) } else { kui_ui::rgb(0x18181b) };
+    let artwork = kui::pro_app_artwork(channel_id);
+    if artwork.len > 0 {
+        return kui_ui::svg_el(ui, artwork, width, 24.0, ink);
+    }
+    if channel_id == "notion" || channel_id == "Notion" {
+        return kui::brand_mark_el(ui, kui::BrandMark.Notion, width, ink);
+    }
+    let bm, ok = kui::infer_app_brand(channel_id);
+    if ok {
+        return kui::brand_mark_el(ui, bm, width, ink);
+    }
+    kui::pro_icon(ui, kui::ProIcon.Sparkles, width * 0.72, ink)
+}
+
+// ── State & Builders ─────────────────────────────────────────────────────────
 
 struct OutreachBranches {
-    id_str: const u8[:],
+    id_str: const u8[:] = "outreach-branches",
+    label: const u8[:] = "",
+    channels: OutreachChannel[3] = [
+        OutreachChannel { id_str: "gmail", name: "Gmail", accent_hex: 0xff8a96 },
+        OutreachChannel { id_str: "slack", name: "Slack", accent_hex: 0xc8a8e5 },
+        OutreachChannel { id_str: "notion", name: "Notion", accent_hex: 0x8e9dff },
+    ],
+    height_opt: f32 = 0.0,
+    loading: bool = false,
+    empty: bool = false,
     playing: bool = true,
     focused_branch: i64 = -1,
     hovered_branch: i64 = -1,
     source_hovered: bool = false,
-    branch_illum: kui_ui::Slide[3] = [kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0)],
-    tile_press: kui_ui::Slide[3] = [kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0)],
-    apex_illum: kui_ui::Slide = kui_ui::slide_snappy(0.0),
-    apex_press: kui_ui::Slide = kui_ui::slide_snappy(0.0),
+    tile_was_down: bool[3] = [false, false, false],
+    apex_was_down: bool = false,
+    event_triggered: i64 = -2, // -2 none, -1 all, 0..2 branch
+    branch_illum: kui_ui::Slide[3] = [kui_ui::Slide {}, kui_ui::Slide {}, kui_ui::Slide {}],
+    tile_press: kui_ui::Slide[3] = [kui_ui::Slide {}, kui_ui::Slide {}, kui_ui::Slide {}],
+    apex_illum: kui_ui::Slide = kui_ui::Slide {},
+    apex_press: kui_ui::Slide = kui_ui::Slide {},
     burst_at: f64[3] = [-10.0, -10.0, -10.0],
     started_at: f64 = 0.0,
     inited: bool = false,
 }
 
-var g_outreach: OutreachBranches = OutreachBranches { id_str: "outreach-branches" };
+fn new(id: const u8[:] = "outreach-branches") -> OutreachBranches {
+    OutreachBranches {
+        id_str: id,
+        channels: default_outreach_channels(),
+        branch_illum: [kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0)],
+        tile_press: [kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0)],
+        apex_illum: kui_ui::slide_snappy(0.0),
+        apex_press: kui_ui::slide_snappy(0.0),
+        started_at: kui_ui::now_secs(),
+        inited: true,
+        ..
+    }
+}
+
+fn with_label(st: OutreachBranches, lbl: const u8[:]) -> OutreachBranches {
+    var out = st;
+    out.label = lbl;
+    out
+}
+
+fn with_channels(st: OutreachBranches, chs: OutreachChannel[3]) -> OutreachBranches {
+    var out = st;
+    out.channels = chs;
+    out
+}
+
+fn with_playing(st: OutreachBranches, on: bool) -> OutreachBranches {
+    var out = st;
+    out.playing = on;
+    out
+}
+
+fn with_focused_branch(st: OutreachBranches, b: i64) -> OutreachBranches {
+    var out = st;
+    out.focused_branch = if b >= 0 && b < 3 { b } else { -1 };
+    out
+}
+
+fn with_height(st: OutreachBranches, h: f32) -> OutreachBranches {
+    var out = st;
+    out.height_opt = max(0.0, h);
+    out
+}
+
+fn with_loading(st: OutreachBranches, on: bool) -> OutreachBranches {
+    var out = st;
+    out.loading = on;
+    out
+}
+
+fn with_empty(st: OutreachBranches, on: bool) -> OutreachBranches {
+    var out = st;
+    out.empty = on;
+    out
+}
+
+fn trigger_branch(st: OutreachBranches&, b: i64, ui: kui_ui::Ui&) {
+    if b < 0 || b >= 3 { return; }
+    st.burst_at[b] = kui_ui::now_secs();
+    st.focused_branch = if st.focused_branch == b { -1 } else { b };
+    st.event_triggered = b;
+    ui.request_animation_frame();
+}
+
+fn trigger_all(st: OutreachBranches&, ui: kui_ui::Ui&) {
+    let now = kui_ui::now_secs();
+    st.burst_at[0] = now;
+    st.burst_at[1] = now;
+    st.burst_at[2] = now;
+    st.focused_branch = -1;
+    st.event_triggered = -1;
+    ui.request_animation_frame();
+}
 
 fn ensure_init(st: OutreachBranches&, now: f64) {
     if !st.inited {
+        st.channels = default_outreach_channels();
+        st.branch_illum = [kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0)];
+        st.tile_press = [kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0)];
+        st.apex_illum = kui_ui::slide_snappy(0.0);
+        st.apex_press = kui_ui::slide_snappy(0.0);
         st.started_at = now;
         st.inited = true;
     }
@@ -278,69 +412,116 @@ fn ensure_init(st: OutreachBranches&, now: f64) {
 
 fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::pro_palette();
-    let dark = ui.dark_mode;
-    let reduced = ui.reduced_motion;
+    let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
+    let reduced = is_reduced(ui);
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let now = kui_ui::now_secs();
     ensure_init(st, now);
+    st.event_triggered = -2;
 
     let base = kui_ui::eid_hash(st.id_str);
     let apex_id = kui_ui::eid_child(base, "apex-trigger");
 
-    // Keyboard navigation (`ArrowLeft/Right/Up/Down`, `Enter/Space`, `Escape`)
-    for ev in ui.events {
-        match ev.kind {
-            KeyDown => {
-                let k = ui.event_key_name(ev);
-                if k == "ArrowRight" || k == "ArrowDown" {
-                    let next = if st.focused_branch < 0 { 0 } else { (st.focused_branch + 1) % 3 };
-                    st.focused_branch = next;
-                    st.burst_at[next] = now;
-                } else if k == "ArrowLeft" || k == "ArrowUp" {
-                    let prev = if st.focused_branch < 0 { 2 } else { (st.focused_branch + 2) % 3 };
-                    st.focused_branch = prev;
-                    st.burst_at[prev] = now;
-                } else if k == "Enter" || k == "Space" || k == " " {
-                    if st.focused_branch >= 0 {
-                        st.burst_at[st.focused_branch] = now;
-                    } else {
-                        st.burst_at[0] = now;
-                        st.burst_at[1] = now;
-                        st.burst_at[2] = now;
-                    }
-                } else if k == "Escape" {
-                    st.focused_branch = -1;
-                }
-            },
-            _ => {},
-        }
+    if st.loading {
+        let phase = if reduced { 0.0 } else {
+            let f = (now as f32) / 1.4;
+            ui.request_animation_frame();
+            f - floor(f)
+        };
+        return kui_ui::div(ui)
+            .id_u64(base)
+            .w_full()
+            .h(if st.height_opt > 20.0 { st.height_opt } else { 260.0 })
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(16.0)
+            .child(kui::pro_skeleton_bar_shimmer(ui, 2.0, 64.0, 1.0, phase))
+            .child(
+                kui_ui::div(ui)
+                    .flex_row()
+                    .items_center()
+                    .gap(20.0)
+                    .child(kui::pro_skeleton_bar_shimmer(ui, 68.0, 68.0, 14.0, phase))
+                    .child(kui::pro_skeleton_bar_shimmer(ui, 78.0, 78.0, 16.0, phase))
+                    .child(kui::pro_skeleton_bar_shimmer(ui, 68.0, 68.0, 14.0, phase))
+            );
+    }
+
+    if st.empty {
+        return kui_ui::div(ui)
+            .id_u64(base)
+            .w_full()
+            .h(if st.height_opt > 20.0 { st.height_opt } else { 240.0 })
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_empty_state(
+                ui,
+                kui::ProIcon.GitBranch,
+                kui::tr(ui, "No outreach channels", "暂无外联渠道"),
+                kui::tr(ui, "Connect destinations to route messages.", "连接目标渠道以启用分支路由。"),
+            ));
     }
 
     // Interactions on apex trigger & 3 destination tiles
     st.source_hovered = ui.is_hovered(apex_id);
-    st.apex_press.duration(if ui.is_pressed(apex_id) { 1.0 } else { 0.0 }, 0.10, reduced);
+    let apex_down = ui.is_pressed(apex_id);
+    if apex_down != st.apex_was_down {
+        st.apex_was_down = apex_down;
+        st.apex_press.duration(if apex_down { 1.0 } else { 0.0 }, if apex_down { 0.08 } else { 0.14 }, reduced);
+    }
+    var ptr_clicked = false;
     if ui.was_clicked(apex_id) {
-        st.burst_at[0] = now;
-        st.burst_at[1] = now;
-        st.burst_at[2] = now;
-        st.focused_branch = -1;
+        trigger_all(st, ui);
+        ptr_clicked = true;
     }
 
     var new_hov: i64 = -1;
+    var any_child_focused = ui.is_focused(apex_id);
     for b in 0..3 {
         let tid = kui_ui::eid_index(base, 20 + b);
+        if ui.is_focused(tid) { any_child_focused = true; }
         if ui.is_hovered(tid) {
             new_hov = b;
             if st.hovered_branch != b {
                 st.burst_at[b] = now;
             }
         }
-        st.tile_press[b].duration(if ui.is_pressed(tid) { 1.0 } else { 0.0 }, 0.10, reduced);
+        let t_down = ui.is_pressed(tid);
+        if t_down != st.tile_was_down[b] {
+            st.tile_was_down[b] = t_down;
+            st.tile_press[b].duration(if t_down { 1.0 } else { 0.0 }, if t_down { 0.08 } else { 0.14 }, reduced);
+        }
         if ui.was_clicked(tid) {
-            st.burst_at[b] = now;
-            if st.focused_branch == b { st.focused_branch = -1; } else { st.focused_branch = b; }
+            trigger_branch(st, b, ui);
+            ptr_clicked = true;
         }
     }
     st.hovered_branch = new_hov;
+
+    // Focus-guarded keyboard controls with native K key names (`Right`/`Down`/`Left`/`Up`/`Return`/`Space`/`Escape`)
+    if ui.is_focused(base) || any_child_focused {
+        if ui.key_pressed_named("Right") || ui.key_pressed_named("Down") {
+            let next = if st.focused_branch < 0 { 0 } else { (st.focused_branch + 1) % 3 };
+            st.focused_branch = next;
+            st.burst_at[next] = now;
+            st.event_triggered = next;
+        } else if ui.key_pressed_named("Left") || ui.key_pressed_named("Up") {
+            let prev = if st.focused_branch < 0 { 2 } else { (st.focused_branch + 2) % 3 };
+            st.focused_branch = prev;
+            st.burst_at[prev] = now;
+            st.event_triggered = prev;
+        } else if !ptr_clicked && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")) {
+            if st.focused_branch >= 0 {
+                trigger_branch(st, st.focused_branch, ui);
+            } else {
+                trigger_all(st, ui);
+            }
+        } else if ui.key_pressed_named("Escape") {
+            st.focused_branch = -1;
+        }
+    }
 
     // Evaluate staggered & burst light pulse phases
     let loop_secs: f32 = 4.2;
@@ -380,7 +561,8 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
     var illums: f32[3] = [0.0, 0.0, 0.0];
     var downs: f32[3] = [0.0, 0.0, 0.0];
     for b in 0..3 {
-        let has_b = ((now - st.burst_at[b]) as f32) < 2.6 && ((now - st.burst_at[b]) as f32) >= 0.0;
+        let b_age = (now - st.burst_at[b]) as f32;
+        let has_b = b_age < 2.6 && b_age >= 0.0;
         let tgt: f32 = if st.hovered_branch == b || st.source_hovered {
             1.0
         } else if st.focused_branch == b {
@@ -390,27 +572,35 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
         } else {
             0.0
         };
-        st.branch_illum[b].duration(tgt, 0.18, reduced);
-        illums[b] = max(0.0, min(1.0, slide_get(st.branch_illum[b], ui)));
-        downs[b] = max(0.0, min(1.0, slide_get(st.tile_press[b], ui)));
+        if abs(st.branch_illum[b].to - tgt) > 0.002 {
+            st.branch_illum[b].duration(tgt, 0.18, reduced);
+        }
+        illums[b] = max(0.0, min(1.0, slide_get(st.branch_illum[b], ui, reduced)));
+        downs[b] = max(0.0, min(1.0, slide_get(st.tile_press[b], ui, reduced)));
     }
-    st.apex_illum.duration(if st.source_hovered { 1.0 } else { 0.0 }, 0.18, reduced);
-    let apex_illum_v = max(0.0, min(1.0, slide_get(st.apex_illum, ui)));
-    let apex_down_v = max(0.0, min(1.0, slide_get(st.apex_press, ui)));
+    let apex_tgt: f32 = if st.source_hovered { 1.0 } else { 0.0 };
+    if abs(st.apex_illum.to - apex_tgt) > 0.002 {
+        st.apex_illum.duration(apex_tgt, 0.18, reduced);
+    }
+    let apex_illum_v = max(0.0, min(1.0, slide_get(st.apex_illum, ui, reduced)));
+    let apex_down_v = max(0.0, min(1.0, slide_get(st.apex_press, ui, reduced)));
 
-    // Scale `320 x 240` artboard crisply into viewport
-    let s: f32 = 1.45;
+    // Responsive measured scaling (`resolved_h = clamp(w * 2/3, 220, 420)`) — zero overflow at 320px/390px!
+    let mb = ui.bounds_of(base);
+    let vp_cap = max(240.0, ui.viewport_w - 16.0);
+    let avail_w = if mb.size.width > 40.0 { min(mb.size.width, vp_cap) } else { vp_cap };
+    let resolved_h = if st.height_opt > 20.0 { st.height_opt } else { kui_ui::clampf(avail_w * (2.0 / 3.0), 220.0, 420.0) };
+    let s = min(avail_w / 320.0, resolved_h / 240.0);
     let stage_w = 320.0 * s;
     let stage_h = 240.0 * s;
 
     // ── Vector Canvas: 3 branching curves + apex halo + center pastel rim + 4-layer comets & tile wraps ──
     var dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
-
     let base_line_col = if dark { kgpui::white().with_alpha(0.16) } else { kgpui::hsla(220.0 / 360.0, 0.13, 0.46, 0.22) };
 
     for b in 0..3 {
-        let spec = tile_spec(b);
+        let ch = st.channels[b];
         let illum = illums[b];
         let dim: f32 = if active_focus >= 0 && active_focus != b && illum < 0.05 { 0.48 } else { 1.0 };
         let sw = max(1.0, (1.2 + 0.9 * illum) * s);
@@ -420,16 +610,18 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
             let pt = kui_ui::point(ax * s, ay * s);
             if k == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
         }
-        let acc = kui_ui::rgb(spec.accent_hex);
+        let acc = kui_ui::rgb(ch.accent_hex);
         let lit_col = kui::pro_mix_color(base_line_col.with_alpha(base_line_col.a * dim), acc.with_alpha(if dark { 0.68 } else { 0.78 }), illum * 0.85);
         pb.stroke_into(dl, sw, lit_col);
     }
 
-    // Source apex node glow
-    let apex_r = (3.2 + 2.8 * apex_illum_v - 0.8 * apex_down_v) * s;
-    pb.reset();
-    pb.add_circle(160.0 * s, 52.0 * s, apex_r, 16);
-    pb.fill_into(dl, kui_ui::rgb(0xb98ee5).with_alpha(min(0.70, 0.22 + 0.36 * apex_illum_v + 0.20 * apex_down_v)));
+    // Source apex node glow — ONLY visible when hovered or pressed (matching Rust!)
+    if apex_illum_v > 0.01 || apex_down_v > 0.01 {
+        let apex_r = (3.2 + 2.8 * apex_illum_v - 0.8 * apex_down_v) * s;
+        pb.reset();
+        pb.add_circle(160.0 * s, 52.0 * s, apex_r, 16);
+        pb.fill_into(dl, kui_ui::rgb(0xb98ee5).with_alpha(min(0.65, 0.42 * apex_illum_v + 0.22 * apex_down_v)));
+    }
 
     // Center Slack tile bottom pastel rim highlight
     let pi_f = PI as f32;
@@ -450,15 +642,17 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
         rim_x.push(178.0 + 14.0 * cos(a));
         rim_y.push(170.0 + 14.0 * sin(a));
     }
-    for i in 0..(rim_x.len - 1) {
-        let u = ((rim_x[i] + rim_x[i + 1]) * 0.5 - 128.0) / 64.0;
+    var ri: i64 = 0;
+    while ri < rim_x.len - 1 {
+        let u = ((rim_x[ri] + rim_x[ri + 1]) * 0.5 - 128.0) / 64.0;
         pb.reset();
-        pb.move_to(kui_ui::point(rim_x[i] * s, rim_y[i] * s));
-        pb.line_to(kui_ui::point(rim_x[i + 1] * s, rim_y[i + 1] * s));
+        pb.move_to(kui_ui::point(rim_x[ri] * s, rim_y[ri] * s));
+        pb.line_to(kui_ui::point(rim_x[ri + 1] * s, rim_y[ri + 1] * s));
         pb.stroke_into(dl, max(0.85, 0.9 * s), center_edge_color(u, dark));
+        ri += 1;
     }
 
-    // Flowing 4-layer colored comet pulses along branches and wrapping tile perimeters
+    // Flowing 4-layer colored comet pulses along branches and wrapping tile perimeters (Rust stroke/opacity)
     var b_xs: f32[..52] = [];
     var b_ys: f32[..52] = [];
     var l_xs: f32[..48] = [];
@@ -475,44 +669,45 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
                 b_xs.push(ax);
                 b_ys.push(ay);
             }
-            paint_comet_along(pb, dl, b_xs[..], b_ys[..], line_progs[b], 0.86 * focus_sc, max(1.1, 1.35 * s), s);
+            paint_comet_along(pb, dl, b_xs[..], b_ys[..], line_progs[b], 0.82 * focus_sc, max(1.0, 1.15 * s), s);
         }
         if has_wraps[b] {
             let spec = tile_spec(b);
             fill_tile_half_pts(spec, true, l_xs, l_ys);
             fill_tile_half_pts(spec, false, r_xs, r_ys);
-            paint_comet_along(pb, dl, l_xs[..], l_ys[..], wrap_progs[b], 0.56 * focus_sc, max(0.95, 1.05 * s), s);
-            paint_comet_along(pb, dl, r_xs[..], r_ys[..], wrap_progs[b], 0.56 * focus_sc, max(0.95, 1.05 * s), s);
+            paint_comet_along(pb, dl, l_xs[..], l_ys[..], wrap_progs[b], 0.52 * focus_sc, max(0.9, 0.95 * s), s);
+            paint_comet_along(pb, dl, r_xs[..], r_ys[..], wrap_progs[b], 0.52 * focus_sc, max(0.9, 0.95 * s), s);
         }
     }
 
-    // ── Compose Art Stage: Pastel Under-Glows + 3 App Tiles + Vector Canvas + Apex Button ──
-    let tile_bg = if dark { kui_ui::rgb(0x1f1f24) } else { kgpui::white() };
+    // ── Compose Art Stage: Under-Glows -> 3 App Tiles -> Canvas Overlay (Comets & Rim ON TOP!) -> Apex ──
+    let tile_bg = p.logo_tile;
     let tile_border = if dark { kgpui::white().with_alpha(0.09) } else { kui_ui::rgb(0xe4e7ec) };
     let sliver_col = if dark { kui_ui::rgb(0x1a1a1c) } else { kui_ui::rgb(0xeaecef) };
     let shadow_col = if dark { kgpui::black().with_alpha(0.40) } else { kgpui::black().with_alpha(0.06) };
 
     var art_stage = kui_ui::div(ui).relative().w(stage_w).h(stage_h).flex_none();
 
-    // Ambient center Slack pastel under-glow (coral-peach-lavender-periwinkle triad)
+    // Ambient center Slack pastel under-glow
     let cg_a = min(1.0, (if dark { 0.48 } else { 0.62 }) + 0.22 * land_glows[1]);
     art_stage = art_stage
         .child(kui_ui::radial_glow_el(ui, 120.0 * s, 56.0 * s, kui_ui::rgb(0xffa0ab).with_alpha(cg_a * 0.65)).absolute().left(110.0 * s - 60.0 * s).top(180.0 * s - 28.0 * s))
         .child(kui_ui::radial_glow_el(ui, 130.0 * s, 60.0 * s, kui_ui::rgb(0xc8a8e5).with_alpha(cg_a * 0.72)).absolute().left(160.0 * s - 65.0 * s).top(184.0 * s - 30.0 * s))
         .child(kui_ui::radial_glow_el(ui, 120.0 * s, 56.0 * s, kui_ui::rgb(0xa8b5ff).with_alpha(cg_a * 0.65)).absolute().left(210.0 * s - 60.0 * s).top(180.0 * s - 28.0 * s));
 
-    // Landing blooms on left (Gmail) and right (Notion) tiles
+    // Landing blooms on left and right tiles
     for bi in 0..2 {
         let b: i64 = if bi == 0 { 0 } else { 2 };
         let bloom = land_glows[b] + (if active_focus == b { 0.45 } else { 0.0 });
         if bloom > 0.02 {
             let spec = tile_spec(b);
+            let ch = st.channels[b];
             let gw = 104.0 * s;
             let gh = 48.0 * s;
             let cx_a = spec.x + spec.side * 0.5;
             let cy_a = spec.y + spec.side;
             art_stage = art_stage.child(
-                kui_ui::radial_glow_el(ui, gw, gh, kui_ui::rgb(spec.accent_hex).with_alpha(min(0.68, bloom * (if dark { 0.48 } else { 0.62 }))))
+                kui_ui::radial_glow_el(ui, gw, gh, kui_ui::rgb(ch.accent_hex).with_alpha(min(0.68, bloom * (if dark { 0.48 } else { 0.62 }))))
                     .absolute()
                     .left(cx_a * s - gw * 0.5)
                     .top(cy_a * s - gh * 0.45)
@@ -520,12 +715,10 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
         }
     }
 
-    // Curves & comets layer
-    art_stage = art_stage.child(kui_ui::canvas_el(ui, stage_w, stage_h, dl.vertices).absolute().left(0.0).top(0.0));
-
-    // Three tactile destination tiles (Gmail, Slack, Notion)
+    // Three tactile destination tiles (mounted BEFORE canvas layer so comets & rim paint ON TOP!)
     for b in 0..3 {
         let spec = tile_spec(b);
+        let ch = st.channels[b];
         let illum = illums[b];
         let down = downs[b];
         let lift = (-2.0 * illum * (1.0 - down) + 1.6 * down) * s;
@@ -534,9 +727,10 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
         let ty = spec.y * s + lift + press_inset;
         let t_side = max(16.0, spec.side * s - press_inset * 2.0);
         let t_rx = spec.rx * s;
-        let mark_w = (if b == 1 { 30.0 } else { 28.0 }) * s * (1.0 - 0.06 * down);
+        // Exact Rust mark width: b==1 ? 28.0 : 30.0 (previously swapped!)
+        let mark_w = (if b == 1 { 28.0 } else { 30.0 }) * s * (1.0 - 0.06 * down);
         let border_mix = min(1.0, land_glows[b] * 0.75 + illum * 0.72 + down * 0.35);
-        let border_c = kui::pro_mix_color(tile_border, kui_ui::rgb(spec.accent_hex).with_alpha(if dark { 0.60 } else { 0.80 }), border_mix);
+        let border_c = kui::pro_mix_color(tile_border, kui_ui::rgb(ch.accent_hex).with_alpha(if dark { 0.60 } else { 0.80 }), border_mix);
         let tid = kui_ui::eid_index(base, 20 + b);
 
         // Soft drop shadow
@@ -550,12 +744,14 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .bg(shadow_col)
         );
 
-        // Tile body with inner bevel lip + crisp app mark
+        // Tile body with inner bevel lip + BARE multi-color app SVG (no double-boxed pro_app_tile!)
         art_stage = art_stage.child(
             kui_ui::div(ui)
                 .id_u64(tid)
                 .role(kgpui::Role.Button)
-                .aria_label(spec.name)
+                .aria_label(ch.name)
+                .tab_index(0)
+                .focus_ring(p.focus)
                 .absolute()
                 .left(tx)
                 .top(ty)
@@ -575,10 +771,13 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
                         .flex_row()
                         .items_center()
                         .justify_center()
-                        .child(kui::pro_app_tile(ui, spec.id_str, mark_w))
+                        .child(render_channel_artwork(ui, ch.id_str, mark_w, dark))
                 )
         );
     }
+
+    // Curves, center pastel rim & perimeter-wrapping comets painted AFTER tiles (Rust Z-order!)
+    art_stage = art_stage.child(kui_ui::canvas_el(ui, stage_w, stage_h, dl.vertices).absolute().left(0.0).top(0.0));
 
     // Source apex trigger button at `(160, 52)`
     let apex_hit = max(20.0, 24.0 * s);
@@ -587,6 +786,8 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
             .id_u64(apex_id)
             .role(kgpui::Role.Button)
             .aria_label(kui::tr(ui, "Send pulse to all channels", "向所有渠道发送脉冲"))
+            .tab_index(0)
+            .focus_ring(p.focus)
             .absolute()
             .left(160.0 * s - apex_hit * 0.5)
             .top(52.0 * s - apex_hit * 0.5)
@@ -595,16 +796,23 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
             .cursor_pointer()
     );
 
-    let a11y = kui::tr(
-        ui,
-        "Lines branching out to Gmail, Slack and Notion tiles",
-        "分支连接至 Gmail、Slack 与 Notion 卡片的动态流向插画",
-    );
+    let a11y = if st.label.len > 0 {
+        st.label
+    } else {
+        kui::tr(
+            ui,
+            "Lines branching out to Gmail, Slack and Notion tiles",
+            "分支连接至 Gmail、Slack 与 Notion 卡片的动态流向插画",
+        )
+    };
 
     kui_ui::div(ui)
         .id_u64(base)
         .role(kgpui::Role.Image)
         .aria_label(a11y)
+        .tab_index(0)
+        .focus_ring(p.focus)
+        .rounded(14.0)
         .w_full()
         .min_h(stage_h)
         .flex_row()
@@ -614,20 +822,76 @@ fn render(st: OutreachBranches&, ui: kui_ui::Ui&) -> kui_ui::El {
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let dark = ui.dark_mode;
-    let stage_bg = if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) };
-    let border_c = if dark { kgpui::white().with_alpha(0.08) } else { kgpui::black().with_alpha(0.06) };
+    let sid0 = kui_ui::eid_hash("demo:outreach_branches:main");
+    let sid1 = kui_ui::eid_hash("demo:outreach_branches:illum");
+    let sid2 = kui_ui::eid_hash("demo:outreach_branches:burst");
+    var st = new("outreach-branches");
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            st.playing = (r0.int_val & 1) != 0;
+            st.focused_branch = ((r0.int_val >> 1) & 7) - 1;
+            st.hovered_branch = ((r0.int_val >> 4) & 7) - 1;
+            st.source_hovered = ((r0.int_val >> 7) & 1) != 0;
+            st.started_at = r0.clock.start_secs;
+            st.apex_illum = r0.primary_slide;
+            st.apex_press = r0.secondary_slide;
+        }
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            st.branch_illum[0] = r1.primary_slide;
+            st.branch_illum[1] = r1.secondary_slide;
+            st.branch_illum[2] = r1.hover_slide;
+        }
+    }
+    {
+        let r2 .= ui.state_of(sid2);
+        if r2.initialized {
+            st.burst_at[0] = r2.float_val;
+            st.burst_at[1] = r2.float_val2;
+            st.burst_at[2] = r2.clock.start_secs;
+            st.tile_press[0] = r2.primary_slide;
+            st.tile_press[1] = r2.secondary_slide;
+            st.tile_press[2] = r2.press_slide;
+        }
+    }
+    let out_el = render(st, ui);
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = (if st.playing { 1 } else { 0 })
+            | (((st.focused_branch + 1) & 7) << 1)
+            | (((st.hovered_branch + 1) & 7) << 4)
+            | (if st.source_hovered { 1 << 7 } else { 0 });
+        r0.clock.start_secs = st.started_at;
+        r0.primary_slide = st.apex_illum;
+        r0.secondary_slide = st.apex_press;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.primary_slide = st.branch_illum[0];
+        r1.secondary_slide = st.branch_illum[1];
+        r1.hover_slide = st.branch_illum[2];
+    }
+    {
+        let r2 .= ui.state_of(sid2);
+        r2.initialized = true;
+        r2.float_val = st.burst_at[0] as f32;
+        r2.float_val2 = st.burst_at[1] as f32;
+        r2.clock.start_secs = st.burst_at[2];
+        r2.primary_slide = st.tile_press[0];
+        r2.secondary_slide = st.tile_press[1];
+        r2.press_slide = st.tile_press[2];
+    }
 
     kui_ui::div(ui)
         .w_full()
-        .h_full()
-        .rounded(16.0)
-        .bg(stage_bg)
-        .border_1()
-        .border_color(border_c)
         .flex_col()
         .items_center()
         .justify_center()
-        .p(16.0)
-        .child(render(g_outreach, ui))
+        .p(12.0)
+        .child(out_el)
 }

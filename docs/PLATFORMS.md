@@ -1,6 +1,6 @@
 # KUI Platforms Guide (K Language + Official `kense-labs/KGPUI`)
 
-KUI runs from a single K codebase powered by official [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI) (`v1.0.0`, `f61ea79`) across three backends:
+KUI runs from a single K codebase powered by official [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI) (`v1.1.2`, `f61ea79`) across three backends:
 
 ## 1. Native Desktop GPU (`k.kcl (`kense-labs/KGPUI`)/desktop.k` + `registry/engine/gpu.k` + `gfx` / SDL3)
 - Runs layout, focus/tab, hit-testing, scroll, cursor policy, and accessibility on official `kgpui::Tree`, `kgpui::Elements`, `kgpui::State`, `kgpui::Semantics`, and `kgpui.desktop` (`desktop::Host`, `desktop::Images`, `desktop::present`, `desktop::system_cursor`).

@@ -34,9 +34,9 @@ struct Progress {
 
 fn new(id: const u8[:], label: const u8[:], value: f32, determinate: bool = true) -> Progress {
     var pid: u8[..96] = [];
-    pid.append(id);
+    pid.append(id[0..min(id.len, 96)]);
     var plbl: u8[..160] = [];
-    plbl.append(label);
+    plbl.append(label[0..min(label.len, 160)]);
     return Progress {
         id: pid,
         label: plbl,
@@ -54,7 +54,7 @@ fn set_value(p_ctrl: Progress&, ui: kui_ui::Ui&, value: f32, determinate: bool =
     let was_complete = p_ctrl.has_value && p_ctrl.value >= 0.999;
     p_ctrl.has_value = determinate;
     p_ctrl.value = clamped;
-    let reduced = kui::disabled_motion();
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
     let eid = kui_ui::eid_hash(p_ctrl.id);
     {
         let st .= ui.state_of(eid);
@@ -70,7 +70,7 @@ fn set_value(p_ctrl: Progress&, ui: kui_ui::Ui&, value: f32, determinate: bool =
 fn render(p_ctrl: const Progress&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r_surf = kui::surface_radius();
-    let reduced = kui::disabled_motion();
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
     let eid = kui_ui::eid_hash(p_ctrl.id);
 
     var left_frac: f32 = 0.0;
@@ -97,13 +97,13 @@ fn render(p_ctrl: const Progress&, ui: kui_ui::Ui&) -> kui_ui::El {
                 }
             }
             let fv, active = st.primary_slide.value(reduced);
-            if active { ui.request_animation_frame(); }
+            if active && !reduced { ui.request_animation_frame(); }
             left_frac = 0.0;
             width_frac = kui_ui::clamp01(fv);
             if complete {
                 let a, a_act = st.clock.time(0.6, reduced);
                 age = a;
-                if a_act { ui.request_animation_frame(); }
+                if a_act && !reduced { ui.request_animation_frame(); }
             }
         } else {
             if reduced {
@@ -119,7 +119,7 @@ fn render(p_ctrl: const Progress&, ui: kui_ui::Ui&) -> kui_ui::El {
         }
     }
 
-    let success_t = kui_ui::standard_ease((age - 0.2) / 0.24);
+    let success_t = if complete { kui_ui::standard_ease((age - 0.2) / 0.24) } else { 0.0 };
     let fill_col = p.bright.blend(p.success.opacity(success_t));
 
     let vis_left = kui_ui::clamp01(left_frac);
@@ -136,13 +136,15 @@ fn render(p_ctrl: const Progress&, ui: kui_ui::Ui&) -> kui_ui::El {
     if vis_left > 0.0001 {
         track = track.child(kui_ui::div(ui).w_pct(vis_left).h_full());
     }
-    track = track.child(
-        kui_ui::div(ui)
-            .w_pct(vis_w)
-            .h_full()
-            .rounded(r_surf)
-            .bg(fill_col)
-    );
+    if vis_w > 0.0001 {
+        track = track.child(
+            kui_ui::div(ui)
+                .w_pct(vis_w)
+                .h_full()
+                .rounded(r_surf)
+                .bg(fill_col)
+        );
+    }
 
     var header = kui_ui::div(ui)
         .flex_row()
@@ -184,21 +186,30 @@ fn render(p_ctrl: const Progress&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .flex_none()
                 .w(36.0)
                 .text_right()
-                .text_size(13.0)
+                .text_size(12.0)
                 .text_color(p.secondary)
                 .whitespace_nowrap()
         );
         header = header.child(rhs);
     }
 
-    return kui_ui::div(ui)
+    var root = kui_ui::div(ui)
         .id(p_ctrl.id)
+        .role(kgpui::Role.ProgressIndicator)
+        .aria_label(p_ctrl.label)
+        .aria_min_numeric_value(0.0)
+        .aria_max_numeric_value(1.0)
         .w_full()
         .max_w(380.0)
         .flex_col()
         .gap(8.0)
         .child(header)
         .child(track);
+
+    if p_ctrl.has_value {
+        root = root.aria_numeric_value(p_ctrl.value);
+    }
+    return root;
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
@@ -250,23 +261,27 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         kui::tr(ui, "Processing securely", "正在安全处理")
     };
 
-    let btn_bg = if ui.is_hovered(btn_eid) { p.hover } else { p.panel };
     let adv_btn = kui_ui::div(ui)
         .id(btn_id)
+        .role(kgpui::Role.Button)
+        .aria_label(btn_label)
+        .tab_index(0)
         .flex_none()
         .h(34.0)
         .px_pad(12.0)
         .rounded(r_surf)
         .border_1()
         .border_color(p.line)
-        .bg(btn_bg)
+        .bg(p.panel)
+        .hover_bg(p.hover)
         .cursor_pointer()
+        .focus_ring(p.focus)
         .flex_row()
         .items_center()
         .justify_center()
         .child(
             kui_ui::text_el(ui, btn_label)
-                .text_size(13.0)
+                .text_size(14.0)
                 .font_medium()
                 .text_color(p.ink)
                 .whitespace_nowrap()
@@ -283,7 +298,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .child(adv_btn)
         .child(
             kui_ui::text_el(ui, note_text)
-                .text_size(13.0)
+                .text_size(12.0)
                 .text_color(p.secondary)
         );
 

@@ -26,6 +26,8 @@ let BUTTON: f32 = 46.0;
 let DEFAULT_RADIUS: f32 = 104.0;
 let DEAD_ZONE: f32 = 34.0;
 let REACH_MARGIN: f32 = 60.0;
+let TAP_LIMIT: f64 = 0.34;
+let DONE_SECS: f64 = 1.4;
 
 enum OrbitIcon {
     Heart,
@@ -34,6 +36,7 @@ enum OrbitIcon {
     Download,
     Trash,
     Pin,
+    Glyph,
 }
 
 enum OrbitTone {
@@ -45,16 +48,17 @@ struct OrbitAction {
     id: const u8[:],
     label: const u8[:],
     icon: OrbitIcon,
+    glyph: kui::Glyph = kui::Glyph.Save,
     done: const u8[:] = "",
     tone: OrbitTone = OrbitTone.Neutral,
 }
 
 struct OrbitInvoked {
-    id: const u8[:],
+    id: u8[..32] = [],
 }
 
 struct OrbitOpenChanged {
-    open: bool,
+    open: bool = false,
 }
 
 struct Material {
@@ -67,6 +71,8 @@ struct Material {
     track: kgpui::Hsla,
     danger: kgpui::Hsla,
     shadow: kgpui::BoxShadow,
+    shadow2: kgpui::BoxShadow,
+    dual_shadow: bool,
 }
 
 struct PhotoState {
@@ -77,20 +83,99 @@ struct PhotoState {
 }
 
 struct OrbitMenu {
-    id_str: const u8[:],
-    label: const u8[:],
+    id_str: const u8[:] = "orbit-menu",
+    label: const u8[:] = "Actions",
     radius: f32 = 104.0,
     spread: f32 = 150.0,
     direction: f32 = -90.0,
     disabled: bool = false,
     open: bool = false,
     target: i64 = -1,
-    roving: i64 = -1,
-    done_idx: i64 = -1,
+    roving: i64 = 0,
+    // Press-drag-release state
+    press_active: bool = false,
+    press_was_open: bool = false,
+    press_moved: bool = false,
+    press_at: f64 = 0.0,
+    press_start_x: f32 = 0.0,
+    press_start_y: f32 = 0.0,
+    press_cur_x: f32 = 0.0,
+    press_cur_y: f32 = 0.0,
+    drag_target: i64 = -1,
+    press_consumed: bool = false,
+    // Snapshotted done confirmation (never flips when host toggles action labels!)
+    done_active: bool = false,
+    done_text: u8[..64] = [],
+    done_until: f64 = 0.0,
+    last_pill: u8[..64] = [],
+    pill_clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
+    // Trigger glyph morph
+    prev_glyph: kui::Glyph = kui::Glyph.More,
+    curr_glyph: kui::Glyph = kui::Glyph.More,
+    glyph_clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
+    // Event tracking
+    last_invoked: u8[..32] = [],
+    invoke_count: i64 = 0,
+    open_changes: bool[..16] = [],
+    status_text: u8[..96] = [],
 }
 
-fn orbit_action(id: const u8[:], label: const u8[:], icon: OrbitIcon, done: const u8[:] = "", tone: OrbitTone = OrbitTone.Neutral) -> OrbitAction {
-    OrbitAction { id: id, label: label, icon: icon, done: done, tone: tone }
+fn s32(dst: u8[..32]&, s: const u8[:]) { dst.resize(0); var i: i64 = 0; let n = min(s.len, 32); while i < n { dst.push(s[i]); i += 1; } }
+fn s64(dst: u8[..64]&, s: const u8[:]) { dst.resize(0); var i: i64 = 0; let n = min(s.len, 64); while i < n { dst.push(s[i]); i += 1; } }
+fn s96(dst: u8[..96]&, s: const u8[:]) { dst.resize(0); var i: i64 = 0; let n = min(s.len, 96); while i < n { dst.push(s[i]); i += 1; } }
+
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
+
+fn is_zh(ui: const kui_ui::Ui&) -> bool {
+    ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese
+}
+
+fn orbit_action(id: const u8[:], label: const u8[:], icon: OrbitIcon, done: const u8[:] = "", tone: OrbitTone = OrbitTone.Neutral, g: kui::Glyph = kui::Glyph.Save) -> OrbitAction {
+    OrbitAction { id: id, label: label, icon: icon, glyph: g, done: done, tone: tone }
+}
+
+fn set_open(menu: OrbitMenu&, next_open: bool) {
+    if menu.open == next_open { return; }
+    menu.open = next_open;
+    if menu.open_changes.len < 16 { menu.open_changes.push(next_open); }
+    if !next_open {
+        menu.target = -1;
+        menu.drag_target = -1;
+    }
+}
+
+fn is_open(menu: const OrbitMenu&) -> bool { menu.open }
+
+fn wrap_deg(a: f32) -> f32 {
+    var d = a;
+    while d > 180.0 { d -= 360.0; }
+    while d < -180.0 { d += 360.0; }
+    d
+}
+
+// Angular pick matching Rust orbit_menu.rs (DEAD_ZONE=34..radius+60, angle tolerance clamp(step/2, 12..18)).
+fn pick_orbit_action(dx: f32, dy: f32, count: i64, radius: f32, direction: f32, spread: f32) -> i64 {
+    if count <= 0 { return -1; }
+    let dist = hypot(dx, dy);
+    if dist < DEAD_ZONE || dist > radius + REACH_MARGIN { return -1; }
+    let ptr_deg = atan2(dy, dx) * (180.0 / 3.14159265359);
+    let step: f32 = if count > 1 { spread / (count - 1) } else { 36.0 };
+    let tol = kui_ui::clampf(step * 0.5, 12.0, 18.0);
+    var best: i64 = -1;
+    var best_diff: f32 = 999.0;
+    var i: i64 = 0;
+    while i < count {
+        let a = action_angle(i, count, direction, spread);
+        let diff = abs(wrap_deg(ptr_deg - a));
+        if diff <= tol && diff < best_diff {
+            best_diff = diff;
+            best = i;
+        }
+        i += 1;
+    }
+    best
 }
 
 fn material_get() -> Material {
@@ -104,24 +189,27 @@ fn material_get() -> Material {
     let sh = if dark {
         kui_ui::box_shadow(kgpui::black().opacity(0.22), kui_ui::point(0.0, 8.0), 22.0)
     } else {
-        kui_ui::box_shadow(kgpui::black().opacity(0.075), kui_ui::point(0.0, 6.0), 18.0)
+        kui_ui::box_shadow(kgpui::black().opacity(0.065), kui_ui::point(0.0, 6.0), 18.0)
     };
+    let sh2 = kui_ui::box_shadow(kgpui::black().opacity(0.035), kui_ui::point(0.0, 1.0), 3.0);
     Material {
         text: kui_ui::rgb(text_hex),
         inverse: kui_ui::rgb(inv_hex),
         solid: kui_ui::rgb(text_hex),
-        glass: kui_ui::rgb(surf_hex).opacity(0.84),
-        action: kui_ui::rgb(surf_hex).opacity(0.95),
+        glass: kui_ui::rgb(surf_hex).opacity(0.76),
+        action: kui_ui::rgb(surf_hex).opacity(0.94),
         line: kui_ui::rgb(line_hex).opacity(0.55),
         track: kui_ui::rgb(trk_hex),
         danger: kui_ui::rgb(dng_hex),
         shadow: sh,
+        shadow2: sh2,
+        dual_shadow: !dark,
     }
 }
 
 fn action_angle(i: i64, n: i64, direction: f32, spread: f32) -> f32 {
     if n <= 1 { return direction; }
-    direction + spread * (i / (n - 1) - 0.5)
+    direction + spread * ((i as f32) / (n - 1) - 0.5)
 }
 
 fn orbit_offset(radius: f32, angle_deg: f32) -> f32, f32 {
@@ -130,8 +218,9 @@ fn orbit_offset(radius: f32, angle_deg: f32) -> f32, f32 {
 }
 
 // Exact vector marks matching orbit_menu.rs `action_mark`
-fn render_orbit_icon(ui: kui_ui::Ui&, icon: OrbitIcon, sz: f32, ink: kgpui::Hsla) -> kui_ui::El {
+fn render_orbit_icon(ui: kui_ui::Ui&, icon: OrbitIcon, sz: f32, ink: kgpui::Hsla, g: kui::Glyph = kui::Glyph.Save) -> kui_ui::El {
     match icon {
+        Glyph => kui::glyph_icon(ui, g, sz, ink),
         Heart => kui::glyph_icon(ui, kui::Glyph.Heart, sz, ink),
         Download => kui::glyph_icon(ui, kui::Glyph.Download, sz, ink),
         Trash => kui::glyph_icon(ui, kui::Glyph.Trash, sz, ink),
@@ -191,13 +280,26 @@ fn build_arc_rail(ui: kui_ui::Ui&, radius: f32, direction: f32, spread: f32, arc
     kui_ui::canvas_el(ui, box_sz, box_sz, dl.vertices)
 }
 
+fn invoke_orbit_action(menu: OrbitMenu&, act: OrbitAction, now: f64, ui: kui_ui::Ui&, trigger_eid: u64) {
+    s32(menu.last_invoked, act.id);
+    menu.invoke_count += 1;
+    let d_txt: const u8[:] = if act.done.len > 0 { act.done } else { act.label };
+    s64(menu.done_text, d_txt);
+    s96(menu.status_text, d_txt);
+    menu.done_active = true;
+    menu.done_until = now + DONE_SECS;
+    set_open(menu, false);
+    ui.set_focus(trigger_eid, true);
+}
+
 fn render_orbit(
     menu: OrbitMenu&,
     ui: kui_ui::Ui&,
     actions: const OrbitAction[:],
 ) -> kui_ui::El, i64 {
     let m = material_get();
-    let rm = kui::disabled_motion();
+    let rm = is_reduced(ui);
+    let now = kui_ui::now_secs();
     let base = kui_ui::eid_hash(menu.id_str);
     let trigger_eid = kui_ui::eid_child(base, "orbit-trigger");
     let arc_eid = kui_ui::eid_child(base, "arc");
@@ -205,46 +307,182 @@ fn render_orbit(
     let pill_eid = kui_ui::eid_child(base, "pill");
     var fired_idx: i64 = -1;
 
-    let enabled = !menu.disabled && actions.len > 0;
+    let count = actions.len;
+    let enabled = !menu.disabled && count > 0;
     if !enabled {
-        menu.open = false;
+        set_open(menu, false);
+        menu.press_active = false;
     }
 
-    // Handle trigger & action clicks + keyboard Escape/Arrows
+    let trig_bounds = ui.bounds_of(trigger_eid);
+    let trig_cx = trig_bounds.origin.x + trig_bounds.size.width * 0.5;
+    let trig_cy = trig_bounds.origin.y + trig_bounds.size.height * 0.5;
+
+    // Press-drag-release & tap-vs-hold gesture handling + outside-click close
     if enabled {
-        if ui.was_clicked(trigger_eid) {
-            menu.open = !menu.open;
-            if menu.open {
-                menu.done_idx = -1;
+        var ev_i: i64 = 0;
+        while ev_i < ui.events.len {
+            let ev = ui.events[ev_i];
+            if ev.kind == kui_ui::UiEventKind.MouseDown && ev.button == 1 {
+                menu.press_consumed = false;
+                if trig_bounds.size.width > 0.0 && trig_bounds.contains(kui_ui::point(ev.x, ev.y)) {
+                    menu.press_active = true;
+                    menu.press_was_open = menu.open;
+                    menu.press_moved = false;
+                    menu.press_at = now;
+                    menu.press_start_x = ev.x;
+                    menu.press_start_y = ev.y;
+                    menu.press_cur_x = ev.x;
+                    menu.press_cur_y = ev.y;
+                    menu.drag_target = -1;
+                    if !menu.open {
+                        set_open(menu, true);
+                        menu.done_active = false;
+                    }
+                } else if menu.open {
+                    // Check if click is outside trigger and all action buttons
+                    var hit_any = false;
+                    var ai: i64 = 0;
+                    while ai < count {
+                        let ab = ui.bounds_of(kui_ui::eid_child(base, actions[ai].id));
+                        if ab.size.width > 0.0 && ab.contains(kui_ui::point(ev.x, ev.y)) { hit_any = true; break; }
+                        ai += 1;
+                    }
+                    if !hit_any {
+                        set_open(menu, false);
+                    }
+                }
+            } else if ev.kind == kui_ui::UiEventKind.MouseMove && menu.press_active {
+                menu.press_cur_x = ev.x;
+                menu.press_cur_y = ev.y;
+                if hypot(ev.x - menu.press_start_x, ev.y - menu.press_start_y) > 5.0 {
+                    menu.press_moved = true;
+                }
+                if menu.press_moved {
+                    menu.drag_target = pick_orbit_action(ev.x - trig_cx, ev.y - trig_cy, count, menu.radius, menu.direction, menu.spread);
+                }
+            } else if ev.kind == kui_ui::UiEventKind.MouseUp && menu.press_active {
+                let was_moved = menu.press_moved;
+                let was_open = menu.press_was_open;
+                let dt = now - menu.press_at;
+                let dtgt = menu.drag_target;
+                menu.press_active = false;
+                menu.press_moved = false;
+                menu.drag_target = -1;
+                menu.press_consumed = true;
+                if ev.cancelled {
+                    set_open(menu, false);
+                    menu.done_active = false;
+                } else if was_moved {
+                    if dtgt >= 0 && dtgt < count {
+                        fired_idx = dtgt;
+                        invoke_orbit_action(menu, actions[dtgt], now, ui, trigger_eid);
+                    } else {
+                        set_open(menu, false);
+                        ui.set_focus(trigger_eid, false);
+                    }
+                } else {
+                    if was_open {
+                        set_open(menu, false);
+                        ui.set_focus(trigger_eid, false);
+                    } else if dt < TAP_LIMIT {
+                        // Short tap keeps menu pinned open!
+                        ui.set_focus(trigger_eid, false);
+                    } else {
+                        // Stationary hold >= 0.34s closes cleanly
+                        set_open(menu, false);
+                    }
+                }
             }
-            menu.target = -1;
+            ev_i += 1;
+        }
+
+        // Fallback click when click_eid injected without MouseDown on trigger (or keyboard click)
+        if ui.was_clicked(trigger_eid) && !menu.press_consumed {
+            set_open(menu, !menu.open);
+            if menu.open { menu.done_active = false; }
             ui.set_focus(trigger_eid, false);
         }
-        if menu.open && ui.key_pressed_named("Escape") {
-            menu.open = false;
-            menu.target = -1;
-            ui.set_focus(trigger_eid, true);
-        }
-        if menu.open {
-            for i in 0..actions.len {
-                let aid = kui_ui::eid_child(base, actions[i].id);
-                if ui.was_clicked(aid) {
-                    fired_idx = i;
-                    menu.done_idx = i;
-                    menu.open = false;
-                    menu.target = -1;
-                    ui.set_focus(trigger_eid, false);
+        menu.press_consumed = false;
+
+        // Keyboard nav on trigger & actions
+        if ui.is_focused(trigger_eid) {
+            if ui.key_pressed_named("Up") {
+                set_open(menu, true);
+                menu.done_active = false;
+                menu.roving = count - 1;
+                ui.set_focus(kui_ui::eid_child(base, actions[menu.roving].id), true);
+            } else if ui.key_pressed_named("Down") || ui.key_pressed_named("Left") || ui.key_pressed_named("Right")
+                || ui.key_pressed_named("Return") || ui.key_pressed_named("Space")
+            {
+                set_open(menu, true);
+                menu.done_active = false;
+                menu.roving = 0;
+                ui.set_focus(kui_ui::eid_child(base, actions[0].id), true);
+            } else if menu.open && ui.key_pressed_named("Escape") {
+                set_open(menu, false);
+                ui.set_focus(trigger_eid, true);
+            }
+        } else if menu.open {
+            var foc_a: i64 = -1;
+            var ai: i64 = 0;
+            while ai < count {
+                if ui.is_focused(kui_ui::eid_child(base, actions[ai].id)) { foc_a = ai; break; }
+                ai += 1;
+            }
+            if ui.key_pressed_named("Escape") {
+                set_open(menu, false);
+                ui.set_focus(trigger_eid, true);
+            } else if foc_a >= 0 {
+                if ui.key_pressed_named("Tab") {
+                    set_open(menu, false);
+                } else if ui.key_pressed_named("Up") || ui.key_pressed_named("Left") {
+                    menu.roving = (foc_a + count - 1) % count;
+                    ui.set_focus(kui_ui::eid_child(base, actions[menu.roving].id), true);
+                } else if ui.key_pressed_named("Down") || ui.key_pressed_named("Right") {
+                    menu.roving = (foc_a + 1) % count;
+                    ui.set_focus(kui_ui::eid_child(base, actions[menu.roving].id), true);
+                } else if ui.key_pressed_named("Home") {
+                    menu.roving = 0;
+                    ui.set_focus(kui_ui::eid_child(base, actions[0].id), true);
+                } else if ui.key_pressed_named("End") {
+                    menu.roving = count - 1;
+                    ui.set_focus(kui_ui::eid_child(base, actions[count - 1].id), true);
+                } else if ui.key_pressed_named("Return") || ui.key_pressed_named("Space") {
+                    fired_idx = foc_a;
+                    invoke_orbit_action(menu, actions[foc_a], now, ui, trigger_eid);
                 }
             }
         }
+
+        // Action pointer clicks while open
+        if menu.open && fired_idx < 0 {
+            var ai: i64 = 0;
+            while ai < count {
+                let aid = kui_ui::eid_child(base, actions[ai].id);
+                if ui.was_clicked(aid) {
+                    fired_idx = ai;
+                    invoke_orbit_action(menu, actions[ai], now, ui, trigger_eid);
+                    break;
+                }
+                ai += 1;
+            }
+        }
     }
 
-    // Detect hovered action while open
+    // Detect hovered or focused or dragged action while open
     var hovered_idx: i64 = -1;
     if menu.open {
-        for i in 0..actions.len {
-            let aid = kui_ui::eid_child(base, actions[i].id);
-            if ui.is_hovered(aid) { hovered_idx = i; }
+        if menu.press_active && menu.press_moved {
+            hovered_idx = menu.drag_target;
+        } else {
+            var ai: i64 = 0;
+            while ai < count {
+                let aid = kui_ui::eid_child(base, actions[ai].id);
+                if ui.is_hovered(aid) { hovered_idx = ai; }
+                else if ui.is_focus_visible(aid) && hovered_idx < 0 { hovered_idx = ai; }
+                ai += 1;
+            }
         }
     }
     menu.target = hovered_idx;
@@ -270,49 +508,37 @@ fn render_orbit(
         if aa || sa { anim_active = true; }
     }
 
-    // Done confirmation auto-fade clock (1.4s)
+    // Done confirmation 1.4s timer (ALWAYS ticks even under reduced motion!)
     var done_showing = false;
-    {
-        let pst .= ui.state_of(pill_eid);
-        if fired_idx >= 0 {
-            pst.clock.restart(rm);
-            pst.int_val = fired_idx;
-            pst.bool_val = true;
-        }
-        if menu.open {
-            pst.bool_val = false;
-        }
-        if pst.bool_val {
-            let age = pst.clock.age(rm);
-            if age < 1.4 {
-                done_showing = true;
-                menu.done_idx = pst.int_val;
-                if !rm { anim_active = true; }
-            } else {
-                pst.bool_val = false;
-                menu.done_idx = -1;
-            }
+    if menu.open { menu.done_active = false; }
+    if menu.done_active {
+        if now < menu.done_until {
+            done_showing = true;
+            ui.request_animation_frame();
+        } else {
+            menu.done_active = false;
+            menu.done_text.resize(0);
         }
     }
 
     let moving = menu.open || arc_val > 0.005;
-    let trig_bounds = ui.bounds_of(trigger_eid);
     let has_pointer = menu.open && !rm && trig_bounds.size.width > 1.0;
-    let ptr_dx = ui.mouse_pos.x - (trig_bounds.origin.x + trig_bounds.size.width * 0.5);
-    let ptr_dy = ui.mouse_pos.y - (trig_bounds.origin.y + trig_bounds.size.height * 0.5);
+    let ptr_dx = ui.mouse_pos.x - trig_cx;
+    let ptr_dy = ui.mouse_pos.y - trig_cy;
     let ptr_near = has_pointer && hypot(ptr_dx, ptr_dy) <= menu.radius + REACH_MARGIN;
 
-    // Sample per-action orbital position, stagger reveal, and emphasis springs
+    // Sample per-action orbital position, stagger reveal, emphasis, and smoothed magnet pull springs
     var xs: f32[>..] = [];
     var ys: f32[>..] = [];
     var sides: f32[>..] = [];
     var reveals: f32[>..] = [];
     var highs: f32[>..] = [];
 
-    let count = actions.len;
-    for i in 0..count {
+    var i: i64 = 0;
+    while i < count {
         let sid_i = kui_ui::eid_child(base, str("slot-", i));
-        let stagger = if menu.open { i * 0.022 } else { (count - 1 - i) * 0.016 };
+        let mag_i = kui_ui::eid_child(base, str("mag-", i));
+        let stagger = if menu.open { (i as f32) * 0.022 } else { ((count - 1 - i) as f32) * 0.016 };
         var rev: f32 = if menu.open { 1.0 } else { 0.0 };
         var emp: f32 = if menu.open && menu.target == i { 1.0 } else { 0.0 };
         {
@@ -334,12 +560,30 @@ fn render_orbit(
         let ang = action_angle(i, count, menu.direction, menu.spread);
         let swirl: f32 = if rm { 0.0 } else { 44.0 * (1.0 - rev) };
         var ox, oy = orbit_offset(menu.radius * rev, ang + swirl);
+        var tgt_mx: f32 = 0.0;
+        var tgt_my: f32 = 0.0;
         if ptr_near {
             let ddx = ptr_dx - ox;
             let ddy = ptr_dy - oy;
             let pull = 0.16 * kui_ui::clamp01(1.0 - hypot(ddx, ddy) / 78.0);
-            ox += ddx * pull;
-            oy += ddy * pull;
+            tgt_mx = ddx * pull;
+            tgt_my = ddy * pull;
+        }
+        {
+            let mst .= ui.state_of(mag_i);
+            if !mst.initialized {
+                mst.initialized = true;
+                mst.primary_slide.reset(0.0);
+                mst.secondary_slide.reset(0.0);
+            } else {
+                mst.primary_slide.duration(tgt_mx, 0.19, rm);
+                mst.secondary_slide.duration(tgt_my, 0.19, rm);
+            }
+            let mx, mxa = mst.primary_slide.value(rm);
+            let my, mya = mst.secondary_slide.value(rm);
+            ox += mx;
+            oy += my;
+            if mxa || mya { anim_active = true; }
         }
         let side = BUTTON * (0.4 + rev * 0.6) * (1.0 + emp * 0.10);
         xs.push(ox);
@@ -347,6 +591,7 @@ fn render_orbit(
         sides.push(side);
         reveals.push(rev);
         highs.push(emp);
+        i += 1;
     }
 
     // Gliding highlight lens behind hovered orbital item
@@ -445,7 +690,7 @@ fn render_orbit(
                 .id_u64(kui_ui::eid_child(base, act.id))
                 .role(kgpui::Role.MenuItem)
                 .aria_label(act.label)
-                .tab_index(if menu.open { 0 } else { -1 })
+                .tab_index(if menu.open && menu.roving == i { 0 } else { -1 })
                 .absolute()
                 .left(TRIGGER * 0.5 + x - side * 0.5)
                 .top(TRIGGER * 0.5 + y - side * 0.5)
@@ -457,24 +702,33 @@ fn render_orbit(
                 .opacity(rev)
                 .cursor_pointer()
                 .focus_ring(m.track)
-                .child(render_orbit_icon(ui, act.icon, 18.0 * side / BUTTON, fore));
+                .child(render_orbit_icon(ui, act.icon, 18.0 * side / BUTTON, fore, act.glyph));
 
             if high < 0.99 {
                 item_btn = item_btn
                     .bg(m.action.opacity(1.0 - high))
                     .border_1()
                     .border_color(m.line.opacity(1.0 - high))
-                    .shadow(m.shadow);
+                    .shadow(m.shadow)
+                    .when(m.dual_shadow) { it.shadow(m.shadow2) };
             }
             menu_layer = menu_layer.child(item_btn);
         }
         root = root.child(menu_layer);
     }
 
-    // Center circular trigger button (More -> Close -> Check)
+    // Center circular trigger button (More -> Close -> Check with smooth 0.18s morph)
     let trig_sz = TRIGGER * trig_scale;
     let trig_fore = if menu.open { m.text } else { m.inverse };
     let trig_glyph = if menu.open { kui::Glyph.Close } else if done_showing { kui::Glyph.Check } else { kui::Glyph.More };
+    if trig_glyph != menu.curr_glyph {
+        menu.prev_glyph = menu.curr_glyph;
+        menu.curr_glyph = trig_glyph;
+        menu.glyph_clock.restart(rm);
+    }
+    let ga, g_act = menu.glyph_clock.time(0.18, rm);
+    if g_act { anim_active = true; }
+    let gt = if g_act { kui_ui::ease(ga / 0.18) } else { 1.0 };
     var trig_inner = kui_ui::div(ui)
         .size(trig_sz)
         .rounded_full()
@@ -483,8 +737,9 @@ fn render_orbit(
         .justify_center()
         .bg(if menu.open { m.glass } else { m.solid })
         .shadow(m.shadow)
+        .when(m.dual_shadow) { it.shadow(m.shadow2) }
         .opacity(if enabled { 1.0 } else { 0.42 })
-        .child(kui::glyph_icon(ui, trig_glyph, 22.0 * trig_scale, trig_fore));
+        .child(kui::glyph_morph_mark(ui, menu.prev_glyph, menu.curr_glyph, gt, 24.0 * trig_scale, trig_fore));
     if menu.open {
         trig_inner = trig_inner.border_1().border_color(m.line);
     }
@@ -507,21 +762,30 @@ fn render_orbit(
         .child(trig_inner);
     root = root.child(trigger_el);
 
-    // Floating status / hovered action label pill midway along orbital direction
+    // Floating status / hovered action label pill (keeps cached text during fade-out!)
     var pill_text: u8[>..] = [];
     if has_target {
         pill_text.append(actions[menu.target].label);
+    } else if menu.open && menu.press_active && menu.press_moved {
+        pill_text.append(kui::tr(ui, "Release to cancel", "松手取消"));
     } else if menu.open {
         pill_text.append(menu.label);
-    } else if done_showing && menu.done_idx >= 0 && menu.done_idx < count {
-        let d = actions[menu.done_idx].done;
-        if d.len > 0 { pill_text.append(d); } else { pill_text.append(actions[menu.done_idx].label); }
+    } else if done_showing && menu.done_text.len > 0 {
+        pill_text.append(menu.done_text);
     }
     let show_pill = pill_text.len > 0;
-    let target_pill_w = if show_pill {
-        max(52.0, ceil(kui_ui::measure_text_width(pill_text, 13.5, kui_ui::FontFamily.Sans, kui_ui::FontWeight.Medium)) + 28.0)
+    if show_pill && menu.last_pill != pill_text {
+        s64(menu.last_pill, pill_text);
+        menu.pill_clock.restart(rm);
+    }
+    let p_swap_age, p_swap_act = menu.pill_clock.time(0.16, rm);
+    if p_swap_act { anim_active = true; }
+    let p_swap_t = if p_swap_act { kui_ui::ease(p_swap_age / 0.16) } else { 1.0 };
+    let disp_pill: const u8[:] = if show_pill { pill_text } else { menu.last_pill };
+    let target_pill_w = if disp_pill.len > 0 {
+        max(46.0, ceil(kui_ui::measure_text_width(disp_pill, 14.0, kui_ui::FontFamily.Sans, kui_ui::FontWeight.Medium)) + 28.0)
     } else {
-        52.0
+        46.0
     };
     var pill_alpha: f32 = 0.0;
     var pill_w: f32 = target_pill_w;
@@ -543,7 +807,7 @@ fn render_orbit(
         pill_w = max(46.0, pw);
         if paa || pwa { anim_active = true; }
     }
-    if show_pill && pill_alpha > 0.005 {
+    if pill_alpha > 0.005 && disp_pill.len > 0 {
         let px_off, py_off = orbit_offset(menu.radius * 0.5, menu.direction);
         root = root.child(
             kui_ui::div(ui)
@@ -561,17 +825,26 @@ fn render_orbit(
                 .border_color(m.line)
                 .bg(m.glass)
                 .shadow(m.shadow)
+                .when(m.dual_shadow) { it.shadow(m.shadow2) }
                 .opacity(pill_alpha)
                 .overflow_hidden()
                 .child(
-                    kui_ui::text_el(ui, pill_text)
-                        .text_size(13.5)
+                    kui_ui::text_el(ui, disp_pill)
+                        .relative()
+                        .top(4.0 * (1.0 - p_swap_t))
+                        .opacity(p_swap_t)
+                        .text_size(14.0)
                         .font_medium()
                         .text_color(m.text)
                         .whitespace_nowrap()
                 )
         );
     }
+
+    root = root.child(
+        kui_ui::div(ui).id("orbit-status").role(kgpui::Role.Status)
+            .aria_label(menu.status_text).w(0.0).h(0.0).overflow_hidden()
+    );
 
     if anim_active { ui.request_animation_frame(); }
     return root, fired_idx;
@@ -645,46 +918,54 @@ fn build_cabin_photo(ui: kui_ui::Ui&, w: f32, h: f32, dark: bool) -> kui_ui::El 
     kui_ui::canvas_el(ui, w, h, dl.vertices)
 }
 
+struct DemoOrbitState {
+    initialized: bool = false,
+    menu: OrbitMenu = OrbitMenu {},
+    photo: PhotoState = PhotoState {},
+    changed: bool = false,
+    open_slide: kui_ui::Slide = kui_ui::Slide {},
+}
+
+var preview_orbits: DemoOrbitState[24] = [DemoOrbitState {}; 24];
+
+fn init_demo_orbit() -> DemoOrbitState {
+    var st = DemoOrbitState {
+        initialized: true,
+        menu: OrbitMenu {
+            id_str: "photo-actions",
+            label: "Photo actions",
+            radius: DEFAULT_RADIUS,
+            spread: 150.0,
+            direction: -90.0,
+        },
+    };
+    st.open_slide.reset(0.0);
+    st
+}
+
 // Upstream extra_story/orbit_photo.rs exact demo:
 // Mountain cabin photo card with live Like/Album/Share/Download/Delete orbital arc & Reset photo button.
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let radius = kui::surface_radius();
     let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
-    let rm = kui::disabled_motion();
+    let rm = is_reduced(ui);
     let sid = kui_ui::eid_hash("demo:orbit-menu");
     let reset_eid = kui_ui::eid_child(sid, "orbit-reset");
 
-    // Pack PhotoState + open/changed flags in RetainedState
-    // bit 0: open, bit 1: liked, bit 2: album, bit 3: shared, bit 4: deleted, bit 5: changed
-    var is_open = false;
-    var liked = false;
-    var album = false;
-    var shared = false;
-    var deleted = false;
-    var changed = false;
-    var open_prog: f32 = 0.0;
-    {
-        let st .= ui.state_of(sid);
-        if st.initialized {
-            let v = st.int_val;
-            is_open = (v & 1) == 1;
-            liked = ((v >> 1) & 1) == 1;
-            album = ((v >> 2) & 1) == 1;
-            shared = ((v >> 3) & 1) == 1;
-            deleted = ((v >> 4) & 1) == 1;
-            changed = ((v >> 5) & 1) == 1;
-        }
+    let st .= preview_orbits[ui.preview_slot];
+    if kui_ui::begin_demo(ui, "demo:orbit_menu:session") || !st.initialized {
+        st = init_demo_orbit();
     }
 
-    if changed && ui.was_clicked(reset_eid) {
-        is_open = false;
-        liked = false;
-        album = false;
-        shared = false;
-        deleted = false;
-        changed = false;
+    if st.changed && ui.was_clicked(reset_eid) {
+        st = init_demo_orbit();
     }
+
+    let liked = st.photo.liked;
+    let album = st.photo.album;
+    let shared = st.photo.shared;
+    let deleted = st.photo.deleted;
 
     let actions: OrbitAction[5] = [
         orbit_action(
@@ -720,59 +1001,33 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         ),
     ];
 
-    var menu = OrbitMenu {
-        id_str: "photo-actions",
-        label: kui::tr(ui, "Photo actions", "照片操作"),
-        radius: DEFAULT_RADIUS,
-        spread: 150.0,
-        direction: -90.0,
-        disabled: deleted,
-        open: is_open,
-        target: -1,
-        roving: -1,
-        done_idx: -1,
-    };
+    st.menu.label = kui::tr(ui, "Photo actions", "照片操作");
+    st.menu.disabled = deleted;
 
-    let orbit_el, fired = render_orbit(menu, ui, actions);
-    is_open = menu.open;
+    let orbit_el, fired = render_orbit(st.menu, ui, actions);
     if fired >= 0 {
-        changed = true;
-        if fired == 0 { liked = !liked; }
-        else if fired == 1 { album = !album; }
-        else if fired == 2 { shared = true; }
-        else if fired == 4 { deleted = true; is_open = false; }
+        st.changed = true;
+        if fired == 0 { st.photo.liked = !st.photo.liked; }
+        else if fired == 1 { st.photo.album = !st.photo.album; }
+        else if fired == 2 { st.photo.shared = true; }
+        else if fired == 4 { st.photo.deleted = true; set_open(st.menu, false); }
     }
 
-    {
-        let st .= ui.state_of(sid);
-        if !st.initialized {
-            st.primary_slide.reset(if is_open { 1.0 } else { 0.0 });
-        } else {
-            st.primary_slide.duration(if is_open { 1.0 } else { 0.0 }, 0.24, rm);
-        }
-        let ov, oa = st.primary_slide.value(rm);
-        open_prog = kui_ui::clamp01(ov);
-        if oa { ui.request_animation_frame(); }
+    st.open_slide.duration(if st.menu.open { 1.0 } else { 0.0 }, 0.24, rm);
+    let ov, oa = st.open_slide.value(rm);
+    let open_prog = kui_ui::clamp01(ov);
+    if oa { ui.request_animation_frame(); }
 
-        st.initialized = true;
-        var v: i64 = if is_open { 1 } else { 0 };
-        if liked { v = v | (1 << 1); }
-        if album { v = v | (1 << 2); }
-        if shared { v = v | (1 << 3); }
-        if deleted { v = v | (1 << 4); }
-        if changed { v = v | (1 << 5); }
-        st.int_val = v;
-    }
-
-    let stage_w = min(522.0, max(320.0, ui.viewport_w - 32.0));
+    let stage_w = min(522.0, max(288.0, ui.viewport_w - 32.0));
     let narrow = stage_w < 400.0;
-    let stage_h = min(if narrow { 410.0 } else { 446.0 }, max(360.0, ui.viewport_h - 86.0));
-    let hero_h: f32 = if stage_h < 420.0 { 150.0 } else { 184.0 };
+    let stage_h = min(if narrow { 444.0 } else { 506.0 }, max(360.0, ui.viewport_h - 86.0));
+    let hero_h: f32 = if stage_h < 450.0 { 170.0 } else { 200.0 };
     let card_base_w = min(360.0, max(240.0, stage_w - 32.0));
     let scale = 1.0 - open_prog * 0.03;
     let card_w = card_base_w * scale;
     let card_bg = kui_ui::rgb(if dark { 0x191919 } else { 0xffffff });
     let stage_bg = kui_ui::rgb(if dark { 0x242424 } else { 0xf8f8f8 });
+    let changed = st.changed;
 
     var stage = kui_ui::div(ui)
         .id_u64(kui_ui::eid_child(sid, "orbit-photo-stage"))
@@ -870,13 +1125,13 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         stage = stage.child(photo_card);
     }
 
-    // OrbitMenu anchored near bottom center of stage
+    // OrbitMenu anchored near bottom center of stage (bottom: 30px)
     stage = stage.child(
         kui_ui::div(ui)
             .absolute()
             .left(0.0)
             .right(0.0)
-            .bottom(24.0)
+            .bottom(30.0)
             .flex_row()
             .justify_center()
             .child(orbit_el)
@@ -889,7 +1144,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .aria_label(reset_lbl)
         .disabled(!changed)
         .tab_index(if changed { 0 } else { -1 })
-        .h(34.0)
+        .h(36.0)
         .px_pad(12.0)
         .flex_none()
         .flex_row()
@@ -923,12 +1178,8 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .gap(8.0)
                 .child(reset_btn)
                 .child(
-                    kui_ui::text_el(
-                        ui,
-                        kui::tr(ui, "Tap to open orbital actions", "点击圆钮展开环形菜单"),
-                    )
-                    .text_size(12.0)
-                    .text_color(p.faint)
+                    kui_ui::div(ui).id("orbit-photo-status").role(kgpui::Role.Status)
+                        .aria_label(st.menu.status_text).w(0.0).h(0.0).overflow_hidden()
                 )
         )
 }

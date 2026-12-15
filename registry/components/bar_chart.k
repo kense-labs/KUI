@@ -1,10 +1,11 @@
-// BarChart — Interactive vertical bar chart with header RangeBar, gridlines, and pointer inspection.
-// Source-to-source pure-K port of KUI registry/src/components/bar_chart.rs & family_story/insights.rs.
+// BarChart — Interactive vertical bar chart with animated RangeBar, keyed bar morphing, right Y-axis, and keyboard inspection.
+// Source-to-source pure-K port of KUI registry/src/components/bar_chart.rs, primitives/plot.rs, & family_story/insights.rs.
 
 namespace kui_bar_chart;
 
 import std;
 import math;
+import dictionary;
 import kgpui;
 import engine.color;
 import engine.geom;
@@ -32,12 +33,30 @@ let MINUTES_MONTH: f32[30] = [
 struct BarChart {
     id_str: const u8[:],
     title: const u8[:],
-    width: f32 = 460.0,
-    height: f32 = 190.0,
+    width: f32 = 496.0,
+    height: f32 = 158.0,
 }
 
+struct BarSlot {
+    key: u8[..48] = [],
+    center: kui_ui::Slide = kui_ui::Slide {},
+    width: kui_ui::Slide = kui_ui::Slide {},
+    value: kui_ui::Slide = kui_ui::Slide {},
+}
+
+struct BarAnimState {
+    initialized: bool = false,
+    active: i64 = -1,
+    last_sig: u64 = 0,
+    mean: kui_ui::Slide = kui_ui::Slide {},
+    slots: BarSlot[96] = [BarSlot {}; 96],
+    slot_count: i64 = 0,
+}
+
+var g_bar_anim: dictionary<u64, BarAnimState> = dictionary<u64, BarAnimState> {};
+
 fn new(id: const u8[:], title: const u8[:]) -> BarChart {
-    BarChart { id_str: id, title: title, width: 460.0, height: 190.0 }
+    BarChart { id_str: id, title: title, width: 496.0, height: 158.0 }
 }
 
 fn date_add_days(d_in: kui::CivilDate, delta: i32) -> kui::CivilDate {
@@ -82,19 +101,601 @@ fn month_abbr(m: i32) -> const u8[:] {
 }
 
 fn format_date_label(ui: const kui_ui::Ui&, d: kui::CivilDate) -> u8[>..] {
-    if ui.chinese {
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+    if zh {
         return str(d.month, "月", d.day, "日");
     }
     str(month_abbr(d.month), " ", d.day)
 }
 
-fn nice_ceil_bar(raw: f32) -> f32 {
-    if raw <= 20.0 { return 20.0; }
-    if raw <= 50.0 { return 50.0; }
-    if raw <= 100.0 { return 100.0; }
-    if raw <= 120.0 { return 120.0; }
-    if raw <= 150.0 { return 150.0; }
-    ceil(raw / 50.0) * 50.0
+fn format_grouped(v: f32) -> u8[>..] {
+    var out: u8[>..] = [];
+    let rounded: i64 = if is_finite(v) { round(v) as i64 } else { 0 };
+    if rounded < 0 { out.push('-'); }
+    let mag: i64 = if rounded < 0 { -rounded } else { rounded };
+    let digits = str(mag);
+    var i: i64 = 0;
+    while i < digits.len {
+        if i > 0 && ((digits.len - i) % 3) == 0 { out.push(','); }
+        out.push(digits[i]);
+        i += 1;
+    }
+    out
+}
+
+fn set_slot_key(dst: u8[..48]&, src: const u8[:]) {
+    var tmp: u8[..48] = [];
+    let n = min(src.len, 48);
+    if n > 0 { tmp.append(src[0..n]); }
+    dst = tmp;
+}
+
+fn samples_sig(samples: const kui::Sample[:]) -> u64 {
+    var h: u64 = 14695981039346656037;
+    h ^= samples.len as u64;
+    h *= 1099511628211;
+    var i: i64 = 0;
+    while i < samples.len {
+        let q = round(samples[i].value * 100.0) as i64;
+        h ^= q as u64;
+        h *= 1099511628211;
+        let lbl = samples[i].label;
+        var j: i64 = 0;
+        while j < lbl.len {
+            h ^= lbl[j];
+            h *= 1099511628211;
+            j += 1;
+        }
+        i += 1;
+    }
+    h
+}
+
+fn sync_bars(st: BarAnimState&, samples: const kui::Sample[:], first: bool, rm: bool) {
+    let n = max(1, samples.len);
+
+    // Prune fully collapsed slots no longer in samples
+    var keep: i64 = 0;
+    var si: i64 = 0;
+    while si < st.slot_count {
+        let wv, _ = st.slots[si].width.value(rm);
+        var in_data = false;
+        var di: i64 = 0;
+        while di < samples.len {
+            if st.slots[si].key == samples[di].label {
+                in_data = true;
+                break;
+            }
+            di += 1;
+        }
+        if wv > 0.0001 || in_data {
+            if keep != si {
+                st.slots[keep] = st.slots[si];
+            }
+            keep += 1;
+        }
+        si += 1;
+    }
+    st.slot_count = keep;
+
+    // Shrink exiting bars
+    si = 0;
+    while si < st.slot_count {
+        var in_data = false;
+        var di: i64 = 0;
+        while di < samples.len {
+            if st.slots[si].key == samples[di].label {
+                in_data = true;
+                break;
+            }
+            di += 1;
+        }
+        if !in_data {
+            st.slots[si].width.duration(0.0, 0.24, rm);
+            st.slots[si].value.duration(0.0, 0.24, rm);
+        }
+        si += 1;
+    }
+
+    // Update or add bars for current samples
+    var i: i64 = 0;
+    while i < samples.len {
+        let center = (i + 0.5) / n;
+        let bw = 0.64 / n;
+        var found: i64 = -1;
+        var j: i64 = 0;
+        while j < st.slot_count {
+            if st.slots[j].key == samples[i].label {
+                found = j;
+                break;
+            }
+            j += 1;
+        }
+        if found < 0 && st.slot_count < 96 {
+            found = st.slot_count;
+            st.slot_count += 1;
+            st.slots[found] = BarSlot {
+                center: kui_ui::slide_new(center),
+                width: kui_ui::slide_new(if first { bw } else { 0.0 }),
+                value: kui_ui::slide_new(0.0),
+                ..
+            };
+            set_slot_key(st.slots[found].key, samples[i].label);
+        }
+        if found >= 0 {
+            st.slots[found].center.duration(center, 0.40, rm);
+            st.slots[found].width.duration(bw, 0.40, rm);
+            let delay: f32 = if first {
+                (i * min(0.32 / n, 0.035)) as f32
+            } else {
+                0.0
+            };
+            st.slots[found].value.delayed(samples[i].value, 0.42, delay, rm);
+        }
+        i += 1;
+    }
+}
+
+fn resolve_range_input(ui: kui_ui::Ui&, base: u64, rcount: i64, selected_range: i64) -> i64 {
+    if rcount <= 0 { return 0; }
+    var next_range = max(0, min(rcount - 1, selected_range));
+    var handled_key = false;
+    var ri: i64 = 0;
+    while ri < rcount {
+        let rid = kui_ui::eid_index(kui_ui::eid_child(base, "rng"), ri);
+        if ui.was_clicked(rid) {
+            next_range = ri;
+        }
+        if !handled_key && ui.is_focused(rid) && rcount > 1 {
+            if ui.key_pressed_named("Left") {
+                next_range = (ri + rcount - 1) % rcount;
+                ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "rng"), next_range), true);
+                handled_key = true;
+            } else if ui.key_pressed_named("Right") {
+                next_range = (ri + 1) % rcount;
+                ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "rng"), next_range), true);
+                handled_key = true;
+            } else if ui.key_pressed_named("Home") {
+                next_range = 0;
+                ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "rng"), 0), true);
+                handled_key = true;
+            } else if ui.key_pressed_named("End") {
+                next_range = rcount - 1;
+                ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "rng"), next_range), true);
+                handled_key = true;
+            }
+        }
+        ri += 1;
+    }
+    next_range
+}
+
+fn build_range_bar(
+    ui: kui_ui::Ui&,
+    base: u64,
+    range_labels: const (const u8[:])[:],
+    selected_range: i64,
+    rm: bool,
+    handle_input: bool = true,
+) -> kui_ui::El, i64 {
+    let p = kui::paint_get();
+    let r = kui::surface_radius();
+    let rcount = range_labels.len;
+    let next_range = if handle_input {
+        resolve_range_input(ui, base, rcount, selected_range)
+    } else if rcount > 0 {
+        max(0, min(rcount - 1, selected_range))
+    } else {
+        0
+    };
+    var ri: i64 = 0;
+
+    var widths: f32[>..] = [];
+    var target_x: f32 = 0.0;
+    ri = 0;
+    while ri < rcount {
+        let w_i = max(34.0, ceil(kui::label_advance(range_labels[ri], 12.0) + 20.0));
+        if ri < next_range { target_x += w_i; }
+        widths.push(w_i);
+        ri += 1;
+    }
+    let target_w: f32 = if next_range >= 0 && next_range < widths.len { widths[next_range] } else { 34.0 };
+
+    let bar_id = kui_ui::eid_child(base, "range-filter");
+    var slide_x = target_x;
+    var slide_w = target_w;
+    var bar_anim = false;
+    {
+        let bs .= ui.state_of(bar_id);
+        if !bs.initialized {
+            bs.initialized = true;
+            bs.primary_slide = kui_ui::slide_new(target_x);
+            bs.secondary_slide = kui_ui::slide_new(target_w);
+        }
+        bs.primary_slide.duration(target_x, 0.26, rm);
+        bs.secondary_slide.duration(target_w, 0.26, rm);
+        let xv, xa = bs.primary_slide.value(rm);
+        let wv, wa = bs.secondary_slide.value(rm);
+        slide_x = xv;
+        slide_w = max(0.0, wv);
+        bar_anim = xa || wa;
+    }
+    if bar_anim { ui.request_animation_frame(); }
+
+    var bar = kui_ui::div(ui)
+        .id_u64(bar_id)
+        .role(kgpui::Role.RadioGroup)
+        .flex_none()
+        .relative()
+        .rounded(r)
+        .p(3.0)
+        .bg(p.tray)
+        .flex_row()
+        .items_center()
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .top(3.0)
+                .left(3.0 + slide_x)
+                .w(slide_w)
+                .h(28.0)
+                .rounded(r)
+                .bg(p.panel),
+        );
+
+    ri = 0;
+    while ri < rcount {
+        let rid = kui_ui::eid_index(kui_ui::eid_child(base, "rng"), ri);
+        let act = ri == next_range;
+        bar = bar.child(
+            kui_ui::div(ui)
+                .id_u64(rid)
+                .role(kgpui::Role.RadioButton)
+                .aria_label(range_labels[ri])
+                .checked(act)
+                .tab_index(if act { 0 } else { -1 })
+                .flex_none()
+                .w(widths[ri])
+                .h(28.0)
+                .rounded(5.0)
+                .flex_row()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .focus_ring(p.focus)
+                .child(
+                    kui_ui::text_el(ui, range_labels[ri])
+                        .text_size(12.0)
+                        .font_medium()
+                        .text_color(p.ink)
+                        .whitespace_nowrap(),
+                ),
+        );
+        ri += 1;
+    }
+    return bar, next_range;
+}
+
+fn render_samples(
+    c: BarChart,
+    ui: kui_ui::Ui&,
+    samples: const kui::Sample[:],
+    range_labels: const (const u8[:])[:],
+    selected_range: i64,
+    handle_range_input: bool = true,
+) -> kui_ui::El, i64 {
+    let p = kui::paint_get();
+    let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let base = kui_ui::eid_hash(c.id_str);
+    let canvas_id = kui_ui::eid_child(base, "plot-area");
+    let anim_key = kui_ui::eid_index(base, ui.kg_session_id);
+
+    var next_range = selected_range;
+    var has_bar = false;
+    var range_bar = kui_ui::div(ui);
+    if range_labels.len > 0 {
+        let rb, nr = build_range_bar(ui, base, range_labels, selected_range, rm, handle_range_input);
+        range_bar = rb;
+        next_range = nr;
+        has_bar = true;
+    }
+
+    let n = samples.len;
+    var sum_v: f32 = 0.0;
+    var axis_max: f32 = 1.0;
+    var si: i64 = 0;
+    while si < n {
+        sum_v += samples[si].value;
+        if samples[si].value > axis_max { axis_max = samples[si].value; }
+        si += 1;
+    }
+    let target_mean = sum_v / max(1, n);
+    let sig = samples_sig(samples);
+
+    let st .= g_bar_anim.get_or_insert(anim_key, BarAnimState { .. });
+    if !st.initialized {
+        st.initialized = true;
+        st.active = -1;
+        st.last_sig = sig;
+        st.mean = kui_ui::slide_new(target_mean);
+        st.slot_count = 0;
+        sync_bars(st, samples, true, rm);
+    } else if st.last_sig != sig {
+        st.last_sig = sig;
+        st.mean.duration(target_mean, 0.40, rm);
+        sync_bars(st, samples, false, rm);
+        st.active = -1;
+    }
+
+    var next_active = st.active;
+    let cb = ui.bounds_of(canvas_id);
+    let plot_hovered = ui.is_hovered(canvas_id);
+    let plot_clicked = ui.was_clicked_pointer(canvas_id);
+    if n > 0 && cb.size.width > 10.0 && cb.size.height > 10.0 {
+        let lx = ui.mouse_pos.x - cb.origin.x;
+        let ly = ui.mouse_pos.y - cb.origin.y;
+        let inside = lx >= 0.0 && lx <= cb.size.width && ly >= 0.0 && ly <= cb.size.height;
+        if inside && (plot_hovered || plot_clicked) {
+            let x_frac = kui_ui::clamp01(lx / max(1.0, cb.size.width));
+            next_active = min(n - 1, max(0, floor(x_frac * n) as i64));
+        } else if !plot_hovered && !ui.is_focused(canvas_id) {
+            next_active = -1;
+        }
+    } else if !plot_hovered && !ui.is_focused(canvas_id) {
+        next_active = -1;
+    }
+
+    // Keyboard navigation on Role.Figure plot area (exact plot.rs:575-610)
+    if n > 0 && ui.is_focused(canvas_id) {
+        let cur_i = if next_active >= 0 { next_active } else { 0 };
+        if ui.key_pressed_named("Right") || ui.key_pressed_named("Down") {
+            next_active = min(n - 1, cur_i + 1);
+        } else if ui.key_pressed_named("Left") || ui.key_pressed_named("Up") {
+            next_active = max(0, cur_i - 1);
+        } else if ui.key_pressed_named("Home") {
+            next_active = 0;
+        } else if ui.key_pressed_named("End") {
+            next_active = n - 1;
+        } else if ui.key_pressed_named("Escape") {
+            next_active = -1;
+        }
+    }
+    if next_active >= n { next_active = -1; }
+    st.active = next_active;
+
+    let mean_v, mean_act = st.mean.value(rm);
+    var need_anim = mean_act;
+
+    // Sample bar slot motion and compute dynamic max matching plot.rs:939-948
+    var draw_centers: f32[96] = [0.0; 96];
+    var draw_widths: f32[96] = [0.0; 96];
+    var draw_vals: f32[96] = [0.0; 96];
+    var bi: i64 = 0;
+    while bi < st.slot_count {
+        let cv, ca = st.slots[bi].center.value(rm);
+        let wv, wa = st.slots[bi].width.value(rm);
+        let vv, va = st.slots[bi].value.value(rm);
+        if ca || wa || va { need_anim = true; }
+        draw_centers[bi] = cv;
+        draw_widths[bi] = max(0.0, wv);
+        draw_vals[bi] = max(0.0, vv);
+        bi += 1;
+    }
+    if need_anim { ui.request_animation_frame(); }
+
+    let card_w = min(c.width, max(240.0, ui.viewport_w - 32.0));
+    let est_canvas_w = max(140.0, card_w - 64.0);
+    let draw_w = if cb.size.width > 10.0 { cb.size.width } else { est_canvas_w };
+    let draw_h = c.height;
+
+    var dl = kui_ui::DrawList { .. };
+    var pb = kui_ui::PathBuilder { .. };
+    if n > 0 {
+        let top_pad: f32 = 5.0;
+        let extent = max(1.0, draw_h - 2.0 * top_pad);
+        var g: i64 = 0;
+        while g < 4 {
+            let gy = top_pad + g * extent / 3.0;
+            pb.reset();
+            pb.add_rect(0.0, gy, draw_w, 1.0);
+            pb.fill_into(dl, p.line.opacity(0.65));
+            g += 1;
+        }
+        bi = 0;
+        while bi < st.slot_count {
+            let bw = draw_widths[bi];
+            let bv = draw_vals[bi];
+            if bw > 0.0005 && bv > 0.0005 {
+                let ht = (bv / axis_max) * extent;
+                let x = (draw_centers[bi] - bw * 0.5) * draw_w;
+                let y = draw_h - top_pad - ht;
+                let w_px = bw * draw_w;
+                let is_sel = next_active >= 0 && abs((next_active + 0.5) / n - draw_centers[bi]) < bw * 0.5;
+                pb.reset();
+                pb.add_rounded_rect(x, y, max(1.0, w_px), max(1.0, ht), 3.0, 3.0);
+                pb.fill_into(dl, if is_sel { p.bright } else { p.secondary });
+            }
+            bi += 1;
+        }
+    }
+
+    let plot_area = kui_ui::div(ui)
+        .id_u64(canvas_id)
+        .role(kgpui::Role.Figure)
+        .aria_label(c.title)
+        .tab_index(0)
+        .relative()
+        .w_full()
+        .h(draw_h)
+        .overflow_hidden()
+        .cursor_pointer()
+        .focus_ring(p.secondary)
+        .child(
+            kui_ui::canvas_el(ui, draw_w, draw_h, dl.vertices)
+                .absolute()
+                .top(0.0)
+                .left(0.0),
+        );
+
+    // Right Y-axis (exact plot.rs:807-811)
+    var y_col = kui_ui::div(ui)
+        .flex_none()
+        .h(draw_h)
+        .flex_col()
+        .justify_between();
+    var yi: i64 = 3;
+    while yi >= 0 {
+        y_col = y_col.child(
+            kui_ui::text_el(ui, format_grouped(axis_max * yi / 3.0))
+                .text_size(10.0)
+                .line_height(14.0)
+                .text_color(p.secondary)
+                .whitespace_nowrap(),
+        );
+        yi -= 1;
+    }
+
+    var header = kui_ui::div(ui)
+        .w_full()
+        .min_w_0()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .flex_wrap()
+        .gap(8.0)
+        .child(
+            kui_ui::text_el(ui, c.title)
+                .text_size(15.0)
+                .line_height(20.0)
+                .font_semibold()
+                .text_color(p.ink),
+        );
+    if has_bar {
+        header = header.child(range_bar);
+    }
+
+    // Daily average KPI block (exact plot.rs:675-710)
+    let kpi = kui_ui::div(ui)
+        .w_full()
+        .min_w_0()
+        .flex_col()
+        .gap(2.0)
+        .child(
+            kui_ui::text_el(ui, kui::tr(ui, "Daily average", "日均"))
+                .text_size(12.0)
+                .line_height(17.0)
+                .text_color(p.secondary),
+        )
+        .child(
+            kui_ui::text_el(ui, format_grouped(mean_v))
+                .text_size(27.0)
+                .line_height(34.0)
+                .font_medium()
+                .text_color(p.ink),
+        );
+
+    var card = kui_ui::div(ui)
+        .w(card_w)
+        .max_w(c.width)
+        .min_w_0()
+        .p(16.0)
+        .rounded(r)
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.line)
+        .flex_col()
+        .gap(12.0)
+        .child(header)
+        .child(kpi)
+        .child(
+            kui_ui::div(ui)
+                .w_full()
+                .min_w_0()
+                .flex_row()
+                .items_center()
+                .gap(4.0)
+                .child(kui_ui::div(ui).flex_1().min_w_0().child(plot_area))
+                .child(y_col),
+        );
+
+    // X-axis (exact plot.rs:862-877)
+    if n > 0 && n <= 8 {
+        var x_row = kui_ui::div(ui)
+            .w_full()
+            .min_w_0()
+            .pr(16.0)
+            .flex_row()
+            .items_center()
+            .justify_between();
+        var xi: i64 = 0;
+        while xi < n {
+            x_row = x_row.child(
+                kui_ui::text_el(ui, samples[xi].label)
+                    .text_size(10.0)
+                    .line_height(14.0)
+                    .text_color(p.secondary)
+                    .whitespace_nowrap(),
+            );
+            xi += 1;
+        }
+        card = card.child(x_row);
+    } else if n > 8 {
+        card = card.child(
+            kui_ui::div(ui)
+                .w_full()
+                .min_w_0()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .child(
+                    kui_ui::text_el(ui, samples[0].label)
+                        .text_size(12.0)
+                        .line_height(17.0)
+                        .text_color(p.secondary)
+                        .whitespace_nowrap(),
+                )
+                .child(
+                    kui_ui::text_el(ui, samples[n - 1].label)
+                        .text_size(12.0)
+                        .line_height(17.0)
+                        .text_color(p.secondary)
+                        .whitespace_nowrap(),
+                ),
+        );
+    }
+
+    // Bottom plot-status row (exact plot.rs:878-912)
+    if next_active >= 0 && next_active < n {
+        let sp = samples[next_active];
+        card = card.child(
+            kui_ui::div(ui)
+                .id_u64(kui_ui::eid_child(base, "plot-status"))
+                .role(kgpui::Role.Status)
+                .child(
+                    kui_ui::text_el(ui, str(sp.label, "   ", format_grouped(sp.value)))
+                        .text_size(12.0)
+                        .line_height(17.0)
+                        .text_color(p.secondary),
+                ),
+        );
+    } else if n == 0 {
+        card = card.child(
+            kui_ui::text_el(ui, kui::tr(ui, "No data", "暂无数据"))
+                .text_size(12.0)
+                .line_height(17.0)
+                .text_color(p.secondary),
+        );
+    } else {
+        card = card.child(
+            kui_ui::text_el(ui, " ")
+                .text_size(12.0)
+                .line_height(17.0)
+                .text_color(p.secondary),
+        );
+    }
+
+    return card, next_range;
 }
 
 fn render_with_range(
@@ -104,334 +705,86 @@ fn render_with_range(
     dates: const kui::CivilDate[:],
     range_labels: const (const u8[:])[:],
     selected_range: i64,
+    handle_range_input: bool = true,
 ) -> kui_ui::El, i64 {
-    let p = kui::paint_get();
-    let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
-    let accent = kui::theme_global().tokens.colors.accent;
-    let base = kui_ui::eid_hash(c.id_str);
-    let canvas_id = kui_ui::eid_child(base, "canvas");
-
-    var next_range = selected_range;
-    for i in 0..range_labels.len {
-        let rid = kui_ui::eid_index(kui_ui::eid_child(base, "rng"), i);
-        if ui.was_clicked(rid) {
-            next_range = i;
-        }
-    }
-
-    var pinned_idx: i64 = -1;
-    var hovered_idx: i64 = -1;
-    {
-        let sr .= ui.state_of(canvas_id);
-        if !sr.initialized {
-            sr.initialized = true;
-            sr.int_val = -1;
-            sr.primary_slide.reset(0.0);
-            sr.secondary_slide.reset(0.0);
-        }
-        pinned_idx = sr.int_val;
-    }
-
-    let pad_l: f32 = 8.0;
-    let pad_r: f32 = 8.0;
-    let pad_t: f32 = 12.0;
-    let pad_b: f32 = 8.0;
-    let pw = max(20.0, c.width - pad_l - pad_r);
-    let ph = max(20.0, c.height - pad_t - pad_b);
-
-    let n = values.len;
-    if n > 0 {
-        let cb = ui.bounds_of(canvas_id);
-        if cb.size.width > 10.0 && cb.size.height > 10.0 {
-            let lx = ui.mouse_pos.x - cb.origin.x;
-            let ly = ui.mouse_pos.y - cb.origin.y;
-            let inside = lx >= 0.0 && lx <= cb.size.width && ly >= 0.0 && ly <= cb.size.height;
-            if inside && (ui.is_hovered(canvas_id) || ui.was_clicked(canvas_id)) {
-                let frac = kui_ui::clamp01((lx - pad_l) / pw);
-                let hit = min(n - 1, max(0, floor(frac * (n as f32)) as i64));
-                if ui.was_clicked(canvas_id) {
-                    pinned_idx = if pinned_idx == hit { -1 } else { hit };
-                } else {
-                    hovered_idx = hit;
-                }
-            }
-        }
-    }
-    if pinned_idx >= n { pinned_idx = -1; }
-    let inspect_idx = if hovered_idx >= 0 { hovered_idx } else { pinned_idx };
-
-    var focus_pos: f32 = if inspect_idx >= 0 { inspect_idx as f32 } else { 0.0 };
-    var focus_vis: f32 = if inspect_idx >= 0 { 1.0 } else { 0.0 };
-    var p_anim = false;
-    {
-        let sr .= ui.state_of(canvas_id);
-        sr.int_val = pinned_idx;
-        if inspect_idx >= 0 {
-            sr.primary_slide.duration(inspect_idx as f32, 0.22, rm);
-        }
-        sr.secondary_slide.duration(if inspect_idx >= 0 { 1.0 } else { 0.0 }, 0.18, rm);
-        let pv, pa = sr.primary_slide.value(rm);
-        let vv, va = sr.secondary_slide.value(rm);
-        focus_pos = pv;
-        focus_vis = kui_ui::clamp01(vv);
-        p_anim = pa || va;
-    }
-    if p_anim { ui.request_animation_frame(); }
-
-    var max_raw: f32 = 1.0;
-    var sum_v: f32 = 0.0;
-    for v in values {
-        if v > max_raw { max_raw = v; }
-        sum_v += v;
-    }
-    let y_max = nice_ceil_bar(max_raw);
-    let mean_v = if n > 0 { sum_v / (n as f32) } else { 0.0 };
-
-    var dl = kui_ui::DrawList { .. };
-    var pb = kui_ui::PathBuilder { .. };
-    if n > 0 {
-        for g in 0..4 {
-            let gy = pad_t + ph * ((g as f32) / 3.0);
-            pb.reset();
-            pb.move_to(kui_ui::point(pad_l, gy));
-            pb.line_to(kui_ui::point(pad_l + pw, gy));
-            pb.stroke_into(dl, 1.0, p.line, false);
-        }
-
-        let step = pw / (n as f32);
-        let bw = max(4.0, step * 0.64);
-        if focus_vis > 0.02 {
-            let hx = pad_l + focus_pos * step + step * 0.08;
-            pb.reset();
-            pb.add_rounded_rect(hx, pad_t, max(4.0, step * 0.84), ph, 4.0, 4.0);
-            pb.fill_into(dl, p.hover.opacity(0.65 * focus_vis));
-        }
-
-        for i in 0..n {
-            let dist = abs((i as f32) - focus_pos);
-            let sel_boost: f32 = if focus_vis > 0.02 { max(0.0, 1.0 - dist) * focus_vis } else { 0.0 };
-            let bh = max(3.0, (values[i] / y_max) * ph);
-            let x = pad_l + (i as f32) * step + (step - bw) * 0.5;
-            let y = pad_t + ph - bh;
-            let col = if focus_vis > 0.02 {
-                accent.opacity(0.36 + 0.64 * sel_boost)
-            } else {
-                accent
-            };
-            let rad = min(4.0, bw * 0.35);
-            pb.reset();
-            pb.add_rounded_rect(x, y, bw, bh, rad, rad);
-            pb.fill_into(dl, col);
-        }
-    }
-
-    let canvas = kui_ui::canvas_el(ui, c.width, c.height, dl.vertices)
-        .id_u64(canvas_id)
-        .role(kgpui::Role.Button)
-        .aria_label(c.title)
-        .tab_index(0)
-        .cursor_pointer();
-
-    let readout: u8[>..] = if inspect_idx >= 0 && inspect_idx < n {
-        let lbl = if inspect_idx < dates.len { format_date_label(ui, dates[inspect_idx]) } else { str("#", inspect_idx + 1) };
-        str(lbl, " · ", round(values[inspect_idx]) as i64, " ", kui::tr(ui, "min", "分钟"))
-    } else {
-        str(
-            kui::tr(ui, "Total ", "合计 "),
-            round(sum_v) as i64,
-            " · ",
-            kui::tr(ui, "Avg ", "均值 "),
-            round(mean_v) as i64,
-            " ",
-            kui::tr(ui, "min/day", "分钟/天"),
-        )
-    };
-
-    var range_bar = kui_ui::div(ui)
-        .role(kgpui::Role.RadioGroup)
-        .flex_none()
-        .flex_row()
-        .items_center()
-        .gap(2.0)
-        .p(3.0)
-        .rounded(r)
-        .bg(p.tray);
-    for i in 0..range_labels.len {
-        let rid = kui_ui::eid_index(kui_ui::eid_child(base, "rng"), i);
-        let act = i == next_range;
-        range_bar = range_bar.child(
-            kui_ui::div(ui)
-                .id_u64(rid)
-                .role(kgpui::Role.RadioButton)
-                .tab_index(0)
-                .flex_none()
-                .h(26.0)
-                .px_pad(10.0)
-                .rounded(max(4.0, r - 2.0))
-                .bg(if act { p.panel } else { kgpui::transparent_black() })
-                .hover_bg(if act { p.panel } else { p.hover })
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .child(
-                    kui_ui::text_el(ui, range_labels[i])
-                        .text_size(12.0)
-                        .font_medium()
-                        .text_color(if act { p.ink } else { p.secondary })
-                        .whitespace_nowrap(),
-                ),
-        );
-    }
-
-    // Y-axis tick column alongside canvas
-    var y_col = kui_ui::div(ui)
-        .flex_none()
-        .w(32.0)
-        .h(c.height)
-        .py_pad(4.0)
-        .flex_col()
-        .justify_between()
-        .items_end();
-    for g in 0..4 {
-        let tick = round(y_max * ((3 - g) as f32) / 3.0) as i64;
-        y_col = y_col.child(
-            kui_ui::text_el(ui, str(tick))
-                .text_size(10.5)
-                .font_mono()
-                .text_color(p.faint)
-                .whitespace_nowrap(),
-        );
-    }
-
-    // X-axis tick row (show all 7 for Week, or 5 evenly spaced ticks for Month)
-    var x_row = kui_ui::div(ui)
-        .w_full()
-        .pl(40.0)
-        .pr(8.0)
-        .flex_row()
-        .items_center()
-        .justify_between();
-    if n > 0 && dates.len == n {
-        if n <= 7 {
-            for i in 0..n {
-                let lbl = format_date_label(ui, dates[i]);
-                let hi = inspect_idx == i;
-                x_row = x_row.child(
-                    kui_ui::text_el(ui, lbl)
-                        .text_size(10.5)
-                        .text_color(if hi { p.ink } else { p.faint })
-                        .whitespace_nowrap(),
-                );
-            }
+    var label_arena: u8[>..] = [];
+    var starts: i64[>..] = [];
+    var ends: i64[>..] = [];
+    var i: i64 = 0;
+    while i < values.len {
+        let s_off = label_arena.len;
+        if i < dates.len {
+            let lbl = format_date_label(ui, dates[i]);
+            label_arena.append(lbl);
         } else {
-            let ticks: i64[5] = [0, n / 4, n / 2, (n * 3) / 4, n - 1];
-            for ti in 0..5 {
-                let idx = ticks[ti];
-                let lbl = format_date_label(ui, dates[idx]);
-                x_row = x_row.child(
-                    kui_ui::text_el(ui, lbl)
-                        .text_size(10.5)
-                        .text_color(p.faint)
-                        .whitespace_nowrap(),
-                );
-            }
+            let lbl = str("#", i + 1);
+            label_arena.append(lbl);
         }
+        starts.push(s_off);
+        ends.push(label_arena.len);
+        i += 1;
     }
-
-    var header = kui_ui::div(ui)
-        .w_full()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .gap(12.0)
-        .child(
-            kui_ui::div(ui)
-                .flex_1()
-                .min_w(0.0)
-                .flex_col()
-                .gap(2.0)
-                .child(
-                    kui_ui::text_el(ui, c.title)
-                        .text_size(14.5)
-                        .font_medium()
-                        .text_color(p.ink)
-                        .whitespace_nowrap(),
-                )
-                .child(
-                    kui_ui::text_el(ui, readout)
-                        .text_size(12.0)
-                        .font_mono()
-                        .text_color(p.faint)
-                        .whitespace_nowrap(),
-                ),
-        );
-    if range_labels.len > 0 {
-        header = header.child(range_bar);
+    var samples: kui::Sample[>..] = [];
+    i = 0;
+    while i < values.len {
+        samples.push(kui::sample_new(label_arena[starts[i]..ends[i]], values[i]));
+        i += 1;
     }
-
-    let card = kui_ui::div(ui)
-        .w_full()
-        .max_w(c.width + 72.0)
-        .p(16.0)
-        .rounded(r)
-        .bg(p.panel)
-        .border_1()
-        .border_color(p.line)
-        .flex_col()
-        .gap(10.0)
-        .child(header)
-        .child(
-            kui_ui::div(ui)
-                .w_full()
-                .flex_row()
-                .items_center()
-                .gap(8.0)
-                .child(y_col)
-                .child(canvas),
-        )
-        .child(x_row);
-
-    return card, next_range;
+    let out_el, out_r = render_samples(c, ui, samples, range_labels, selected_range, handle_range_input);
+    return kui_ui::El { idx: out_el.idx, ui: ui }, out_r;
 }
 
 fn render(c: BarChart, ui: kui_ui::Ui&, samples: const kui::Sample[:]) -> kui_ui::El {
-    kui::render_plot(ui, c.id_str, kui::PlotKind.Bar, c.title, samples, c.width, c.height)
+    let empty: (const u8[:])[0] = [];
+    let el, _ = render_samples(c, ui, samples, empty, 0);
+    el
+}
+
+fn inspected_index(c: const BarChart&, ui: const kui_ui::Ui&) -> i64 {
+    let base = kui_ui::eid_hash(c.id_str);
+    let anim_key = kui_ui::eid_index(base, ui.kg_session_id);
+    let st = g_bar_anim.get(anim_key);
+    if st != null { return st.active; }
+    -1
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let sid = kui_ui::eid_hash("demo:bar-chart");
     var period: i64 = 0;
     {
-        let r .= ui.state_of(sid);
-        if r.initialized {
-            period = max(0, min(1, r.int_val));
+        let sr .= ui.state_of(sid);
+        if sr.initialized {
+            period = max(0, min(1, sr.int_val));
         }
     }
+    period = resolve_range_input(ui, kui_ui::eid_hash("bar-chart-demo"), 2, period);
     let last = kui::CivilDate { year: 2026, month: 9, day: 21 };
     var vals: f32[>..] = [];
     var dates: kui::CivilDate[>..] = [];
     if period == 0 {
         let n = MINUTES_WEEK.len;
-        for i in 0..n {
+        var i: i64 = 0;
+        while i < n {
             vals.push(MINUTES_WEEK[i]);
             dates.push(date_add_days(last, ((i + 1) - n) as i32));
+            i += 1;
         }
     } else {
         let n = MINUTES_MONTH.len;
-        for i in 0..n {
+        var i: i64 = 0;
+        while i < n {
             vals.push(MINUTES_MONTH[i]);
             dates.push(date_add_days(last, ((i + 1) - n) as i32));
+            i += 1;
         }
     }
     let labels: (const u8[:])[2] = [kui::tr(ui, "Week", "周"), kui::tr(ui, "Month", "月")];
     let bc = new("bar-chart-demo", kui::tr(ui, "Active minutes", "活跃分钟数"));
-    let el, next_p = render_with_range(bc, ui, vals, dates, labels, period);
+    let el, next_p = render_with_range(bc, ui, vals, dates, labels, period, false);
     {
-        let r .= ui.state_of(sid);
-        r.initialized = true;
-        r.int_val = next_p;
+        let sr .= ui.state_of(sid);
+        sr.initialized = true;
+        sr.int_val = next_p;
     }
     el
 }

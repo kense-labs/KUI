@@ -21,7 +21,6 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 import primitives.glyph;
-import components.pro_chrome;
 
 enum MascotStatus {
     Idle,
@@ -191,7 +190,7 @@ struct AiMascot {
     paused: bool = false,
     elapsed: f32 = 0.0,
     phase_start: f32 = 0.0,
-    blend: f32 = 1.0,
+    blend: f32 = 0.0,
     from: Pose = Pose {},
     current: Pose = Pose {},
     has_last_frame: bool = false,
@@ -205,11 +204,12 @@ fn set_str48(dst: u8[..48]&, s: const u8[:]) {
     for i in 0..n { dst.push(s[i]); }
 }
 
-fn mascot_new(id: const u8[:], name: const u8[:], size_px: f32, follow: MascotPointerFollow) -> AiMascot {
+fn mascot_new(id: const u8[:], name: const u8[:], size_px: f32 = 96.0, follow: MascotPointerFollow = MascotPointerFollow.Hover) -> AiMascot {
     let pose = target_pose(MascotStatus.Idle, 0.0, 0.0, true);
+    let clamped = if is_finite(size_px) { kui_ui::clampf(size_px, 24.0, 160.0) } else { 96.0 };
     var m = AiMascot {
         status: MascotStatus.Idle,
-        size: kui_ui::clampf(size_px, 24.0, 160.0),
+        size: clamped,
         tone: MascotTone.Accent,
         companion: true,
         visible: true,
@@ -217,7 +217,7 @@ fn mascot_new(id: const u8[:], name: const u8[:], size_px: f32, follow: MascotPo
         paused: false,
         elapsed: 0.0,
         phase_start: 0.0,
-        blend: 1.0,
+        blend: 0.0,
         from: pose,
         current: pose,
         has_last_frame: false,
@@ -228,6 +228,60 @@ fn mascot_new(id: const u8[:], name: const u8[:], size_px: f32, follow: MascotPo
     set_str48(m.id_str, id);
     set_str48(m.name, name);
     m
+}
+
+fn new(id: const u8[:], name: const u8[:]) -> AiMascot {
+    mascot_new(id, name, 96.0, MascotPointerFollow.Hover)
+}
+
+fn with_size(m: AiMascot, sz: f32) -> AiMascot {
+    if !is_finite(sz) { return m; }
+    AiMascot { size: kui_ui::clampf(sz, 24.0, 160.0), ..m }
+}
+
+fn with_color(m: AiMascot, color: kgpui::Hsla) -> AiMascot {
+    AiMascot { has_color: true, color: color, ..m }
+}
+
+fn with_eye_color(m: AiMascot, color: kgpui::Hsla) -> AiMascot {
+    AiMascot { has_eye_color: true, eye_color: color, ..m }
+}
+
+fn with_tone(m: AiMascot, tone: MascotTone) -> AiMascot {
+    AiMascot { tone: tone, ..m }
+}
+
+fn with_companion(m: AiMascot, visible: bool) -> AiMascot {
+    AiMascot { companion: visible, ..m }
+}
+
+fn with_status(m: AiMascot, status: MascotStatus) -> AiMascot {
+    let pose = target_pose(status, 0.0, 0.0, true);
+    AiMascot { status: status, from: pose, current: pose, blend: 1.0, ..m }
+}
+
+fn with_pointer_follow(m: AiMascot, follow: MascotPointerFollow) -> AiMascot {
+    AiMascot { follow_pointer: follow, ..m }
+}
+
+fn follow_pointer(m: AiMascot&, follow: bool) {
+    m.follow_pointer = if follow { MascotPointerFollow.Hover } else { MascotPointerFollow.None };
+}
+
+fn status(m: const AiMascot&) -> MascotStatus { m.status }
+
+fn set_visible(m: AiMascot&, visible: bool) {
+    if m.visible != visible {
+        m.visible = visible;
+        m.has_last_frame = false;
+    }
+}
+
+fn set_paused(m: AiMascot&, paused: bool) {
+    if m.paused != paused {
+        m.paused = paused;
+        m.has_last_frame = false;
+    }
 }
 
 fn mascot_set_status(m: AiMascot&, status: MascotStatus) {
@@ -279,7 +333,19 @@ fn add_body_curve(pb: kui_ui::PathBuilder&, ox: f32, oy: f32, width: f32, height
 
 fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
-    let reduced = kui::disabled_motion();
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
+    let eid = kui_ui::eid_hash(m.id_str);
+    let b = ui.bounds_of(eid);
+    if b.size.width > 1.0 && b.size.height > 1.0 {
+        let on_screen = b.origin.x + b.size.width > 0.0
+            && b.origin.y + b.size.height > 0.0
+            && b.origin.x < ui.viewport_w
+            && b.origin.y < ui.viewport_h;
+        if m.in_view != on_screen {
+            m.in_view = on_screen;
+            m.has_last_frame = false;
+        }
+    }
     let can_move = m.visible && m.in_view && !m.paused && !reduced;
     let now = kui_ui::now_secs();
     if can_move {
@@ -316,18 +382,18 @@ fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
     var pose = m.current;
     let side = m.size;
     let compact = side < 56.0;
-    let eid = kui_ui::eid_hash(m.id_str);
-    let b = ui.bounds_of(eid);
 
     // Pointer-tracking gaze for Idle and Listening poses.
     if can_move && (m.status == MascotStatus.Idle || m.status == MascotStatus.Listening) && b.size.width > 1.0 {
         let rel_x = ui.mouse_pos.x - b.origin.x;
         let rel_y = ui.mouse_pos.y - b.origin.y;
         let over = rel_x >= 0.0 && rel_x <= b.size.width && rel_y >= 0.0 && rel_y <= b.size.height;
+        let in_page = ui.mouse_pos.x >= 0.0 && ui.mouse_pos.y >= 0.0
+            && ui.mouse_pos.x <= ui.viewport_w && ui.mouse_pos.y <= ui.viewport_h;
         let should_track = match m.follow_pointer {
             None => false,
             Hover => over,
-            Page => ui.mouse_pos.x > -500.0,
+            Page => in_page,
         };
         if should_track {
             pose.eye_x += kui_ui::clampf(rel_x / side - 0.5, -0.5, 0.5) * 0.13;
@@ -395,7 +461,7 @@ fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     // Companion dot behind body (Thinking back half of orbit)
-    if m.companion && back && dot_size > 0.01 {
+    if m.companion && back && dot_size > 0.0 {
         pb.reset();
         pb.add_circle(dot_x + dot_size * 0.5, dot_y + dot_size * 0.5, dot_size * 0.5, 18);
         pb.fill_into(dl, dot_col);
@@ -425,7 +491,7 @@ fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
         let ex = body_x + ex_norm * body_w;
         let ey = body_y + ey_norm * body_h;
         let open_alpha = kui_ui::clamp01(1.0 - pose.smile);
-        if open_alpha > 0.01 {
+        if open_alpha > 0.0 {
             pb.reset();
             pb.add_rounded_rect(
                 ex - eye_w * 0.5,
@@ -445,26 +511,26 @@ fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
                 kui_ui::point(body_x + (ex_norm + 0.042) * body_w, body_y + (ey_norm - 0.085) * body_h),
                 kui_ui::point(body_x + (ex_norm + 0.082) * body_w, body_y + (ey_norm + 0.015) * body_h),
             );
-            pb.stroke_into(dl, max(1.4, eye_w * 0.62), eyes.opacity(pose.smile), true);
+            pb.stroke_into(dl, eye_w * 0.62, eyes.opacity(pose.smile), true);
         }
         if pose.brows > 0.001 {
             let slope: f32 = if i == 0 { -0.055 } else { 0.055 };
             pb.reset();
             pb.move_to(kui_ui::point(body_x + (ex_norm - 0.075) * body_w, body_y + (ey_norm - 0.17 - slope) * body_h));
             pb.line_to(kui_ui::point(body_x + (ex_norm + 0.075) * body_w, body_y + (ey_norm - 0.17 + slope) * body_h));
-            pb.stroke_into(dl, max(1.2, eye_w * 0.38), eyes.opacity(pose.brows), true);
+            pb.stroke_into(dl, eye_w * 0.38, eyes.opacity(pose.brows), true);
         }
     }
 
     // Companion dot in front of body
-    if m.companion && !back && dot_size > 0.01 {
+    if m.companion && !back && dot_size > 0.0 {
         pb.reset();
         pb.add_circle(dot_x + dot_size * 0.5, dot_y + dot_size * 0.5, dot_size * 0.5, 18);
         pb.fill_into(dl, dot_col);
     }
 
     // Writing progress line beneath mascot
-    if pose.line > 0.01 && !compact {
+    if pose.line > 0.0 && !compact {
         pb.reset();
         pb.add_rounded_rect(side * 0.22, side * 0.86, side * 0.56 * pose.line, 2.0, 1.0, 1.0);
         pb.fill_into(dl, color.opacity(0.65));
@@ -488,8 +554,9 @@ fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
         pb.fill_into(dl, color.opacity(pose.sparkle));
     }
 
+    let is_zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let lbl = status_aria_label(ui, m.status);
-    let aria = str(m.name, ", ", lbl);
+    let aria = if is_zh { str(m.name, "，", lbl) } else { str(m.name, ", ", lbl) };
 
     kui_ui::div(ui)
         .id_u64(eid)
@@ -505,6 +572,7 @@ fn render_mascot(m: AiMascot&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 struct MascotShowcase {
     initialized: bool = false,
+    demo_zh: bool = false,
     mascot: AiMascot = AiMascot { .. },
     compact: AiMascot = AiMascot { .. },
     selected: i64 = 0,
@@ -556,16 +624,20 @@ fn showcase_select(sc: MascotShowcase&, idx: i64, now: f64) {
     mascot_set_status(sc.compact, status);
 }
 
-var g_demo: MascotShowcase = MascotShowcase { .. };
+var preview_states: MascotShowcase[24] = [MascotShowcase { .. }; 24];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let g_demo .= preview_states[ui.preview_slot];
     let p = kui::paint_get();
     let radius = kui::surface_radius();
-    let reduced = kui::disabled_motion();
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
+    let is_zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let now = kui_ui::now_secs();
 
-    if !g_demo.initialized {
+    if kui_ui::begin_demo(ui, "demo:ai_mascot:session") || !g_demo.initialized || g_demo.demo_zh != is_zh {
+        g_demo = MascotShowcase { .. };
         g_demo.initialized = true;
+        g_demo.demo_zh = is_zh;
         g_demo.mascot = mascot_new("ai-mascot-hero", "Kense", 148.0, MascotPointerFollow.Hover);
         g_demo.compact = mascot_new("ai-mascot-compact", "Kense", 24.0, MascotPointerFollow.None);
         g_demo.selected = 0;
@@ -628,7 +700,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .justify_center()
                 .cursor_pointer()
                 .focus_ring(p.focus)
-                .child(kui_ui::text_el(ui, lbl).text_size(13.0).font_medium().text_color(if active { p.ink } else { p.secondary }).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, lbl).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
         );
     }
 
@@ -642,6 +714,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .border_color(p.line)
         .pt(8.0)
         .flex_row()
+        .flex_wrap()
         .items_center()
         .gap(8.0)
         .child(states);
@@ -662,7 +735,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .gap(6.0)
+                .gap(8.0)
                 .cursor_pointer()
                 .focus_ring(p.focus)
                 .child(kui::glyph_icon(ui, play_icon, 14.0, p.ink))
@@ -676,7 +749,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     kui_ui::div(ui)
         .w_full()
-        .p(16.0)
+        .p(if ui.viewport_w < 540.0 { 8.0 } else { 16.0 })
         .flex_col()
         .justify_center()
         .items_center()

@@ -1,5 +1,5 @@
-// Card — Content card with sunlit lounge cover art, hover lift/zoom, independent Save/Saved action,
-// and click-to-expand quick-look details dialog.
+// Card — Content card with optional sunlit lounge cover art, hover lift/zoom, independent Save/Saved action,
+// and click-to-expand quick-look details dialog with Escape & Tab focus management.
 // Source-to-source pure-K port of KUI registry/src/components/card.rs,
 // apps/story/src/family_story/insights.rs, and apps/story/assets/lounge.svg.
 
@@ -30,9 +30,15 @@ enum CardEvent {
 
 struct State {
     id_str: const u8[:],
+    heading: const u8[:] = "",
+    description: const u8[:] = "",
+    byline: const u8[:] = "",
+    details: const u8[:] = "",
+    has_cover: bool = true,
     saved: bool = false,
     open: bool = false,
     note_code: i64 = 0, // 0=none, 1=added, 2=removed
+    last_event: CardEvent = CardEvent.None,
     lift: kui_ui::Slide = kui_ui::Slide {},
     zoom: kui_ui::Slide = kui_ui::Slide {},
     presence: kui_ui::Slide = kui_ui::Slide {},
@@ -41,13 +47,38 @@ struct State {
 fn new(id: const u8[:] = "content-card") -> State {
     State {
         id_str: id,
+        heading: "",
+        description: "",
+        byline: "",
+        details: "",
+        has_cover: true,
         saved: false,
         open: false,
         note_code: 0,
+        last_event: CardEvent.None,
         lift: kui_ui::slide_snappy(0.0),
         zoom: kui_ui::slide_new(0.0),
         presence: kui_ui::slide_new(0.0),
     }
+}
+
+fn new_card(id: const u8[:], heading: const u8[:], description: const u8[:]) -> State {
+    var st = new(id);
+    st.heading = heading;
+    st.description = description;
+    st
+}
+
+fn with_byline(st: State, text: const u8[:]) -> State {
+    State { byline: text, ..st }
+}
+
+fn with_details(st: State, details: const u8[:]) -> State {
+    State { details: details, ..st }
+}
+
+fn with_cover(st: State, enabled: bool) -> State {
+    State { has_cover: enabled, ..st }
 }
 
 // Direct vector port of upstream apps/story/assets/lounge.svg (viewBox 0 0 680 340) with optional hover zoom.
@@ -224,55 +255,76 @@ fn lounge_cover(ui: kui_ui::Ui&, w_px: f32, h_px: f32, zoom: f32) -> kui_ui::El 
 fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let radius = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(st.id_str);
+    let wrap_eid = kui_ui::eid_child(base, "wrap");
     let card_eid = kui_ui::eid_child(base, "content-card");
     let cover_eid = kui_ui::eid_child(base, "card-cover");
     let open_eid = kui_ui::eid_child(base, "card-open");
     let save_eid = kui_ui::eid_child(base, "card-bookmark");
     let close_eid = kui_ui::eid_child(base, "close-card");
+    let quicklook_eid = kui_ui::eid_child(base, "card-quicklook");
     let backdrop_eid = kui_ui::eid_child(base, "card-backdrop");
+
+    st.last_event = CardEvent.None;
 
     // Process interactions
     if ui.was_clicked(save_eid) {
         st.saved = !st.saved;
         st.note_code = if st.saved { 1 } else { 2 };
+        st.last_event = if st.saved { CardEvent.Saved } else { CardEvent.Unsaved };
     }
-    if ui.was_clicked(cover_eid) || ui.was_clicked(open_eid) {
+    if !st.open && (ui.was_clicked(cover_eid) || ui.was_clicked(open_eid)) {
+        let from_kb = ui.was_clicked_keyboard(open_eid) || ui.was_clicked_keyboard(cover_eid);
         st.open = true;
-        st.presence.duration(1.0, 0.30, ui.reduced_motion);
+        st.last_event = CardEvent.Open;
+        st.presence.duration(1.0, 0.30, rm);
+        ui.set_focus(close_eid, from_kb);
         ui.request_animation_frame();
-    }
-    if st.open && (ui.was_clicked(close_eid) || ui.was_clicked(backdrop_eid) || ui.key_pressed_named("escape")) {
-        st.open = false;
-        st.presence.duration(0.0, 0.26, ui.reduced_motion);
-        ui.request_animation_frame();
+    } else if st.open {
+        let esc = ui.key_pressed_named("Escape");
+        let close_clicked = ui.was_clicked(close_eid);
+        let outside_click = ui.was_clicked(backdrop_eid)
+            || (!close_clicked && ui.mouse_down_outside(ui.bounds_of(quicklook_eid)) && ui.bounds_of(quicklook_eid).size.width > 1.0);
+        if esc || close_clicked || outside_click {
+            st.open = false;
+            st.presence.duration(0.0, 0.26, rm);
+            ui.set_focus(open_eid, esc || ui.was_clicked_keyboard(close_eid));
+            ui.request_animation_frame();
+        } else if ui.key_pressed_named("Tab") {
+            ui.set_focus(close_eid, true);
+        }
     }
 
-    let hovered = ui.is_hovered(card_eid) || ui.is_hovered(cover_eid) || ui.is_hovered(open_eid) || ui.is_hovered(save_eid);
-    st.lift.set(if hovered { 1.0 } else { 0.0 }, ui.reduced_motion);
-    st.zoom.duration(if hovered { 1.0 } else { 0.0 }, if hovered { 0.96 } else { 0.48 }, ui.reduced_motion);
+    let hovered = !st.open && (ui.is_hovered(card_eid) || ui.is_hovered(cover_eid) || ui.is_hovered(open_eid) || ui.is_hovered(save_eid));
+    st.lift.set(if hovered { 1.0 } else { 0.0 }, rm);
+    st.zoom.duration(if hovered { 1.0 } else { 0.0 }, if hovered { 0.96 } else { 0.48 }, rm);
 
-    let v, lift_act = st.lift.value(ui.reduced_motion);
-    let zoom, zoom_act = st.zoom.value(ui.reduced_motion);
-    let progress_raw, pres_act = st.presence.value(ui.reduced_motion);
+    let v, lift_act = st.lift.value(rm);
+    let zoom, zoom_act = st.zoom.value(rm);
+    let progress_raw, pres_act = st.presence.value(rm);
     let progress = kui_ui::clamp01(progress_raw);
-    if lift_act || zoom_act || pres_act { ui.request_animation_frame(); }
+    if (lift_act || zoom_act || pres_act) && !rm { ui.request_animation_frame(); }
 
-    let heading = kui::tr(ui, "Lobby lounge", "大堂休息室");
-    let description = kui::tr(
-        ui,
-        "An armchair beside a sunlit window and a dark green wall.",
-        "深绿色的墙面旁，一把扶手椅沐浴在窗边的阳光下。",
-    );
-    let byline = kui::tr(ui, "Updated 2 hours ago", "2 小时前更新");
-    let details = kui::tr(ui, "Space · Lobby, level 2", "空间 · 二层入口大厅");
+    let heading: const u8[:] = if st.heading.len > 0 { st.heading } else { kui::tr(ui, "Lobby lounge", "大堂休息室") };
+    let description: const u8[:] = if st.description.len > 0 {
+        st.description
+    } else {
+        kui::tr(
+            ui,
+            "An armchair beside a sunlit window and a dark green wall.",
+            "深绿色的墙面旁，一把扶手椅沐浴在窗边的阳光下。",
+        )
+    };
+    let byline: const u8[:] = if st.byline.len > 0 { st.byline } else { kui::tr(ui, "Updated 2 hours ago", "2 小时前更新") };
+    let details: const u8[:] = if st.details.len > 0 { st.details } else { kui::tr(ui, "Space · Lobby, level 2", "空间 · 二层入口大厅") };
     let save_lbl = if st.saved { kui::tr(ui, "Saved", "已保存") } else { kui::tr(ui, "Save", "保存") };
     let close_lbl = kui::tr(ui, "Close", "关闭");
 
-    let card_w = min(340.0, max(260.0, ui.viewport_w - 32.0));
+    let card_w = min(340.0, max(240.0, ui.viewport_w - 32.0));
     let cover_h: f32 = 170.0;
 
-    let card_el = kui_ui::div(ui)
+    var card_el = kui_ui::div(ui)
         .id_u64(card_eid)
         .role(kgpui::Role.Article)
         .aria_label(heading)
@@ -286,95 +338,102 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
         .border_1()
         .border_color(p.line)
         .overflow_hidden()
-        .opacity(if st.open || progress > 0.001 { 0.0 } else { 1.0 })
-        .child(
+        .opacity(if st.open || progress > 0.001 { 0.0 } else { 1.0 });
+
+    if st.has_cover {
+        card_el = card_el.child(
             kui_ui::div(ui)
                 .id_u64(cover_eid)
                 .role(kgpui::Role.Button)
                 .aria_label(heading)
-                .tab_index(0)
+                .tab_index(-1)
                 .cursor_pointer()
                 .relative()
                 .w(card_w)
                 .h(cover_h)
                 .overflow_hidden()
                 .child(lounge_cover(ui, card_w, cover_h, zoom)),
-        )
-        .child(
-            kui_ui::div(ui)
-                .flex_col()
-                .p(16.0)
-                .gap(8.0)
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(open_eid)
-                        .role(kgpui::Role.Button)
-                        .aria_label(heading)
-                        .tab_index(0)
-                        .h(28.0)
-                        .flex_row()
-                        .items_center()
-                        .justify_start()
-                        .cursor_pointer()
-                        .rounded(4.0)
-                        .hover_bg(p.hover.opacity(0.45))
-                        .child(
-                            kui_ui::text_el(ui, heading)
-                                .text_size(15.0)
-                                .font_medium()
-                                .text_color(p.ink),
-                        ),
-                )
-                .child(
-                    kui_ui::text_el(ui, description)
-                        .text_size(13.0)
-                        .line_height(19.0)
-                        .text_color(p.secondary),
-                )
-                .child(
-                    kui_ui::div(ui)
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .gap(8.0)
-                        .mt(4.0)
-                        .child(
-                            kui_ui::text_el(ui, byline)
-                                .text_size(12.0)
-                                .text_color(p.faint)
-                                .flex_1()
-                                .min_w_0(),
-                        )
-                        .child(
-                            kui_ui::div(ui)
-                                .id_u64(save_eid)
-                                .role(kgpui::Role.Button)
-                                .aria_label(save_lbl)
-                                .tab_index(0)
-                                .flex_none()
-                                .h(30.0)
-                                .px_pad(12.0)
-                                .rounded(radius)
-                                .bg(if st.saved { p.bright } else { p.panel })
-                                .hover_bg(if st.saved { kui::primary_hover(p, 0.14) } else { p.hover })
-                                .border_1()
-                                .border_color(if st.saved { p.bright } else { p.line })
-                                .flex_row()
-                                .items_center()
-                                .justify_center()
-                                .cursor_pointer()
-                                .child(
-                                    kui_ui::text_el(ui, save_lbl)
-                                        .text_size(12.5)
-                                        .font_medium()
-                                        .whitespace_nowrap()
-                                        .text_color(if st.saved { p.inverse } else { p.ink }),
-                                ),
-                        ),
-                ),
         );
+    }
+
+    card_el = card_el.child(
+        kui_ui::div(ui)
+            .flex_col()
+            .p(16.0)
+            .gap(8.0)
+            .child(
+                kui_ui::div(ui)
+                    .id_u64(open_eid)
+                    .role(kgpui::Role.Button)
+                    .aria_label(heading)
+                    .tab_index(0)
+                    .h(28.0)
+                    .flex_row()
+                    .items_center()
+                    .justify_start()
+                    .cursor_pointer()
+                    .rounded(4.0)
+                    .hover_bg(p.hover.opacity(0.45))
+                    .focus_ring(p.focus)
+                    .child(
+                        kui_ui::text_el(ui, heading)
+                            .text_size(14.0)
+                            .font_medium()
+                            .text_color(p.ink),
+                    ),
+            )
+            .child(
+                kui_ui::text_el(ui, description)
+                    .text_size(12.0)
+                    .line_height(18.0)
+                    .text_color(p.secondary),
+            )
+            .child(
+                kui_ui::div(ui)
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(8.0)
+                    .mt(4.0)
+                    .child(
+                        kui_ui::text_el(ui, byline)
+                            .text_size(12.0)
+                            .text_color(p.secondary)
+                            .flex_1()
+                            .min_w_0(),
+                    )
+                    .child(
+                        kui_ui::div(ui)
+                            .id_u64(save_eid)
+                            .role(kgpui::Role.Button)
+                            .aria_label(save_lbl)
+                            .tab_index(0)
+                            .flex_none()
+                            .h(32.0)
+                            .px_pad(12.0)
+                            .rounded(radius)
+                            .bg(if st.saved { p.bright } else { p.panel })
+                            .hover_bg(if st.saved { kui::primary_hover(p, 0.14) } else { p.hover })
+                            .border_1()
+                            .border_color(if st.saved { p.bright } else { p.line })
+                            .flex_row()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .focus_ring(p.focus)
+                            .child(
+                                kui_ui::text_el(ui, save_lbl)
+                                    .text_size(13.0)
+                                    .font_medium()
+                                    .whitespace_nowrap()
+                                    .text_color(if st.saved { p.inverse } else { p.ink }),
+                            ),
+                    ),
+            ),
+    );
 
     var wrap = kui_ui::div(ui)
+        .id_u64(wrap_eid)
         .relative()
         .flex_col()
         .items_center()
@@ -395,24 +454,48 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     if st.open || progress > 0.001 {
-        let dlg_w = min(460.0, max(300.0, ui.viewport_w - 40.0));
-        let dlg_cover_h = 170.0 + (236.0 - 170.0) * progress;
-        let cur_w = card_w + (dlg_w - card_w) * progress;
+        let vw = max(280.0, ui.viewport_w);
+        let vh = max(240.0, ui.viewport_h);
+        let wb = ui.bounds_of(wrap_eid);
+        let ab = ui.bounds_of(card_eid);
+        let has_anchor = ab.size.width > 1.0 && ab.size.height > 1.0;
 
-        let panel = kui_ui::div(ui)
-            .id_u64(kui_ui::eid_child(base, "card-quicklook"))
+        let dlg_w = min(480.0, max(260.0, vw - 32.0));
+        let target_h = min(492.0, max(280.0, vh - 24.0));
+        let start_w = if has_anchor { ab.size.width } else { card_w };
+        let start_h = if has_anchor { ab.size.height } else { 320.0 };
+        let cur_w = start_w + (dlg_w - start_w) * progress;
+        let cur_h = start_h + (target_h - start_h) * progress;
+        let target_x = (vw - dlg_w) * 0.5;
+        let target_y = (vh - target_h) * 0.5;
+        let start_x = if has_anchor { ab.origin.x } else { target_x };
+        let start_y = if has_anchor { ab.origin.y } else { target_y };
+        let px_x = start_x + (target_x - start_x) * progress;
+        let px_y = start_y + (target_y - start_y) * progress;
+        let dlg_cover_h = 170.0 + (target_h * 0.52 - 170.0) * progress;
+
+        var panel = kui_ui::div(ui)
+            .id_u64(quicklook_eid)
             .role(kgpui::Role.Dialog)
             .aria_label(heading)
-            .relative()
+            .absolute()
+            .left(px_x)
+            .top(px_y)
             .w(cur_w)
+            .h(cur_h)
             .rounded(radius)
             .bg(p.panel)
             .border_1()
             .border_color(p.line)
             .shadow_lg()
             .overflow_hidden()
-            .flex_col()
-            .child(lounge_cover(ui, cur_w, dlg_cover_h, 0.0))
+            .flex_col();
+
+        if st.has_cover {
+            panel = panel.child(lounge_cover(ui, cur_w, dlg_cover_h, 0.0));
+        }
+
+        panel = panel
             .child(
                 kui_ui::div(ui)
                     .flex_col()
@@ -420,28 +503,28 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
                     .gap(8.0)
                     .child(
                         kui_ui::text_el(ui, heading)
-                            .text_size(16.0)
-                            .font_semibold()
+                            .text_size(14.0)
+                            .font_medium()
                             .text_color(p.ink),
                     )
                     .child(
                         kui_ui::text_el(ui, description)
-                            .text_size(13.0)
-                            .line_height(19.0)
+                            .text_size(12.0)
+                            .line_height(18.0)
                             .text_color(p.secondary),
                     )
                     .child(
                         kui_ui::text_el(ui, byline)
                             .text_size(12.0)
-                            .text_color(p.faint),
+                            .text_color(p.secondary),
                     )
                     .child(
                         kui_ui::div(ui)
-                            .pt(8.0)
+                            .pt(12.0)
                             .opacity(progress * progress)
                             .child(
                                 kui_ui::text_el(ui, details)
-                                    .text_size(12.5)
+                                    .text_size(12.0)
                                     .text_color(p.secondary),
                             ),
                     ),
@@ -457,7 +540,7 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
                     .right(8.0)
                     .size(32.0)
                     .rounded(8.0)
-                    .bg(p.panel.opacity(0.92))
+                    .bg(p.panel)
                     .hover_bg(p.hover)
                     .border_1()
                     .border_color(p.line)
@@ -465,6 +548,7 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
                     .items_center()
                     .justify_center()
                     .cursor_pointer()
+                    .focus_ring(p.focus)
                     .opacity(progress)
                     .child(kui::glyph_icon(ui, kui::Glyph.Close, 16.0, p.ink)),
             );
@@ -474,14 +558,11 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .id_u64(backdrop_eid)
                 .overlay()
                 .absolute()
-                .top(-80.0)
-                .left(-120.0)
-                .right(-120.0)
-                .bottom(-80.0)
+                .left(-wb.origin.x)
+                .top(-wb.origin.y)
+                .w(vw)
+                .h(vh)
                 .bg(kgpui::black().opacity(0.46 * progress))
-                .flex_col()
-                .items_center()
-                .justify_center()
                 .child(panel),
         );
     }

@@ -1,5 +1,7 @@
-// ShortcutRecorder — Record a shortcut, preview held keys, resolve conflicting bindings, and search live shortcut reference.
-// Source-to-source pure-K translation of KUI registry/src/components/shortcut_recorder.rs and apps/story/src/family_story/forms/shortcuts.rs.
+// ShortcutRecorder — Reusable shortcut recorder with Mod+Return/Mod+Space capture, live held-modifier
+// keycap preview, Tab/blur auto-cancel, conflict resolution, 2px beveled keycaps, FormReveal status row,
+// SegmentedControl platform switcher, preview_slot isolation, and live reference list feedback.
+// Exact 1:1 port of KUI registry/src/components/shortcut_recorder.rs & family_story/forms/shortcuts.rs.
 
 namespace kui_shortcut_recorder;
 
@@ -18,26 +20,51 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 import primitives.editor;
+import primitives.form_chrome;
+import primitives.form_choices;
 import primitives.glyph;
+import components.segmented_control;
 
 enum ShortcutPlatform {
     Mac,
     Windows,
 }
 
+fn platform_detected() -> ShortcutPlatform {
+    ShortcutPlatform.Mac
+}
+
+struct ShortcutBinding {
+    name: const u8[:],
+    chord: u8[..48] = [],
+}
+
+fn binding_new(name: const u8[:], chord: const u8[:]) -> ShortcutBinding {
+    var b = ShortcutBinding { name: name, .. };
+    let n = min(chord.len, 48);
+    if n > 0 { b.chord.append(chord[0..n]); }
+    b
+}
+
 struct ShortcutChanged {
     has_value: bool = false,
     chord: u8[..48] = [],
+    changed: bool = false,
 }
 
 struct KeycapList {
     items: u8[..16][..8] = [],
 }
 
+struct StoredBinding {
+    name: u8[..64] = [],
+    chord: u8[..48] = [],
+}
+
 struct ShortcutRecorder {
-    id_str: const u8[:],
-    label_en: const u8[:] = "",
-    label_zh: const u8[:] = "",
+    id_str: u8[..48] = [],
+    label_en: u8[..64] = [],
+    label_zh: u8[..64] = [],
     has_value: bool = false,
     value: u8[..48] = [],
     has_initial: bool = false,
@@ -49,18 +76,40 @@ struct ShortcutRecorder {
     platform: ShortcutPlatform = ShortcutPlatform.Mac,
     listen_started_at: f64 = 0.0,
     caps_started_at: f64 = -10.0,
+    prev_caps: KeycapList = KeycapList {},
+    has_prev_caps: bool = false,
+    held_ctrl: bool = false,
+    held_alt: bool = false,
+    held_shift: bool = false,
+    held_meta: bool = false,
+    status_reveal: kui::FormReveal = kui::FormReveal {},
+    bindings: StoredBinding[..64] = [],
 }
 
 struct ShortcutDemo {
-    fields: ShortcutRecorder[3],
+    fields: ShortcutRecorder[3] = [
+        ShortcutRecorder {},
+        ShortcutRecorder {},
+        ShortcutRecorder {},
+    ],
     platform: ShortcutPlatform = ShortcutPlatform.Mac,
-    values: u8[..48][9],
+    plat_offset: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    plat_has_offset: bool = false,
+    plat_active: i64 = 0,
+    values: u8[..48][9] = [[], [], [], [], [], [], [], [], []],
     search: kui::Editor = kui::Editor { id: 0, .. },
     opened: bool = false,
     held_ctrl: bool = false,
     held_alt: bool = false,
     held_shift: bool = false,
     held_meta: bool = false,
+    matched_row: i64 = -1,
+    matched_at: f64 = -10.0,
+}
+
+fn demo_field_ref(d: ShortcutDemo&, idx: i64) -> ShortcutRecorder& {
+    let ci = max(0, min(2, idx));
+    return d.fields[ci];
 }
 
 fn lower_ascii(c: u8) -> u8 {
@@ -75,8 +124,10 @@ fn upper_ascii(c: u8) -> u8 {
 
 fn eq_ci(a: const u8[:], b: const u8[:]) -> bool {
     if a.len != b.len { return false; }
-    for i in 0..a.len {
+    var i: i64 = 0;
+    while i < a.len {
         if lower_ascii(a[i]) != lower_ascii(b[i]) { return false; }
+        i += 1;
     }
     true
 }
@@ -84,14 +135,27 @@ fn eq_ci(a: const u8[:], b: const u8[:]) -> bool {
 fn contains_ci(hay: const u8[:], needle: const u8[:]) -> bool {
     if needle.len == 0 { return true; }
     if needle.len > hay.len { return false; }
-    for i in 0..(hay.len - needle.len + 1) {
+    let limit = hay.len - needle.len + 1;
+    var i: i64 = 0;
+    while i < limit {
         var ok = true;
-        for j in 0..needle.len {
+        var j: i64 = 0;
+        while j < needle.len {
             if lower_ascii(hay[i + j]) != lower_ascii(needle[j]) { ok = false; break; }
+            j += 1;
         }
         if ok { return true; }
+        i += 1;
     }
     false
+}
+
+fn trim_spaces(s: const u8[:]) -> const u8[:] {
+    var lo: i64 = 0;
+    var hi = s.len;
+    while lo < hi && (s[lo] == ' ' || s[lo] == '\t') { lo += 1; }
+    while hi > lo && (s[hi - 1] == ' ' || s[hi - 1] == '\t') { hi -= 1; }
+    s[lo..hi]
 }
 
 fn push_cap(list: KeycapList&, s: const u8[:]) {
@@ -114,8 +178,8 @@ fn platform_tokens(plat: ShortcutPlatform, chord: const u8[:]) -> KeycapList {
     var i: i64 = 0;
     while i <= chord.len {
         if i == chord.len || chord[i] == '+' {
-            if i > start {
-                let tok = chord[start..i];
+            let tok = trim_spaces(chord[start..i]);
+            if tok.len > 0 {
                 if eq_ci(tok, "ctrl") || eq_ci(tok, "control") || tok == "⌃" {
                     ctrl = true;
                 } else if eq_ci(tok, "alt") || eq_ci(tok, "option") || tok == "⌥" {
@@ -138,7 +202,7 @@ fn platform_tokens(plat: ShortcutPlatform, chord: const u8[:]) -> KeycapList {
                         key_buf.append(if mac { "⌫" } else { "Backspace" });
                     } else if eq_ci(tok, "delete") {
                         key_buf.append(if mac { "⌦" } else { "Del" });
-                    } else if eq_ci(tok, "space") {
+                    } else if eq_ci(tok, "space") || tok == " " {
                         key_buf.append("Space");
                     } else if eq_ci(tok, "escape") {
                         key_buf.append("Esc");
@@ -155,8 +219,11 @@ fn platform_tokens(plat: ShortcutPlatform, chord: const u8[:]) -> KeycapList {
                     } else if eq_ci(tok, "comma") {
                         key_buf.append(",");
                     } else {
-                        for k in 0..min(tok.len, 16) {
+                        let klen = min(tok.len, 16);
+                        var k: i64 = 0;
+                        while k < klen {
                             key_buf.push(upper_ascii(tok[k]));
+                            k += 1;
                         }
                     }
                 }
@@ -176,13 +243,60 @@ fn platform_tokens(plat: ShortcutPlatform, chord: const u8[:]) -> KeycapList {
     out
 }
 
+fn held_modifier_tokens(plat: ShortcutPlatform, ctrl: bool, alt: bool, shift: bool, meta: bool) -> KeycapList {
+    var out = KeycapList {};
+    let mac = plat == ShortcutPlatform.Mac;
+    if ctrl { push_cap(out, if mac { "⌃" } else { "Ctrl" }); }
+    if alt { push_cap(out, if mac { "⌥" } else { "Alt" }); }
+    if shift { push_cap(out, if mac { "⇧" } else { "Shift" }); }
+    if meta { push_cap(out, if mac { "⌘" } else { "Win" }); }
+    out
+}
+
+fn contains_modifiers(plat: ShortcutPlatform, chord: const u8[:], ctrl: bool, alt: bool, shift: bool, meta: bool) -> bool {
+    if chord.len == 0 { return false; }
+    let toks = platform_tokens(plat, chord);
+    let mac = plat == ShortcutPlatform.Mac;
+    if ctrl {
+        let want: const u8[:] = if mac { "⌃" } else { "Ctrl" };
+        var found = false;
+        var i: i64 = 0;
+        while i < toks.items.len { if toks.items[i] == want { found = true; break; } i += 1; }
+        if !found { return false; }
+    }
+    if alt {
+        let want: const u8[:] = if mac { "⌥" } else { "Alt" };
+        var found = false;
+        var i: i64 = 0;
+        while i < toks.items.len { if toks.items[i] == want { found = true; break; } i += 1; }
+        if !found { return false; }
+    }
+    if shift {
+        let want: const u8[:] = if mac { "⇧" } else { "Shift" };
+        var found = false;
+        var i: i64 = 0;
+        while i < toks.items.len { if toks.items[i] == want { found = true; break; } i += 1; }
+        if !found { return false; }
+    }
+    if meta {
+        let want: const u8[:] = if mac { "⌘" } else { "Win" };
+        var found = false;
+        var i: i64 = 0;
+        while i < toks.items.len { if toks.items[i] == want { found = true; break; } i += 1; }
+        if !found { return false; }
+    }
+    true
+}
+
 fn platform_matches(plat: ShortcutPlatform, a: const u8[:], b: const u8[:]) -> bool {
     if a.len == 0 || b.len == 0 { return false; }
     let ta = platform_tokens(plat, a);
     let tb = platform_tokens(plat, b);
     if ta.items.len != tb.items.len { return false; }
-    for i in 0..ta.items.len {
+    var i: i64 = 0;
+    while i < ta.items.len {
         if ta.items[i] != tb.items[i] { return false; }
+        i += 1;
     }
     true
 }
@@ -190,7 +304,8 @@ fn platform_matches(plat: ShortcutPlatform, a: const u8[:], b: const u8[:]) -> b
 fn platform_spoken(plat: ShortcutPlatform, chord: const u8[:]) -> u8[..96] {
     let toks = platform_tokens(plat, chord);
     var out: u8[..96] = [];
-    for i in 0..toks.items.len {
+    var i: i64 = 0;
+    while i < toks.items.len {
         if i > 0 && out.len < 96 { out.push(' '); }
         let k = toks.items[i];
         let word = if k == "⌘" { "Command" }
@@ -206,6 +321,7 @@ fn platform_spoken(plat: ShortcutPlatform, chord: const u8[:]) -> u8[..96] {
             else { k };
         let room = min(96 - out.len, word.len);
         if room > 0 { out.append(word[0..room]); }
+        i += 1;
     }
     out
 }
@@ -229,37 +345,51 @@ fn chord_from_event(plat: ShortcutPlatform, ev: kui_ui::UiEvent, key_name: const
     }
     if key_name.len > 0 {
         if out.len > 0 { out.push('+'); }
-        for i in 0..min(key_name.len, 48 - out.len) {
-            out.push(upper_ascii(key_name[i]));
+        let normalized = if key_name == " " { "Space" } else { key_name };
+        let n = min(normalized.len, 48 - out.len);
+        var i: i64 = 0;
+        while i < n {
+            out.push(upper_ascii(normalized[i]));
+            i += 1;
         }
     }
     out
 }
 
+fn matches_keystroke(plat: ShortcutPlatform, chord: const u8[:], ev: kui_ui::UiEvent, key_name: const u8[:]) -> bool {
+    if chord.len == 0 || is_modifier_key(key_name) { return false; }
+    let struck = chord_from_event(plat, ev, key_name);
+    platform_matches(plat, chord, struck)
+}
+
 fn is_modifier_key(k: const u8[:]) -> bool {
-    eq_ci(k, "control") || eq_ci(k, "shift") || eq_ci(k, "alt") || eq_ci(k, "option")
-        || eq_ci(k, "meta") || eq_ci(k, "cmd") || eq_ci(k, "super")
-        || eq_ci(k, "capslock") || eq_ci(k, "fn") || eq_ci(k, "dead")
+    eq_ci(k, "control") || eq_ci(k, "ctrl") || eq_ci(k, "shift") || eq_ci(k, "alt") || eq_ci(k, "option")
+        || eq_ci(k, "meta") || eq_ci(k, "cmd") || eq_ci(k, "command") || eq_ci(k, "super")
+        || eq_ci(k, "capslock") || eq_ci(k, "fn") || eq_ci(k, "dead") || eq_ci(k, "process")
 }
 
 fn is_function_key(k: const u8[:]) -> bool {
     if k.len < 2 || k.len > 3 { return false; }
     if k[0] != 'f' && k[0] != 'F' { return false; }
     var n: i64 = 0;
-    for i in 1..k.len {
+    var i: i64 = 1;
+    while i < k.len {
         if k[i] < '0' || k[i] > '9' { return false; }
         n = n * 10 + (k[i] - '0');
+        i += 1;
     }
     n >= 1 && n <= 24
 }
 
 fn is_reserved_chord(plat: ShortcutPlatform, key: const u8[:]) -> bool {
-    let list: const u8[:][12] = [
+    let list: (const u8[:])[12] = [
         "Mod+W", "Mod+T", "Mod+N", "Mod+Q", "Mod+L", "Mod+R",
         "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+A", "Mod+Shift+T",
     ];
-    for r in list {
-        if platform_matches(plat, r, key) { return true; }
+    var i: i64 = 0;
+    while i < 12 {
+        if platform_matches(plat, list[i], key) { return true; }
+        i += 1;
     }
     false
 }
@@ -274,7 +404,6 @@ fn add_poly(pb: kui_ui::PathBuilder&, pts: const f32[:], scale: f32) {
     }
 }
 
-// Vector-drawn macOS/system key symbols matching upstream shortcut_recorder.rs `key_symbol`
 fn key_symbol_el(ui: kui_ui::Ui&, key: const u8[:], ink: kgpui::Hsla) -> kui_ui::El {
     let is_sym = key == "⌘" || key == "⌥" || key == "⇧" || key == "⌃"
         || key == "↩" || key == "⇥" || key == "⌫" || key == "⌦"
@@ -297,7 +426,8 @@ fn key_symbol_el(ui: kui_ui::Ui&, key: const u8[:], ink: kgpui::Hsla) -> kui_ui:
         let cy: f32[4] = [4.0, 4.0, 9.0, 9.0];
         let sx: f32[4] = [-1.0, 1.0, 1.0, -1.0];
         let sy: f32[4] = [-1.0, -1.0, 1.0, 1.0];
-        for j in 0..4 {
+        var j: i64 = 0;
+        while j < 4 {
             let x = cx[j];
             let y = cy[j];
             let dx = sx[j];
@@ -308,6 +438,7 @@ fn key_symbol_el(ui: kui_ui::Ui&, key: const u8[:], ink: kgpui::Hsla) -> kui_ui:
             pb.quad_to(kui_ui::point((x + 3.0 * dx) * sc, (y + 3.0 * dy) * sc), kui_ui::point((x + 1.5 * dx) * sc, (y + 3.0 * dy) * sc));
             pb.quad_to(kui_ui::point(x * sc, (y + 3.0 * dy) * sc), kui_ui::point(x * sc, (y + 1.5 * dy) * sc));
             pb.line_to(kui_ui::point(x * sc, y * sc));
+            j += 1;
         }
     } else if key == "⌥" {
         let p1: f32[8] = [0.5, 3.0, 4.0, 3.0, 9.0, 10.0, 12.5, 10.0];
@@ -367,6 +498,7 @@ fn key_symbol_el(ui: kui_ui::Ui&, key: const u8[:], ink: kgpui::Hsla) -> kui_ui:
     kui_ui::canvas_el(ui, side, side, dl.vertices)
 }
 
+// Surface-radius (8px) keycap with 2px bottom bevel (1px when pressed) and 1px pressed drop.
 fn cap_el(ui: kui_ui::Ui&, key: const u8[:], small: bool, pressed: bool, warn: bool, p: kui::Paint) -> kui_ui::El {
     let side: f32 = if small { 22.0 } else { 26.0 };
     let warning = kui::theme_global().tokens.colors.warning;
@@ -384,28 +516,54 @@ fn cap_el(ui: kui_ui::Ui&, key: const u8[:], small: bool, pressed: bool, warn: b
     } else {
         p.panel.blend(p.ink.opacity(0.025))
     };
-    kui_ui::div(ui)
+    let cap = kui_ui::div(ui)
+        .relative()
+        .top(if pressed { 1.0 } else { 0.0 })
         .flex_none()
         .min_w(side)
         .h(side)
         .px_pad(if small { 6.0 } else { 8.0 })
-        .rounded(6.0)
+        .pb(1.0)
+        .rounded(kui::surface_radius())
         .border_1()
         .border_color(bdr)
         .bg(bg_c)
         .flex_row()
         .items_center()
         .justify_center()
-        .child(key_symbol_el(ui, key, p.ink))
+        .child(key_symbol_el(ui, key, p.ink));
+    ui.nodes[cap.idx].style.border_widths.bottom = if pressed { 1.0 } else { 2.0 };
+    cap
+}
+
+fn keycaps_list_row(
+    ui: kui_ui::Ui&,
+    toks: const KeycapList&,
+    small: bool,
+    pressed: bool,
+    warn: bool,
+    p: kui::Paint,
+    stagger_age: f32 = 10.0,
+    rm: bool = true,
+) -> kui_ui::El {
+    var row = kui_ui::div(ui).flex_none().flex_row().items_center().gap(4.0);
+    var i: i64 = 0;
+    while i < toks.items.len {
+        var cap = cap_el(ui, toks.items[i], small, pressed, warn, p);
+        if !rm && stagger_age >= 0.0 && stagger_age < 0.60 {
+            let delay = (i as f32) * 0.035;
+            let t = kui_ui::ease((stagger_age - delay) / 0.26);
+            cap = cap.opacity(t).top((if pressed { 1.0 } else { 0.0 }) + 4.0 * (1.0 - t));
+        }
+        row = row.child(cap);
+        i += 1;
+    }
+    row
 }
 
 fn keycaps_row(ui: kui_ui::Ui&, plat: ShortcutPlatform, chord: const u8[:], small: bool, pressed: bool, warn: bool, p: kui::Paint) -> kui_ui::El {
     let toks = platform_tokens(plat, chord);
-    var row = kui_ui::div(ui).flex_none().flex_row().items_center().gap(4.0);
-    for i in 0..toks.items.len {
-        row = row.child(cap_el(ui, toks.items[i], small, pressed, warn, p));
-    }
-    row
+    keycaps_list_row(ui, toks, small, pressed, warn, p, 10.0, true)
 }
 
 fn set_buf(dst: u8[..48]&, s: const u8[:]) {
@@ -418,6 +576,492 @@ fn set_msg(dst: u8[..96]&, s: const u8[:]) {
     dst.resize(0);
     let n = min(s.len, 96);
     if n > 0 { dst.append(s[0..n]); }
+}
+
+fn set_buf64(dst: u8[..64]&, s: const u8[:]) {
+    dst.resize(0);
+    let n = min(s.len, 64);
+    if n > 0 { dst.append(s[0..n]); }
+}
+
+// Standalone ShortcutRecorder constructors & public methods
+fn new(id_str: const u8[:], label: const u8[:], initial: const u8[:] = "") -> ShortcutRecorder {
+    let base = kui_ui::eid_hash(id_str);
+    var rec = ShortcutRecorder {
+        has_value: initial.len > 0,
+        has_initial: initial.len > 0,
+        platform: platform_detected(),
+        status_reveal: kui::form_reveal_new(false, kui_ui::eid_child(base, "status")),
+        ..
+    };
+    set_buf(rec.id_str, id_str);
+    set_buf64(rec.label_en, label);
+    set_buf64(rec.label_zh, label);
+    if initial.len > 0 {
+        set_buf(rec.value, initial);
+        set_buf(rec.initial, initial);
+    }
+    rec
+}
+
+fn with_conflicts(rec: ShortcutRecorder, bindings: const ShortcutBinding[:]) -> ShortcutRecorder {
+    var out = rec;
+    out.set_bindings(bindings);
+    out
+}
+
+fn set_bindings(rec: ShortcutRecorder&, bindings: const ShortcutBinding[:]) {
+    rec.bindings.resize(0);
+    let n = min(bindings.len, 64);
+    var i: i64 = 0;
+    while i < n {
+        var sb = StoredBinding {};
+        set_buf64(sb.name, bindings[i].name);
+        set_buf(sb.chord, bindings[i].chord);
+        rec.bindings.push(sb);
+        i += 1;
+    }
+}
+
+fn set_platform(rec: ShortcutRecorder&, plat: ShortcutPlatform) {
+    if rec.platform != plat {
+        rec.platform = plat;
+        rec.recorder_cancel();
+    }
+}
+
+fn set_value(rec: ShortcutRecorder&, chord: const u8[:]) {
+    rec.has_value = chord.len > 0;
+    if chord.len > 0 { set_buf(rec.value, chord); } else { rec.value.resize(0); }
+    rec.recorder_cancel();
+}
+
+fn value(rec: const ShortcutRecorder&) -> const u8[:], bool {
+    if !rec.has_value { return "", false; }
+    return rec.value, true;
+}
+
+fn is_recording(rec: const ShortcutRecorder&) -> bool {
+    rec.recording
+}
+
+fn recorder_clear_held(rec: ShortcutRecorder&) {
+    rec.held_ctrl = false;
+    rec.held_alt = false;
+    rec.held_shift = false;
+    rec.held_meta = false;
+}
+
+fn recorder_cancel(rec: ShortcutRecorder&) {
+    rec.recording = false;
+    rec.has_candidate = false;
+    rec.candidate.resize(0);
+    rec.message_buf.resize(0);
+    rec.recorder_clear_held();
+}
+
+fn recorder_commit(rec: ShortcutRecorder&, has_v: bool, chord: const u8[:], now: f64) -> bool {
+    let changed = (rec.has_value != has_v) || (has_v && rec.value != chord);
+    if rec.has_value && rec.value.len > 0 {
+        rec.prev_caps = platform_tokens(rec.platform, rec.value);
+        rec.has_prev_caps = true;
+    } else {
+        rec.has_prev_caps = false;
+    }
+    rec.has_value = has_v;
+    if has_v { set_buf(rec.value, chord); } else { rec.value.resize(0); }
+    rec.recorder_cancel();
+    rec.caps_started_at = now;
+    changed
+}
+
+fn recorder_propose_standalone(rec: ShortcutRecorder&, chord: const u8[:], ui: const kui_ui::Ui&, now: f64) -> bool {
+    if rec.has_value && platform_matches(rec.platform, rec.value, chord) {
+        rec.recorder_cancel();
+        return false;
+    }
+    var conflict_idx: i64 = -1;
+    var i: i64 = 0;
+    while i < rec.bindings.len {
+        let b = rec.bindings[i];
+        if b.chord.len > 0 && platform_matches(rec.platform, b.chord, chord) {
+            conflict_idx = i;
+            break;
+        }
+        i += 1;
+    }
+    let reserved = is_reserved_chord(rec.platform, chord);
+    if conflict_idx >= 0 || reserved {
+        if conflict_idx >= 0 {
+            set_msg(rec.message_buf, str(kui::tr(ui, "Already used by", "已被占用 ·"), " ", rec.bindings[conflict_idx].name));
+        } else {
+            set_msg(rec.message_buf, kui::tr(ui, "Reserved by the system", "系统保留的快捷键"));
+        }
+        rec.recording = false;
+        rec.recorder_clear_held();
+        rec.has_candidate = true;
+        set_buf(rec.candidate, chord);
+        return false;
+    }
+    rec.recorder_commit(true, chord, now)
+}
+
+fn update_held_from_events(
+    ui: const kui_ui::Ui&,
+    ctrl: bool&,
+    alt: bool&,
+    shift: bool&,
+    meta: bool&,
+) {
+    var i: i64 = 0;
+    while i < ui.events.len {
+        let ev = ui.events[i];
+        let k = ui.event_key_name(ev);
+        if ev.kind == kui_ui::UiEventKind.KeyDown {
+            if ev.ctrl || eq_ci(k, "control") || eq_ci(k, "ctrl") { ctrl = true; }
+            if ev.alt || eq_ci(k, "alt") || eq_ci(k, "option") { alt = true; }
+            if ev.shift || eq_ci(k, "shift") { shift = true; }
+            if ev.meta || eq_ci(k, "meta") || eq_ci(k, "cmd") || eq_ci(k, "command") || eq_ci(k, "super") { meta = true; }
+        } else if ev.kind == kui_ui::UiEventKind.KeyUp {
+            if eq_ci(k, "control") || eq_ci(k, "ctrl") { ctrl = false; }
+            if eq_ci(k, "alt") || eq_ci(k, "option") { alt = false; }
+            if eq_ci(k, "shift") { shift = false; }
+            if eq_ci(k, "meta") || eq_ci(k, "cmd") || eq_ci(k, "command") || eq_ci(k, "super") { meta = false; }
+        }
+        i += 1;
+    }
+}
+
+fn render(rec: ShortcutRecorder&, ui: kui_ui::Ui&) -> kui_ui::El, ShortcutChanged {
+    let p = kui::paint_get();
+    let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let now = kui_ui::now_secs();
+    let warning = kui::theme_global().tokens.colors.warning;
+    let base = kui_ui::eid_hash(rec.id_str);
+    let rec_id = kui_ui::eid_child(base, "record");
+    let reset_id = kui_ui::eid_child(base, "reset");
+    let clear_id = kui_ui::eid_child(base, "clear");
+    let replace_id = kui_ui::eid_child(base, "replace");
+    let cancel_id = kui_ui::eid_child(base, "cancel");
+    if rec.status_reveal.panel_id == 0 {
+        rec.status_reveal = kui::form_reveal_new(false, kui_ui::eid_child(base, "status"));
+    }
+
+    var committed = false;
+
+    // 1. Auto-cancel recording if focus blurred away (including via Tab!)
+    if rec.recording && !ui.is_focused(rec_id) {
+        rec.recorder_cancel();
+    }
+
+    // 2. Real keystroke capture while recording (runs cleanly with Mod+Return / Mod+Space!)
+    var captured_this_frame = false;
+    if rec.recording && ui.is_focused(rec_id) {
+        update_held_from_events(ui, rec.held_ctrl, rec.held_alt, rec.held_shift, rec.held_meta);
+        var ei: i64 = 0;
+        while ei < ui.events.len {
+            let ev = ui.events[ei];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let k = ui.event_key_name(ev);
+                let any_mod = ev.ctrl || ev.alt || ev.meta;
+                if eq_ci(k, "Tab") && !any_mod {
+                    rec.recorder_cancel();
+                    captured_this_frame = true;
+                    break;
+                } else if eq_ci(k, "Escape") && !any_mod && !ev.shift {
+                    rec.recorder_cancel();
+                    captured_this_frame = true;
+                    break;
+                } else if (eq_ci(k, "Backspace") || eq_ci(k, "Delete")) && !any_mod && !ev.shift {
+                    if rec.recorder_commit(false, "", now) { committed = true; }
+                    captured_this_frame = true;
+                    break;
+                } else if is_modifier_key(k) {
+                    // Live modifier preview stays visible while held
+                } else if !any_mod && !is_function_key(k) {
+                    set_msg(rec.message_buf, kui::tr(ui, "Include Command, Control, or Alt", "请同时按住修饰键"));
+                    captured_this_frame = true;
+                    break;
+                } else {
+                    let chord = chord_from_event(rec.platform, ev, k);
+                    if rec.recorder_propose_standalone(chord, ui, now) {
+                        committed = true;
+                    }
+                    captured_this_frame = true;
+                    break;
+                }
+            }
+            ei += 1;
+        }
+    } else if !rec.recording && ui.is_focused(rec_id) {
+        // Non-recording focused keyboard shortcuts: Backspace/Delete clears; Escape cancels conflict candidate
+        var ei: i64 = 0;
+        while ei < ui.events.len {
+            let ev = ui.events[ei];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let k = ui.event_key_name(ev);
+                let any_mod = ev.ctrl || ev.alt || ev.meta || ev.shift;
+                if !any_mod && (eq_ci(k, "Backspace") || eq_ci(k, "Delete")) {
+                    if rec.has_value || rec.has_candidate {
+                        if rec.recorder_commit(false, "", now) { committed = true; }
+                    }
+                    break;
+                } else if !any_mod && eq_ci(k, "Escape") && rec.has_candidate {
+                    rec.recorder_cancel();
+                    break;
+                }
+            }
+            ei += 1;
+        }
+    }
+
+    // 3. Button clicks (focus returns to rec_id after action buttons!)
+    if !captured_this_frame && ui.was_clicked(rec_id) {
+        if rec.recording {
+            rec.recorder_cancel();
+        } else {
+            rec.recorder_cancel();
+            rec.recording = true;
+            rec.listen_started_at = now;
+            ui.set_focus(rec_id, true);
+        }
+    }
+    if ui.was_clicked(reset_id) {
+        if rec.has_initial {
+            var init_copy: u8[..48] = [];
+            init_copy.append(rec.initial);
+            if rec.recorder_propose_standalone(init_copy, ui, now) { committed = true; }
+        } else {
+            if rec.recorder_commit(false, "", now) { committed = true; }
+        }
+        ui.set_focus(rec_id, ui.click_from_keyboard);
+    }
+    if ui.was_clicked(clear_id) {
+        if rec.recorder_commit(false, "", now) { committed = true; }
+        ui.set_focus(rec_id, ui.click_from_keyboard);
+    }
+    if ui.was_clicked(replace_id) && rec.has_candidate {
+        var cand: u8[..48] = [];
+        cand.append(rec.candidate);
+        if rec.recorder_commit(true, cand, now) { committed = true; }
+        ui.set_focus(rec_id, ui.click_from_keyboard);
+    }
+    if ui.was_clicked(cancel_id) {
+        rec.recorder_cancel();
+        ui.set_focus(rec_id, ui.click_from_keyboard);
+    }
+
+    let pending = rec.has_candidate;
+    let sel_empty = if pending { rec.candidate.len == 0 } else if rec.has_value { rec.value.len == 0 } else { true };
+    let name = kui::tr(ui, rec.label_en, rec.label_zh);
+
+    var keys = kui_ui::div(ui).relative().flex_row().items_center().gap(4.0);
+    if rec.recording {
+        let alpha: f32 = if rm {
+            1.0
+        } else {
+            ui.request_animation_frame();
+            let age = (now - rec.listen_started_at) as f32;
+            0.675 + 0.325 * cos(age * TAU / 1.4)
+        };
+        keys = keys.child(
+            kui_ui::div(ui)
+                .size(7.0)
+                .ml(3.0)
+                .mr(2.0)
+                .rounded_full()
+                .bg(p.ink.opacity(alpha))
+        );
+    }
+
+    let held_any = rec.held_ctrl || rec.held_alt || rec.held_shift || rec.held_meta;
+    if rec.recording {
+        if held_any {
+            let held_toks = held_modifier_tokens(rec.platform, rec.held_ctrl, rec.held_alt, rec.held_shift, rec.held_meta);
+            keys = keys.child(keycaps_list_row(ui, held_toks, false, true, false, p, 10.0, rm));
+        } else {
+            keys = keys.child(
+                kui_ui::text_el(ui, kui::tr(ui, "Press keys", "按下快捷键"))
+                    .text_size(12.5)
+                    .text_color(p.faint)
+                    .whitespace_nowrap()
+            );
+        }
+    } else if sel_empty {
+        keys = keys.child(
+            kui_ui::text_el(ui, kui::tr(ui, "Record shortcut", "录制快捷键"))
+                .text_size(12.5)
+                .text_color(p.faint)
+                .whitespace_nowrap()
+        );
+    } else {
+        let caps_age: f32 = if rm { 10.0 } else { (now - rec.caps_started_at) as f32 };
+        let pressed_cap = !rm && !pending && caps_age >= 0.0 && caps_age < 0.35;
+        let stagger_active = !rm && !pending && caps_age >= 0.0 && caps_age < 0.50;
+        if pressed_cap || stagger_active { ui.request_animation_frame(); }
+
+        // Outgoing 0.10s fade of previous keycaps on commit
+        if !rm && !pending && rec.has_prev_caps && caps_age >= 0.0 && caps_age < 0.10 {
+            let out_a = 1.0 - kui_ui::standard_ease(caps_age / 0.10);
+            keys = keys.child(
+                kui_ui::div(ui)
+                    .absolute()
+                    .left(0.0)
+                    .opacity(out_a)
+                    .child(keycaps_list_row(ui, rec.prev_caps, false, false, false, p, 10.0, true))
+            );
+        }
+        if pending {
+            keys = keys.child(keycaps_row(ui, rec.platform, rec.candidate, false, false, true, p));
+        } else {
+            let cur_toks = platform_tokens(rec.platform, rec.value);
+            keys = keys.child(keycaps_list_row(ui, cur_toks, false, pressed_cap, false, p, caps_age, rm));
+        }
+    }
+
+    let rec_aria = if rec.recording {
+        str(name, " · ", kui::tr(ui, "Recording", "正在录制"))
+    } else if sel_empty {
+        str(name, " · ", kui::tr(ui, "Unassigned", "未设置"))
+    } else if pending {
+        str(name, " · ", platform_spoken(rec.platform, rec.candidate))
+    } else {
+        str(name, " · ", platform_spoken(rec.platform, rec.value))
+    };
+
+    let rec_area = kui_ui::div(ui)
+        .id_u64(rec_id)
+        .role(kgpui::Role.Button)
+        .aria_label(rec_aria)
+        .aria_toggled(if rec.recording { kgpui::Toggled.True } else { kgpui::Toggled.False })
+        .tab_index(0)
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .pl(9.0)
+        .pr(6.0)
+        .rounded(r)
+        .cursor_pointer()
+        .focus_ring(p.focus)
+        .flex_row()
+        .items_center()
+        .child(keys);
+
+    let bdr_col = if pending { warning }
+        else if rec.recording || ui.is_focus_visible(rec_id) || ui.is_hovered(rec_id) { p.ink }
+        else { p.faint.opacity(0.68) };
+    let ctl_bg = if rec.recording { p.panel.blend(p.hover.opacity(0.30)) } else { p.panel };
+
+    var control = kui_ui::div(ui)
+        .w_full()
+        .h(44.0)
+        .gap(2.0)
+        .pr(4.0)
+        .rounded(r)
+        .border_1()
+        .border_color(bdr_col)
+        .bg(ctl_bg)
+        .flex_row()
+        .items_center()
+        .child(rec_area);
+
+    let at_default = (rec.has_value == rec.has_initial)
+        && (!rec.has_value || platform_matches(rec.platform, rec.value, rec.initial));
+    if (!at_default || pending) && !rec.recording {
+        control = control.child(
+            kui::form_glyph(ui, reset_id, kui::tr(ui, "Reset shortcut", "恢复默认快捷键"), kui::Glyph.Undo)
+        );
+    }
+    if rec.has_value && !rec.recording && !pending {
+        control = control.child(
+            kui::form_glyph(ui, clear_id, kui::tr(ui, "Clear shortcut", "清除快捷键"), kui::Glyph.Close)
+        );
+    }
+
+    var root = kui::form_col(ui, 8.0)
+        .id_u64(base)
+        .w_full()
+        .child(
+            kui_ui::text_el(ui, name)
+                .text_size(14.0)
+                .font_medium()
+                .text_color(p.ink)
+        )
+        .child(control);
+
+    // Animated FormReveal status row (0.24s enter / 0.16s exit, 8px lift, Role.Status)
+    let show_status = rec.message_buf.len > 0 || rec.recording;
+    let status_t = rec.status_reveal.sample(ui, show_status, 0.24, 0.16);
+    if show_status || status_t > 0.0 {
+        var msg_left = kui_ui::div(ui).flex_row().items_center().gap(6.0).flex_1().min_w_0();
+        if pending {
+            msg_left = msg_left.child(kui_ui::div(ui).flex_none().size(6.0).rounded_full().bg(warning));
+        }
+        let status_txt = if rec.message_buf.len > 0 {
+            rec.message_buf
+        } else {
+            kui::tr(ui, "Esc to cancel, Backspace to clear", "Esc 取消，退格键清除")
+        };
+        msg_left = msg_left.child(
+            kui_ui::text_el(ui, status_txt)
+                .text_size(12.0)
+                .text_color(p.faint)
+        );
+        var msg_row = kui_ui::div(ui)
+            .role(kgpui::Role.Status)
+            .w_full()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(6.0)
+            .child(msg_left);
+        if pending {
+            msg_row = msg_row.child(
+                kui_ui::div(ui)
+                    .flex_none()
+                    .flex_row()
+                    .items_center()
+                    .gap(8.0)
+                    .child(
+                        kui_ui::div(ui)
+                            .id_u64(replace_id)
+                            .role(kgpui::Role.Button)
+                            .aria_label(kui::tr(ui, "Use anyway", "仍然使用"))
+                            .tab_index(0)
+                            .h(22.0)
+                            .px_pad(4.0)
+                            .border_b_1()
+                            .border_color(p.ink)
+                            .cursor_pointer()
+                            .focus_ring(p.focus)
+                            .flex_row()
+                            .items_center()
+                            .child(kui_ui::text_el(ui, kui::tr(ui, "Use anyway", "仍然使用")).text_size(12.0).font_medium().text_color(p.ink).whitespace_nowrap())
+                    )
+                    .child(
+                        kui_ui::div(ui)
+                            .id_u64(cancel_id)
+                            .role(kgpui::Role.Button)
+                            .aria_label(kui::tr(ui, "Cancel", "取消"))
+                            .tab_index(0)
+                            .h(22.0)
+                            .px_pad(4.0)
+                            .cursor_pointer()
+                            .focus_ring(p.focus)
+                            .flex_row()
+                            .items_center()
+                            .child(kui_ui::text_el(ui, kui::tr(ui, "Cancel", "取消")).text_size(12.0).text_color(p.faint).whitespace_nowrap())
+                    )
+            );
+        }
+        root = root.child(kui::form_reveal_wrap(rec.status_reveal, ui, msg_row, status_t, show_status, 24.0, 8.0));
+    }
+
+    var ev_out = ShortcutChanged { has_value: rec.has_value, changed: committed, .. };
+    if rec.has_value { set_buf(ev_out.chord, rec.value); }
+    return root, ev_out;
 }
 
 fn shortcut_name_en(i: i64) -> const u8[:] {
@@ -462,448 +1106,89 @@ fn shortcut_default(i: i64) -> const u8[:] {
     }
 }
 
-fn recorder_cancel(rec: ShortcutRecorder&) {
-    rec.recording = false;
-    rec.has_candidate = false;
-    rec.candidate.resize(0);
-    rec.message_buf.resize(0);
-}
+var sc_demos: ShortcutDemo[24] = [ShortcutDemo {}; 24];
 
-fn recorder_commit(rec: ShortcutRecorder&, has_v: bool, chord: const u8[:], now: f64) -> bool {
-    let changed = (rec.has_value != has_v) || (has_v && rec.value != chord);
-    rec.has_value = has_v;
-    if has_v { set_buf(rec.value, chord); } else { rec.value.resize(0); }
-    rec.recorder_cancel();
-    rec.caps_started_at = now;
-    changed
-}
+fn init_demo_slot(d: ShortcutDemo&) {
+    d.platform = ShortcutPlatform.Mac;
+    d.plat_offset = kui_ui::slide_snappy(0.0);
+    d.plat_has_offset = true;
+    d.plat_active = 0;
+    d.opened = false;
+    d.held_ctrl = false;
+    d.held_alt = false;
+    d.held_shift = false;
+    d.held_meta = false;
+    d.matched_row = -1;
+    d.matched_at = -10.0;
+    d.search = kui::editor_new("sc-search", kui::InputMode.Search, "Search shortcuts");
 
-fn recorder_propose(
-    rec: ShortcutRecorder&,
-    chord: const u8[:],
-    self_idx: i64,
-    all_values: const u8[..48][9]&,
-    ui: const kui_ui::Ui&,
-    now: f64,
-) -> bool {
-    if rec.has_value && platform_matches(rec.platform, rec.value, chord) {
-        rec.recorder_cancel();
-        return false;
+    var i: i64 = 0;
+    while i < 9 {
+        set_buf(d.values[i], shortcut_default(i));
+        i += 1;
     }
-    var conflict_idx: i64 = -1;
-    for j in 0..9 {
-        if j != self_idx && all_values[j].len > 0 && platform_matches(rec.platform, all_values[j], chord) {
-            conflict_idx = j;
-            break;
-        }
-    }
-    let reserved = is_reserved_chord(rec.platform, chord);
-    if conflict_idx >= 0 || reserved {
-        if conflict_idx >= 0 {
-            let cname = kui::tr(ui, shortcut_name_en(conflict_idx), shortcut_name_zh(conflict_idx));
-            set_msg(rec.message_buf, str(kui::tr(ui, "Already used by", "已被占用 ·"), " ", cname));
-        } else {
-            set_msg(rec.message_buf, kui::tr(ui, "Reserved by the system", "系统保留的快捷键"));
-        }
-        rec.recording = false;
-        rec.has_candidate = true;
-        set_buf(rec.candidate, chord);
-        return false;
-    }
-    rec.recorder_commit(true, chord, now)
-}
-
-fn render_recorder(
-    rec: ShortcutRecorder&,
-    self_idx: i64,
-    all_values: const u8[..48][9]&,
-    ui: kui_ui::Ui&,
-) -> kui_ui::El, bool {
-    let p = kui::paint_get();
-    let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
-    let now = kui_ui::now_secs();
-    let warning = kui::theme_global().tokens.colors.warning;
-    let base = kui_ui::eid_hash(rec.id_str);
-    let rec_id = kui_ui::eid_child(base, "record");
-    let reset_id = kui_ui::eid_child(base, "reset");
-    let clear_id = kui_ui::eid_child(base, "clear");
-    let replace_id = kui_ui::eid_child(base, "replace");
-    let cancel_id = kui_ui::eid_child(base, "cancel");
-    var committed = false;
-
-    // Click to toggle recording
-    if ui.was_clicked(rec_id) {
-        if rec.recording {
-            rec.recorder_cancel();
-        } else {
-            rec.recorder_cancel();
-            rec.recording = true;
-            rec.listen_started_at = now;
-            ui.set_focus(rec_id, true);
-        }
-    }
-    if ui.was_clicked(reset_id) {
-        if rec.has_initial {
-            if rec.recorder_propose(rec.initial, self_idx, all_values, ui, now) {
-                committed = true;
-            }
-        } else {
-            if rec.recorder_commit(false, "", now) { committed = true; }
-        }
-    }
-    if ui.was_clicked(clear_id) {
-        if rec.recorder_commit(false, "", now) { committed = true; }
-    }
-    if ui.was_clicked(replace_id) && rec.has_candidate {
-        var cand: u8[..48] = [];
-        cand.append(rec.candidate);
-        if rec.recorder_commit(true, cand, now) { committed = true; }
-    }
-    if ui.was_clicked(cancel_id) {
-        rec.recorder_cancel();
-    }
-
-    // Real keystroke capture while recording
-    if rec.recording {
-        for ev in ui.events {
-            if ev.kind == kui_ui::UiEventKind.KeyDown {
-                let k = ui.event_key_name(ev);
-                let any_mod = ev.ctrl || ev.alt || ev.meta;
-                if eq_ci(k, "Escape") && !any_mod && !ev.shift {
-                    rec.recorder_cancel();
-                    break;
-                } else if (eq_ci(k, "Backspace") || eq_ci(k, "Delete")) && !any_mod && !ev.shift {
-                    if rec.recorder_commit(false, "", now) { committed = true; }
-                    break;
-                } else if is_modifier_key(k) {
-                    // keep listening
-                } else if !any_mod && !is_function_key(k) {
-                    set_msg(rec.message_buf, kui::tr(ui, "Include Command, Control, or Alt", "请同时按住修饰键"));
-                } else {
-                    let chord = chord_from_event(rec.platform, ev, k);
-                    if rec.recorder_propose(chord, self_idx, all_values, ui, now) {
-                        committed = true;
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    let pending = rec.has_candidate;
-    let sel_empty = if pending { rec.candidate.len == 0 } else if rec.has_value { rec.value.len == 0 } else { true };
-    let name = kui::tr(ui, rec.label_en, rec.label_zh);
-
-    var keys = kui_ui::div(ui).flex_row().items_center().gap(4.0);
-    if rec.recording {
-        let alpha: f32 = if rm {
-            1.0
-        } else {
-            ui.request_animation_frame();
-            let age = (now - rec.listen_started_at) as f32;
-            0.675 + 0.325 * cos(age * TAU / 1.4)
-        };
-        keys = keys.child(
-            kui_ui::div(ui)
-                .size(7.0)
-                .ml(3.0)
-                .mr(2.0)
-                .rounded_full()
-                .bg(p.ink.opacity(alpha))
-        );
-    }
-
-    if rec.recording {
-        keys = keys.child(
-            kui_ui::text_el(ui, kui::tr(ui, "Press keys", "按下快捷键"))
-                .text_size(12.5)
-                .text_color(p.faint)
-                .whitespace_nowrap()
-        );
-    } else if sel_empty {
-        keys = keys.child(
-            kui_ui::text_el(ui, kui::tr(ui, "Record shortcut", "录制快捷键"))
-                .text_size(12.5)
-                .text_color(p.faint)
-                .whitespace_nowrap()
-        );
-    } else {
-        let caps_age = (now - rec.caps_started_at) as f32;
-        let pressed_cap = !pending && caps_age >= 0.0 && caps_age < 0.35;
-        if pressed_cap && !rm { ui.request_animation_frame(); }
-        if pending {
-            keys = keys.child(keycaps_row(ui, rec.platform, rec.candidate, false, false, true, p));
-        } else {
-            keys = keys.child(keycaps_row(ui, rec.platform, rec.value, false, pressed_cap, false, p));
-        }
-    }
-
-    let rec_aria = if rec.recording {
-        str(name, " · ", kui::tr(ui, "Recording", "正在录制"))
-    } else if sel_empty {
-        str(name, " · ", kui::tr(ui, "Unassigned", "未设置"))
-    } else if pending {
-        str(name, " · ", platform_spoken(rec.platform, rec.candidate))
-    } else {
-        str(name, " · ", platform_spoken(rec.platform, rec.value))
-    };
-
-    let rec_area = kui_ui::div(ui)
-        .id_u64(rec_id)
-        .role(kgpui::Role.Button)
-        .aria_label(rec_aria)
-        .tab_index(0)
-        .flex_1()
-        .min_w(0.0)
-        .h_full()
-        .pl(9.0)
-        .pr(6.0)
-        .rounded(r)
-        .cursor_pointer()
-        .flex_row()
-        .items_center()
-        .child(keys);
-
-    let bdr_col = if pending { warning }
-        else if rec.recording || ui.is_focus_visible(rec_id) { p.ink }
-        else { p.faint.opacity(0.68) };
-    let ctl_bg = if rec.recording { p.panel.blend(p.hover.opacity(0.30)) } else { p.panel };
-
-    var control = kui_ui::div(ui)
-        .w_full()
-        .h(44.0)
-        .gap(2.0)
-        .pr(4.0)
-        .rounded(r)
-        .border_1()
-        .border_color(bdr_col)
-        .bg(ctl_bg)
-        .flex_row()
-        .items_center()
-        .child(rec_area);
-
-    let at_default = (rec.has_value == rec.has_initial)
-        && (!rec.has_value || platform_matches(rec.platform, rec.value, rec.initial));
-    if (!at_default || pending) && !rec.recording {
-        control = control.child(
-            kui_ui::div(ui)
-                .id_u64(reset_id)
-                .role(kgpui::Role.Button)
-                .aria_label(kui::tr(ui, "Reset shortcut", "恢复默认快捷键"))
-                .tab_index(0)
-                .flex_none()
-                .size(32.0)
-                .rounded(6.0)
-                .hover_bg(p.hover)
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .child(kui::glyph_icon(ui, kui::Glyph.Undo, 15.0, p.secondary))
-        );
-    }
-    if rec.has_value && !rec.recording && !pending {
-        control = control.child(
-            kui_ui::div(ui)
-                .id_u64(clear_id)
-                .role(kgpui::Role.Button)
-                .aria_label(kui::tr(ui, "Clear shortcut", "清除快捷键"))
-                .tab_index(0)
-                .flex_none()
-                .size(32.0)
-                .rounded(6.0)
-                .hover_bg(p.hover)
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .child(kui::glyph_icon(ui, kui::Glyph.Close, 15.0, p.secondary))
-        );
-    }
-
-    var root = kui_ui::div(ui)
-        .id_u64(base)
-        .w_full()
-        .flex_col()
-        .gap(6.0)
-        .child(
-            kui_ui::text_el(ui, name)
-                .text_size(14.0)
-                .font_medium()
-                .text_color(p.ink)
-        )
-        .child(control);
-
-    let show_status = rec.message_buf.len > 0 || rec.recording;
-    if show_status {
-        var msg_left = kui_ui::div(ui).flex_row().items_center().gap(6.0).flex_1().min_w(0.0);
-        if pending {
-            msg_left = msg_left.child(kui_ui::div(ui).flex_none().size(6.0).rounded_full().bg(warning));
-        }
-        let status_txt = if rec.message_buf.len > 0 {
-            rec.message_buf
-        } else {
-            kui::tr(ui, "Esc to cancel, Backspace to clear", "Esc 取消，退格键清除")
-        };
-        msg_left = msg_left.child(
-            kui_ui::text_el(ui, status_txt)
-                .text_size(12.0)
-                .text_color(p.faint)
-        );
-        var msg_row = kui_ui::div(ui)
-            .w_full()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .justify_between()
-            .gap(6.0)
-            .child(msg_left);
-        if pending {
-            msg_row = msg_row.child(
-                kui_ui::div(ui)
-                    .flex_none()
-                    .flex_row()
-                    .items_center()
-                    .gap(8.0)
-                    .child(
-                        kui_ui::div(ui)
-                            .id_u64(replace_id)
-                            .role(kgpui::Role.Button)
-                            .tab_index(0)
-                            .h(22.0)
-                            .px_pad(4.0)
-                            .cursor_pointer()
-                            .flex_row()
-                            .items_center()
-                            .child(kui_ui::text_el(ui, kui::tr(ui, "Use anyway", "仍然使用")).text_size(12.0).font_medium().text_color(p.ink).whitespace_nowrap())
-                    )
-                    .child(
-                        kui_ui::div(ui)
-                            .id_u64(cancel_id)
-                            .role(kgpui::Role.Button)
-                            .tab_index(0)
-                            .h(22.0)
-                            .px_pad(4.0)
-                            .cursor_pointer()
-                            .flex_row()
-                            .items_center()
-                            .child(kui_ui::text_el(ui, kui::tr(ui, "Cancel", "取消")).text_size(12.0).text_color(p.faint).whitespace_nowrap())
-                    )
-            );
-        }
-        root = root.child(msg_row);
-    }
-
-    return root, committed;
-}
-
-var g_demo: ShortcutDemo = ShortcutDemo {
-    fields: [
-        ShortcutRecorder { id_str: "sc-0", .. },
-        ShortcutRecorder { id_str: "sc-1", .. },
-        ShortcutRecorder { id_str: "sc-2", .. },
-    ],
-    values: [[], [], [], [], [], [], [], [], []],
-    ..
-};
-var g_init: bool = false;
-
-fn init_demo() {
-    g_demo.platform = ShortcutPlatform.Mac;
-    g_demo.opened = false;
-    g_demo.search = kui::editor_new("sc-search", kui::InputMode.Search, "Search shortcuts");
-    for i in 0..9 {
-        set_buf(g_demo.values[i], shortcut_default(i));
-    }
-    for i in 0..3 {
-        g_demo.fields[i] = ShortcutRecorder {
-            id_str: if i == 0 { "sc-0" } else if i == 1 { "sc-1" } else { "sc-2" },
-            label_en: shortcut_name_en(i),
-            label_zh: shortcut_name_zh(i),
-            has_value: true,
-            has_initial: true,
-            platform: ShortcutPlatform.Mac,
-            ..
-        };
-        set_buf(g_demo.fields[i].value, shortcut_default(i));
-        set_buf(g_demo.fields[i].initial, shortcut_default(i));
+    i = 0;
+    while i < 3 {
+        let fid: const u8[:] = if i == 0 { "sc-0" } else if i == 1 { "sc-1" } else { "sc-2" };
+        d.fields[i] = new(fid, shortcut_name_en(i), shortcut_default(i));
+        set_buf64(d.fields[i].label_en, shortcut_name_en(i));
+        set_buf64(d.fields[i].label_zh, shortcut_name_zh(i));
+        d.fields[i].platform = ShortcutPlatform.Mac;
+        i += 1;
     }
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !g_init {
-        g_init = true;
-        init_demo();
-    }
     let p = kui::paint_get();
     let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let now = kui_ui::now_secs();
+    let slot = max(0, min(23, ui.preview_slot));
+    let d .= sc_demos[slot];
+
+    let plat_opts: kui::FormOption[2] = [
+        kui::FormOption { value: "mac", label: "Mac" },
+        kui::FormOption { value: "windows", label: "Windows" },
+    ];
+
+    if ui.begin_demo("demo:shortcut_recorder:session") {
+        init_demo_slot(d);
+    }
+
     let two_col = ui.viewport_w >= 620.0;
     let inset: f32 = if ui.viewport_w < 425.0 { 16.0 } else if two_col { 20.0 } else { 24.0 };
 
-    // Key style switcher (Mac / Windows)
-    let mac_id = kui_ui::eid_hash("sc-plat-mac");
-    let win_id = kui_ui::eid_hash("sc-plat-win");
-    if ui.was_clicked(mac_id) && g_demo.platform != ShortcutPlatform.Mac {
-        g_demo.platform = ShortcutPlatform.Mac;
-        for i in 0..3 {
-            g_demo.fields[i].platform = ShortcutPlatform.Mac;
-            g_demo.fields[i].recorder_cancel();
+    // Platform switcher using SegmentedControl inside 148px slot
+    var plat_seg = kui_segmented_control::new("sc-platform", kui::tr(ui, "Key style", "键帽样式"));
+    kui::form_choices_sync(plat_seg.choices, plat_opts);
+    plat_seg.choices.slots[0].selected = d.platform == ShortcutPlatform.Mac;
+    plat_seg.choices.slots[1].selected = d.platform == ShortcutPlatform.Windows;
+    plat_seg.choices.offset = d.plat_offset;
+    plat_seg.choices.has_offset = d.plat_has_offset;
+    plat_seg.choices.active = d.plat_active;
+    let seg_el, seg_ev = kui_segmented_control::render_options(plat_seg, ui, plat_opts);
+    d.plat_offset = plat_seg.choices.offset;
+    d.plat_has_offset = plat_seg.choices.has_offset;
+    d.plat_active = plat_seg.choices.active;
+    if seg_ev.changed {
+        let next_plat = if seg_ev.key == "windows" { ShortcutPlatform.Windows } else { ShortcutPlatform.Mac };
+        if d.platform != next_plat {
+            d.platform = next_plat;
+            var fi: i64 = 0;
+            while fi < 3 {
+                let fld .= demo_field_ref(d, fi);
+                fld.set_platform(next_plat);
+                fi += 1;
+            }
+            d.opened = false;
+            d.matched_row = -1;
         }
-        g_demo.opened = false;
-    }
-    if ui.was_clicked(win_id) && g_demo.platform != ShortcutPlatform.Windows {
-        g_demo.platform = ShortcutPlatform.Windows;
-        for i in 0..3 {
-            g_demo.fields[i].platform = ShortcutPlatform.Windows;
-            g_demo.fields[i].recorder_cancel();
-        }
-        g_demo.opened = false;
     }
 
-    let is_mac = g_demo.platform == ShortcutPlatform.Mac;
     let chooser = kui_ui::div(ui)
+        .w(148.0)
         .flex_none()
-        .h(30.0)
-        .p(2.0)
-        .rounded(r)
-        .bg(p.stage)
-        .border_1()
-        .border_color(p.line)
-        .flex_row()
-        .items_center()
-        .gap(2.0)
-        .child(
-            kui_ui::div(ui)
-                .id_u64(mac_id)
-                .role(kgpui::Role.Tab)
-                .aria_label(kui::tr(ui, "Key style", "键帽样式"))
-                .selected(is_mac)
-                .tab_index(0)
-                .h_full()
-                .px_pad(10.0)
-                .rounded(6.0)
-                .bg(if is_mac { p.panel } else { kgpui::transparent_black() })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .child(kui_ui::text_el(ui, "Mac").text_size(12.0).font_medium().text_color(if is_mac { p.ink } else { p.secondary }).whitespace_nowrap())
-        )
-        .child(
-            kui_ui::div(ui)
-                .id_u64(win_id)
-                .role(kgpui::Role.Tab)
-                .selected(!is_mac)
-                .tab_index(0)
-                .h_full()
-                .px_pad(10.0)
-                .rounded(6.0)
-                .bg(if !is_mac { p.panel } else { kgpui::transparent_black() })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .child(kui_ui::text_el(ui, "Windows").text_size(12.0).font_medium().text_color(if !is_mac { p.ink } else { p.secondary }).whitespace_nowrap())
-        );
+        .child(seg_el);
 
     let header = kui_ui::div(ui)
         .w_full()
@@ -925,52 +1210,71 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .gap(16.0)
         .flex_col()
         .child(header);
-    if two_col { form = form.flex_1().min_w(0.0); }
+    if two_col { form = form.flex_1().min_w_0(); }
 
-    for i in 0..3 {
-        let field_el, changed = g_demo.fields[i].render_recorder(i, g_demo.values, ui);
-        if changed {
-            g_demo.opened = false;
+    var any_recording = false;
+    var fi: i64 = 0;
+    while fi < 3 {
+        // Populate other 8 bindings as conflicts for this recorder
+        var conflicts: ShortcutBinding[>..] = [];
+        var bi: i64 = 0;
+        while bi < 9 {
+            if bi != fi && d.values[bi].len > 0 {
+                conflicts.push(binding_new(kui::tr(ui, shortcut_name_en(bi), shortcut_name_zh(bi)), d.values[bi]));
+            }
+            bi += 1;
+        }
+        let fld .= demo_field_ref(d, fi);
+        fld.set_bindings(conflicts);
+        let field_el, ev = fld.render(ui);
+        if fld.recording { any_recording = true; }
+        if ev.changed {
+            d.opened = false;
             var next_chord: u8[..48] = [];
-            if g_demo.fields[i].has_value { next_chord.append(g_demo.fields[i].value); }
-            for j in 0..9 {
-                if j != i && next_chord.len > 0 && platform_matches(g_demo.platform, g_demo.values[j], next_chord) {
-                    g_demo.values[j].resize(0);
+            if ev.has_value { next_chord.append(ev.chord); }
+            var j: i64 = 0;
+            while j < 9 {
+                if j != fi && next_chord.len > 0 && platform_matches(d.platform, d.values[j], next_chord) {
+                    d.values[j].resize(0);
                     if j < 3 {
-                        g_demo.fields[j].has_value = false;
-                        g_demo.fields[j].value.resize(0);
+                        let other .= demo_field_ref(d, j);
+                        other.has_value = false;
+                        other.value.resize(0);
                     }
                 }
+                j += 1;
             }
-            g_demo.values[i] = next_chord;
+            d.values[fi] = next_chord;
         }
         form = form.child(field_el);
+        fi += 1;
     }
 
-    // Live test-shortcut prompt
+    // Live test-shortcut prompt: clicking focuses row (does NOT toggle opened directly!)
     let test_id = kui_ui::eid_hash("test-shortcut");
     if ui.was_clicked(test_id) {
-        g_demo.opened = !g_demo.opened;
+        ui.set_focus(test_id, ui.click_from_keyboard);
     }
     if ui.is_focused(test_id) {
-        for ev in ui.events {
+        var ei: i64 = 0;
+        while ei < ui.events.len {
+            let ev = ui.events[ei];
             if ev.kind == kui_ui::UiEventKind.KeyDown {
                 let k = ui.event_key_name(ev);
                 if eq_ci(k, "Escape") {
-                    g_demo.opened = false;
-                } else {
-                    let chord = chord_from_event(g_demo.platform, ev, k);
-                    if platform_matches(g_demo.platform, g_demo.values[0], chord) {
-                        g_demo.opened = true;
-                    }
+                    d.opened = false;
+                } else if matches_keystroke(d.platform, d.values[0], ev, k) {
+                    d.opened = true;
                 }
             }
+            ei += 1;
         }
     }
 
     var test_row = kui_ui::div(ui)
         .id_u64(test_id)
         .role(kgpui::Role.Button)
+        .aria_label(kui::tr(ui, "Test shortcut", "测试快捷键"))
         .tab_index(0)
         .w_full()
         .min_h(30.0)
@@ -979,18 +1283,19 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .rounded(r)
         .hover_bg(p.hover)
         .cursor_pointer()
+        .focus_ring(p.focus)
         .flex_row()
         .flex_wrap()
         .items_center()
         .gap(5.0);
-    if g_demo.opened {
+    if d.opened {
         test_row = test_row.child(
             kui_ui::text_el(ui, kui::tr(ui, "Command menu opened", "命令菜单已打开"))
                 .text_size(12.0)
                 .font_medium()
                 .text_color(p.ink)
         );
-    } else if g_demo.values[0].len == 0 {
+    } else if d.values[0].len == 0 {
         test_row = test_row.child(
             kui_ui::text_el(ui, kui::tr(ui, "Record a shortcut to try it here", "先录制快捷键，即可在此试用"))
                 .text_size(12.0)
@@ -999,23 +1304,58 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     } else {
         test_row = test_row
             .child(kui_ui::text_el(ui, kui::tr(ui, "Press", "按")).text_size(12.0).text_color(p.secondary))
-            .child(keycaps_row(ui, g_demo.platform, g_demo.values[0], true, false, false, p))
+            .child(keycaps_row(ui, d.platform, d.values[0], true, false, false, p))
             .child(kui_ui::text_el(ui, kui::tr(ui, "here to open the command menu", "在这里打开命令菜单")).text_size(12.0).text_color(p.secondary));
     }
     form = form.child(test_row);
 
-    // Right column: searchable shortcut reference
-    g_demo.search.placeholder = kui::tr(ui, "Search shortcuts", "搜索快捷键");
-    let sev = g_demo.search.handle_input(ui);
+    // Live held-modifier & matched-row tracking for reference list
+    if !any_recording && !ui.is_focused(d.search.id) {
+        update_held_from_events(ui, d.held_ctrl, d.held_alt, d.held_shift, d.held_meta);
+        var ei: i64 = 0;
+        while ei < ui.events.len {
+            let ev = ui.events[ei];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let k = ui.event_key_name(ev);
+                if !is_modifier_key(k) {
+                    var ri: i64 = 0;
+                    while ri < 9 {
+                        if matches_keystroke(d.platform, d.values[ri], ev, k) {
+                            d.matched_row = ri;
+                            d.matched_at = now;
+                            break;
+                        }
+                        ri += 1;
+                    }
+                }
+            }
+            ei += 1;
+        }
+    } else {
+        d.held_ctrl = false;
+        d.held_alt = false;
+        d.held_shift = false;
+        d.held_meta = false;
+    }
+    let demo_held_any = d.held_ctrl || d.held_alt || d.held_shift || d.held_meta;
+    let match_active = d.matched_row >= 0 && (rm || (now - d.matched_at) < 0.75);
+    if !rm && d.matched_row >= 0 && (now - d.matched_at) < 0.75 {
+        ui.request_animation_frame();
+    }
+
+    // Right column: searchable shortcut reference with real input_line
+    d.search.placeholder = kui::tr(ui, "Search shortcuts", "搜索快捷键");
+    let sev = d.search.handle_input(ui);
     if sev == kui::EditEvent.Cancelled {
-        g_demo.search.set_text("");
+        d.search.set_text("");
     }
     let clear_s_id = kui_ui::eid_hash("sc-clear-search");
     if ui.was_clicked(clear_s_id) {
-        g_demo.search.set_text("");
+        d.search.set_text("");
+        ui.set_focus(d.search.id, ui.click_from_keyboard);
     }
-    let q = g_demo.search.text_value();
-    let s_focused = ui.is_focused(g_demo.search.id);
+    let q = d.search.text_value();
+    let s_focused = ui.is_focused(d.search.id);
 
     var search_box = kui_ui::div(ui)
         .w_full()
@@ -1031,23 +1371,16 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .items_center()
         .child(kui::glyph_icon(ui, kui::Glyph.Search, 15.0, p.faint))
         .child(
-            kui_ui::div(ui)
-                .id_u64(g_demo.search.id)
-                .role(kgpui::Role.SearchInput)
-                .aria_label(g_demo.search.placeholder)
-                .tab_index(0)
-                .flex_1()
-                .min_w(0.0)
-                .h_full()
-                .flex_row()
-                .items_center()
-                .cursor_text()
-                .child(
-                    kui_ui::text_el(ui, if q.len == 0 { g_demo.search.placeholder } else { q })
-                        .text_size(13.0)
-                        .text_color(if q.len == 0 { p.faint } else { p.ink })
-                        .truncate()
-                )
+            kui::input_line(
+                ui,
+                d.search,
+                d.search.placeholder,
+                14.0,
+                34.0,
+                p.ink,
+                p.faint,
+                p.focus.opacity(0.22),
+            ).aria_label(d.search.placeholder)
         );
     if q.len > 0 {
         search_box = search_box.child(
@@ -1057,14 +1390,15 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .aria_label(kui::tr(ui, "Clear search", "清空搜索"))
                 .tab_index(0)
                 .flex_none()
-                .size(24.0)
-                .rounded(4.0)
+                .size(26.0)
+                .rounded(r)
                 .hover_bg(p.hover)
                 .cursor_pointer()
+                .focus_ring(p.focus)
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .child(kui::glyph_icon(ui, kui::Glyph.Close, 13.0, p.secondary))
+                .child(kui::glyph_icon(ui, kui::Glyph.Close, 16.0, p.secondary))
         );
     }
 
@@ -1076,23 +1410,25 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .gap(0.0)
         .child(search_box);
     if two_col {
-        list = list.flex_1().min_w(0.0).border_l_1();
+        list = list.flex_1().min_w_0().border_l_1();
     } else {
         list = list.w_full().border_t_1();
     }
 
-    let group_en: const u8[:][3] = ["Workspace", "Navigation", "Editing"];
-    let group_zh: const u8[:][3] = ["工作空间", "导航", "编辑"];
+    let group_en: (const u8[:])[3] = ["Workspace", "Navigation", "Editing"];
+    let group_zh: (const u8[:])[3] = ["工作空间", "导航", "编辑"];
     var any_row = false;
-    for g in 0..3 {
+    var g: i64 = 0;
+    while g < 3 {
         var first_in_group = true;
-        for k in 0..3 {
-            let idx = g * 3 + k;
+        var k_i: i64 = 0;
+        while k_i < 3 {
+            let idx = g * 3 + k_i;
             let name_en = shortcut_name_en(idx);
             let name_zh = shortcut_name_zh(idx);
             let name = kui::tr(ui, name_en, name_zh);
-            let val = g_demo.values[idx];
-            let spoken = platform_spoken(g_demo.platform, val);
+            let val = d.values[idx];
+            let spoken = platform_spoken(d.platform, val);
             let hit = q.len == 0
                 || contains_ci(group_en[g], q)
                 || contains_ci(group_zh[g], q)
@@ -1100,40 +1436,54 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 || contains_ci(name_zh, q)
                 || contains_ci(val, q)
                 || contains_ci(spoken, q);
-            if !hit { continue; }
-            if first_in_group {
-                list = list.child(
-                    kui_ui::div(ui)
-                        .mt(12.0)
-                        .mb(4.0)
-                        .child(kui_ui::text_el(ui, kui::tr(ui, group_en[g], group_zh[g])).text_size(12.0).text_color(p.faint))
-                );
+            if hit {
+                if first_in_group {
+                    list = list.child(
+                        kui_ui::div(ui)
+                            .mt(12.0)
+                            .mb(4.0)
+                            .child(kui_ui::text_el(ui, kui::tr(ui, group_en[g], group_zh[g])).text_size(12.0).text_color(p.faint))
+                    );
+                }
+                let mods_match = !demo_held_any || contains_modifiers(d.platform, val, d.held_ctrl, d.held_alt, d.held_shift, d.held_meta);
+                let is_matched_row = match_active && d.matched_row == idx;
+                var row_el = kui_ui::div(ui)
+                    .w_full()
+                    .min_h(36.0)
+                    .px_pad(4.0)
+                    .gap(8.0)
+                    .rounded(r)
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        kui_ui::div(ui)
+                            .flex_1()
+                            .min_w_0()
+                            .child(kui_ui::text_el(ui, name).text_size(13.0).text_color(if is_matched_row { p.ink } else { p.secondary }).truncate())
+                    );
+                if !first_in_group {
+                    row_el = row_el.border_t_1().border_color(p.line);
+                }
+                if is_matched_row {
+                    row_el = row_el.bg(p.hover);
+                }
+                if !mods_match {
+                    row_el = row_el.opacity(0.38);
+                }
+                if val.len == 0 {
+                    row_el = row_el.child(kui_ui::text_el(ui, kui::tr(ui, "Unassigned", "未设置")).text_size(12.0).text_color(p.faint).flex_none());
+                } else {
+                    let row_pressed = is_matched_row || (demo_held_any && mods_match);
+                    row_el = row_el.child(keycaps_row(ui, d.platform, val, true, row_pressed, false, p));
+                }
+                list = list.child(row_el);
+                any_row = true;
+                first_in_group = false;
             }
-            var row_el = kui_ui::div(ui)
-                .w_full()
-                .min_h(36.0)
-                .gap(8.0)
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    kui_ui::div(ui)
-                        .flex_1()
-                        .min_w(0.0)
-                        .child(kui_ui::text_el(ui, name).text_size(13.0).text_color(p.secondary).truncate())
-                );
-            if !first_in_group {
-                row_el = row_el.border_t_1().border_color(p.line);
-            }
-            if val.len == 0 {
-                row_el = row_el.child(kui_ui::text_el(ui, kui::tr(ui, "Unassigned", "未设置")).text_size(12.0).text_color(p.faint).flex_none());
-            } else {
-                row_el = row_el.child(keycaps_row(ui, g_demo.platform, val, true, false, false, p));
-            }
-            list = list.child(row_el);
-            any_row = true;
-            first_in_group = false;
+            k_i += 1;
         }
+        g += 1;
     }
     if !any_row {
         list = list.child(
@@ -1147,7 +1497,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .id("shortcuts-demo")
         .w_full()
         .max_w(if two_col { 720.0 } else { 522.0 })
-        .min_w(0.0)
+        .min_w_0()
         .border_1()
         .border_color(p.line)
         .rounded(r)

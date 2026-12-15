@@ -1,5 +1,6 @@
-// ImageGeneration — Host-controlled AI image studio with procedural artwork tiles,
-// 4x4->8x8->16x16 progressive diffusion canvas, Upscale/Vary/Download/Retry actions, and model/aspect selectors.
+// ImageGeneration — Host-controlled AI image studio with radial idle dot field, procedural artwork tiles,
+// 4x4->8x8->16x16 progressive diffusion canvas, Upscale/Vary/Download/Retry actions, keyboard nav,
+// Cmd/Ctrl+Return prompt submit, and model/aspect selectors.
 // Exact 1:1 pure-K source-to-source port of KUI registry/src/components/image_generation.rs
 // and apps/story/src/extra_story/image_generation.rs.
 
@@ -92,19 +93,64 @@ struct ImageGeneration {
     fail_next: bool = false,
     downloaded_at: f64 = -10.0,
     last_event: ImageGenerationEvent = ImageGenerationEvent.None,
+    event_ticket: u64 = 0,
+    event_tile_idx: i64 = 0,
+    event_image_id: u8[..32] = [],
 }
 
 fn set_u8_32(dst: u8[..32]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 32) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 32);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 fn set_u8_48(dst: u8[..48]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 48) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 48);
+    while i < n { dst.push(s[i]); i += 1; }
 }
 fn set_u8_64(dst: u8[..64]&, s: const u8[:]) {
     dst.resize(0);
-    for i in 0..min(s.len, 64) { dst.push(s[i]); }
+    var i: i64 = 0;
+    let n = min(s.len, 64);
+    while i < n { dst.push(s[i]); i += 1; }
+}
+
+fn image_ratio(w: i64, h: i64, fallback: f32) -> f32 {
+    if w <= 0 || h <= 0 {
+        return kui_ui::clampf(fallback, 0.2, 5.0);
+    }
+    kui_ui::clampf((w as f32) / h, 0.2, 5.0)
+}
+
+fn accepts_update(tile: const Tile&, ticket: u64) -> bool {
+    (tile.status == TileStatus.Running || tile.status == TileStatus.Upscaling) && tile.ticket == ticket
+}
+
+fn prepare_tile(tile: Tile&, ticket: u64, has_var: bool, var_of: const u8[:], req_aspect: f32) {
+    tile.ticket = ticket;
+    tile.status = TileStatus.Running;
+    tile.operation = if has_var { TileOperation.Variation } else { TileOperation.Generate };
+    tile.has_variation_of = has_var;
+    if has_var {
+        set_u8_32(tile.variation_of, var_of);
+    } else {
+        tile.variation_of.resize(0);
+        tile.has_image = false;
+        tile.aspect = kui_ui::clampf(req_aspect, 0.2, 5.0);
+    }
+    tile.requested_aspect = kui_ui::clampf(req_aspect, 0.2, 5.0);
+    tile.progress = 0.0;
+    tile.visual.reset(0.0);
+    tile.error_en.resize(0);
+    tile.error_zh.resize(0);
+}
+
+fn stop_tile(tile: Tile&) {
+    if tile.status == TileStatus.Running || tile.status == TileStatus.Upscaling {
+        tile.status = if tile.has_image { TileStatus.Ready } else { TileStatus.Stopped };
+    }
 }
 
 fn requested_ratio(idx: i64) -> f32 {
@@ -128,12 +174,12 @@ fn suggestion_text(ui: const kui_ui::Ui&, idx: i64) -> const u8[:] {
 }
 
 fn model_name(idx: i64) -> const u8[:] {
-    let names: const u8[:][3] = ["GPT Image", "Gemini", "Grok"];
+    let names: (const u8[:])[3] = ["GPT Image", "Gemini", "Grok"];
     names[max(0, min(2, idx))]
 }
 
 fn aspect_name(idx: i64) -> const u8[:] {
-    let names: const u8[:][3] = ["1:1", "4:5", "16:9"];
+    let names: (const u8[:])[3] = ["1:1", "4:5", "16:9"];
     names[max(0, min(2, idx))]
 }
 
@@ -161,6 +207,77 @@ fn make_sample_image(ticket: u64, scene_idx: i64, upscaled: bool, vseed: i64) ->
     img
 }
 
+fn new() -> ImageGeneration {
+    var st = ImageGeneration {
+        initialized: true,
+        editor: kui::editor_new("image-gen-prompt", kui::InputMode.Multi, ""),
+        model_idx: 0,
+        aspect_idx: 0,
+        has_selected: false,
+        selected: 0,
+        cursor: 0,
+        serial: 0,
+        fail_next: false,
+        downloaded_at: -10.0,
+        ..
+    };
+    var i: i64 = 0;
+    while i < 4 {
+        st.tiles[i].visual = kui_ui::slide_new(0.0);
+        i += 1;
+    }
+    st
+}
+
+fn set_prompt(st: ImageGeneration&, text: const u8[:]) {
+    st.editor.set_text(text);
+}
+
+fn set_progress(st: ImageGeneration&, ticket: u64, prog: f32, rm: bool) -> bool {
+    var i: i64 = 0;
+    while i < 4 {
+        if accepts_update(st.tiles[i], ticket) {
+            let clamped = kui_ui::clamp01(prog);
+            st.tiles[i].progress = clamped;
+            st.tiles[i].visual.duration(clamped, 0.24, rm);
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn finish(st: ImageGeneration&, ticket: u64, img: GeneratedImage, rm: bool) -> bool {
+    var i: i64 = 0;
+    while i < 4 {
+        if accepts_update(st.tiles[i], ticket) {
+            st.tiles[i].image = img;
+            st.tiles[i].has_image = true;
+            st.tiles[i].aspect = image_ratio(img.width, img.height, st.tiles[i].requested_aspect);
+            st.tiles[i].status = TileStatus.Ready;
+            st.tiles[i].progress = 1.0;
+            st.tiles[i].visual.duration(1.0, 0.24, rm);
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+fn fail(st: ImageGeneration&, ticket: u64, err_en: const u8[:], err_zh: const u8[:]) -> bool {
+    var i: i64 = 0;
+    while i < 4 {
+        if accepts_update(st.tiles[i], ticket) {
+            st.tiles[i].status = TileStatus.Failed;
+            set_u8_64(st.tiles[i].error_en, err_en);
+            set_u8_64(st.tiles[i].error_zh, err_zh);
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 // Render crisp procedural architectural interior artwork matching the 4 KUI room samples.
 fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -> kui_ui::El {
     var dl = kui_ui::DrawList { .. };
@@ -168,7 +285,6 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
     let idx = img.scene_idx % 4;
     let shift = ((img.variant_seed % 3) as f32) * 0.04;
 
-    // Warm sunlit wall palette per scene
     let wall = if idx == 0 { kui_ui::rgb(0xe8dfd3) }
         else if idx == 1 { kui_ui::rgb(0xdccbb8) }
         else if idx == 2 { kui_ui::rgb(0xe4e0d8) }
@@ -187,11 +303,9 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
         else { kui_ui::rgb(0x9a5b44) };
     let shadow_c = kui_ui::rgb(0x3a2d22).opacity(0.16);
 
-    // Background plaster wall
     pb.add_rect(0.0, 0.0, w, h);
     pb.fill_into(dl, wall);
 
-    // Subtle sunlit diagonal light shaft across wall
     pb.reset();
     pb.move_to(kui_ui::point(w * (0.14 + shift), 0.0));
     pb.line_to(kui_ui::point(w * (0.68 + shift), 0.0));
@@ -200,7 +314,6 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
     pb.close();
     pb.fill_into(dl, sun_c.opacity(0.52));
 
-    // Recessed architectural arch / window frame
     let arch_x = w * (0.18 + shift * 0.5);
     let arch_w = w * 0.34;
     let arch_top = h * 0.14;
@@ -212,18 +325,15 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
     pb.add_rounded_rect(arch_x + 5.0, arch_top + 5.0, arch_w - 10.0, arch_bot - arch_top - 10.0, (arch_w - 10.0) * 0.5, (arch_w - 10.0) * 0.5);
     pb.fill_into(dl, sun_c.opacity(0.85));
 
-    // Warm oak floor plane
     let fy = h * 0.68;
     pb.reset();
     pb.add_rect(0.0, fy, w, h - fy);
     pb.fill_into(dl, floor_c);
 
-    // Floor horizon shadow
     pb.reset();
     pb.add_rect(0.0, fy, w, 3.0);
     pb.fill_into(dl, shadow_c);
 
-    // Minimalist oak table / console
     let tx = w * (0.48 - shift * 0.4);
     let tw = w * 0.38;
     let ty = h * 0.57;
@@ -235,7 +345,6 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
     pb.add_rect(tx + tw * 0.84, ty + h * 0.045, max(3.0, w * 0.025), h * 0.24);
     pb.fill_into(dl, kui_ui::rgb(0x694c33));
 
-    // Ceramic terracotta vessel / glazed cup on table
     let vx = tx + tw * 0.46;
     let vy = ty - h * 0.11;
     pb.reset();
@@ -245,7 +354,6 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
     pb.add_rounded_rect(vx - w * 0.02, vy - h * 0.015, w * 0.04, h * 0.04, 2.0, 2.0);
     pb.fill_into(dl, accent);
 
-    // Framed minimal artwork on right wall
     if idx == 1 || idx == 3 {
         pb.reset();
         pb.add_rounded_rect(w * 0.62, h * 0.16, w * 0.22, h * 0.28, 2.0, 2.0);
@@ -256,7 +364,6 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
         pb.fill_into(dl, accent.opacity(0.8));
     }
 
-    // Diagonal window mullion shadows
     pb.reset();
     pb.move_to(kui_ui::point(w * 0.24, fy));
     pb.line_to(kui_ui::point(w * 0.62, fy));
@@ -268,49 +375,72 @@ fn render_artwork_canvas(ui: kui_ui::Ui&, w: f32, h: f32, img: GeneratedImage) -
     kui_ui::canvas_el(ui, w, h, dl.vertices)
 }
 
+// Radial dot-field canvas for Empty / Idle state (8px grid, diameter 1.25 + strength * 3.0)
+fn render_idle_dot_canvas(ui: kui_ui::Ui&, side: f32, p: kui::Paint) -> kui_ui::El {
+    var dl = kui_ui::DrawList { .. };
+    var pb = kui_ui::PathBuilder { .. };
+    let cx = side * 0.5;
+    let cy = side * 0.5;
+    let max_r = max(1.0, side * 0.48);
+    var y: f32 = 4.0;
+    while y < side - 2.0 {
+        var x: f32 = 4.0;
+        while x < side - 2.0 {
+            let dx = x - cx;
+            let dy = y - cy;
+            let dist = sqrt(dx * dx + dy * dy);
+            let strength = kui_ui::clamp01(1.0 - dist / max_r);
+            let diam = 1.25 + strength * 3.0;
+            let alpha = 0.14 + strength * 0.40;
+            pb.reset();
+            pb.add_circle(x, y, diam * 0.5, 8);
+            pb.fill_into(dl, p.secondary.opacity(alpha));
+            x += 8.0;
+        }
+        y += 8.0;
+    }
+    kui_ui::canvas_el(ui, side, side, dl.vertices)
+}
+
 fn start_one_tile(st: ImageGeneration&, idx: i64, is_variation: bool, now: f64) {
     if idx < 0 || idx >= 4 { return; }
     st.serial += 1;
     let ticket = st.serial;
     let ratio = requested_ratio(st.aspect_idx);
-    let fail = (is_variation || idx == 1) && st.fail_next;
-    if fail { st.fail_next = false; }
+    let fail_this = (is_variation || idx == 1) && st.fail_next;
+    if fail_this { st.fail_next = false; }
 
-    st.tiles[idx].ticket = ticket;
-    st.tiles[idx].status = TileStatus.Running;
-    st.tiles[idx].progress = 0.0;
-    st.tiles[idx].started_at = now;
-    st.tiles[idx].will_fail = fail;
-    st.tiles[idx].visual.reset(0.0);
-    st.tiles[idx].operation = if is_variation { TileOperation.Variation } else { TileOperation.Generate };
-    st.tiles[idx].has_variation_of = is_variation;
+    var var_of: u8[..32] = [];
     if is_variation && st.tiles[idx].has_image {
-        set_u8_32(st.tiles[idx].variation_of, st.tiles[idx].image.id);
+        set_u8_32(var_of, st.tiles[idx].image.id);
     }
-    st.tiles[idx].requested_aspect = ratio;
-    if !is_variation {
-        st.tiles[idx].has_image = false;
-        st.tiles[idx].aspect = ratio;
-    }
-    st.tiles[idx].error_en.resize(0);
-    st.tiles[idx].error_zh.resize(0);
+    prepare_tile(st.tiles[idx], ticket, is_variation, var_of, ratio);
+    st.tiles[idx].started_at = now;
+    st.tiles[idx].will_fail = fail_this;
+    st.event_ticket = ticket;
+    st.event_tile_idx = idx;
     st.last_event = ImageGenerationEvent.Generate;
 }
 
 fn generate_all(st: ImageGeneration&, now: f64) {
     if st.editor.value.len == 0 { return; }
     st.has_selected = false;
-    for i in 0..4 {
+    var i: i64 = 0;
+    while i < 4 {
         start_one_tile(st, i, false, now);
+        i += 1;
     }
 }
 
 fn stop_all(st: ImageGeneration&) {
-    for i in 0..4 {
+    var i: i64 = 0;
+    while i < 4 {
         if st.tiles[i].status == TileStatus.Running || st.tiles[i].status == TileStatus.Upscaling {
-            st.tiles[i].status = if st.tiles[i].has_image { TileStatus.Ready } else { TileStatus.Stopped };
+            st.event_ticket = st.tiles[i].ticket;
+            stop_tile(st.tiles[i]);
             st.last_event = ImageGenerationEvent.Cancel;
         }
+        i += 1;
     }
 }
 
@@ -328,97 +458,122 @@ fn upscale_selected(st: ImageGeneration&, now: f64) {
     st.tiles[i].started_at = now;
     st.tiles[i].will_fail = false;
     st.tiles[i].visual.reset(0.0);
+    st.event_ticket = st.serial;
+    st.event_tile_idx = i;
+    set_u8_32(st.event_image_id, st.tiles[i].image.id);
     st.last_event = ImageGenerationEvent.Upscale;
 }
 
 fn init_image_gen(st: ImageGeneration&, ui: const kui_ui::Ui&) {
     let is_zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     if !st.initialized {
-        st.initialized = true;
-        st.editor = kui::editor_new("image-gen-prompt", kui::InputMode.Multi, "");
+        st = new();
         st.editor.set_text(default_prompt(ui));
         st.last_chinese = is_zh;
-        st.model_idx = 0;
-        st.aspect_idx = 0;
-        st.cursor = 0;
-        st.has_selected = true;
-        st.selected = 0;
-        for i in 0..4 {
-            st.serial += 1;
-            let img = make_sample_image(st.serial, i, false, 0);
-            st.tiles[i].ticket = st.serial;
-            st.tiles[i].status = TileStatus.Ready;
-            st.tiles[i].progress = 1.0;
-            st.tiles[i].visual = kui_ui::slide_new(1.0);
-            st.tiles[i].has_image = true;
-            st.tiles[i].image = img;
-            st.tiles[i].aspect = kui_ui::clampf(img.width / (img.height as f32), 0.72, 1.6);
-            st.tiles[i].requested_aspect = 1.0;
-        }
+        generate_all(st, kui_ui::now_secs());
     } else if !st.user_edited && st.last_chinese != is_zh {
         st.editor.set_text(default_prompt(ui));
         st.last_chinese = is_zh;
     }
 }
 
+fn all_tiles_empty(st: const ImageGeneration&) -> bool {
+    var i: i64 = 0;
+    while i < 4 {
+        if st.tiles[i].status != TileStatus.Empty { return false; }
+        i += 1;
+    }
+    true
+}
+
+fn any_tile_busy(st: const ImageGeneration&) -> bool {
+    var i: i64 = 0;
+    while i < 4 {
+        if st.tiles[i].status == TileStatus.Running || st.tiles[i].status == TileStatus.Upscaling {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
 fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let now = kui_ui::now_secs();
     let base = kui_ui::eid_hash("image-generation");
+    let grid_id = kui_ui::eid_hash("image-grid");
+    st.last_event = ImageGenerationEvent.None;
 
-    // Advance simulated 4-step generation / upscaling progress (960ms total)
-    var any_busy = false;
-    for i in 0..4 {
-        if st.tiles[i].status == TileStatus.Running || st.tiles[i].status == TileStatus.Upscaling {
-            let elapsed = max(0.0, now - st.tiles[i].started_at) as f32;
-            let step = floor(elapsed / 0.24) + 1.0;
-            let frac = kui_ui::clamp01(step / 4.0);
-            st.tiles[i].progress = frac;
-            st.tiles[i].visual.duration(frac, 0.24, rm);
-            if elapsed >= 0.96 || rm {
-                if st.tiles[i].will_fail {
-                    st.tiles[i].status = TileStatus.Failed;
-                    set_u8_64(st.tiles[i].error_en, "Sample failure — retry");
-                    set_u8_64(st.tiles[i].error_zh, "样例失败，请重试");
-                } else {
-                    let is_up = st.tiles[i].status == TileStatus.Upscaling;
-                    let vseed = if st.tiles[i].operation == TileOperation.Variation { st.tiles[i].image.variant_seed + 1 } else { 0 };
-                    let img = make_sample_image(st.tiles[i].ticket, i, is_up, vseed);
-                    st.tiles[i].image = img;
-                    st.tiles[i].has_image = true;
-                    st.tiles[i].aspect = kui_ui::clampf(img.width / (img.height as f32), 0.72, 1.6);
-                    st.tiles[i].status = TileStatus.Ready;
-                    st.tiles[i].progress = 1.0;
-                    st.tiles[i].visual.duration(1.0, 0.24, rm);
-                }
-            } else {
-                any_busy = true;
-            }
-        }
-    }
-    if any_busy { ui.request_animation_frame(); }
+    let any_busy = any_tile_busy(st);
 
-    // Handle interactions
+    // Handle prompt editor interactions (including Cmd/Ctrl+Return submit!)
     if ui.was_clicked(st.editor.id) { ui.set_focus(st.editor.id, false); }
-    if st.editor.handle_input(ui) == kui::EditEvent.Changed { st.user_edited = true; }
-
-    for mi in 0..3 {
-        if ui.was_clicked(kui_ui::eid_index(base, 10 + mi)) { st.model_idx = mi; }
+    let ed_ev = st.editor.handle_input(ui, false, true);
+    if ed_ev == kui::EditEvent.Changed {
+        st.user_edited = true;
+    } else if ed_ev == kui::EditEvent.Submitted && !any_busy {
+        generate_all(st, now);
     }
-    for ai in 0..3 {
+
+    var mi: i64 = 0;
+    while mi < 3 {
+        if ui.was_clicked(kui_ui::eid_index(base, 10 + mi)) { st.model_idx = mi; }
+        mi += 1;
+    }
+    var ai: i64 = 0;
+    while ai < 3 {
         if ui.was_clicked(kui_ui::eid_index(base, 20 + ai)) { st.aspect_idx = ai; }
+        ai += 1;
     }
     let gen_id = kui_ui::eid_hash("image-generate");
     if ui.was_clicked(gen_id) {
         if any_busy { stop_all(st); } else { generate_all(st, now); }
     }
-    let fail_id = kui_ui::eid_hash("image-example-fail");
-    if ui.was_clicked(fail_id) { st.fail_next = !st.fail_next; }
 
     let primary = if st.has_selected { st.selected } else { st.cursor };
     let primary_tile_id = kui_ui::eid_index(base, 40 + primary);
+
+    // Keyboard navigation on #image-grid or active tile: Escape / Return / Space / Left / Up / Right / Down
+    let grid_focused = ui.is_focused(grid_id) || ui.is_focused(primary_tile_id);
+    if grid_focused && !all_tiles_empty(st) {
+        var ev_i: i64 = 0;
+        while ev_i < ui.events.len {
+            let ev = ui.events[ev_i];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let k = ui.event_key_name(ev);
+                if k == "Escape" && st.has_selected {
+                    st.has_selected = false;
+                    ui.focused_eid = grid_id;
+                    st.last_event = ImageGenerationEvent.Select;
+                } else if k == "Return" || k == "Space" {
+                    let cur = st.cursor;
+                    if st.tiles[cur].status == TileStatus.Ready {
+                        if st.has_selected && st.selected == cur {
+                            st.has_selected = false;
+                        } else {
+                            st.has_selected = true;
+                            st.selected = cur;
+                        }
+                        st.last_event = ImageGenerationEvent.Select;
+                    }
+                } else if k == "Left" || k == "Up" {
+                    st.cursor = max(0, st.cursor - 1);
+                    if st.has_selected && st.tiles[st.cursor].status == TileStatus.Ready {
+                        st.selected = st.cursor;
+                    }
+                } else if k == "Right" || k == "Down" {
+                    st.cursor = min(3, st.cursor + 1);
+                    if st.has_selected && st.tiles[st.cursor].status == TileStatus.Ready {
+                        st.selected = st.cursor;
+                    }
+                }
+            }
+            ev_i += 1;
+        }
+    }
+
     if ui.was_clicked(primary_tile_id) && st.tiles[primary].status == TileStatus.Ready {
         if st.has_selected && st.selected == primary {
             st.has_selected = false;
@@ -429,7 +584,8 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
         st.last_event = ImageGenerationEvent.Select;
     }
 
-    for ti in 0..4 {
+    var ti: i64 = 0;
+    while ti < 4 {
         let thumb_id = kui_ui::eid_index(base, 60 + ti);
         if ui.was_clicked(thumb_id) {
             st.cursor = ti;
@@ -439,6 +595,7 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
             } else {
                 st.has_selected = false;
             }
+            st.last_event = ImageGenerationEvent.Select;
         }
         let retry_id = kui_ui::eid_index(base, 80 + ti);
         if ui.was_clicked(retry_id) && st.tiles[ti].status == TileStatus.Failed {
@@ -456,6 +613,7 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
             st.tiles[ti].error_en.resize(0);
             st.tiles[ti].error_zh.resize(0);
         }
+        ti += 1;
     }
 
     let up_id = kui_ui::eid_hash("image-upscale");
@@ -467,222 +625,324 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
         start_one_tile(st, idx, true, now);
     }
     let dl_id = kui_ui::eid_hash("image-download");
-    if ui.was_clicked(dl_id) {
+    if ui.was_clicked(dl_id) && st.has_selected {
         st.downloaded_at = now;
+        set_u8_32(st.event_image_id, st.tiles[st.selected].image.id);
         st.last_event = ImageGenerationEvent.Download;
     }
-    for si in 0..3 {
+    var si: i64 = 0;
+    while si < 3 {
         let sid = kui_ui::eid_index(base, 110 + si);
         if ui.was_clicked(sid) {
             st.editor.set_text(suggestion_text(ui, si));
             st.user_edited = true;
         }
+        si += 1;
     }
 
-    let cur_primary = if st.has_selected { st.selected } else { st.cursor };
-    let side = min(410.0, max(260.0, ui.viewport_w - 96.0));
-    let tile = st.tiles[cur_primary];
-    let raw_prog, p_anim = st.tiles[cur_primary].visual.value(rm);
-    if p_anim { ui.request_animation_frame(); }
-    let prog = kui_ui::clamp01(raw_prog);
+    let measured_w = ui.bounds_of(base).size.width;
+    let card_w = if measured_w > 1.0 { measured_w } else { min(522.0, max(240.0, ui.viewport_w - 24.0)) };
+    let side = min(440.0, max(200.0, card_w - 34.0));
+    let is_idle = all_tiles_empty(st);
 
-    let tile_h = min(280.0, max(180.0, side / max(0.72, tile.aspect)));
-    let tile_status_lbl = match tile.status {
-        Empty => kui::tr(ui, "Waiting", "等待生成"),
-        Running => kui::tr(ui, "Generating", "生成中"),
-        Ready => kui::tr(ui, "Image ready", "图片已生成"),
-        Failed => kui::tr(ui, "Failed", "生成失败"),
-        Stopped => kui::tr(ui, "Stopped", "已停止"),
-        Upscaling => kui::tr(ui, "Upscaling", "放大中"),
-    };
-
-    var tile_view = kui_ui::div(ui)
-        .id_u64(kui_ui::eid_index(base, 40 + cur_primary))
-        .role(kgpui::Role.Button)
-        .aria_label(str(tile_status_lbl, " ", cur_primary + 1))
-        .tab_index(0)
-        .w(side)
-        .h(tile_h)
-        .relative()
-        .overflow_hidden()
-        .rounded(r)
-        .border(if st.has_selected && st.selected == cur_primary { 2.0 } else { 1.0 })
-        .border_color(if st.has_selected && st.selected == cur_primary { p.bright } else { p.line })
-        .bg(p.tray)
-        .cursor_pointer();
-
-    if tile.has_image {
-        tile_view = tile_view.child(render_artwork_canvas(ui, side, tile_h, tile.image));
-    }
-    if tile.status == TileStatus.Running || tile.status == TileStatus.Upscaling {
-        if tile.status == TileStatus.Running {
-            let cells: i64 = if prog < 0.33 { 4 } else if prog < 0.66 { 8 } else { 12 };
-            var ddl = kui_ui::DrawList { .. };
-            var dpb = kui_ui::PathBuilder { .. };
-            let cw = side / cells;
-            let ch = tile_h / cells;
-            for gy in 0..cells {
-                for gx in 0..cells {
-                    let hash = (gx * 37 + gy * 53 + cur_primary * 17) % 13;
-                    let alpha = 0.04 + hash * 0.012;
-                    let col = p.tray.blend(p.bright.opacity(alpha));
-                    dpb.reset();
-                    dpb.add_rect(gx * cw, gy * ch, cw + 0.5, ch + 0.5);
-                    dpb.fill_into(ddl, col);
-                }
-            }
-            tile_view = tile_view.child(kui_ui::div(ui).absolute().inset_0().child(kui_ui::canvas_el(ui, side, tile_h, ddl.vertices)));
-        } else {
-            tile_view = tile_view.child(kui_ui::div(ui).absolute().inset_0().bg(p.panel.opacity(0.35 * (1.0 - prog))));
+    var stage_el = kui_ui::div(ui);
+    if is_idle {
+        // Complete #image-idle state with radial dot-field canvas, dimension label, and clickable suggestions
+        var sug_list = kui_ui::div(ui).w_full().flex_col().items_center().gap(6.0);
+        si = 0;
+        while si < 3 {
+            let stxt = suggestion_text(ui, si);
+            let sid = kui_ui::eid_index(base, 110 + si);
+            sug_list = sug_list.child(
+                kui_ui::div(ui)
+                    .id_u64(sid)
+                    .role(kgpui::Role.Button)
+                    .aria_label(stxt)
+                    .tab_index(0)
+                    .focus_ring(p.focus)
+                    .px_pad(10.0)
+                    .py_pad(6.0)
+                    .rounded(r)
+                    .border_1()
+                    .border_color(p.line)
+                    .bg(p.panel.opacity(0.88))
+                    .hover_bg(p.hover)
+                    .cursor_pointer()
+                    .child(kui_ui::text_el(ui, stxt).text_size(12.0).text_color(p.secondary))
+            );
+            si += 1;
         }
-        let pct_i = (prog * 100.0 + 0.5) as i64;
-        tile_view = tile_view.child(
-            kui_ui::div(ui)
-                .absolute()
-                .bottom(8.0)
-                .left(8.0)
-                .h(24.0)
-                .px_pad(8.0)
-                .rounded_full()
-                .bg(kgpui::black().opacity(0.55))
-                .flex_row()
-                .items_center()
-                .child(kui_ui::text_el(ui, str(tile_status_lbl, " ", pct_i, "%")).text_size(12.0).text_color(kgpui::white()).whitespace_nowrap())
-        );
-    } else if tile.status == TileStatus.Failed {
-        let err_s = kui::tr(ui, tile.error_en, tile.error_zh);
-        var fail_box = kui_ui::div(ui)
-            .absolute()
-            .inset_0()
-            .bg(p.panel.opacity(0.88))
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap(8.0)
-            .child(kui_ui::text_el(ui, str(tile_status_lbl, " · ", err_s)).text_size(12.5).text_color(p.danger))
+
+        stage_el = kui_ui::div(ui)
+            .id("image-idle")
+            .relative()
+            .w(side)
+            .h(side)
+            .rounded(r)
+            .border_1()
+            .border_color(p.line)
+            .bg(p.tray)
+            .overflow_hidden()
+            .child(kui_ui::div(ui).absolute().inset_0().child(render_idle_dot_canvas(ui, side, p)))
             .child(
                 kui_ui::div(ui)
-                    .id_u64(kui_ui::eid_index(base, 80 + cur_primary))
-                    .role(kgpui::Role.Button)
-                    .aria_label(kui::tr(ui, "Retry", "重试"))
-                    .tab_index(0)
-                    .h(30.0)
-                    .px_pad(12.0)
-                    .rounded(8.0)
-                    .bg(p.panel)
-                    .border_1()
-                    .border_color(p.line)
-                    .hover_bg(p.hover)
-                    .flex_row()
-                    .items_center()
-                    .cursor_pointer()
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Retry", "重试")).text_size(12.5).text_color(p.ink).whitespace_nowrap())
-            );
-        if tile.has_image {
-            fail_box = fail_box.child(
+                    .absolute()
+                    .top(10.0)
+                    .right(12.0)
+                    .child(kui_ui::text_el(ui, aspect_dims(st.aspect_idx)).text_size(12.0).text_color(p.faint).whitespace_nowrap())
+            )
+            .child(
                 kui_ui::div(ui)
-                    .id_u64(kui_ui::eid_index(base, 90 + cur_primary))
-                    .role(kgpui::Role.Button)
-                    .aria_label(kui::tr(ui, "Restore original", "恢复原图"))
-                    .tab_index(0)
-                    .h(30.0)
-                    .px_pad(12.0)
-                    .rounded(8.0)
-                    .bg(p.panel)
-                    .border_1()
-                    .border_color(p.line)
-                    .hover_bg(p.hover)
+                    .absolute()
+                    .inset_0()
+                    .p(16.0)
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap(12.0)
+                    .child(
+                        kui_ui::text_el(ui, kui::tr(ui, "Describe an image, then generate", "描述画面，然后点击生成"))
+                            .text_size(14.0)
+                            .font_medium()
+                            .text_color(p.ink)
+                    )
+                    .child(sug_list)
+            );
+    } else {
+        let cur_primary = if st.has_selected { st.selected } else { st.cursor };
+        let tile = st.tiles[cur_primary];
+        let raw_prog, p_anim = st.tiles[cur_primary].visual.value(rm);
+        if p_anim { ui.request_animation_frame(); }
+        let prog = kui_ui::clamp01(raw_prog);
+
+        let tile_h = min(520.0, max(120.0, side / kui_ui::clampf(tile.aspect, 0.2, 5.0)));
+        let tile_status_lbl = match tile.status {
+            Empty => kui::tr(ui, "Waiting", "等待生成"),
+            Running => kui::tr(ui, "Generating", "生成中"),
+            Ready => kui::tr(ui, "Image ready", "图片已生成"),
+            Failed => kui::tr(ui, "Failed", "生成失败"),
+            Stopped => kui::tr(ui, "Stopped", "已停止"),
+            Upscaling => kui::tr(ui, "Upscaling", "放大中"),
+        };
+
+        let cur_tile_eid = kui_ui::eid_index(base, 40 + cur_primary);
+        let tile_selected = st.has_selected && st.selected == cur_primary;
+        let tile_border = if tile_selected {
+            p.bright
+        } else if tile.status == TileStatus.Ready && ui.is_hovered(cur_tile_eid) {
+            p.ink.opacity(0.24)
+        } else {
+            p.ink.opacity(0.07)
+        };
+
+        var tile_view = kui_ui::div(ui)
+            .id_u64(cur_tile_eid)
+            .role(kgpui::Role.Button)
+            .aria_label(str(tile_status_lbl, " ", cur_primary + 1))
+            .tab_index(0)
+            .focus_ring(p.focus)
+            .w(side)
+            .h(tile_h)
+            .relative()
+            .overflow_hidden()
+            .rounded(r)
+            .border(if tile_selected { 2.0 } else { 1.0 })
+            .border_color(tile_border)
+            .bg(p.tray)
+            .cursor_pointer();
+
+        if tile.has_image {
+            tile_view = tile_view.child(render_artwork_canvas(ui, side, tile_h, tile.image));
+        }
+        if tile.status == TileStatus.Running || tile.status == TileStatus.Upscaling {
+            if tile.status == TileStatus.Running {
+                let cells: i64 = if prog < 0.33 { 4 } else if prog < 0.66 { 8 } else { 16 };
+                var ddl = kui_ui::DrawList { .. };
+                var dpb = kui_ui::PathBuilder { .. };
+                let cw = side / cells;
+                let ch = tile_h / cells;
+                var gy: i64 = 0;
+                while gy < cells {
+                    var gx: i64 = 0;
+                    while gx < cells {
+                        let hash = (gx * 37 + gy * 53 + cur_primary * 17) % 13;
+                        let alpha = 0.025 + hash * 0.004;
+                        let col = p.tray.blend(p.bright.opacity(alpha));
+                        dpb.reset();
+                        dpb.add_rect(gx * cw, gy * ch, cw + 0.5, ch + 0.5);
+                        dpb.fill_into(ddl, col);
+                        gx += 1;
+                    }
+                    gy += 1;
+                }
+                tile_view = tile_view.child(kui_ui::div(ui).absolute().inset_0().child(kui_ui::canvas_el(ui, side, tile_h, ddl.vertices)));
+            } else {
+                tile_view = tile_view.child(kui_ui::div(ui).absolute().inset_0().bg(p.panel.opacity(0.35 * (1.0 - prog))));
+            }
+            let pct_i = (prog * 100.0 + 0.5) as i64;
+            tile_view = tile_view.child(
+                kui_ui::div(ui)
+                    .absolute()
+                    .bottom(8.0)
+                    .left(8.0)
+                    .h(24.0)
+                    .pl(5.0)
+                    .pr(8.0)
+                    .rounded_full()
+                    .bg(kgpui::black().opacity(0.50))
                     .flex_row()
                     .items_center()
-                    .cursor_pointer()
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Restore original", "恢复原图")).text_size(12.5).text_color(p.ink).whitespace_nowrap())
+                    .child(kui_ui::text_el(ui, str(tile_status_lbl, " ", pct_i, "%")).text_size(12.0).text_color(kgpui::white()).whitespace_nowrap())
             );
-        }
-        tile_view = tile_view.child(fail_box);
-    } else if tile.status != TileStatus.Ready {
-        tile_view = tile_view.child(
-            kui_ui::div(ui)
+        } else if tile.status == TileStatus.Failed {
+            let err_s = kui::tr(ui, tile.error_en, tile.error_zh);
+            var fail_box = kui_ui::div(ui)
                 .absolute()
                 .inset_0()
-                .flex_row()
+                .bg(p.panel.opacity(0.88))
+                .flex_col()
                 .items_center()
                 .justify_center()
-                .child(kui_ui::text_el(ui, tile_status_lbl).text_size(12.5).text_color(p.secondary))
-        );
+                .gap(8.0)
+                .child(kui_ui::text_el(ui, str(tile_status_lbl, " · ", err_s)).text_size(13.0).text_color(p.danger))
+                .child(
+                    kui_ui::div(ui)
+                        .id_u64(kui_ui::eid_index(base, 80 + cur_primary))
+                        .role(kgpui::Role.Button)
+                        .aria_label(kui::tr(ui, "Retry", "重试"))
+                        .tab_index(0)
+                        .focus_ring(p.focus)
+                        .h(32.0)
+                        .px_pad(12.0)
+                        .rounded(8.0)
+                        .bg(p.panel)
+                        .border_1()
+                        .border_color(p.line)
+                        .hover_bg(p.panel.opacity(0.55))
+                        .flex_row()
+                        .items_center()
+                        .cursor_pointer()
+                        .child(kui_ui::text_el(ui, kui::tr(ui, "Retry", "重试")).text_size(14.0).line_height(20.0).text_color(p.ink).whitespace_nowrap())
+                );
+            if tile.has_image {
+                fail_box = fail_box.child(
+                    kui_ui::div(ui)
+                        .id_u64(kui_ui::eid_index(base, 90 + cur_primary))
+                        .role(kgpui::Role.Button)
+                        .aria_label(kui::tr(ui, "Restore original", "恢复原图"))
+                        .tab_index(0)
+                        .focus_ring(p.focus)
+                        .h(32.0)
+                        .px_pad(12.0)
+                        .rounded(8.0)
+                        .bg(p.panel)
+                        .border_1()
+                        .border_color(p.line)
+                        .hover_bg(p.panel.opacity(0.55))
+                        .flex_row()
+                        .items_center()
+                        .cursor_pointer()
+                        .child(kui_ui::text_el(ui, kui::tr(ui, "Restore original", "恢复原图")).text_size(14.0).line_height(20.0).text_color(p.ink).whitespace_nowrap())
+                );
+            }
+            tile_view = tile_view.child(fail_box);
+        } else if tile.status != TileStatus.Ready {
+            tile_view = tile_view.child(
+                kui_ui::div(ui)
+                    .absolute()
+                    .inset_0()
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .child(kui_ui::text_el(ui, tile_status_lbl).text_size(13.0).text_color(p.secondary))
+            );
+        }
+
+        // 4 Thumbnail selector strip
+        var thumbs = kui_ui::div(ui).w(side).flex_row().flex_wrap().items_center().gap(6.0);
+        ti = 0;
+        while ti < 4 {
+            let is_cur = ti == cur_primary;
+            let t_lbl = str(kui::tr(ui, "Image", "图片"), " ", ti + 1);
+            let t_content = if st.tiles[ti].has_image {
+                render_artwork_canvas(ui, 44.0, 44.0, st.tiles[ti].image)
+            } else {
+                kui_ui::text_el(ui, str(ti + 1)).text_size(12.0).text_color(p.secondary)
+            };
+            thumbs = thumbs.child(
+                kui_ui::div(ui)
+                    .id_u64(kui_ui::eid_index(base, 60 + ti))
+                    .role(kgpui::Role.Button)
+                    .aria_label(t_lbl)
+                    .tab_index(0)
+                    .selected(is_cur)
+                    .size(44.0)
+                    .flex_none()
+                    .overflow_hidden()
+                    .rounded(r)
+                    .border_1()
+                    .border_color(if is_cur { p.ink } else { p.line })
+                    .bg(p.tray)
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .focus_ring(p.focus)
+                    .child(t_content)
+            );
+            ti += 1;
+        }
+
+        stage_el = kui_ui::div(ui)
+            .id_u64(grid_id)
+            .tab_index(0)
+            .flex_col()
+            .items_center()
+            .gap(10.0)
+            .child(tile_view)
+            .child(thumbs);
     }
 
-    // 4 Thumbnail selector strip
-    var thumbs = kui_ui::div(ui).w(side).flex_row().items_center().gap(6.0);
-    for ti in 0..4 {
-        let is_cur = ti == cur_primary;
-        let t_lbl = str(kui::tr(ui, "Image", "图片"), " ", ti + 1);
-        let t_content = if st.tiles[ti].has_image {
-            render_artwork_canvas(ui, 44.0, 44.0, st.tiles[ti].image)
-        } else {
-            kui_ui::text_el(ui, str(ti + 1)).text_size(12.0).text_color(p.secondary)
-        };
-        thumbs = thumbs.child(
-            kui_ui::div(ui)
-                .id_u64(kui_ui::eid_index(base, 60 + ti))
-                .role(kgpui::Role.Button)
-                .aria_label(t_lbl)
-                .tab_index(0)
-                .selected(is_cur)
-                .size(44.0)
-                .flex_none()
-                .overflow_hidden()
-                .rounded(r)
-                .border_1()
-                .border_color(if is_cur { p.ink } else { p.line })
-                .bg(p.tray)
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .focus_ring(p.focus)
-                .child(t_content)
-        );
-    }
-    thumbs = thumbs.child(kui_ui::div(ui).flex_1()).child(
-        kui_ui::text_el(ui, aspect_dims(st.aspect_idx)).text_size(11.0).text_color(p.faint).whitespace_nowrap()
-    );
-
-    // Actions row: Upscale / Vary / Download
+    // Actions row: Upscale / Vary / Download whenever the *selected* tile itself is Ready
     var actions = kui_ui::div(ui).w_full().flex_row().flex_wrap().items_center().gap(8.0);
-    let can_act = st.has_selected && st.tiles[st.selected].status == TileStatus.Ready && !any_busy;
+    let can_act = st.has_selected && st.tiles[st.selected].status == TileStatus.Ready;
     let dl_recent = (now - st.downloaded_at) < 1.8;
+    if dl_recent { ui.request_animation_frame(); }
     let dl_lbl = if dl_recent { kui::tr(ui, "Downloaded", "已下载") } else { kui::tr(ui, "Download", "下载") };
     if can_act {
         let act_ids: u64[3] = [up_id, vary_id, dl_id];
-        for ai in 0..3 {
-            let lbl = if ai == 0 { kui::tr(ui, "Upscale", "放大") } else if ai == 1 { kui::tr(ui, "Vary", "生成变体") } else { dl_lbl };
+        var act_i: i64 = 0;
+        while act_i < 3 {
+            let lbl = if act_i == 0 { kui::tr(ui, "Upscale", "放大") } else if act_i == 1 { kui::tr(ui, "Vary", "生成变体") } else { dl_lbl };
             actions = actions.child(
                 kui_ui::div(ui)
-                    .id_u64(act_ids[ai])
+                    .id_u64(act_ids[act_i])
                     .role(kgpui::Role.Button)
                     .aria_label(lbl)
                     .tab_index(0)
-                    .h(30.0)
+                    .h(32.0)
                     .px_pad(10.0)
                     .flex_none()
                     .rounded(8.0)
                     .bg(p.panel)
                     .border_1()
                     .border_color(p.line)
-                    .hover_bg(p.hover)
+                    .hover_bg(p.panel.opacity(0.55))
                     .flex_row()
                     .items_center()
                     .cursor_pointer()
                     .focus_ring(p.focus)
-                    .child(kui_ui::text_el(ui, lbl).text_size(12.5).font_medium().text_color(p.ink).whitespace_nowrap())
+                    .child(kui_ui::text_el(ui, lbl).text_size(14.0).line_height(20.0).font_medium().text_color(p.ink).whitespace_nowrap())
             );
+            act_i += 1;
         }
     } else if any_busy {
-        for ai in 0..3 {
-            let lbl = if ai == 0 { kui::tr(ui, "Upscale", "放大") } else if ai == 1 { kui::tr(ui, "Vary", "生成变体") } else { kui::tr(ui, "Download", "下载") };
+        var act_i: i64 = 0;
+        while act_i < 3 {
+            let lbl = if act_i == 0 { kui::tr(ui, "Upscale", "放大") } else if act_i == 1 { kui::tr(ui, "Vary", "生成变体") } else { kui::tr(ui, "Download", "下载") };
             actions = actions.child(
                 kui_ui::div(ui)
-                    .h(30.0)
+                    .h(32.0)
                     .px_pad(10.0)
                     .flex_none()
                     .rounded(r)
@@ -690,33 +950,56 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
                     .opacity(0.45)
                     .flex_row()
                     .items_center()
-                    .child(kui_ui::text_el(ui, lbl).text_size(12.5).text_color(p.secondary).whitespace_nowrap())
+                    .child(kui_ui::text_el(ui, lbl).text_size(14.0).line_height(20.0).text_color(p.secondary).whitespace_nowrap())
             );
+            act_i += 1;
         }
     }
 
-    // Prompt editor box
+    // Prompt editor box with real caret & selection (h=76, p=12, 14px, line_height=20)
     let ed_focused = ui.is_focused(st.editor.id);
     let ph = kui::tr(ui, "Describe the image you want", "描述你想要的图片");
-    let prompt_txt: const u8[:] = if st.editor.value.len > 0 { st.editor.value } else { ph };
-    let prompt_box = kui_ui::div(ui)
+    var prompt_box = kui_ui::div(ui)
         .id_u64(st.editor.id)
-        .role(kgpui::Role.TextField)
+        .role(kgpui::Role.MultilineTextInput)
         .aria_label(kui::tr(ui, "Image prompt", "图片描述"))
         .tab_index(0)
+        .relative()
         .w_full()
-        .min_h(60.0)
-        .p(10.0)
+        .h(76.0)
+        .p(12.0)
         .rounded(r)
         .border_1()
         .border_color(if ed_focused { p.focus } else { p.line })
         .bg(p.tray)
-        .cursor_text()
-        .child(kui_ui::text_el(ui, prompt_txt).text_size(13.0).line_height(19.0).text_color(if st.editor.value.len > 0 { p.ink } else { p.faint }));
+        .overflow_y_scroll()
+        .flex_col()
+        .cursor_text();
+
+    if st.editor.value.len == 0 {
+        var ph_row = kui_ui::div(ui).w_full().min_h(20.0).flex_row().items_center();
+        if ed_focused { ph_row = ph_row.child(kui_ui::div(ui).w(1.2).h(17.0).bg(p.ink).flex_none()); }
+        ph_row = ph_row.child(kui_ui::text_el(ui, ph).text_size(14.0).line_height(20.0).text_color(p.faint));
+        prompt_box = prompt_box.child(ph_row);
+    } else {
+        if ed_focused && st.editor.select_all {
+            prompt_box = prompt_box.child(kui_ui::div(ui).absolute().inset_0().rounded(6.0).bg(p.bright.opacity(0.16)));
+        }
+        let val = st.editor.value;
+        let cur = min(val.len, max(0, st.editor.cursor));
+        var row = kui_ui::div(ui).relative().w_full().min_h(20.0).flex_col();
+        row = row.child(kui_ui::text_el(ui, val).w_full().text_size(14.0).line_height(20.0).text_color(p.ink));
+        if ed_focused && !st.editor.select_all {
+            let cx = kui_ui::measure_text_width(val[0..cur], 14.0);
+            row = row.child(kui_ui::div(ui).absolute().top(1.5).left(cx).w(1.2).h(17.0).bg(p.ink));
+        }
+        prompt_box = prompt_box.child(row);
+    }
 
     // Model + aspect + Generate options row
     var options = kui_ui::div(ui).w_full().flex_row().flex_wrap().items_center().gap(6.0);
-    for mi in 0..3 {
+    mi = 0;
+    while mi < 3 {
         let mname = model_name(mi);
         let active = st.model_idx == mi;
         let bm, has_bm = kui::infer_app_brand(mname);
@@ -726,23 +1009,25 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
             .aria_label(mname)
             .tab_index(0)
             .selected(active)
-            .h(30.0)
+            .h(32.0)
             .px_pad(9.0)
             .flex_none()
             .rounded(8.0)
             .bg(if active { p.panel } else { kgpui::transparent_black() })
-            .hover_bg(if active { p.panel } else { p.hover })
+            .hover_bg(if active { p.panel } else { p.panel.opacity(0.55) })
             .when(active) { it.border_1().border_color(p.line) }
             .flex_row()
             .items_center()
             .gap(5.0)
             .cursor_pointer()
             .focus_ring(p.focus);
-        if has_bm { pill = pill.child(kui::brand_mark_el(ui, bm, 14.0, if active { p.ink } else { p.secondary })); }
-        pill = pill.child(kui_ui::text_el(ui, mname).text_size(12.5).text_color(if active { p.ink } else { p.secondary }).whitespace_nowrap());
+        if has_bm { pill = pill.child(kui::brand_mark_el(ui, bm, 15.0, if active { p.ink } else { p.secondary })); }
+        pill = pill.child(kui_ui::text_el(ui, mname).text_size(14.0).line_height(20.0).text_color(if active { p.ink } else { p.secondary }).whitespace_nowrap());
         options = options.child(pill);
+        mi += 1;
     }
-    for ai in 0..3 {
+    ai = 0;
+    while ai < 3 {
         let aname = aspect_name(ai);
         let active = st.aspect_idx == ai;
         options = options.child(
@@ -752,19 +1037,20 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .aria_label(aname)
                 .tab_index(0)
                 .selected(active)
-                .h(30.0)
+                .h(32.0)
                 .px_pad(8.0)
                 .flex_none()
                 .rounded(8.0)
                 .bg(if active { p.panel } else { kgpui::transparent_black() })
-                .hover_bg(if active { p.panel } else { p.hover })
+                .hover_bg(if active { p.panel } else { p.panel.opacity(0.55) })
                 .when(active) { it.border_1().border_color(p.line) }
                 .flex_row()
                 .items_center()
                 .cursor_pointer()
                 .focus_ring(p.focus)
-                .child(kui_ui::text_el(ui, aname).text_size(12.5).text_color(if active { p.ink } else { p.secondary }).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, aname).text_size(14.0).line_height(20.0).text_color(if active { p.ink } else { p.secondary }).whitespace_nowrap())
         );
+        ai += 1;
     }
     let gen_lbl = if any_busy { kui::tr(ui, "Stop", "停止") } else { kui::tr(ui, "Generate", "生成") };
     options = options.child(
@@ -773,7 +1059,7 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
             .role(kgpui::Role.Button)
             .aria_label(gen_lbl)
             .tab_index(0)
-            .h(30.0)
+            .h(32.0)
             .px_pad(12.0)
             .flex_none()
             .rounded(8.0)
@@ -783,28 +1069,76 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
             .items_center()
             .cursor_pointer()
             .focus_ring(p.focus)
-            .child(kui_ui::text_el(ui, gen_lbl).text_size(12.5).font_medium().text_color(p.inverse).whitespace_nowrap())
+            .child(kui_ui::text_el(ui, gen_lbl).text_size(14.0).line_height(20.0).font_medium().text_color(p.inverse).whitespace_nowrap())
     );
 
-    let card = kui_ui::div(ui)
+    kui_ui::div(ui)
         .id_u64(base)
         .role(kgpui::Role.Group)
         .aria_label(kui::tr(ui, "Image generation", "图片生成"))
         .w_full()
         .max_w(522.0)
-        .p(14.0)
+        .p(16.0)
         .rounded(r)
         .border_1()
-        .border_color(p.line)
+        .border_color(if ed_focused { p.line.blend(p.ink.opacity(0.22)) } else { p.line })
         .bg(p.panel)
         .flex_col()
         .items_center()
-        .gap(10.0)
-        .child(tile_view)
-        .child(thumbs)
+        .gap(12.0)
+        .child(stage_el)
         .child(actions)
         .child(prompt_box)
-        .child(options);
+        .child(options)
+}
+
+var preview_states: ImageGeneration[24] = [ImageGeneration { .. }; 24];
+
+fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let slot_idx = if ui.preview_slot >= 0 && ui.preview_slot < 24 { ui.preview_slot } else { 0 };
+    let g_demo .= preview_states[slot_idx];
+    if kui_ui::begin_demo(ui, "demo:image_generation:session", true) {
+        g_demo = ImageGeneration { .. };
+    }
+    init_image_gen(g_demo, ui);
+
+    let p = kui::paint_get();
+    let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let now = kui_ui::now_secs();
+
+    let fail_id = kui_ui::eid_hash("image-example-fail");
+    if ui.was_clicked(fail_id) { g_demo.fail_next = !g_demo.fail_next; }
+
+    // Host-owned 4-step 960ms diffusion simulator matching extra_story/image_generation.rs
+    var sim_busy = false;
+    var i: i64 = 0;
+    while i < 4 {
+        if g_demo.tiles[i].status == TileStatus.Running || g_demo.tiles[i].status == TileStatus.Upscaling {
+            let elapsed = max(0.0, now - g_demo.tiles[i].started_at) as f32;
+            let step = floor(elapsed / 0.24) + 1.0;
+            let frac = kui_ui::clamp01(step / 4.0);
+            let tkt = g_demo.tiles[i].ticket;
+            let _ = set_progress(g_demo, tkt, frac, rm);
+            if elapsed >= 0.96 || rm {
+                if g_demo.tiles[i].will_fail {
+                    let _ = fail(g_demo, tkt, "Sample failure — retry", "样例失败，请重试");
+                } else {
+                    let is_up = g_demo.tiles[i].status == TileStatus.Upscaling;
+                    let vseed = if g_demo.tiles[i].operation == TileOperation.Variation { g_demo.tiles[i].image.variant_seed + 1 } else { 0 };
+                    let img = make_sample_image(tkt, i, is_up, vseed);
+                    let _ = finish(g_demo, tkt, img, rm);
+                }
+            } else {
+                sim_busy = true;
+            }
+        }
+        i += 1;
+    }
+    if sim_busy { ui.request_animation_frame(); }
+
+    let card = render(g_demo, ui);
+    if any_tile_busy(g_demo) { ui.request_animation_frame(); }
 
     let fail_lbl = kui::tr(ui, "Fail one image", "模拟一张图片失败");
     let fail_toggle = kui_ui::div(ui)
@@ -812,19 +1146,19 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
         .role(kgpui::Role.Switch)
         .aria_label(fail_lbl)
         .tab_index(0)
-        .checked(st.fail_next)
+        .checked(g_demo.fail_next)
         .h(30.0)
         .px_pad(10.0)
         .flex_none()
         .rounded(r)
-        .bg(if st.fail_next { p.panel } else { kgpui::transparent_black() })
-        .when(st.fail_next) { it.border_1().border_color(p.line) }
+        .bg(if g_demo.fail_next { p.panel } else { kgpui::transparent_black() })
+        .when(g_demo.fail_next) { it.border_1().border_color(p.line) }
         .hover_bg(p.hover)
         .flex_row()
         .items_center()
         .cursor_pointer()
         .focus_ring(p.focus)
-        .child(kui_ui::text_el(ui, fail_lbl).text_size(12.5).text_color(if st.fail_next { p.ink } else { p.secondary }).whitespace_nowrap());
+        .child(kui_ui::text_el(ui, fail_lbl).text_size(12.5).text_color(if g_demo.fail_next { p.ink } else { p.secondary }).whitespace_nowrap());
 
     kui_ui::div(ui)
         .w_full()
@@ -835,15 +1169,4 @@ fn render(st: ImageGeneration&, ui: kui_ui::Ui&) -> kui_ui::El {
         .gap(8.0)
         .child(card)
         .child(fail_toggle)
-}
-
-var preview_states: ImageGeneration[24] = [ImageGeneration { .. }; 24];
-
-fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let g_demo .= preview_states[ui.preview_slot];
-    if kui_ui::begin_demo(ui, "demo:image_generation:session", true) {
-        g_demo = ImageGeneration { .. };
-    }
-    init_image_gen(g_demo, ui);
-    render(g_demo, ui)
 }

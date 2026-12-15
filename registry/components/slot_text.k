@@ -6,6 +6,7 @@ namespace kui_slot_text;
 
 import std;
 import math;
+import kgpui;
 import engine.color;
 import engine.motion;
 import engine.style;
@@ -18,13 +19,17 @@ import primitives.control;
 import primitives.family;
 
 struct Reel {
-    target: u8[..8] = [],
+    target: u8[..32] = [],
     from: f32 = 0.0,
     to: f32 = 0.0,
     width: kui_ui::Slide = kui_ui::Slide {},
     has_measured: bool = false,
     measured_width: f32 = 0.0,
     exiting: bool = false,
+}
+
+fn is_finite_f32(v: f32) -> bool {
+    v == v && abs(v) < 1e30
 }
 
 fn digit_of(part: const u8[:]) -> i32 {
@@ -51,11 +56,13 @@ fn landing(x_in: f32) -> f32 {
     let y2: f32 = 1.00;
     var lo: f32 = 0.0;
     var hi: f32 = 1.0;
-    for _ in 0..16 {
+    var iter: i64 = 0;
+    while iter < 16 {
         let t = (lo + hi) * 0.5;
         let v = 1.0 - t;
         let at = 3.0 * x1 * v * v * t + 3.0 * x2 * v * t * t + t * t * t;
         if at < x_in { lo = t; } else { hi = t; }
+        iter += 1;
     }
     let t = (lo + hi) * 0.5;
     let v = 1.0 - t;
@@ -63,93 +70,115 @@ fn landing(x_in: f32) -> f32 {
 }
 
 fn reel_time(duration: f32, stagger: f32, index: i64) -> f32 {
-    duration + (index as f32) * stagger
+    duration + index * stagger
 }
 
 fn slice_eq(a: const u8[:], b: const u8[:]) -> bool {
     if a.len != b.len { return false; }
-    for i in 0..a.len {
+    var i: i64 = 0;
+    while i < a.len {
         if a[i] != b[i] { return false; }
+        i += 1;
     }
     true
 }
 
 // Match digit columns from the right, without treating separators as digits.
 // Prefix/suffix symbols keep their identity; interior separators match by trailing digit count.
-fn match_reels(old_reels: const Reel[:], new_parts: const (u8[..8])[:]) -> i64[..32] {
-    var old_digits: i64[..32] = [];
-    for i in 0..old_reels.len {
-        if digit_of(old_reels[i].target) >= 0 && old_digits.len < 32 {
+fn match_reels(old_reels: const Reel[:], new_parts: const (u8[..32])[:]) -> i64[>..] {
+    var old_digits: i64[>..] = [];
+    var i: i64 = 0;
+    while i < old_reels.len {
+        if digit_of(old_reels[i].target) >= 0 {
             old_digits.push(i);
         }
+        i += 1;
     }
-    var new_digits: i64[..32] = [];
-    for i in 0..new_parts.len {
-        if digit_of(new_parts[i]) >= 0 && new_digits.len < 32 {
+    var new_digits: i64[>..] = [];
+    i = 0;
+    while i < new_parts.len {
+        if digit_of(new_parts[i]) >= 0 {
             new_digits.push(i);
         }
+        i += 1;
     }
 
-    var result: i64[..32] = [];
-    for _ in 0..new_parts.len { result.push(-1); }
-    var used: bool[..32] = [];
-    for _ in 0..old_reels.len { used.push(false); }
+    var result: i64[>..] = [];
+    result.resize(new_parts.len, -1);
+    var used: bool[>..] = [];
+    used.resize(old_reels.len, false);
 
     let pair_n = min(old_digits.len, new_digits.len);
-    for k in 0..pair_n {
+    var k: i64 = 0;
+    while k < pair_n {
         let oi = old_digits[old_digits.len - 1 - k];
         let ni = new_digits[new_digits.len - 1 - k];
         result[ni] = oi;
         used[oi] = true;
+        k += 1;
     }
 
-    for ni in 0..new_parts.len {
-        if digit_of(new_parts[ni]) >= 0 { continue; }
-        var before: i64 = 0;
-        for d in new_digits { if d < ni { before += 1; } }
-        let after = new_digits.len - before;
-        for oi in 0..old_reels.len {
-            if used[oi] || !slice_eq(old_reels[oi].target, new_parts[ni]) || digit_of(old_reels[oi].target) >= 0 {
-                continue;
+    var ni: i64 = 0;
+    while ni < new_parts.len {
+        if digit_of(new_parts[ni]) < 0 {
+            var before: i64 = 0;
+            var di: i64 = 0;
+            while di < new_digits.len {
+                if new_digits[di] < ni { before += 1; }
+                di += 1;
             }
-            var old_before: i64 = 0;
-            for d in old_digits { if d < oi { old_before += 1; } }
-            let old_after = old_digits.len - old_before;
-            let ok = if before == 0 {
-                old_before == 0
-            } else if after == 0 {
-                old_after == 0
-            } else {
-                old_before > 0 && old_after == after
-            };
-            if ok {
-                result[ni] = oi;
-                used[oi] = true;
-                break;
+            let after = new_digits.len - before;
+            var oi: i64 = 0;
+            while oi < old_reels.len {
+                if !used[oi] && slice_eq(old_reels[oi].target, new_parts[ni]) && digit_of(old_reels[oi].target) < 0 {
+                    var old_before: i64 = 0;
+                    var odi: i64 = 0;
+                    while odi < old_digits.len {
+                        if old_digits[odi] < oi { old_before += 1; }
+                        odi += 1;
+                    }
+                    let old_after = old_digits.len - old_before;
+                    let ok = if before == 0 {
+                        old_before == 0
+                    } else if after == 0 {
+                        old_after == 0
+                    } else {
+                        old_before > 0 && old_after == after
+                    };
+                    if ok {
+                        result[ni] = oi;
+                        used[oi] = true;
+                        break;
+                    }
+                }
+                oi += 1;
             }
         }
+        ni += 1;
     }
     result
 }
 
 struct SlotText {
     id_str: const u8[:] = "slot-text",
-    value: u8[..32] = [],
-    reels: Reel[..32] = [],
+    value: u8[..256] = [],
     clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
     duration: f32 = 0.9,
     stagger: f32 = 0.07,
     spins: i32 = 1,
-    font_size: f32 = 28.0,
+    font_size: f32 = 22.0,
+    weight: kui_ui::FontWeight = kui_ui::FontWeight.Medium,
+    reels: Reel[>..] = [],
 }
 
-fn split_utf8_parts(s: const u8[:]) -> (u8[..8])[..32] {
-    var parts: (u8[..8])[..32] = [];
+fn split_graphemes(s: const u8[:]) -> (u8[..32])[>..] {
+    var parts: (u8[..32])[>..] = [];
     var pos: i64 = 0;
-    while pos < s.len && parts.len < 32 {
-        let _, nxt = kui_ui::utf8_next(s, pos);
-        var buf: u8[..8] = [];
-        let n = min(8, nxt - pos);
+    while pos < s.len {
+        var nxt = kgpui::next_grapheme(s, pos);
+        if nxt <= pos { nxt = pos + 1; }
+        var buf: u8[..32] = [];
+        let n = min(32, nxt - pos);
         if n > 0 { buf.append(s[pos..(pos + n)]); }
         parts.push(buf);
         pos = nxt;
@@ -157,24 +186,37 @@ fn split_utf8_parts(s: const u8[:]) -> (u8[..8])[..32] {
     parts
 }
 
-fn new(value: const u8[:], font_size: f32 = 28.0, id: const u8[:] = "slot-text") -> SlotText {
+fn copy_reels(dst: Reel[>..]&, src: const Reel[:]) {
+    dst.resize(src.len, Reel {});
+    var i: i64 = 0;
+    while i < src.len {
+        dst[i] = src[i];
+        i += 1;
+    }
+}
+
+fn new(value_in: const u8[:], font_size: f32 = 22.0, id: const u8[:] = "slot-text") -> SlotText {
+    let fs = if is_finite_f32(font_size) { kui_ui::clampf(font_size, 8.0, 160.0) } else { 22.0 };
     var st = SlotText {
         id_str: id,
         clock: kui_ui::phase_clock_new(),
         duration: 0.9,
         stagger: 0.07,
         spins: 1,
-        font_size: font_size,
+        font_size: fs,
+        weight: kui_ui::FontWeight.Medium,
         ..
     };
-    let n = min(value.len, 32);
-    if n > 0 { st.value.append(value[0..n]); }
-    let parts = split_utf8_parts(value);
-    for p in parts {
-        let d = digit_of(p);
-        let fv: f32 = if d >= 0 { d as f32 } else { 0.0 };
+    let vn = min(256, value_in.len);
+    if vn > 0 { st.value.append(value_in[0..vn]); }
+    let parts = split_graphemes(value_in);
+    var pi: i64 = 0;
+    while pi < parts.len {
+        let part = parts[pi];
+        let d = digit_of(part);
+        let fv: f32 = if d >= 0 { d } else { 0.0 };
         st.reels.push(Reel {
-            target: p,
+            target: part,
             from: fv,
             to: fv,
             width: kui_ui::slide_new(0.0),
@@ -182,21 +224,56 @@ fn new(value: const u8[:], font_size: f32 = 28.0, id: const u8[:] = "slot-text")
             measured_width: 0.0,
             exiting: false,
         });
+        pi += 1;
     }
     st
 }
 
-fn set_value(st: SlotText&, value: const u8[:], reduced: bool) {
-    if slice_eq(st.value, value) { return; }
+fn with_duration(st: SlotText&, seconds: f32) {
+    if is_finite_f32(seconds) {
+        st.duration = kui_ui::clampf(seconds, 0.1, 8.0);
+    }
+}
+
+fn with_stagger(st: SlotText&, seconds: f32) {
+    if is_finite_f32(seconds) {
+        st.stagger = kui_ui::clampf(seconds, 0.0, 0.3);
+    }
+}
+
+fn with_spins(st: SlotText&, spins: i32) {
+    var clamped = spins;
+    if clamped < 0 { clamped = 0; }
+    if clamped > 5 { clamped = 5; }
+    st.spins = clamped;
+}
+
+fn with_font_size(st: SlotText&, size: f32) {
+    if is_finite_f32(size) {
+        st.font_size = kui_ui::clampf(size, 8.0, 160.0);
+    }
+}
+
+fn with_weight(st: SlotText&, w: kui_ui::FontWeight) {
+    st.weight = w;
+}
+
+fn value(st: const SlotText&) -> const u8[:] {
+    st.value
+}
+
+fn set_value(st: SlotText&, val: const u8[:], reduced: bool) {
+    if slice_eq(st.value, val) { return; }
     let age = st.clock.age(reduced);
-    let parts = split_utf8_parts(value);
+    let parts = split_graphemes(val);
     let matches = match_reels(st.reels, parts);
 
-    var next: Reel[..32] = [];
-    for idx in 0..parts.len {
+    var next: Reel[>..] = [];
+    var idx: i64 = 0;
+    while idx < parts.len {
         let m_oi = matches[idx];
         let new_d = digit_of(parts[idx]);
-        var from_v: f32 = if new_d >= 0 { new_d as f32 } else { 0.0 };
+        var from_v: f32 = if new_d >= 0 { new_d } else { 0.0 };
         var to_v: f32 = from_v;
         var w_slide = kui_ui::slide_new(0.0);
         var has_m = true;
@@ -211,48 +288,52 @@ fn set_value(st: SlotText&, value: const u8[:], reduced: bool) {
                 let prog = landing(kui_ui::clamp01(age / reel_time(st.duration, st.stagger, m_oi)));
                 let cur = old_r.from + (old_r.to - old_r.from) * prog;
                 let base_f = floor(cur);
-                let dist = rem_euclid_10((new_d as f32) - rem_euclid_10(base_f));
+                let dist = rem_euclid_10(new_d - rem_euclid_10(base_f));
                 from_v = cur;
                 if !slice_eq(old_r.target, parts[idx]) {
-                    to_v = base_f + dist + (st.spins as f32) * 10.0;
+                    to_v = base_f + dist + st.spins * 10.0;
                 } else {
                     to_v = max(old_r.to, cur);
                 }
             }
         }
-        if next.len < 32 {
-            next.push(Reel {
-                target: parts[idx],
-                from: from_v,
-                to: to_v,
-                width: w_slide,
-                has_measured: has_m,
-                measured_width: m_w,
-                exiting: false,
-            });
-        }
+        next.push(Reel {
+            target: parts[idx],
+            from: from_v,
+            to: to_v,
+            width: w_slide,
+            has_measured: has_m,
+            measured_width: m_w,
+            exiting: false,
+        });
+        idx += 1;
     }
 
-    for oi in 0..st.reels.len {
+    var oi: i64 = 0;
+    while oi < st.reels.len {
         var claimed = false;
-        for m in matches {
-            if m == oi { claimed = true; break; }
+        var mi: i64 = 0;
+        while mi < matches.len {
+            if matches[mi] == oi { claimed = true; break; }
+            mi += 1;
         }
-        if claimed { continue; }
-        var gone = st.reels[oi];
-        gone.measured_width = 0.0;
-        gone.has_measured = true;
-        if !gone.exiting {
-            gone.exiting = true;
-            gone.width.duration(0.0, 0.35, reduced);
+        if !claimed {
+            var gone = st.reels[oi];
+            gone.measured_width = 0.0;
+            gone.has_measured = true;
+            if !gone.exiting {
+                gone.exiting = true;
+                gone.width.duration(0.0, 0.35, reduced);
+            }
+            next.push(gone);
         }
-        if next.len < 32 { next.push(gone); }
+        oi += 1;
     }
 
     st.value.resize(0);
-    let n = min(value.len, 32);
-    if n > 0 { st.value.append(value[0..n]); }
-    st.reels = next;
+    let vn = min(256, val.len);
+    if vn > 0 { st.value.append(val[0..vn]); }
+    copy_reels(st.reels, next);
     st.clock.restart(reduced);
 }
 
@@ -283,16 +364,18 @@ fn render(st: SlotText&, ui: kui_ui::Ui&) -> kui_ui::El {
     let bleed_y = st.font_size * 0.22;
     let bleed_x = st.font_size * 0.08;
 
-    // Retain non-exiting or still-shrinking reels
-    var kept: Reel[..32] = [];
-    for ri in 0..st.reels.len {
+    // Retain non-exiting or still-shrinking reels.
+    var kept: Reel[>..] = [];
+    var ri: i64 = 0;
+    while ri < st.reels.len {
         var r = st.reels[ri];
         let wv, _ = r.width.value(reduced);
         if !r.exiting || wv > 0.5 {
             kept.push(r);
         }
+        ri += 1;
     }
-    st.reels = kept;
+    copy_reels(st.reels, kept);
 
     var row = kui_ui::div(ui)
         .id(st.id_str)
@@ -301,12 +384,13 @@ fn render(st: SlotText&, ui: kui_ui::Ui&) -> kui_ui::El {
         .flex_row()
         .items_start();
 
-    for idx in 0..st.reels.len {
+    var idx: i64 = 0;
+    while idx < st.reels.len {
         var reel = st.reels[idx];
         let target_w: f32 = if reel.exiting {
             0.0
         } else {
-            max(1.0, kui_ui::measure_text_width(reel.target, st.font_size, kui_ui::FontFamily.Sans, kui_ui::FontWeight.SemiBold))
+            max(1.0, kui::label_advance(reel.target, st.font_size))
         };
         if !reel.exiting {
             if !reel.has_measured {
@@ -357,7 +441,7 @@ fn render(st: SlotText&, ui: kui_ui::Ui&) -> kui_ui::El {
                                 kui_ui::text_el(ui, digit_str(dig))
                                     .text_size(st.font_size)
                                     .line_height(window_h)
-                                    .font_semibold()
+                                    .font_weight(st.weight)
                                     .text_color(p.ink)
                                     .whitespace_nowrap()
                             )
@@ -376,7 +460,7 @@ fn render(st: SlotText&, ui: kui_ui::Ui&) -> kui_ui::El {
                                 kui_ui::text_el(ui, digit_str(next_dig))
                                     .text_size(st.font_size)
                                     .line_height(window_h)
-                                    .font_semibold()
+                                    .font_weight(st.weight)
                                     .text_color(p.ink)
                                     .whitespace_nowrap()
                             )
@@ -387,13 +471,14 @@ fn render(st: SlotText&, ui: kui_ui::Ui&) -> kui_ui::El {
                 kui_ui::text_el(ui, reel.target)
                     .text_size(st.font_size)
                     .line_height(window_h)
-                    .font_semibold()
+                    .font_weight(st.weight)
                     .text_color(p.ink)
                     .whitespace_nowrap()
             );
         }
         st.reels[idx] = reel;
         row = row.child(cell);
+        idx += 1;
     }
 
     if anim { ui.request_animation_frame(); }
@@ -401,7 +486,7 @@ fn render(st: SlotText&, ui: kui_ui::Ui&) -> kui_ui::El {
 }
 
 var g_slot: SlotText = SlotText {};
-var g_slot_inited: bool = false;
+var g_slot_session: i64 = -1;
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
@@ -419,6 +504,8 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         kui::tr(ui, "Year", "全年"),
     ];
 
+    let fresh = ui.begin_demo("demo:slot-text:session", false) || g_slot_session != ui.kg_session_id;
+
     var selected: i64 = 1;
     {
         let r .= ui.state_of(sid);
@@ -427,16 +514,19 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         }
     }
 
-    if !g_slot_inited {
+    if fresh {
         g_slot = new(amounts[selected], 28.0, "slot-text");
-        g_slot_inited = true;
+        g_slot.with_weight(kui_ui::FontWeight.SemiBold);
+        g_slot_session = ui.kg_session_id;
     }
 
-    for idx in 0..4 {
-        if ui.was_clicked(kui_ui::eid_index(period_base, idx)) {
-            selected = idx;
-            g_slot.set_value(amounts[idx], reduced);
+    var pi: i64 = 0;
+    while pi < 4 {
+        if ui.was_clicked(kui_ui::eid_index(period_base, pi)) {
+            selected = pi;
+            g_slot.set_value(amounts[pi], reduced);
         }
+        pi += 1;
     }
 
     let slot_el = g_slot.render(ui);
@@ -488,39 +578,41 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .rounded(radius)
         .bg(p.tray)
         .flex_row()
-        .items_center()
-        .gap(2.0);
+        .items_center();
 
-    for idx in 0..4 {
-        let is_sel = idx == selected;
+    var bi: i64 = 0;
+    while bi < 4 {
+        let is_sel = bi == selected;
         var btn = kui_ui::div(ui)
-            .id_u64(kui_ui::eid_index(period_base, idx))
+            .id_u64(kui_ui::eid_index(period_base, bi))
             .role(kgpui::Role.Button)
-            .aria_label(period_names[idx])
+            .aria_label(period_names[bi])
+            .aria_toggled(if is_sel { kgpui::Toggled.True } else { kgpui::Toggled.False })
             .tab_index(0)
             .selected(is_sel)
             .flex_1()
             .min_w(0.0)
             .h(30.0)
-            .rounded(max(4.0, radius - 2.0))
+            .rounded(radius)
             .flex_row()
             .items_center()
             .justify_center()
             .cursor_pointer()
             .focus_ring(p.focus);
         if is_sel {
-            btn = btn.bg(p.panel).shadow_sm();
+            btn = btn.bg(p.panel);
         } else {
-            btn = btn.bg(kgpui::transparent_black()).hover_bg(p.hover);
+            btn = btn.bg(kgpui::transparent_black());
         }
         btn = btn.child(
-            kui_ui::text_el(ui, period_names[idx])
+            kui_ui::text_el(ui, period_names[bi])
                 .text_size(12.5)
                 .font_weight(if is_sel { kui_ui::FontWeight.Medium } else { kui_ui::FontWeight.Regular })
                 .text_color(if is_sel { p.ink } else { p.secondary })
                 .whitespace_nowrap()
         );
         tray = tray.child(btn);
+        bi += 1;
     }
 
     let card = kui_ui::div(ui)
@@ -539,7 +631,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     kui_ui::div(ui)
         .w_full()
-        .h_full()
+        .min_h(520.0)
         .p(20.0)
         .bg(p.stage)
         .flex_col()

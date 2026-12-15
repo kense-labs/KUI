@@ -150,13 +150,19 @@ struct ShareSheet {
 
     // Send delivery & error state
     sending: bool = false,
+    manual_send: bool = false,
+    send_requests: i64 = 0,
     send_started: f64 = 0.0,
     has_send_error: bool = false,
+    send_error_text: u8[..96] = [],
     fail_mode: bool = false,
     sent_active: bool = false,
     sent_first_idx: i64 = 0,
     sent_count: i64 = 0,
     sent_access_idx: i64 = 0,
+    last_copied_access: u8[..32] = [],
+    copy_count: i64 = 0,
+    status_text: u8[..128] = [],
 
     // Clocks & motion
     face_started: f64 = -10.0,
@@ -168,9 +174,46 @@ struct ShareSheet {
     geom_h: f32 = 0.0,
     geom_corner: f32 = 18.0,
     geom_init: bool = false,
-    phone_open: f32 = 0.0,
+    phone_open: kui_ui::Slide = kui_ui::Slide {},
+    phone_open_init: bool = false,
+    dragging_sheet: bool = false,
+    drag_start_y: f32 = 0.0,
     drag_y: f32 = 0.0,
+    drag_snap: kui_ui::Slide = kui_ui::Slide {},
     initialized: bool = false,
+}
+
+fn is_zh(ui: const kui_ui::Ui&) -> bool {
+    ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese
+}
+
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
+
+fn set_s32(dst: u8[..32]&, s: const u8[:]) { dst.resize(0); var i: i64 = 0; let n = min(s.len, 32); while i < n { dst.push(s[i]); i += 1; } }
+fn set_s96(dst: u8[..96]&, s: const u8[:]) { dst.resize(0); var i: i64 = 0; let n = min(s.len, 96); while i < n { dst.push(s[i]); i += 1; } }
+fn set_s128(dst: u8[..128]&, s: const u8[:]) { dst.resize(0); var i: i64 = 0; let n = min(s.len, 128); while i < n { dst.push(s[i]); i += 1; } }
+
+fn complete_send(st: ShareSheet&, ok: bool, err_msg: const u8[:], now: f64, ui: kui_ui::Ui&) {
+    if !st.sending { return; }
+    st.sending = false;
+    let base = kui_ui::eid_hash(st.id);
+    if !ok {
+        st.has_send_error = true;
+        set_s96(st.send_error_text, err_msg);
+        return;
+    }
+    st.has_send_error = false;
+    st.send_error_text.resize(0);
+    st.sent_active = true;
+    st.sent_count = st.selected_len;
+    st.sent_first_idx = if st.selected_len > 0 { st.selected_order[0] } else { 0 };
+    st.sent_access_idx = st.access_index;
+    if st.surface == 1 {
+        change_surface(st, 2, now);
+        ui.set_focus(kui_ui::eid_child(base, "share-done"), true);
+    }
 }
 
 fn given_name_into(name: const u8[:], out: u8[>..]&) {
@@ -189,15 +232,19 @@ fn given_name_into(name: const u8[:], out: u8[>..]&) {
 fn initials_into(name: const u8[:], out: u8[>..]&) {
     var take_next = true;
     var count: i64 = 0;
-    for i in 0..name.len {
-        let ch = name[i];
-        if ch == 32 || ch == 9 {
+    var i: i64 = 0;
+    while i < name.len && count < 2 {
+        let cp, nxt = kui_ui::utf8_next(name, i);
+        if cp == 32 || cp == 9 || cp == 45 || cp == 0x00B7 {
             take_next = true;
-        } else if take_next && count < 2 {
-            out.push(ch);
+        } else if take_next {
+            var k = i;
+            while k < nxt { out.push(name[k]); k += 1; }
             count += 1;
             take_next = false;
+            if cp >= 0x4E00 && cp <= 0x9FFF { break; }
         }
+        i = nxt;
     }
 }
 
@@ -266,7 +313,7 @@ fn status_label_into(state: i64, idle: const u8[:], done: const u8[:], ui: const
 
 fn sent_title_into(first_name: const u8[:], total_people: i64, ui: const kui_ui::Ui&, out: u8[>..]&) {
     let remaining = max(0, total_people - 1);
-    if ui.chinese {
+    if is_zh(ui) {
         out.append("已发送给 ");
         out.append(first_name);
         if remaining > 0 {
@@ -310,46 +357,18 @@ fn share_icon(ui: kui_ui::Ui&, ink: kgpui::Hsla) -> kui_ui::El {
     kui_ui::canvas_el(ui, 16.0, 16.0, dl.vertices).flex_none()
 }
 
-// Smooth diagonal gradient avatar matching upstream GPUI linear_gradient(135., rgb(from), rgb(to)).
+// Smooth 135-degree diagonal gradient avatar matching upstream GPUI linear_gradient(135., rgb(from), rgb(to)).
 fn avatar_el(ui: kui_ui::Ui&, person: const SharePerson&, size_px: f32, p: kui::Paint) -> kui_ui::El {
     if person.has_accent {
         let c0 = kui_ui::rgb(person.accent_from);
         let c1 = kui_ui::rgb(person.accent_to);
-        var dl = kui_ui::DrawList { .. };
-        var pb = kui_ui::PathBuilder { .. };
-        let r = size_px * 0.5;
-        // Base circle with diagonal 135-deg multi-band blend clipped by exact concentric slices
-        pb.add_circle(r, r, r, 32);
-        pb.fill_into(dl, c0);
-
-        // Diagonal gradient overlay slices inside the circle using clip chord strips
-        let steps: i64 = 12;
-        for s in 1..steps {
-            let t = s / steps;
-            // Shift center along (+1, +1) diagonal and shrink radius subtly for lush 135-deg gradient
-            let rad = r * (1.0 - t * 0.35);
-            let off = r * 0.42 * t;
-            let blend_col = c0.blend(c1.opacity(t * 0.48));
-            // Clip smoothly inside main disk using smaller overlapping circles along diagonal
-            let cx = min(size_px - rad, r + off * 0.55);
-            let cy = min(size_px - rad, r + off * 0.55);
-            pb.reset();
-            pb.add_circle(cx, cy, rad, 24);
-            pb.fill_into(dl, blend_col);
-        }
-        // Subtle inner rim highlight
-        pb.reset();
-        pb.add_circle(r, r, max(1.0, r - 0.5), 32);
-        pb.stroke_into(dl, 0.7, kgpui::white().opacity(0.18), true);
-
         return kui_ui::div(ui)
             .relative()
             .size(size_px)
             .flex_none()
             .rounded_full()
             .overflow_hidden()
-            .bg(c0)
-            .child(kui_ui::canvas_el(ui, size_px, size_px, dl.vertices));
+            .bg_gradient(c0, c1, 2.3561945);
     }
 
     var init_buf: u8[>..] = [];
@@ -374,7 +393,7 @@ fn sheet_icon_el(ui: kui_ui::Ui&, icon: ShareSheetIcon, side: f32, ink: kgpui::H
 }
 
 fn pending_el(ui: kui_ui::Ui&, started: f64, now: f64, ink: kgpui::Hsla) -> kui_ui::El {
-    let period: f32 = 0.84;
+    let period: f32 = if is_reduced(ui) { 2.2 } else { 0.84 };
     let elapsed = max(0.0, (now - started) as f32);
     let phase = (elapsed / period) - floor(elapsed / period);
     ui.request_animation_frame();
@@ -669,17 +688,18 @@ fn render_panel_face(
         panel = panel.child(ch_row);
     }
 
-    // Damped horizontal shake when sending without recipients
+    // Damped horizontal shake when sending without recipients (disabled in reduced motion)
+    let rm = is_reduced(ui);
     let shake_age = (now - st.shake_started) as f32;
     var shake_off: f32 = 0.0;
-    if shake_age >= 0.0 && shake_age < 0.34 {
+    if !rm && shake_age >= 0.0 && shake_age < 0.34 {
         ui.request_animation_frame();
         let sh = shake_age / 0.34;
         let rem = 1.0 - sh;
         shake_off = sin(sh * 4.0 * TAU) * rem * rem * 8.0;
     }
 
-    // Chips row
+    // Chips row (horizontally scrollable)
     var chips = kui_ui::div(ui)
         .id_u64(kui_ui::eid_child(base, "share-chips"))
         .role(kgpui::Role.Group)
@@ -689,7 +709,7 @@ fn render_panel_face(
         .flex_row()
         .items_center()
         .gap(6.0)
-        .overflow_hidden();
+        .overflow_x_scroll();
 
     if st.selected_len == 0 {
         chips = chips.child(
@@ -705,7 +725,7 @@ fn render_panel_face(
                 var gname: u8[>..] = [];
                 given_name_into(people[pi].name, gname);
                 var rem_aria: u8[>..] = [];
-                if ui.chinese {
+                if is_zh(ui) {
                     rem_aria.append("移除 ");
                     rem_aria.append(people[pi].name);
                 } else {
@@ -778,6 +798,7 @@ fn render_panel_face(
             .w_full()
             .h(77.0)
             .mt(16.0)
+            .overflow_x_scroll()
             .flex_row()
             .gap(4.0);
         for i in 0..people.len {
@@ -848,6 +869,11 @@ fn render_panel_face(
 
     // Inline error row
     if st.has_send_error {
+        let err_lbl: const u8[:] = if st.send_error_text.len > 0 {
+            st.send_error_text
+        } else {
+            kui::tr(ui, "Couldn’t send. Try again.", "发送失败，请重试。")
+        };
         recipients = recipients.child(
             kui_ui::div(ui)
                 .w_full()
@@ -859,7 +885,7 @@ fn render_panel_face(
                 .gap(5.0)
                 .child(kui::glyph_icon(ui, kui::Glyph.Alert, 13.0, p.danger))
                 .child(
-                    kui_ui::text_el(ui, kui::tr(ui, "Couldn’t send. Try again.", "发送失败，请重试。"))
+                    kui_ui::text_el(ui, err_lbl)
                         .text_size(12.0)
                         .text_color(p.danger)
                         .truncate()
@@ -904,8 +930,9 @@ fn render_panel_face(
             .aria_label(send_aria)
             .child(kui_ui::text_el(ui, word).text_size(14.0).font_medium().text_color(contrast).whitespace_nowrap());
     } else {
-        let prefix = if ui.chinese { "发送给 " } else { "Send to " };
-        let suffix = if ui.chinese { " 人" } else if n == 1 { " person" } else { " people" };
+        let zh_now = is_zh(ui);
+        let prefix = if zh_now { "发送给 " } else { "Send to " };
+        let suffix = if zh_now { " 人" } else if n == 1 { " person" } else { " people" };
         var cur_s: u8[>..] = [];
         cur_s.append(str(n));
         var prev_s: u8[>..] = [];
@@ -917,7 +944,7 @@ fn render_panel_face(
 
         let count_age = (now - st.count_started) as f32;
         var prog: f32 = 1.0;
-        if count_age >= 0.0 && count_age < 0.22 {
+        if !rm && count_age >= 0.0 && count_age < 0.22 {
             ui.request_animation_frame();
             prog = kui_ui::ease(count_age / 0.22);
         }
@@ -1034,7 +1061,6 @@ fn render_confirmation_face(
             kui_ui::text_el(ui, title_buf)
                 .mt(14.0)
                 .text_size(16.0)
-                .font_medium()
                 .text_color(p.ink)
                 .truncate()
         )
@@ -1068,7 +1094,7 @@ fn render_confirmation_face(
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
-                        .child(kui_ui::text_el(ui, undo_lbl).text_size(14.0).text_color(p.ink).whitespace_nowrap())
+                        .child(kui_ui::text_el(ui, undo_lbl).text_size(14.0).font_medium().text_color(p.ink).whitespace_nowrap())
                 )
                 .child(
                     kui_ui::div(ui)
@@ -1104,24 +1130,17 @@ fn render_share_sheet(
     let now = kui_ui::now_secs();
     let phone = st.sheet_on_phones && ui.viewport_w <= 520.0;
 
-    // Complete pending async timers (Send + Channels)
-    if st.sending {
+    let rm = is_reduced(ui);
+
+    // Complete pending async timers (Send + Channels) — always ticks even in reduced motion
+    if st.sending && !st.manual_send {
         if (now - st.send_started) >= SEND_DELAY_SECS {
-            st.sending = false;
-            if st.fail_mode {
-                st.has_send_error = true;
-            } else {
-                st.sent_active = true;
-                st.sent_count = st.selected_len;
-                st.sent_first_idx = if st.selected_len > 0 { st.selected_order[0] } else { 0 };
-                st.sent_access_idx = st.access_index;
-                if st.surface == 1 {
-                    change_surface(st, 2, now);
-                }
-            }
+            complete_send(st, !st.fail_mode, "", now, ui);
         } else {
             ui.request_animation_frame();
         }
+    } else if st.sending {
+        ui.request_animation_frame();
     }
     for i in 0..min(4, channels.len) {
         if st.channel_feedback[i] == 1 {
@@ -1133,7 +1152,7 @@ fn render_share_sheet(
         }
     }
 
-    // Handle clicks & keyboard
+    // Handle clicks, focus & keyboard
     let trig_eid = kui_ui::eid_child(base, "share-trigger");
     let close_eid = kui_ui::eid_child(base, "share-close");
     let copy_eid = kui_ui::eid_child(base, "share-copy");
@@ -1142,31 +1161,79 @@ fn render_share_sheet(
     let done_eid = kui_ui::eid_child(base, "share-done");
     let acc_trig_eid = kui_ui::eid_child(base, "share-access-trigger");
     let backdrop_eid = kui_ui::eid_child(base, "share-backdrop");
+    let grabber_eid = kui_ui::eid_child(base, "share-grabber");
 
-    if ui.was_clicked(trig_eid) && st.surface == 0 {
+    let trig_act = ui.was_clicked(trig_eid)
+        || (ui.is_focused(trig_eid) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")));
+    if trig_act && st.surface == 0 {
         if st.copy_feedback != 1 { st.copy_feedback = 0; }
         change_surface(st, 1, now);
+        ui.set_focus(copy_eid, true);
     }
-    if ui.was_clicked(close_eid) || ui.was_clicked(done_eid) || ui.was_clicked(backdrop_eid) {
+    let close_act = ui.was_clicked(close_eid) || ui.was_clicked(done_eid) || ui.was_clicked(backdrop_eid)
+        || ((ui.is_focused(close_eid) || ui.is_focused(done_eid)) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")));
+    if close_act && st.surface != 0 {
         change_surface(st, 0, now);
+        ui.set_focus(trig_eid, true);
     }
-    if ui.was_clicked(undo_eid) && st.surface == 2 {
+    let undo_act = ui.was_clicked(undo_eid)
+        || (ui.is_focused(undo_eid) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")));
+    if undo_act && st.surface == 2 {
         change_surface(st, 1, now);
+        ui.set_focus(send_eid, true);
     }
-    if ui.was_clicked(copy_eid) && st.surface == 1 {
-        let ok = kui::clipboard_write(ui, st.link);
-        st.copy_feedback = if ok { 2 } else { 3 };
+    let copy_act = ui.was_clicked(copy_eid)
+        || (ui.is_focused(copy_eid) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")));
+    if copy_act && st.surface == 1 {
+        let fb = kui::copy_feedback(ui, copy_eid, st.link, true);
+        if fb > 0 {
+            st.copy_feedback = 2;
+            st.copy_count += 1;
+            if access.len > 0 {
+                let ai = max(0, min(access.len - 1, st.access_index));
+                set_s32(st.last_copied_access, access[ai].value);
+            }
+            set_s128(st.status_text, kui::tr(ui, "Link copied", "已复制链接"));
+        } else if fb == 0 {
+            st.copy_feedback = 1;
+        } else {
+            st.copy_feedback = 3;
+        }
+    } else if st.copy_feedback == 1 {
+        let fb = kui::copy_feedback(ui, copy_eid, st.link, false);
+        if fb > 0 {
+            st.copy_feedback = 2;
+            st.copy_count += 1;
+            if access.len > 0 {
+                let ai = max(0, min(access.len - 1, st.access_index));
+                set_s32(st.last_copied_access, access[ai].value);
+            }
+        } else if fb < 0 {
+            st.copy_feedback = 3;
+        }
     }
-    if ui.was_clicked(acc_trig_eid) && st.surface == 1 && !st.sending {
+    let acc_act = ui.was_clicked(acc_trig_eid)
+        || (ui.is_focused(acc_trig_eid) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")));
+    if acc_act && st.surface == 1 && !st.sending {
         st.access_open = !st.access_open;
-        if st.access_open { st.access_active = st.access_index; }
+        if st.access_open {
+            st.access_active = st.access_index;
+            ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), st.access_active), true);
+        }
     }
-    for i in 0..access.len {
-        let opt_eid = kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), i);
-        if ui.was_clicked(opt_eid) && !st.sending {
-            st.access_index = i;
-            if st.copy_feedback != 1 { st.copy_feedback = 0; }
-            st.access_open = false;
+    let has_opt_key = st.access_open && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")
+        || ui.key_pressed_named("Up") || ui.key_pressed_named("Down")
+        || ui.key_pressed_named("Left") || ui.key_pressed_named("Right")
+        || ui.key_pressed_named("Home") || ui.key_pressed_named("End"));
+    if !has_opt_key {
+        for i in 0..access.len {
+            let opt_eid = kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), i);
+            if ui.was_clicked(opt_eid) && !st.sending {
+                st.access_index = i;
+                if st.copy_feedback != 1 { st.copy_feedback = 0; }
+                st.access_open = false;
+                ui.set_focus(acc_trig_eid, true);
+            }
         }
     }
     for i in 0..min(4, channels.len) {
@@ -1185,51 +1252,93 @@ fn render_share_sheet(
             toggle_person_state(st, i, now);
         }
     }
-    if ui.was_clicked(send_eid) && st.surface == 1 && !st.sending {
+    let send_act = ui.was_clicked(send_eid)
+        || (ui.is_focused(send_eid) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space")));
+    if send_act && st.surface == 1 && !st.sending {
         if st.selected_len == 0 {
             st.shake_started = now;
-            ui.request_animation_frame();
+            if !rm { ui.request_animation_frame(); }
         } else {
             st.sending = true;
+            st.send_requests += 1;
             st.send_started = now;
             st.pending_started = now;
             st.has_send_error = false;
+            st.send_error_text.resize(0);
             ui.request_animation_frame();
         }
     }
 
-    // Keyboard shortcuts when open
+    // Phone grabber drag-to-dismiss (>=72px closes and restores trigger focus; <72px snaps back)
+    if phone && st.surface != 0 {
+        let gb = ui.bounds_of(grabber_eid);
+        var ev_i: i64 = 0;
+        while ev_i < ui.events.len {
+            let ev = ui.events[ev_i];
+            if ev.kind == kui_ui::UiEventKind.MouseDown && gb.size.width > 0.0 && gb.contains(kui_ui::point(ev.x, ev.y)) {
+                st.dragging_sheet = true;
+                st.drag_start_y = ev.y - st.drag_y;
+            } else if ev.kind == kui_ui::UiEventKind.MouseMove && st.dragging_sheet {
+                st.drag_y = max(0.0, ev.y - st.drag_start_y);
+                st.drag_snap.reset(st.drag_y);
+            } else if ev.kind == kui_ui::UiEventKind.MouseUp && st.dragging_sheet {
+                st.dragging_sheet = false;
+                if st.drag_y >= 72.0 {
+                    st.drag_y = 0.0;
+                    st.drag_snap.reset(0.0);
+                    change_surface(st, 0, now);
+                    ui.set_focus(trig_eid, true);
+                } else {
+                    st.drag_snap.reset(st.drag_y);
+                    st.drag_snap.duration(0.0, 0.27, rm);
+                    st.drag_y = 0.0;
+                }
+            }
+            ev_i += 1;
+        }
+    }
+
+    // Keyboard shortcuts when open (using native K key names!)
     if st.surface != 0 {
-        for ei in 0..ui.events.len {
-            let ev = ui.events[ei];
+        var ev_i: i64 = 0;
+        while ev_i < ui.events.len {
+            let ev = ui.events[ev_i];
             if ev.kind == kui_ui::UiEventKind.KeyDown {
                 let k = ui.event_key_name(ev);
                 if k == "Escape" {
                     if st.access_open {
                         st.access_open = false;
+                        ui.set_focus(acc_trig_eid, true);
                     } else {
                         change_surface(st, 0, now);
+                        ui.set_focus(trig_eid, true);
                     }
                 } else if st.access_open && access.len > 0 {
-                    if k == "ArrowUp" || k == "ArrowLeft" {
+                    if k == "Up" || k == "Left" {
                         st.access_active = (st.access_active + access.len - 1) % access.len;
-                    } else if k == "ArrowDown" || k == "ArrowRight" {
+                        ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), st.access_active), true);
+                    } else if k == "Down" || k == "Right" {
                         st.access_active = (st.access_active + 1) % access.len;
+                        ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), st.access_active), true);
                     } else if k == "Home" {
                         st.access_active = 0;
+                        ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), 0), true);
                     } else if k == "End" {
                         st.access_active = access.len - 1;
-                    } else if k == "Enter" || k == " " {
+                        ui.set_focus(kui_ui::eid_index(kui_ui::eid_child(base, "share-access-option"), st.access_active), true);
+                    } else if k == "Return" || k == "Space" {
                         st.access_index = st.access_active;
+                        if st.copy_feedback != 1 { st.copy_feedback = 0; }
                         st.access_open = false;
+                        ui.set_focus(acc_trig_eid, true);
                     }
                 }
             }
+            ev_i += 1;
         }
     }
 
     // Compute dimensions & animated morph geometry
-    let rm = kui::disabled_motion();
     let trig_title = if st.label.len > 0 { st.label } else { kui::tr(ui, "Share", "分享") };
     let tw_meas = kui_ui::measure_text_width(trig_title, 14.0, kui_ui::FontFamily.Sans, kui_ui::FontWeight.Medium);
     let trigger_w = min(ceil(tw_meas + 55.0), max(1.0, stage_w - 16.0));
@@ -1291,10 +1400,21 @@ fn render_share_sheet(
     }
     if any_anim { ui.request_animation_frame(); }
 
-    let age = max(0.0, (now - st.face_started) as f32);
-    if age < FACE_SECONDS { ui.request_animation_frame(); }
-    let mix = kui_ui::ease(kui_ui::clamp01(age / FACE_SECONDS));
-    let animating_closed = !open && (abs(anim_w - trigger_w) > 0.5 || age < FACE_SECONDS);
+    if !st.phone_open_init {
+        st.phone_open.reset(if open { 1.0 } else { 0.0 });
+        st.phone_open_init = true;
+    } else {
+        st.phone_open.duration(if open { 1.0 } else { 0.0 }, 0.36, rm);
+    }
+    let phone_reveal, phone_act = st.phone_open.value(rm);
+    let snap_dy, snap_act = st.drag_snap.value(rm);
+    if phone_act || snap_act { ui.request_animation_frame(); }
+    let eff_drag_y = if st.dragging_sheet { st.drag_y } else { snap_dy };
+
+    let age = if rm { FACE_SECONDS } else { max(0.0, (now - st.face_started) as f32) };
+    if !rm && age < FACE_SECONDS { ui.request_animation_frame(); }
+    let mix = if rm { 1.0 } else { kui_ui::ease(kui_ui::clamp01(age / FACE_SECONDS)) };
+    let animating_closed = !open && !rm && (abs(anim_w - trigger_w) > 0.5 || age < FACE_SECONDS);
 
     // Trigger pill (centered in stage)
     let trigger_el = kui_ui::div(ui)
@@ -1316,6 +1436,9 @@ fn render_share_sheet(
         .child(share_icon(ui, p.inverse))
         .child(kui_ui::text_el(ui, trig_title).text_size(14.0).font_medium().text_color(p.inverse).whitespace_nowrap());
 
+    let status_el = kui_ui::div(ui).id("share-status").role(kgpui::Role.Status)
+        .aria_label(st.status_text).w(0.0).h(0.0).overflow_hidden();
+
     var stage = kui_ui::div(ui)
         .id_u64(base)
         .relative()
@@ -1324,7 +1447,8 @@ fn render_share_sheet(
         .flex_row()
         .items_center()
         .justify_center()
-        .child(trigger_el);
+        .child(trigger_el)
+        .child(status_el);
 
     if !open && !animating_closed {
         return stage;
@@ -1337,7 +1461,7 @@ fn render_share_sheet(
             .absolute()
             .inset_0();
         if phone {
-            scrim = scrim.bg(kgpui::black().opacity(0.45 * mix));
+            scrim = scrim.bg(kgpui::black().opacity(0.54 * kui_ui::clamp01(phone_reveal)));
         }
         stage = stage.child(scrim);
     }
@@ -1371,7 +1495,8 @@ fn render_share_sheet(
         }
     };
     let top_pos = if phone {
-        max(8.0, stage_h - anim_h - 8.0)
+        let base_top = max(8.0, stage_h - anim_h - 8.0);
+        base_top + (1.0 - kui_ui::clamp01(phone_reveal)) * (anim_h + 24.0) + eff_drag_y
     } else {
         kui_ui::clampf((stage_h - anim_h) * 0.5, 8.0, max(8.0, stage_h - anim_h - 8.0))
     };
@@ -1449,32 +1574,34 @@ fn render_share_sheet(
 // Story Demo (exact port of apps/story/src/extra_story/share_sheet.rs)
 // ---------------------------------------------------------------------------
 
-var g_sheet = ShareSheet {
-    id: "share-sheet-demo",
-    title: "Release plan",
-    link: "https://example.com/docs/release-plan",
-    align: ShareSheetAlign.Center,
-    sheet_on_phones: true,
-    width: PANEL_WIDTH,
-    surface: 1,
-    leaving: 1,
-    access_index: 1,
-};
+var preview_states: ShareSheet[24] = [ShareSheet {}; 24];
+
+fn init_demo_sheet() -> ShareSheet {
+    ShareSheet {
+        id: "share-sheet-demo",
+        title: "Release plan",
+        link: "https://example.com/docs/release-plan",
+        align: ShareSheetAlign.Center,
+        sheet_on_phones: true,
+        width: PANEL_WIDTH,
+        surface: 0,
+        leaving: 0,
+        access_index: 1,
+        selected_len: 0,
+        initialized: true,
+    }
+}
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let st .= preview_states[ui.preview_slot];
+    if kui_ui::begin_demo(ui, "demo:share_sheet:session") || !st.initialized {
+        st = init_demo_sheet();
+    }
+
     let p = kui::paint_get();
     let radius = kui::surface_radius();
     let base = kui_ui::eid_hash("share-sheet-story");
-
-    g_sheet.title = kui::tr(ui, "Release plan", "发布计划");
-    if !g_sheet.initialized {
-        g_sheet.surface = 1;
-        g_sheet.leaving = 1;
-        g_sheet.access_index = 1;
-        g_sheet.selected_order[0] = 0;
-        g_sheet.selected_len = 1;
-        g_sheet.initialized = true;
-    }
+    st.title = kui::tr(ui, "Release plan", "发布计划");
 
     let people: SharePerson[5] = [
         share_person_accent("riley", kui::tr(ui, "Riley Morgan", "莱利"), 0x9167e7, 0x54cdbc),
@@ -1514,8 +1641,8 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     // Mode toggles: "Send works" / "Send fails"
     let mode_ok_eid = kui_ui::eid_child(base, "share-demo-mode-0");
     let mode_fail_eid = kui_ui::eid_child(base, "share-demo-mode-1");
-    if ui.was_clicked(mode_ok_eid) { g_sheet.fail_mode = false; }
-    if ui.was_clicked(mode_fail_eid) { g_sheet.fail_mode = true; }
+    if ui.was_clicked(mode_ok_eid) { st.fail_mode = false; }
+    if ui.was_clicked(mode_fail_eid) { st.fail_mode = true; }
 
     let ok_lbl = kui::tr(ui, "Send works", "发送成功");
     let fail_lbl = kui::tr(ui, "Send fails", "发送失败");
@@ -1524,7 +1651,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .id_u64(mode_ok_eid)
         .role(kgpui::Role.Button)
         .aria_label(ok_lbl)
-        .checked(!g_sheet.fail_mode)
+        .checked(!st.fail_mode)
         .tab_index(0)
         .h(32.0)
         .px_pad(10.0)
@@ -1535,7 +1662,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .justify_center()
         .cursor_pointer()
         .child(kui_ui::text_el(ui, ok_lbl).text_size(13.0).text_color(p.ink).whitespace_nowrap());
-    if !g_sheet.fail_mode {
+    if !st.fail_mode {
         ok_btn = ok_btn.bg(p.hover);
     }
 
@@ -1543,7 +1670,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .id_u64(mode_fail_eid)
         .role(kgpui::Role.Button)
         .aria_label(fail_lbl)
-        .checked(g_sheet.fail_mode)
+        .checked(st.fail_mode)
         .tab_index(0)
         .h(32.0)
         .px_pad(10.0)
@@ -1554,12 +1681,12 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .justify_center()
         .cursor_pointer()
         .child(kui_ui::text_el(ui, fail_lbl).text_size(13.0).text_color(p.ink).whitespace_nowrap());
-    if g_sheet.fail_mode {
+    if st.fail_mode {
         fail_btn = fail_btn.bg(p.hover);
     }
 
     let choices = kui_ui::div(ui)
-        .h(52.0)
+        .h(60.0)
         .flex_none()
         .flex_row()
         .items_center()
@@ -1568,14 +1695,15 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .child(ok_btn)
         .child(fail_btn);
 
-    let stage_w = max(320.0, ui.viewport_w - 32.0);
-    let desired_h: f32 = if ui.viewport_w <= 520.0 { 420.0 } else { 580.0 };
-    let stage_h = min(desired_h, max(410.0, ui.viewport_h - 80.0));
+    let phone = ui.viewport_w <= 520.0;
+    let stage_w = if phone { ui.viewport_w } else { max(320.0, ui.viewport_w - 32.0) };
+    let desired_h: f32 = if phone { min(600.0, max(360.0, ui.viewport_h - 60.0)) } else { 600.0 };
+    let stage_h = min(desired_h, max(360.0, ui.viewport_h - 60.0));
 
     kui_ui::div(ui)
         .w_full()
         .flex_col()
         .items_center()
-        .child(render_share_sheet(g_sheet, ui, people, access, channels, stage_w, stage_h))
+        .child(render_share_sheet(st, ui, people, access, channels, stage_w, stage_h))
         .child(choices)
 }

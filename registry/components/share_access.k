@@ -1,6 +1,7 @@
 // AccessEditor (ShareAccess) — Invite collaborators by validated email, edit per-person
-// permissions with inline role menus, remove + undo removal, toggle general link access, and copy link.
-// Source-to-source pure-K port of KUI registry/src/components/share_access.rs
+// permissions with animated Fold role menus, remove + undo removal, toggle general link access,
+// and copy link with clipboard result feedback.
+// Exact 1:1 pure-K port of KUI registry/src/components/share_access.rs
 // and apps/story/src/family_story/operations.rs.
 
 namespace kui_share_access;
@@ -17,7 +18,7 @@ import primitives.family;
 import primitives.editor;
 import primitives.glyph;
 import primitives.clipboard;
-import primitives.pro_icons;
+import primitives.ops_surface;
 
 enum AccessRole {
     Owner,
@@ -27,10 +28,9 @@ enum AccessRole {
 }
 
 struct Person {
-    name: const u8[:],
-    email: const u8[:],
-    role: AccessRole,
-    active: bool = true,
+    name: u8[..96] = [],
+    email: u8[..128] = [],
+    role: AccessRole = AccessRole.View,
 }
 
 enum AccessEventKind {
@@ -44,37 +44,36 @@ enum AccessEventKind {
 
 struct AccessEvent {
     kind: AccessEventKind = AccessEventKind.None,
+    email: u8[..128] = [],
+    role: AccessRole = AccessRole.View,
+    public_link: bool = false,
 }
 
 struct AccessEditor {
-    id_str: const u8[:],
-    document: const u8[:],
-    url: const u8[:],
+    id_str: const u8[:] = "share-access",
+    document: const u8[:] = "Q3 launch plan",
+    url: const u8[:] = "https://workspace.example/q3-launch",
+    people: Person[..16] = [],
     open: bool = true,
     public_link: bool = false,
     open_menu_idx: i64 = -1,
-    removed_idx: i64 = -1,
+    has_removed: bool = false,
+    removed_pos: i64 = 0,
+    removed_person: Person = Person {},
     invite_error: bool = false,
-    copied: bool = false,
-    has_invited: bool = false,
-    invited_role: AccessRole = AccessRole.View,
-    editor: kui::Editor,
+    copied_state: i32 = 0, // 0 = none, 1 = ok, -1 = failed
+    editor: kui::Editor = kui::Editor { id: 0 },
+    editor_init: bool = false,
 }
 
-fn role_to_i64(r: AccessRole) -> i64 {
-    match r {
-        Owner => 0,
-        Edit => 1,
-        Comment => 2,
-        View => 3,
-    }
-}
-
-fn role_from_i64(v: i64) -> AccessRole {
-    if v == 0 { return AccessRole.Owner; }
-    if v == 1 { return AccessRole.Edit; }
-    if v == 2 { return AccessRole.Comment; }
-    AccessRole.View
+fn person_make(name: const u8[:], email: const u8[:], role: AccessRole) -> Person {
+    var nb: u8[..96] = [];
+    let nn = min(name.len, 96);
+    if nn > 0 { nb.append(name[0..nn]); }
+    var eb: u8[..128] = [];
+    let en = min(email.len, 128);
+    if en > 0 { eb.append(email[0..en]); }
+    Person { name: nb, email: eb, role: role }
 }
 
 fn role_label(ui: const kui_ui::Ui&, r: AccessRole) -> const u8[:] {
@@ -86,25 +85,96 @@ fn role_label(ui: const kui_ui::Ui&, r: AccessRole) -> const u8[:] {
     }
 }
 
+fn lower_ascii(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { return b + 32; }
+    b
+}
+
+fn eq_ascii_ci(a: const u8[:], b: const u8[:]) -> bool {
+    if a.len != b.len { return false; }
+    var i: i64 = 0;
+    while i < a.len {
+        if lower_ascii(a[i]) != lower_ascii(b[i]) { return false; }
+        i += 1;
+    }
+    true
+}
+
 fn is_valid_email(s: const u8[:]) -> bool {
     var at_pos: i64 = -1;
-    for i in 0..s.len {
+    var i: i64 = 0;
+    while i < s.len {
         let b = s[i];
         if b == ' ' || b == '\t' || b == '\n' || b == '\r' { return false; }
         if b == '@' {
             if at_pos >= 0 { return false; }
             at_pos = i;
         }
+        i += 1;
     }
-    if at_pos <= 0 || at_pos + 3 >= s.len { return false; }
+    if at_pos <= 0 || at_pos + 3 > s.len { return false; }
     var has_dot = false;
-    for i in (at_pos + 1)..s.len {
-        if s[i] == '.' && i > at_pos + 1 && i + 1 < s.len {
+    var j = at_pos + 1;
+    while j < s.len {
+        if s[j] == '.' && j > at_pos + 1 && j + 1 < s.len {
             has_dot = true;
             break;
         }
+        j += 1;
     }
     has_dot
+}
+
+fn utf8_initials(name: const u8[:]) -> u8[..16] {
+    var out: u8[..16] = [];
+    var words: i64 = 0;
+    var in_word = false;
+    var off: i64 = 0;
+    while off < name.len && words < 2 {
+        let cp, nxt = kui_ui::utf8_next(name, off);
+        let is_sp = cp == 32 || cp == 9 || cp == 10 || cp == 13;
+        if is_sp {
+            in_word = false;
+        } else if !in_word {
+            in_word = true;
+            words += 1;
+            let span = nxt - off;
+            if out.len + span <= 16 {
+                out.append(name[off..nxt]);
+            }
+        }
+        if nxt <= off { off += 1; } else { off = nxt; }
+    }
+    out
+}
+
+fn ops_avatar_el(ui: kui_ui::Ui&, name: const u8[:], idx: i64) -> kui_ui::El {
+    let p = kui::paint_get();
+    let hues: u32[5] = [0x8a65ac, 0x327982, 0xab6b49, 0x5f71a1, 0x997536];
+    kui_ui::div(ui)
+        .size(28.0)
+        .flex_none()
+        .rounded_full()
+        .bg(kui_ui::rgb(hues[max(0, idx) % 5]).opacity(0.18))
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .child(kui_ui::text_el(ui, utf8_initials(name)).text_size(10.0).text_color(p.ink).whitespace_nowrap())
+}
+
+fn ops_badge_el(ui: kui_ui::Ui&, text: const u8[:]) -> kui_ui::El {
+    let p = kui::paint_get();
+    let r = kui::surface_radius();
+    kui_ui::div(ui)
+        .flex_none()
+        .px_pad(6.0)
+        .py_pad(2.0)
+        .rounded(r)
+        .bg(p.stage)
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .child(kui_ui::text_el(ui, text).text_size(11.0).text_color(p.ink).whitespace_nowrap())
 }
 
 fn new(
@@ -113,33 +183,80 @@ fn new(
     url: const u8[:] = "https://workspace.example/q3-launch",
     ph: const u8[:] = "Add people by email…",
 ) -> AccessEditor {
-    let ed_id = str(id, "-email");
-    let ed = kui::editor_new(ed_id, kui::InputMode.Single, ph);
+    let ed = kui::editor_new(str(id, "-email"), kui::InputMode.Single, ph);
     AccessEditor {
         id_str: id,
         document: document,
         url: url,
+        people: [],
         open: true,
         public_link: false,
         open_menu_idx: -1,
-        removed_idx: -1,
+        has_removed: false,
+        removed_pos: 0,
+        removed_person: Person {},
         invite_error: false,
-        copied: false,
-        has_invited: false,
-        invited_role: AccessRole.View,
+        copied_state: 0,
         editor: ed,
+        editor_init: true,
     }
 }
 
-fn render(
-    ae: AccessEditor&,
-    ui: kui_ui::Ui&,
-    roles: AccessRole[4]&,
-    active_mask: u64&,
-    invited_email: u8[..256]&,
-) -> kui_ui::El, AccessEvent {
+fn with_people(ae: AccessEditor, list: const Person[:]) -> AccessEditor {
+    var out = ae;
+    let n = min(16, list.len);
+    out.people.resize(n, Person {});
+    var i: i64 = 0;
+    while i < n {
+        out.people[i] = list[i];
+        i += 1;
+    }
+    out
+}
+
+fn add_invited_person(ae: AccessEditor&, email: const u8[:]) {
+    if ae.people.len >= 16 { return; }
+    var at: i64 = email.len;
+    var i: i64 = 0;
+    while i < email.len {
+        if email[i] == '@' { at = i; break; }
+        i += 1;
+    }
+    let local_name = if at > 0 { email[0..at] } else { email };
+    let idx = ae.people.len;
+    ae.people.resize(idx + 1, Person {});
+    ae.people[idx] = person_make(local_name, email, AccessRole.View);
+}
+
+fn remove_person_at(ae: AccessEditor&, idx: i64) -> Person {
+    let removed = ae.people[idx];
+    let n = ae.people.len;
+    var i = idx;
+    while i + 1 < n {
+        ae.people[i] = ae.people[i + 1];
+        i += 1;
+    }
+    ae.people.resize(n - 1, Person {});
+    removed
+}
+
+fn insert_person_at(ae: AccessEditor&, pos_in: i64, person: Person) {
+    if ae.people.len >= 16 { return; }
+    let n = ae.people.len;
+    let pos = max(0, min(n, pos_in));
+    ae.people.resize(n + 1, Person {});
+    var i = n;
+    while i > pos {
+        ae.people[i] = ae.people[i - 1];
+        i -= 1;
+    }
+    ae.people[pos] = person;
+}
+
+fn render(ae: AccessEditor&, ui: kui_ui::Ui&) -> kui_ui::El, AccessEvent {
     let p = kui::paint_get();
     let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(ae.id_str);
     let share_id = kui_ui::eid_child(base, "share");
     let invite_id = kui_ui::eid_child(base, "invite");
@@ -147,6 +264,18 @@ fn render(
     let access_id = kui_ui::eid_child(base, "access");
     let copy_id = kui_ui::eid_child(base, "copy");
     let done_id = kui_ui::eid_child(base, "done");
+    let role_ns = kui_ui::eid_child(base, "role");
+    let set_ns = kui_ui::eid_child(base, "set");
+    let rem_ns = kui_ui::eid_child(base, "remove");
+    let panel_fold_id = kui_ui::eid_child(base, "share-panel");
+    let panel_body_id = kui_ui::eid_child(base, "share-panel-body");
+    let menu_fold_ns = kui_ui::eid_child(base, "access-menu");
+    let menu_body_ns = kui_ui::eid_child(base, "access-menu-body");
+
+    if !ae.editor_init || ae.editor.id == 0 {
+        ae.editor = kui::editor_new(str(ae.id_str, "-email"), kui::InputMode.Single, kui::tr(ui, "Add people by email…", "输入邀请邮箱…"));
+        ae.editor_init = true;
+    }
 
     var ev = AccessEvent {};
 
@@ -155,159 +284,170 @@ fn render(
     }
     if ui.was_clicked(done_id) {
         ae.open = false;
+        ae.open_menu_idx = -1;
     }
-
-    let names: const u8[:][4] = ["Jasmine Brooks", "Nathan Cole", "Chloe Nguyen", "Daniel Kim"];
-    let emails: const u8[:][4] = [
-        "jasmine@workspace.example",
-        "nathan@workspace.example",
-        "chloe@workspace.example",
-        "daniel@workspace.example",
-    ];
-    let colors: u32[6] = [0x725784, 0x547890, 0x8f6f47, 0x547260, 0xad666f, 0x606d93];
+    if ae.open && ui.key_pressed_named("Escape") {
+        if ae.open_menu_idx >= 0 {
+            let prev = ae.open_menu_idx;
+            ae.open_menu_idx = -1;
+            ui.set_focus(kui_ui::eid_index(role_ns, prev), true);
+        } else if !ui.is_focused(ae.editor.id) {
+            ae.open = false;
+            ui.set_focus(share_id, true);
+        }
+    }
 
     if ae.open {
         let ed_ev = ae.editor.handle_input(ui);
         if ui.was_clicked(invite_id) || ed_ev == kui::EditEvent.Submitted {
-            let trimmed = trim(ae.editor.text_value());
-            var dup = false;
-            for i in 0..4 {
-                if ((active_mask >> (i as u64)) & 1) != 0 && emails[i] == trimmed {
-                    dup = true;
-                }
+            let raw_trim = trim(ae.editor.text_value());
+            var norm: u8[..128] = [];
+            let lim = min(raw_trim.len, 128);
+            var li: i64 = 0;
+            while li < lim {
+                norm.push(lower_ascii(raw_trim[li]));
+                li += 1;
             }
-            if ae.has_invited && invited_email == trimmed { dup = true; }
-            if !is_valid_email(trimmed) || dup {
+            var dup = false;
+            var di: i64 = 0;
+            while di < ae.people.len {
+                if eq_ascii_ci(ae.people[di].email, norm) {
+                    dup = true;
+                    break;
+                }
+                di += 1;
+            }
+            if !is_valid_email(norm) || dup {
                 ae.invite_error = true;
             } else {
                 ae.invite_error = false;
-                invited_email.resize(0);
-                let n = min(trimmed.len, 256);
-                if n > 0 { invited_email.append(trimmed[0..n]); }
-                ae.has_invited = true;
-                ae.invited_role = AccessRole.View;
                 ae.editor.set_text("");
-                ev = AccessEvent { kind: AccessEventKind.Invite };
+                ev = AccessEvent { kind: AccessEventKind.Invite, email: norm, .. };
             }
         }
 
-        if ae.removed_idx >= 0 && ui.was_clicked(undo_id) {
-            if ae.removed_idx < 4 {
-                active_mask |= (1 << (ae.removed_idx as u64));
-            } else {
-                ae.has_invited = true;
-            }
-            ae.removed_idx = -1;
-            ev = AccessEvent { kind: AccessEventKind.Undo };
+        if ae.has_removed && ui.was_clicked(undo_id) {
+            let restored = ae.removed_person;
+            let pos = ae.removed_pos;
+            ae.has_removed = false;
+            insert_person_at(ae, pos, restored);
+            ev = AccessEvent { kind: AccessEventKind.Undo, email: restored.email, .. };
         }
 
         if ui.was_clicked(access_id) {
             ae.public_link = !ae.public_link;
-            ev = AccessEvent { kind: AccessEventKind.LinkAccess };
+            ev = AccessEvent { kind: AccessEventKind.LinkAccess, public_link: ae.public_link, .. };
         }
 
         if ui.was_clicked(copy_id) {
-            kui::clipboard_write(ui, ae.url);
-            ae.copied = true;
+            let ok = kui::clipboard_write(ui, ae.url);
+            ae.copied_state = if ok { 1 } else { -1 };
         }
 
-        // Handle per-person role menu buttons
-        let total_slots: i64 = if ae.has_invited { 5 } else { 4 };
-        for i in 0..total_slots {
-            let is_present = if i < 4 { ((active_mask >> (i as u64)) & 1) != 0 } else { ae.has_invited };
-            if !is_present { continue; }
-            let cur_role = if i < 4 { roles[i] } else { ae.invited_role };
-            if cur_role == AccessRole.Owner { continue; }
-
-            let role_btn_id = kui_ui::eid_index(kui_ui::eid_child(base, "role"), i);
-            if ui.was_clicked(role_btn_id) {
-                ae.open_menu_idx = if ae.open_menu_idx == i { -1 } else { i };
-            }
-            if ae.open_menu_idx == i {
-                let choices: AccessRole[3] = [AccessRole.View, AccessRole.Comment, AccessRole.Edit];
-                for j in 0..3 {
-                    let set_id = kui_ui::eid_index(kui_ui::eid_child(base, str("set-", i)), j);
-                    if ui.was_clicked(set_id) {
-                        if i < 4 { roles[i] = choices[j]; } else { ae.invited_role = choices[j]; }
+        // Per-person role menu buttons
+        var pi: i64 = 0;
+        while pi < ae.people.len {
+            if ae.people[pi].role != AccessRole.Owner {
+                let role_btn_id = kui_ui::eid_index(role_ns, pi);
+                if ui.was_clicked(role_btn_id) {
+                    ae.open_menu_idx = if ae.open_menu_idx == pi { -1 } else { pi };
+                }
+                if ae.open_menu_idx == pi {
+                    let choices: AccessRole[3] = [AccessRole.View, AccessRole.Comment, AccessRole.Edit];
+                    var cj: i64 = 0;
+                    while cj < 3 {
+                        let set_id = kui_ui::eid_index(set_ns, pi * 4 + cj);
+                        if ui.was_clicked(set_id) {
+                            ae.people[pi].role = choices[cj];
+                            ae.open_menu_idx = -1;
+                            ev = AccessEvent { kind: AccessEventKind.RoleChanged, email: ae.people[pi].email, role: choices[cj], .. };
+                            break;
+                        }
+                        cj += 1;
+                    }
+                    let rem_id = kui_ui::eid_index(rem_ns, pi);
+                    if ui.was_clicked(rem_id) {
+                        let rem = remove_person_at(ae, pi);
+                        ae.removed_person = rem;
+                        ae.removed_pos = pi;
+                        ae.has_removed = true;
                         ae.open_menu_idx = -1;
-                        ev = AccessEvent { kind: AccessEventKind.RoleChanged };
+                        ev = AccessEvent { kind: AccessEventKind.Remove, email: rem.email, .. };
+                        break;
                     }
                 }
-                let rem_id = kui_ui::eid_index(kui_ui::eid_child(base, "remove"), i);
-                if ui.was_clicked(rem_id) {
-                    if i < 4 { active_mask &= ~(1 << (i as u64)); } else { ae.has_invited = false; }
-                    ae.removed_idx = i;
-                    ae.open_menu_idx = -1;
-                    ev = AccessEvent { kind: AccessEventKind.Remove };
-                }
             }
+            pi += 1;
         }
     }
 
-    let w_cap = min(520.0, max(300.0, ui.viewport_w - 32.0));
     let share_lbl = kui::tr(ui, "Share", "分享");
 
     var root = kui_ui::div(ui)
         .id_u64(base)
-        .w(w_cap).max_w(520.0).p(18.0)
-        .rounded(r).bg(p.panel).border_1().border_color(p.line).shadow_sm()
-        .flex_col().gap(12.0)
+        .w_full()
+        .max_w(520.0)
+        .p(16.0)
+        .rounded(r)
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.line)
+        .flex_col()
+        .gap(12.0)
         .child(
-            kui_ui::div(ui).w_full().flex_row().items_center().justify_between().gap(10.0)
-                .child(kui_ui::text_el(ui, ae.document).text_size(15.0).font_semibold().text_color(p.ink).flex_1().min_w(0.0).truncate())
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(share_id).role(kgpui::Role.Button).aria_label(share_lbl).expanded(ae.open).tab_index(0)
-                        .h(34.0).px_pad(12.0).flex_none().rounded(r).bg(p.panel).hover_bg(p.hover)
-                        .border_1().border_color(p.line)
-                        .flex_row().items_center().justify_center().cursor_pointer().focus_ring(p.focus)
-                        .child(kui_ui::text_el(ui, share_lbl).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
-                )
+            kui_ui::div(ui).w_full().flex_row().items_center().gap(8.0)
+                .child(kui::ops_title(ui, ae.document).flex_1().truncate())
+                .child(kui::ops_text_action(ui, share_id, share_lbl, false).expanded(ae.open))
         );
 
-    if !ae.open {
+    // Measured-height Fold on "share-panel" (0.24s, estimate 390, wrap(12))
+    var anim_active = false;
+    var panel_a: f32 = if ae.open { 1.0 } else { 0.0 };
+    var panel_saved_h: f32 = 390.0;
+    let pb = ui.bounds_of(panel_body_id);
+    {
+        let ps .= ui.state_of(panel_fold_id);
+        if !ps.initialized {
+            ps.initialized = true;
+            ps.primary_slide.reset(panel_a);
+            ps.float_val = 390.0;
+        }
+        if pb.size.height > 1.0 { ps.float_val = pb.size.height; }
+        panel_saved_h = max(1.0, ps.float_val);
+        ps.primary_slide.duration(if ae.open { 1.0 } else { 0.0 }, 0.24, rm);
+        let pv, pa = ps.primary_slide.value(rm);
+        panel_a = kui_ui::clamp01(pv);
+        if pa { anim_active = true; }
+    }
+
+    if !ae.open && panel_a <= 0.001 {
+        if anim_active { ui.request_animation_frame(); }
         return root, ev;
     }
 
-    let focused = ui.is_focused(ae.editor.id);
-    let q_val = ae.editor.text_value();
-    var email_box = kui_ui::div(ui)
-        .id_u64(ae.editor.id)
-        .role(kgpui::Role.TextInput)
-        .aria_label(ae.editor.placeholder)
-        .tab_index(0)
-        .flex_1().min_w(0.0).h(36.0).px_pad(10.0).overflow_hidden()
-        .rounded(r).bg(p.stage)
-        .border_1().border_color(if ae.invite_error { p.danger } else if focused { p.ink } else { p.line })
-        .flex_row().items_center().cursor_text().focus_ring(p.focus)
-        .child(
-            kui_ui::text_el(ui, if q_val.len > 0 { q_val } else { ae.editor.placeholder })
-                .text_size(13.0).text_color(if q_val.len > 0 { p.ink } else { p.faint }).whitespace_nowrap()
-        );
-    if focused {
-        email_box = email_box.child(kui_ui::div(ui).w(1.5).h(15.0).ml(1.0).bg(p.bright));
-    }
+    let email_box = kui_ui::div(ui)
+        .flex_1()
+        .min_w(0.0)
+        .h(36.0)
+        .px_pad(8.0)
+        .rounded(r)
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.line)
+        .flex_row()
+        .items_center()
+        .child(kui::input_line(ui, ae.editor, ae.editor.placeholder, 13.0, 20.0, p.ink, p.faint, p.bright.opacity(0.18)));
 
-    let invite_lbl = kui::tr(ui, "Invite", "邀请");
-    let invite_btn = kui_ui::div(ui)
-        .id_u64(invite_id).role(kgpui::Role.Button).aria_label(invite_lbl).tab_index(0)
-        .h(36.0).px_pad(14.0).flex_none().rounded(r).bg(p.bright).hover_bg(p.primary_hover(0.14))
-        .flex_row().items_center().justify_center().cursor_pointer().focus_ring(p.focus)
-        .child(kui_ui::text_el(ui, invite_lbl).text_size(13.0).font_medium().text_color(p.inverse).whitespace_nowrap());
-
-    var active_count: i64 = 0;
-    for i in 0..4 {
-        if ((active_mask >> (i as u64)) & 1) != 0 { active_count += 1; }
-    }
-    if ae.has_invited { active_count += 1; }
+    let invite_btn = kui::ops_text_action(ui, invite_id, kui::tr(ui, "Invite", "邀请"), true);
 
     var body = kui_ui::div(ui)
-        .w_full().flex_col().gap(10.0)
-        .child(kui_ui::div(ui).w_full().h(1.0).bg(p.line))
-        .child(
-            kui_ui::text_el(ui, str(share_lbl, " “", ae.document, "”"))
-                .text_size(14.0).font_semibold().text_color(p.ink)
-        )
+        .id_u64(panel_body_id)
+        .w_full()
+        .flex_none()
+        .flex_col()
+        .gap(8.0)
+        .child(kui::ops_divider(ui))
+        .child(kui::ops_title(ui, str(share_lbl, " “", ae.document, "”")))
         .child(
             kui_ui::div(ui).w_full().flex_row().items_center().gap(8.0)
                 .child(email_box)
@@ -315,107 +455,101 @@ fn render(
         );
 
     if ae.invite_error {
-        body = body.child(
-            kui_ui::text_el(ui, kui::tr(ui, "Enter a new, valid email address.", "请输入尚未加入的有效邮箱。"))
-                .text_size(12.0).text_color(p.danger)
-        );
+        body = body.child(kui::ops_note(ui, kui::tr(ui, "Enter a new, valid email address.", "请输入尚未加入的有效邮箱。")));
     }
 
-    body = body.child(
-        kui_ui::text_el(ui, str(kui::tr(ui, "People with access", "拥有访问权限的成员"), " · ", active_count))
-            .text_size(12.0).text_color(p.secondary)
-    );
+    body = body.child(kui::ops_note(ui, str(kui::tr(ui, "People with access", "拥有访问权限的成员"), " · ", ae.people.len)));
 
-    let total_slots: i64 = if ae.has_invited { 5 } else { 4 };
-    for i in 0..total_slots {
-        let is_present = if i < 4 { ((active_mask >> (i as u64)) & 1) != 0 } else { ae.has_invited };
-        if !is_present { continue; }
-        let nm: const u8[:] = if i < 4 { names[i] } else { invited_email };
-        let em: const u8[:] = if i < 4 { emails[i] } else { invited_email };
-        let cur_role = if i < 4 { roles[i] } else { ae.invited_role };
-        let inits = kui::person_initials(nm);
-
+    var ri: i64 = 0;
+    while ri < ae.people.len {
+        let person = ae.people[ri];
         var row = kui_ui::div(ui)
-            .w_full().py_pad(4.0)
-            .flex_row().items_center().gap(10.0)
+            .w_full()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(8.0)
+            .child(ops_avatar_el(ui, person.name, ri))
             .child(
-                kui_ui::div(ui).size(30.0).flex_none().rounded_full().bg(kui_ui::rgb(colors[i % 6]))
-                    .flex_row().items_center().justify_center()
-                    .child(kui_ui::text_el(ui, inits).text_size(11.0).font_medium().text_color(kgpui::white()).whitespace_nowrap())
-            )
-            .child(
-                kui_ui::div(ui).flex_1().min_w(0.0).flex_col().gap(1.0)
-                    .child(kui_ui::text_el(ui, nm).text_size(13.0).font_medium().text_color(p.ink).truncate())
-                    .child(kui_ui::text_el(ui, em).text_size(12.0).text_color(p.secondary).truncate())
+                kui_ui::div(ui).flex_1().min_w(0.0).flex_col().gap(0.0)
+                    .child(kui::ops_title(ui, person.name).truncate())
+                    .child(kui::ops_note(ui, person.email).truncate())
             );
 
-        if cur_role == AccessRole.Owner {
-            row = row.child(
-                kui_ui::div(ui).flex_none().h(26.0).px_pad(8.0).rounded(r).bg(p.stage)
-                    .flex_row().items_center()
-                    .child(kui_ui::text_el(ui, role_label(ui, cur_role)).text_size(12.0).text_color(p.secondary).whitespace_nowrap())
-            );
+        if person.role == AccessRole.Owner {
+            row = row.child(ops_badge_el(ui, role_label(ui, person.role)));
         } else {
-            let role_btn_id = kui_ui::eid_index(kui_ui::eid_child(base, "role"), i);
-            let rlbl = role_label(ui, cur_role);
-            row = row.child(
-                kui_ui::div(ui)
-                    .id_u64(role_btn_id).role(kgpui::Role.Button).aria_label(rlbl).expanded(ae.open_menu_idx == i).tab_index(0)
-                    .h(30.0).px_pad(10.0).flex_none().rounded(r).bg(p.panel).hover_bg(p.hover)
-                    .border_1().border_color(if ae.open_menu_idx == i { p.faint } else { p.line })
-                    .flex_row().items_center().gap(6.0).cursor_pointer().focus_ring(p.focus)
-                    .child(kui_ui::text_el(ui, rlbl).text_size(12.0).font_medium().text_color(p.ink).whitespace_nowrap())
-                    .child(kui::glyph_icon(ui, if ae.open_menu_idx == i { kui::Glyph.Up } else { kui::Glyph.Down }, 12.0, p.secondary))
-            );
+            let role_btn_id = kui_ui::eid_index(role_ns, ri);
+            let rlbl = role_label(ui, person.role);
+            row = row.child(kui::ops_text_action(ui, role_btn_id, rlbl, false).expanded(ae.open_menu_idx == ri));
         }
         body = body.child(row);
 
-        if ae.open_menu_idx == i && cur_role != AccessRole.Owner {
+        // Per-person Fold ("access-menu", i, 0.20s, estimate 34, wrap(8))
+        let menu_open = ae.open_menu_idx == ri && person.role != AccessRole.Owner;
+        let mfid = kui_ui::eid_index(menu_fold_ns, ri);
+        let mbid = kui_ui::eid_index(menu_body_ns, ri);
+        var menu_a: f32 = if menu_open { 1.0 } else { 0.0 };
+        var menu_saved_h: f32 = 34.0;
+        let mb = ui.bounds_of(mbid);
+        {
+            let ms .= ui.state_of(mfid);
+            if !ms.initialized {
+                ms.initialized = true;
+                ms.primary_slide.reset(menu_a);
+                ms.float_val = 34.0;
+            }
+            if mb.size.height > 1.0 { ms.float_val = mb.size.height; }
+            menu_saved_h = max(1.0, ms.float_val);
+            ms.primary_slide.duration(if menu_open { 1.0 } else { 0.0 }, 0.20, rm);
+            let mv, ma = ms.primary_slide.value(rm);
+            menu_a = kui_ui::clamp01(mv);
+            if ma { anim_active = true; }
+        }
+
+        if menu_open || menu_a > 0.001 {
             let choices: AccessRole[3] = [AccessRole.View, AccessRole.Comment, AccessRole.Edit];
             var sub_row = kui_ui::div(ui)
-                .w_full().pl(40.0).pb(4.0)
-                .flex_row().flex_wrap().items_center().gap(6.0);
-            for j in 0..3 {
-                let set_id = kui_ui::eid_index(kui_ui::eid_child(base, str("set-", i)), j);
-                let is_cur = cur_role == choices[j];
-                let clbl = role_label(ui, choices[j]);
-                sub_row = sub_row.child(
-                    kui_ui::div(ui)
-                        .id_u64(set_id).role(kgpui::Role.Button).aria_label(clbl).tab_index(0)
-                        .h(28.0).px_pad(10.0).flex_none().rounded(r)
-                        .bg(if is_cur { p.bright } else { p.stage }).hover_bg(if is_cur { p.bright } else { p.hover })
-                        .flex_row().items_center().cursor_pointer().focus_ring(p.focus)
-                        .child(kui_ui::text_el(ui, clbl).text_size(12.0).font_medium().text_color(if is_cur { p.inverse } else { p.ink }).whitespace_nowrap())
-                );
+                .id_u64(mbid)
+                .w_full()
+                .flex_none()
+                .flex_row()
+                .flex_wrap()
+                .items_center()
+                .gap(8.0);
+            var cj: i64 = 0;
+            while cj < 3 {
+                let set_id = kui_ui::eid_index(set_ns, ri * 4 + cj);
+                sub_row = sub_row.child(kui::ops_text_action(ui, set_id, role_label(ui, choices[cj]), person.role == choices[cj]));
+                cj += 1;
             }
-            let rem_id = kui_ui::eid_index(kui_ui::eid_child(base, "remove"), i);
+            let rem_id = kui_ui::eid_index(rem_ns, ri);
             sub_row = sub_row.child(
-                kui_ui::div(ui)
-                    .id_u64(rem_id).role(kgpui::Role.Button).aria_label(kui::tr(ui, "Remove", "移除")).tab_index(0)
-                    .size(28.0).flex_none().rounded(r).bg(p.panel).hover_bg(p.hover)
-                    .border_1().border_color(p.line)
-                    .flex_row().items_center().justify_center().cursor_pointer().focus_ring(p.focus)
-                    .child(kui::glyph_icon(ui, kui::Glyph.Trash, 13.0, p.danger))
+                kui::ops_action(ui, rem_id, kui::tr(ui, "Remove", "移除"), false)
+                    .size(30.0)
+                    .child(kui::glyph_icon(ui, kui::Glyph.Trash, 16.0, p.secondary))
             );
-            body = body.child(sub_row);
+
+            var menu_shell = kui_ui::div(ui)
+                .w_full()
+                .flex_none()
+                .mt(-8.0 * (1.0 - menu_a))
+                .opacity(menu_a)
+                .child(sub_row);
+            if menu_a < 0.999 {
+                menu_shell = menu_shell.h(menu_saved_h * menu_a).overflow_hidden();
+            }
+            body = body.child(menu_shell);
         }
+        ri += 1;
     }
 
-    body = body.child(kui_ui::div(ui).w_full().h(1.0).bg(p.line));
+    body = body.child(kui::ops_divider(ui));
 
-    if ae.removed_idx >= 0 {
-        let undo_lbl = kui::tr(ui, "Undo removal", "撤销移除");
+    if ae.has_removed {
         body = body.child(
             kui_ui::div(ui).w_full().flex_row().items_center()
-                .child(
-                    kui_ui::div(ui)
-                        .id_u64(undo_id).role(kgpui::Role.Button).aria_label(undo_lbl).tab_index(0)
-                        .h(30.0).px_pad(10.0).flex_none().rounded(r).bg(p.stage).hover_bg(p.hover)
-                        .border_1().border_color(p.line)
-                        .flex_row().items_center().gap(6.0).cursor_pointer().focus_ring(p.focus)
-                        .child(kui::glyph_icon(ui, kui::Glyph.Undo, 13.0, p.ink))
-                        .child(kui_ui::text_el(ui, undo_lbl).text_size(12.0).font_medium().text_color(p.ink).whitespace_nowrap())
-                )
+                .child(kui::ops_text_action(ui, undo_id, kui::tr(ui, "Undo removal", "撤销移除"), false))
         );
     }
 
@@ -426,116 +560,74 @@ fn render(
     };
 
     body = body.child(
-        kui_ui::div(ui).w_full().flex_row().flex_wrap().items_center().justify_between().gap(8.0)
-            .child(kui_ui::text_el(ui, kui::tr(ui, "General access", "链接权限")).text_size(12.0).text_color(p.secondary))
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(access_id).role(kgpui::Role.Button).aria_label(access_lbl).tab_index(0)
-                    .h(32.0).px_pad(10.0).flex_none().rounded(r).bg(p.panel).hover_bg(p.hover)
-                    .border_1().border_color(p.line)
-                    .flex_row().items_center().gap(6.0).cursor_pointer().focus_ring(p.focus)
-                    .child(kui::glyph_icon(ui, if ae.public_link { kui::Glyph.Globe } else { kui::Glyph.Lock }, 13.0, p.secondary))
-                    .child(kui_ui::text_el(ui, access_lbl).text_size(12.0).font_medium().text_color(p.ink).whitespace_nowrap())
-            )
+        kui_ui::div(ui).w_full().flex_row().flex_wrap().items_center().gap(8.0)
+            .child(kui::ops_note(ui, kui::tr(ui, "General access", "链接权限")))
+            .child(kui::ops_text_action(ui, access_id, access_lbl, false))
     );
 
-    let copy_lbl = if ae.copied {
+    let copy_lbl = if ae.copied_state > 0 {
         kui::tr(ui, "Copied", "已复制")
+    } else if ae.copied_state < 0 {
+        kui::tr(ui, "Copy failed · Retry", "复制失败 · 重试")
     } else {
         kui::tr(ui, "Copy link", "复制链接")
     };
     let done_lbl = kui::tr(ui, "Done", "完成");
 
     body = body.child(
-        kui_ui::div(ui).w_full().pt(2.0).flex_row().items_center().justify_between().gap(8.0)
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(copy_id).role(kgpui::Role.Button).aria_label(copy_lbl).tab_index(0)
-                    .h(34.0).px_pad(12.0).flex_none().rounded(r).bg(p.panel).hover_bg(p.hover)
-                    .border_1().border_color(p.line)
-                    .flex_row().items_center().gap(6.0).cursor_pointer().focus_ring(p.focus)
-                    .child(kui::glyph_icon(ui, if ae.copied { kui::Glyph.Check } else { kui::Glyph.Link }, 13.0, if ae.copied { p.success } else { p.secondary }))
-                    .child(kui_ui::text_el(ui, copy_lbl).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
-            )
-            .child(
-                kui_ui::div(ui)
-                    .id_u64(done_id).role(kgpui::Role.Button).aria_label(done_lbl).tab_index(0)
-                    .h(34.0).px_pad(16.0).flex_none().rounded(r).bg(p.bright).hover_bg(p.primary_hover(0.14))
-                    .flex_row().items_center().justify_center().cursor_pointer().focus_ring(p.focus)
-                    .child(kui_ui::text_el(ui, done_lbl).text_size(13.0).font_medium().text_color(p.inverse).whitespace_nowrap())
-            )
+        kui_ui::div(ui).w_full().flex_row().items_center().gap(8.0)
+            .child(kui::ops_text_action(ui, copy_id, copy_lbl, false))
+            .child(kui::ops_text_action(ui, done_id, done_lbl, true))
     );
 
-    root = root.child(body);
-    return root, ev;
+    var panel_shell = kui_ui::div(ui)
+        .w_full()
+        .flex_none()
+        .mt(-12.0 * (1.0 - panel_a))
+        .opacity(panel_a)
+        .child(body);
+    if panel_a < 0.999 {
+        panel_shell = panel_shell.h(panel_saved_h * panel_a).overflow_hidden();
+    }
+
+    if anim_active { ui.request_animation_frame(); }
+    return root.child(panel_shell), ev;
 }
 
+// --- Session-Isolated Preview Demo (previews[16] + begin_demo) ---
+
+var demo_previews: AccessEditor[16] = [AccessEditor {}; 16];
+
+let DEMO_KEYS: (const u8[:])[16] = [
+    "demo:share-access:0", "demo:share-access:1", "demo:share-access:2", "demo:share-access:3",
+    "demo:share-access:4", "demo:share-access:5", "demo:share-access:6", "demo:share-access:7",
+    "demo:share-access:8", "demo:share-access:9", "demo:share-access:10", "demo:share-access:11",
+    "demo:share-access:12", "demo:share-access:13", "demo:share-access:14", "demo:share-access:15",
+];
+
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let sid = kui_ui::eid_hash("demo:share-access");
-    let roles_sid = kui_ui::eid_child(sid, "roles");
-    let inv_email_sid = kui_ui::eid_child(sid, "invited-email");
-
-    var ae = new(
-        "share-access",
-        kui::tr(ui, "Q3 launch plan", "第三季度发布计划"),
-        "https://workspace.example/q3-launch",
-        kui::tr(ui, "Add people by email…", "输入邀请邮箱…"),
-    );
-    ae.editor.set_text(ui.read_text_state(sid, ""));
-    var invited_email = ui.read_text_state(inv_email_sid, "");
-
-    var roles: AccessRole[4] = [AccessRole.Owner, AccessRole.Edit, AccessRole.Comment, AccessRole.View];
-    var active_mask: u64 = 0xF;
-    {
-        let rs .= ui.state_of(sid);
-        if rs.initialized {
-            ae.open = rs.bool_val;
-            ae.public_link = (rs.int_val & 1) != 0;
-            ae.invite_error = (rs.int_val & 2) != 0;
-            ae.copied = (rs.int_val & 4) != 0;
-            ae.has_invited = (rs.int_val & 8) != 0;
-            ae.open_menu_idx = ((rs.int_val >> 4) & 0xF) - 1;
-            ae.removed_idx = ((rs.int_val >> 8) & 0xF) - 1;
-            ae.invited_role = role_from_i64((rs.int_val >> 12) & 0x3);
-        } else {
-            rs.initialized = true;
-            rs.bool_val = true;
-        }
+    let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
+    let ae .= demo_previews[slot];
+    if ui.begin_demo(DEMO_KEYS[slot]) {
+        let people: Person[4] = [
+            person_make("Jasmine Brooks", "jasmine@workspace.example", AccessRole.Owner),
+            person_make("Nathan Cole", "nathan@workspace.example", AccessRole.Edit),
+            person_make("Chloe Nguyen", "chloe@workspace.example", AccessRole.Comment),
+            person_make("Daniel Kim", "daniel@workspace.example", AccessRole.View),
+        ];
+        ae = new(
+            "share-access",
+            kui::tr(ui, "Q3 launch plan", "第三季度发布计划"),
+            "https://workspace.example/q3-launch",
+            kui::tr(ui, "Add people by email…", "输入邀请邮箱…"),
+        ).with_people(people);
     }
-    {
-        let r2 .= ui.state_of(roles_sid);
-        if r2.initialized {
-            active_mask = (r2.int_val & 0xF) as u64;
-            roles[1] = role_from_i64((r2.int_val >> 4) & 0x3);
-            roles[2] = role_from_i64((r2.int_val >> 6) & 0x3);
-            roles[3] = role_from_i64((r2.int_val >> 8) & 0x3);
-        } else {
-            r2.initialized = true;
-            r2.int_val = 0xF | (1 << 4) | (2 << 6) | (3 << 8);
-        }
-    }
+    ae.document = kui::tr(ui, "Q3 launch plan", "第三季度发布计划");
+    ae.editor.placeholder = kui::tr(ui, "Add people by email…", "输入邀请邮箱…");
 
-    let el, _ = ae.render(ui, roles, active_mask, invited_email);
-
-    ui.write_text_state(sid, ae.editor.text_value());
-    ui.write_text_state(inv_email_sid, invited_email);
-    {
-        let rs .= ui.state_of(sid);
-        rs.bool_val = ae.open;
-        rs.int_val = (if ae.public_link { 1 } else { 0 })
-            | (if ae.invite_error { 2 } else { 0 })
-            | (if ae.copied { 4 } else { 0 })
-            | (if ae.has_invited { 8 } else { 0 })
-            | (((ae.open_menu_idx + 1) & 0xF) << 4)
-            | (((ae.removed_idx + 1) & 0xF) << 8)
-            | ((role_to_i64(ae.invited_role) & 0x3) << 12);
-    }
-    {
-        let r2 .= ui.state_of(roles_sid);
-        r2.int_val = ((active_mask & 0xF) as i64)
-            | ((role_to_i64(roles[1]) & 0x3) << 4)
-            | ((role_to_i64(roles[2]) & 0x3) << 6)
-            | ((role_to_i64(roles[3]) & 0x3) << 8);
+    let el, ev = ae.render(ui);
+    if ev.kind == AccessEventKind.Invite {
+        add_invited_person(ae, ev.email);
     }
     el
 }

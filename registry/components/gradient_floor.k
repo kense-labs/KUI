@@ -95,6 +95,39 @@ fn sample_grad(svg_y: f32, c0: kgpui::Hsla, c1: kgpui::Hsla, c2: kgpui::Hsla) ->
     c2
 }
 
+fn hex_nibble(c: u8) -> i64 {
+    if c >= '0' && c <= '9' { return (c - '0') as i64; }
+    if c >= 'a' && c <= 'f' { return (c - 'a') as i64 + 10; }
+    if c >= 'A' && c <= 'F' { return (c - 'A') as i64 + 10; }
+    -1
+}
+
+fn parse_css_hex(s: const u8[:], fallback: kgpui::Hsla) -> kgpui::Hsla {
+    var start: i64 = 0;
+    if s.len > 0 && s[0] == '#' { start = 1; }
+    let rem = s.len - start;
+    if rem == 3 {
+        let r = hex_nibble(s[start]);
+        let g = hex_nibble(s[start + 1]);
+        let b = hex_nibble(s[start + 2]);
+        if r >= 0 && g >= 0 && b >= 0 {
+            let hex: u32 = (((r * 17) as u32) << 16) | (((g * 17) as u32) << 8) | ((b * 17) as u32);
+            return kui_ui::rgb(hex);
+        }
+    } else if rem == 6 {
+        var acc: u32 = 0;
+        var i: i64 = 0;
+        while i < 6 {
+            let n = hex_nibble(s[start + i]);
+            if n < 0 { return fallback; }
+            acc = (acc << 4) | (n as u32);
+            i += 1;
+        }
+        return kui_ui::rgb(acc);
+    }
+    fallback
+}
+
 struct GradientFloor {
     id_str: const u8[:] = "gradient-floor",
     colors: kgpui::Hsla[3] = [kgpui::Hsla { .. }, kgpui::Hsla { .. }, kgpui::Hsla { .. }],
@@ -121,10 +154,70 @@ fn new(id: const u8[:] = "gradient-floor-preview") -> GradientFloor {
     }
 }
 
-fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
+fn with_colors(st: GradientFloor, c0: kgpui::Hsla, c1: kgpui::Hsla, c2: kgpui::Hsla) -> GradientFloor {
+    var out = st;
+    out.colors = [c0, c1, c2];
+    out
+}
+
+fn with_hex_colors(st: GradientFloor, h0: const u8[:], h1: const u8[:], h2: const u8[:]) -> GradientFloor {
+    var out = st;
+    out.colors = [
+        parse_css_hex(h0, out.colors[0]),
+        parse_css_hex(h1, out.colors[1]),
+        parse_css_hex(h2, out.colors[2]),
+    ];
+    out
+}
+
+fn with_speed(st: GradientFloor, speed_secs: f32) -> GradientFloor {
+    var out = st;
+    out.speed = max(0.0, speed_secs);
+    out
+}
+
+fn with_paused(st: GradientFloor, paused: bool) -> GradientFloor {
+    var out = st;
+    out.paused = paused;
+    out
+}
+
+fn with_background(st: GradientFloor, bg: kgpui::Hsla) -> GradientFloor {
+    var out = st;
+    out.has_bg = true;
+    out.background = bg;
+    out
+}
+
+fn with_height(st: GradientFloor, h: f32) -> GradientFloor {
+    var out = st;
+    if h > 16.0 { out.height = h; }
+    out
+}
+
+fn with_radius(st: GradientFloor, r: f32) -> GradientFloor {
+    var out = st;
+    out.radius = max(0.0, r);
+    out
+}
+
+fn set_colors(st: GradientFloor&, c0: kgpui::Hsla, c1: kgpui::Hsla, c2: kgpui::Hsla) {
+    st.colors = [c0, c1, c2];
+}
+
+fn set_speed(st: GradientFloor&, speed_secs: f32) {
+    st.speed = max(0.0, speed_secs);
+}
+
+fn set_paused(st: GradientFloor&, paused: bool) {
+    st.paused = paused;
+}
+
+fn render_with_overlay(st: GradientFloor&, ui: kui_ui::Ui&, has_overlay: bool, overlay_el: kui_ui::El) -> kui_ui::El {
     let theme = kui::theme_global();
     let dark = theme.mode == kui::ThemeMode.Dark;
     let reduced = kui::disabled_motion() || ui.reduced_motion;
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let bg = if st.has_bg {
         st.background
     } else if dark {
@@ -171,9 +264,12 @@ fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
     let c1 = st.colors[1]; // #FF0055 magenta mid
     let c2 = st.colors[2]; // #0073FF electric blue base
 
-    let bw = max(320.0, ui.viewport_w - 48.0);
+    // Measure actual container bounds (never overflows 320px/390px viewports)
+    let floor_eid = kui_ui::eid_hash(st.id_str);
+    let mb = ui.bounds_of(floor_eid);
+    let bw = if mb.size.width > 10.0 { mb.size.width } else { max(260.0, ui.viewport_w - 32.0) };
     let bh = st.height;
-    let aspect = kui_ui::clampf(bh / bw, 0.18, 2.50);
+    let aspect = kui_ui::clampf(bh / max(1.0, bw), 0.18, 2.50);
     let cont_w: f32 = 2200.0;
     let cont_h = cont_w * aspect;
     let c_left: f32 = -581.3;
@@ -187,30 +283,26 @@ fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
     let l_oy = l_top + 1275.97 * 0.7;
     let l_scale: f32 = 3447.1 / 2904.96;
 
-    // Sample 7 analytical Gaussian glow plumes along the exact Layer-0 color crest and Layer-1 highlight crest
-    // for silk-smooth zero-banding Gaussian blur matching rasterize_floor_frame's 145px / 122px blur sigmas.
+    // Non-interactive backdrop surface matching Rust GradientFloor
     var root = kui_ui::div(ui)
-        .id(st.id_str)
-        .role(kgpui::Role.Region)
-        .aria_label(kui::tr(ui, "Gradient floor", "渐变底部光效"))
+        .id_u64(floor_eid)
         .relative()
         .w_full()
         .h(bh)
         .rounded(st.radius)
         .overflow_hidden()
-        .bg(bg)
-        .cursor_pointer();
+        .bg(bg);
 
     // Deep bottom blue floor ribbon anchored to bottom edge
     root = root.child(
         kui_ui::div(ui)
             .absolute()
             .left(-bw * 0.15)
-            .top(bh * 0.42)
-            .child(kui_ui::radial_glow_el(ui, bw * 1.30, bh * 1.05, c2.opacity(if dark { 0.85 } else { 0.72 })))
+            .top(bh * 0.44)
+            .child(kui_ui::radial_glow_el(ui, bw * 1.30, bh * 1.04, c2.opacity(if dark { 0.85 } else { 0.72 })))
     );
 
-    // 7 morphing Layer-0 crest plumes (amber -> magenta -> blue gradient along each crest peak)
+    // 7 morphing Layer-0 crest plumes + Layer-1 additive white highlight crest
     let u_pts: f32[7] = [0.08, 0.22, 0.36, 0.50, 0.64, 0.78, 0.92];
     for i in 0..7 {
         let u = u_pts[i];
@@ -219,40 +311,37 @@ fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
         let ty0, ok0 = crest_y_layer0(lx0, crests);
         if ok0 {
             let cy_world = c_oy + (ty0 + c_top - c_oy) * drift_c.sy + drift_c.dy;
-            let v_crest = kui_ui::clampf(cy_world / max(1.0, cont_h), 0.15, 0.92);
+            let v_crest = kui_ui::clampf(cy_world / max(1.0, cont_h), 0.22, 0.92);
             let px_x = u * bw;
             let px_y = v_crest * bh;
 
-            // Warm top crest bloom (#FF7700)
             let gw0 = bw * 0.44;
-            let gh0 = bh * 0.76;
+            let gh0 = bh * 0.72;
             root = root.child(
                 kui_ui::div(ui)
                     .absolute()
                     .left(px_x - gw0 * 0.5)
-                    .top(px_y - gh0 * 0.32)
+                    .top(px_y - gh0 * 0.28)
                     .child(kui_ui::radial_glow_el(ui, gw0, gh0, c0.opacity(if dark { 0.56 } else { 0.48 })))
             );
 
-            // Vivid magenta mid-crest bloom (#FF0055)
             let gw1 = bw * 0.48;
-            let gh1 = bh * 0.82;
+            let gh1 = bh * 0.78;
             let mid_c = sample_grad(ty0 + 180.0, c0, c1, c2);
             root = root.child(
                 kui_ui::div(ui)
                     .absolute()
                     .left(px_x - gw1 * 0.5)
-                    .top(px_y + bh * 0.12 - gh1 * 0.35)
+                    .top(px_y + bh * 0.14 - gh1 * 0.32)
                     .child(kui_ui::radial_glow_el(ui, gw1, gh1, mid_c.opacity(if dark { 0.64 } else { 0.56 })))
             );
         }
 
-        // Layer-1 plus-lighter white highlight crest
         let lx1 = (l_ox + (cx_world - drift_l.dx - l_ox) / drift_l.sx - l_left) * l_scale;
         let ty1, ok1 = crest_y_layer0(lx1, crests);
         if ok1 {
             let cy_l = l_oy + (ty1 / l_scale + l_top - l_oy) * drift_l.sy + drift_l.dy;
-            let v_l = kui_ui::clampf(cy_l / max(1.0, cont_h), 0.38, 0.96);
+            let v_l = kui_ui::clampf(cy_l / max(1.0, cont_h), 0.40, 0.96);
             let lx = u * bw;
             let ly = v_l * bh;
             let lw = bw * 0.36;
@@ -267,7 +356,7 @@ fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
         }
     }
 
-    // Bright bottom horizon sheen matching the additive white light crest at y -> bottom
+    // Bright bottom horizon sheen matching additive light crest
     root = root.child(
         kui_ui::div(ui)
             .absolute()
@@ -276,7 +365,21 @@ fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
             .child(kui_ui::radial_glow_el(ui, bw * 0.90, bh * 0.58, kgpui::white().opacity(if dark { 0.34 } else { 0.52 })))
     );
 
+    if has_overlay {
+        root = root.child(
+            kui_ui::div(ui)
+                .relative()
+                .size_full()
+                .child(overlay_el),
+        );
+    }
+
     root
+}
+
+fn render(st: GradientFloor&, ui: kui_ui::Ui&) -> kui_ui::El {
+    let empty = kui_ui::div(ui);
+    render_with_overlay(st, ui, false, empty)
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
@@ -287,7 +390,6 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         kgpui::hsla(0.0, 0.0, 0.0, 0.07)
     };
     let sid = kui_ui::eid_hash("demo:gradient-floor");
-    let floor_id = kui_ui::eid_hash("gradient-floor-preview");
 
     var floor = new("gradient-floor-preview");
     {
@@ -299,9 +401,6 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             floor.started_secs = kui_ui::now_secs();
         }
     }
-    if ui.was_clicked(floor_id) {
-        floor.paused = !floor.paused;
-    }
 
     let floor_el = floor.render(ui);
 
@@ -312,12 +411,12 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         r.clock.start_secs = floor.started_secs;
     }
 
+    let pad_px = if ui.viewport_w < 420.0 { 12.0 } else { 24.0 };
     kui_ui::div(ui)
         .w_full()
         .h_full()
-        .px_pad(24.0)
-        .py_pad(24.0)
-        .bg(if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) })
+        .px_pad(pad_px)
+        .py_pad(pad_px)
         .flex_row()
         .items_center()
         .justify_center()

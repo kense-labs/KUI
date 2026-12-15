@@ -1,5 +1,7 @@
-// ColorPicker — HSV picker where pointer, keyboard, swatches, and hex entry share one RGB result.
-// Source-to-source pure-K port of KUI `registry/src/components/color_picker.rs` & `family_story/forms.rs`.
+// ColorPicker — Reusable HSV color picker with smooth linear-gradient SV & Hue planes,
+// FormReveal morphing popover, Shift 0.10 / normal 0.01 keyboard stepping, 28px inline HEX editor,
+// unlimited saved swatches, outside-click dismiss, and Escape refocus.
+// Exact 1:1 port of KUI `registry/src/components/color_picker.rs` & `family_story/forms.rs`.
 
 namespace kui_color_picker;
 
@@ -10,8 +12,6 @@ import engine.color;
 import engine.geom;
 import engine.motion;
 import engine.style;
-import engine.draw;
-import engine.path;
 import engine.state;
 import engine.element;
 import foundation.init;
@@ -19,9 +19,15 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 import primitives.editor;
+import primitives.form_chrome;
 
 struct ColorValue {
     rgb: u32 = 0x2f6bff,
+}
+
+struct ColorChanged {
+    value: ColorValue = ColorValue {},
+    changed: bool = false,
 }
 
 fn hex_nibble(n: u32) -> u8 {
@@ -44,10 +50,14 @@ fn format_hex(v: ColorValue) -> u8[>..] {
 
 fn parse_hex_u32(s: const u8[:]) -> u32, bool {
     var start: i64 = 0;
-    if s.len > 0 && s[0] == '#' { start = 1; }
-    if s.len - start != 6 { return 0, false; }
+    var end = s.len;
+    while start < end && (s[start] == ' ' || s[start] == '\t') { start += 1; }
+    while end > start && (s[end - 1] == ' ' || s[end - 1] == '\t') { end -= 1; }
+    if start < end && s[start] == '#' { start += 1; }
+    if end - start != 6 { return 0, false; }
     var acc: u32 = 0;
-    for i in start..s.len {
+    var i = start;
+    while i < end {
         let ch = s[i];
         var d: u32 = 0;
         if ch >= '0' && ch <= '9' { d = ch - '0'; }
@@ -55,6 +65,7 @@ fn parse_hex_u32(s: const u8[:]) -> u32, bool {
         else if ch >= 'A' && ch <= 'F' { d = (ch - 'A') + 10; }
         else { return 0, false; }
         acc = (acc << 4) | d;
+        i += 1;
     }
     return acc, true;
 }
@@ -107,45 +118,41 @@ fn rgb_from_hsv(h_in: f32, s_in: f32, v_in: f32) -> ColorValue {
     ColorValue { rgb: (ri << 16) | (gi << 8) | bi }
 }
 
-fn build_sv_canvas(ui: kui_ui::Ui&, w: f32, h: f32, hue: f32) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
-    let cols: i64 = 16;
-    let rows: i64 = 12;
-    let cw = w / cols;
-    let ch = h / rows;
-    for r_i in 0..rows {
-        let v0: f32 = 1.0 - (r_i as f32) / rows;
-        let v1: f32 = 1.0 - ((r_i + 1) as f32) / rows;
-        let y0 = r_i * ch;
-        let y1 = y0 + ch;
-        for c_i in 0..cols {
-            let s0: f32 = (c_i as f32) / cols;
-            let s1: f32 = ((c_i + 1) as f32) / cols;
-            let x0 = c_i * cw;
-            let x1 = x0 + cw;
-            let sm = (s0 + s1) * 0.5;
-            let vm = (v0 + v1) * 0.5;
-            let col = kui_ui::to_rgba(kui_ui::rgb(rgb_from_hsv(hue, sm, vm).rgb));
-            dl.emit_tri(x0, y0, x1, y0, x1, y1, col);
-            dl.emit_tri(x0, y0, x1, y1, x0, y1, col);
-        }
-    }
-    kui_ui::canvas_el(ui, w, h, dl.vertices)
+// Smooth hardware-interpolated linear-gradient SV square (white -> pure hue horizontally, transparent -> black vertically).
+fn build_sv_gradient(ui: kui_ui::Ui&, hue: f32) -> kui_ui::El {
+    let pure = kui_ui::rgb(rgb_from_hsv(hue, 1.0, 1.0).rgb);
+    kui_ui::div(ui)
+        .absolute()
+        .inset_0()
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .inset_0()
+                .bg_gradient(kgpui::white(), pure, 0.0)
+        )
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .inset_0()
+                .bg_gradient(kgpui::transparent_black(), kgpui::black(), PI * 0.5)
+        )
 }
 
-fn build_hue_canvas(ui: kui_ui::Ui&, w: f32, h: f32) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
-    let steps: i64 = 36;
-    let sw = w / steps;
-    for i in 0..steps {
-        let hue: f32 = (i + 0.5) / steps;
-        let x0 = i * sw;
-        let x1 = x0 + sw;
-        let col = kui_ui::to_rgba(kui_ui::rgb(rgb_from_hsv(hue, 1.0, 1.0).rgb));
-        dl.emit_tri(x0, 0.0, x1, 0.0, x1, h, col);
-        dl.emit_tri(x0, 0.0, x1, h, x0, h, col);
+// Smooth 6-stop hardware-interpolated linear-gradient Hue spectrum bar.
+fn build_hue_gradient(ui: kui_ui::Ui&) -> kui_ui::El {
+    let stops: u32[7] = [0xff0000, 0xffff00, 0x00ff00, 0x00ffff, 0x0000ff, 0xff00ff, 0xff0000];
+    var bar = kui_ui::div(ui).absolute().inset_0().flex_row();
+    var i: i64 = 0;
+    while i < 6 {
+        bar = bar.child(
+            kui_ui::div(ui)
+                .flex_1()
+                .h_full()
+                .bg_gradient(kui_ui::rgb(stops[i]), kui_ui::rgb(stops[i + 1]), 0.0)
+        );
+        i += 1;
     }
-    kui_ui::canvas_el(ui, w, h, dl.vertices)
+    bar
 }
 
 struct ColorPicker {
@@ -154,260 +161,286 @@ struct ColorPicker {
     h: f32 = 0.618,
     s: f32 = 0.816,
     v: f32 = 1.0,
-    open: bool = true,
+    open: bool = false,
+    hex_ed: kui::Editor = kui::Editor { id: 0, .. },
+    reveal: kui::FormReveal = kui::FormReveal {},
+    kh: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    ks: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    kv: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    knobs_init: bool = false,
+    swatches: u32[..64] = [],
 }
 
 fn new(id: const u8[:], label: const u8[:], val: ColorValue) -> ColorPicker {
     let h, s, v = hsv_from_color(val);
-    ColorPicker { id_str: id, label: label, h: h, s: s, v: v, open: true }
+    let base = kui_ui::eid_hash(id);
+    var ed = kui::editor_new(str(id, "-hex"), kui::InputMode.InlineSingle, "#2F6BFF");
+    ed.id = kui_ui::eid_child(base, "hex");
+    ed.set_text(format_hex(val));
+    ColorPicker {
+        id_str: id,
+        label: label,
+        h: h,
+        s: s,
+        v: v,
+        open: false,
+        hex_ed: ed,
+        reveal: kui::form_reveal_new(false, kui_ui::eid_child(base, "reveal")),
+        kh: kui_ui::slide_snappy(h),
+        ks: kui_ui::slide_snappy(s),
+        kv: kui_ui::slide_snappy(v),
+        knobs_init: true,
+        swatches: [],
+    }
 }
 
-fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+fn with_swatches(cp: ColorPicker, colors: const u32[:]) -> ColorPicker {
+    var out = cp;
+    out.swatches.resize(0);
+    var i: i64 = 0;
+    while i < colors.len {
+        let rgb = colors[i] & 0xFFFFFF;
+        var dup = false;
+        var j: i64 = 0;
+        while j < out.swatches.len {
+            if out.swatches[j] == rgb { dup = true; break; }
+            j += 1;
+        }
+        if !dup && out.swatches.len < 64 { out.swatches.push(rgb); }
+        i += 1;
+    }
+    out
+}
+
+fn value(cp: const ColorPicker&) -> ColorValue {
+    rgb_from_hsv(cp.h, cp.s, cp.v)
+}
+
+fn set_value(cp: ColorPicker&, val: ColorValue) {
+    let nh, ns, nv = hsv_from_color(val);
+    cp.h = nh;
+    cp.s = ns;
+    cp.v = nv;
+    cp.hex_ed.set_text_if_changed(format_hex(val));
+}
+
+fn render_event(cp: ColorPicker&, ui: kui_ui::Ui&) -> kui_ui::El, ColorChanged {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
 
-    let base = kui_ui::eid_hash("kui-color-picker");
-    let st_hsv = kui_ui::eid_child(base, "hsv");
-    let st_sw = kui_ui::eid_child(base, "swatches");
+    let base = kui_ui::eid_hash(cp.id_str);
     let trig_id = kui_ui::eid_child(base, "trigger");
+    let panel_id = kui_ui::eid_child(base, "panel");
     let sv_id = kui_ui::eid_child(base, "sv");
     let hue_id = kui_ui::eid_child(base, "hue");
     let hex_id = kui_ui::eid_child(base, "hex");
     let save_id = kui_ui::eid_child(base, "save");
 
-    // Default upstream accent 0x2f6bff and swatches [0x17171a, 0x2f6bff, 0x61af84, 0xf7af65, 0x9f72e5]
-    let init_h, init_s, init_v = hsv_from_color(ColorValue { rgb: 0x2f6bff });
-    var h: f32 = init_h;
-    var s: f32 = init_s;
-    var v: f32 = init_v;
-    var open = true;
-    var extra_swatches: u32[>..] = [];
+    if cp.hex_ed.id == 0 {
+        cp.hex_ed = kui::editor_new(str(cp.id_str, "-hex"), kui::InputMode.InlineSingle, "#2F6BFF");
+        cp.hex_ed.id = hex_id;
+        cp.hex_ed.set_text(format_hex(cp.value()));
+    }
+    if cp.reveal.panel_id == 0 {
+        cp.reveal = kui::form_reveal_new(cp.open, kui_ui::eid_child(base, "reveal"));
+    }
+    if !cp.knobs_init {
+        cp.kh.reset(cp.h);
+        cp.ks.reset(cp.s);
+        cp.kv.reset(cp.v);
+        cp.knobs_init = true;
+    }
 
-    {
-        let st .= ui.state_of(st_hsv);
-        if !st.initialized {
-            st.initialized = true;
-            st.float_val = init_h;
-            st.float_val2 = init_s;
-            st.scroll_x = init_v;
-            st.bool_val = true;
-            st.primary_slide = kui_ui::slide_snappy(init_h);
-            st.secondary_slide = kui_ui::slide_snappy(init_s);
-            st.hover_slide = kui_ui::slide_snappy(init_v);
+    let before_rgb = cp.value().rgb;
+    var changed = false;
+    var color_edited = false;
+
+    // Trigger click / outside-click close / Escape close with focus return
+    if ui.was_clicked(trig_id) {
+        cp.open = !cp.open;
+    } else if cp.open {
+        let tb = ui.bounds_of(trig_id);
+        let pb = ui.bounds_of(panel_id);
+        let has_b = (tb.size.width > 0.0 || tb.size.height > 0.0) || (pb.size.width > 0.0 || pb.size.height > 0.0);
+        if has_b && ui.mouse_down_outside2(tb, pb) {
+            cp.open = false;
+        } else if ui.key_pressed_named("Escape") {
+            cp.open = false;
+            ui.set_focus(trig_id, true);
         }
-        h = st.float_val;
-        s = st.float_val2;
-        v = st.scroll_x;
-        open = st.bool_val;
     }
 
-    // Stored saved swatch slots (up to 4 user-added swatches)
-    var saved_count: i64 = 0;
-    {
-        let sws .= ui.state_of(st_sw);
-        if !sws.initialized {
-            sws.initialized = true;
-            sws.int_val = 0;
-        }
-        saved_count = max(0, min(4, sws.int_val));
-    }
-    let presets: u32[5] = [0x17171a, 0x2f6bff, 0x61af84, 0xf7af65, 0x9f72e5];
-    for p_col in presets { extra_swatches.push(p_col); }
-    for si in 0..saved_count {
-        let slot_id = kui_ui::eid_index(kui_ui::eid_child(base, "saved"), si);
-        let ss .= ui.state_of(slot_id);
-        extra_swatches.push((ss.int_val as u32) & 0xFFFFFF);
-    }
-
-    if ui.was_clicked(trig_id) { open = !open; }
-    if open && ui.key_pressed_named("Escape") { open = false; }
-
-    var hex_sync_needed = false;
-
-    if open {
+    if cp.open {
         // SV area click / drag
         let sv_b = ui.bounds_of(sv_id);
         let sv_drag = ui.mouse_down_left && ui.dragging_eid == sv_id;
-        if (sv_drag || ui.was_clicked(sv_id)) && sv_b.size.width > 10.0 && sv_b.size.height > 10.0 {
-            s = kui_ui::clamp01((ui.mouse_pos.x - sv_b.origin.x) / sv_b.size.width);
-            v = kui_ui::clamp01(1.0 - (ui.mouse_pos.y - sv_b.origin.y) / sv_b.size.height);
-            hex_sync_needed = true;
+        let sv_down = sv_b.size.width > 10.0 && sv_b.size.height > 10.0 && ui.mouse_down_in(sv_b);
+        if (sv_drag || sv_down || ui.was_clicked(sv_id)) && sv_b.size.width > 10.0 && sv_b.size.height > 10.0 {
+            cp.s = kui_ui::clamp01((ui.mouse_pos.x - sv_b.origin.x) / sv_b.size.width);
+            cp.v = kui_ui::clamp01(1.0 - (ui.mouse_pos.y - sv_b.origin.y) / sv_b.size.height);
+            color_edited = true;
         }
         if ui.is_focused(sv_id) {
-            if ui.key_pressed_named("Left") { s = kui_ui::clamp01(s - 0.04); hex_sync_needed = true; }
-            else if ui.key_pressed_named("Right") { s = kui_ui::clamp01(s + 0.04); hex_sync_needed = true; }
-            else if ui.key_pressed_named("Up") { v = kui_ui::clamp01(v + 0.04); hex_sync_needed = true; }
-            else if ui.key_pressed_named("Down") { v = kui_ui::clamp01(v - 0.04); hex_sync_needed = true; }
+            var ei: i64 = 0;
+            while ei < ui.events.len {
+                let ev = ui.events[ei];
+                if ev.kind == kui_ui::UiEventKind.KeyDown {
+                    let k = ui.event_key_name(ev);
+                    let delta: f32 = if ev.shift { 0.10 } else { 0.01 };
+                    if k == "Left" { cp.s = kui_ui::clamp01(cp.s - delta); color_edited = true; }
+                    else if k == "Right" { cp.s = kui_ui::clamp01(cp.s + delta); color_edited = true; }
+                    else if k == "Up" { cp.v = kui_ui::clamp01(cp.v + delta); color_edited = true; }
+                    else if k == "Down" { cp.v = kui_ui::clamp01(cp.v - delta); color_edited = true; }
+                }
+                ei += 1;
+            }
         }
 
         // Hue bar click / drag
         let hue_b = ui.bounds_of(hue_id);
         let hue_drag = ui.mouse_down_left && ui.dragging_eid == hue_id;
-        if (hue_drag || ui.was_clicked(hue_id)) && hue_b.size.width > 10.0 {
-            h = kui_ui::clamp01((ui.mouse_pos.x - hue_b.origin.x) / hue_b.size.width);
-            hex_sync_needed = true;
+        let hue_down = hue_b.size.width > 10.0 && ui.mouse_down_in(hue_b);
+        if (hue_drag || hue_down || ui.was_clicked(hue_id)) && hue_b.size.width > 10.0 {
+            cp.h = kui_ui::clamp01((ui.mouse_pos.x - hue_b.origin.x) / hue_b.size.width);
+            color_edited = true;
         }
         if ui.is_focused(hue_id) {
-            if ui.key_pressed_named("Left") { h = kui_ui::clamp01(h - 0.02); hex_sync_needed = true; }
-            else if ui.key_pressed_named("Right") { h = kui_ui::clamp01(h + 0.02); hex_sync_needed = true; }
+            var ei: i64 = 0;
+            while ei < ui.events.len {
+                let ev = ui.events[ei];
+                if ev.kind == kui_ui::UiEventKind.KeyDown {
+                    let k = ui.event_key_name(ev);
+                    let delta: f32 = if ev.shift { 0.10 } else { 0.01 };
+                    if k == "Left" || k == "Down" { cp.h = kui_ui::clamp01(cp.h - delta); color_edited = true; }
+                    else if k == "Right" || k == "Up" { cp.h = kui_ui::clamp01(cp.h + delta); color_edited = true; }
+                    else if k == "Home" { cp.h = 0.0; color_edited = true; }
+                    else if k == "End" { cp.h = 1.0; color_edited = true; }
+                }
+                ei += 1;
+            }
         }
 
         // Swatch clicks
-        for si in 0..extra_swatches.len {
+        var si: i64 = 0;
+        while si < cp.swatches.len {
             let sid = kui_ui::eid_index(kui_ui::eid_child(base, "sw"), si);
             if ui.was_clicked(sid) {
-                let nh, ns, nv = hsv_from_color(ColorValue { rgb: extra_swatches[si] });
-                h = nh; s = ns; v = nv;
-                hex_sync_needed = true;
+                let nh, ns, nv = hsv_from_color(ColorValue { rgb: cp.swatches[si] });
+                cp.h = nh;
+                cp.s = ns;
+                cp.v = nv;
+                color_edited = true;
+                break;
             }
+            si += 1;
         }
 
-        // "+ Swatch" save button
-        if ui.was_clicked(save_id) && saved_count < 4 {
-            let cur_rgb = rgb_from_hsv(h, s, v).rgb;
+        // Unlimited "+ Swatch" save button
+        if ui.was_clicked(save_id) {
+            let cur_rgb = cp.value().rgb;
             var exists = false;
-            for existing in extra_swatches {
-                if existing == cur_rgb { exists = true; break; }
+            var ei: i64 = 0;
+            while ei < cp.swatches.len {
+                if cp.swatches[ei] == cur_rgb { exists = true; break; }
+                ei += 1;
             }
-            if !exists {
-                let slot_id = kui_ui::eid_index(kui_ui::eid_child(base, "saved"), saved_count);
-                {
-                    let ss .= ui.state_of(slot_id);
-                    ss.int_val = cur_rgb;
-                }
-                extra_swatches.push(cur_rgb);
-                saved_count += 1;
-                {
-                    let sws .= ui.state_of(st_sw);
-                    sws.int_val = saved_count;
-                }
+            if !exists && cp.swatches.len < 64 {
+                cp.swatches.push(cur_rgb);
             }
         }
-    }
 
-    let cur_val = rgb_from_hsv(h, s, v);
-    let cur_hex = format_hex(cur_val);
-
-    // Sync HEX editor
-    var hex_ed = kui::editor_new("kui-color-hex-edit", kui::InputMode.Single, "#2F6BFF");
-    hex_ed.id = hex_id;
-    let stored_hex = ui.read_text_state(hex_id, cur_hex);
-    if hex_sync_needed {
-        hex_ed.set_text(cur_hex);
-        ui.write_text_state(hex_id, cur_hex);
-    } else {
-        hex_ed.set_text(stored_hex);
-    }
-
-    var hex_el = kui_ui::div(ui);
-    if open {
-        let hel, hev = hex_ed.render_editor(ui);
-        hex_el = hel;
-        ui.write_text_state(hex_id, hex_ed.text_value());
-        if hev == kui::EditEvent.Submitted {
-            let parsed, ok = parse_hex_u32(hex_ed.text_value());
+        // Inline HEX editor (no per-frame set_text wipe; commits on Submit & Blur!)
+        let hex_ev = cp.hex_ed.handle_input(ui);
+        if hex_ev == kui::EditEvent.Submitted || hex_ev == kui::EditEvent.Blurred {
+            let parsed, ok = parse_hex_u32(cp.hex_ed.text_value());
             if ok {
                 let nh, ns, nv = hsv_from_color(ColorValue { rgb: parsed });
-                h = nh; s = ns; v = nv;
-                ui.write_text_state(hex_id, format_hex(ColorValue { rgb: parsed }));
+                cp.h = nh;
+                cp.s = ns;
+                cp.v = nv;
+                cp.hex_ed.set_text_if_changed(format_hex(ColorValue { rgb: parsed }));
             } else {
-                ui.write_text_state(hex_id, cur_hex);
+                cp.hex_ed.set_text(format_hex(cp.value()));
             }
+        } else if hex_ev == kui::EditEvent.Cancelled {
+            cp.hex_ed.set_text(format_hex(cp.value()));
+            cp.open = false;
+            ui.set_focus(trig_id, true);
         }
     }
 
-    // Spring-smoothed knob positions
-    var kh: f32 = h;
-    var ks: f32 = s;
-    var kv: f32 = v;
-    var need_anim = false;
-    {
-        let st .= ui.state_of(st_hsv);
-        st.float_val = h;
-        st.float_val2 = s;
-        st.scroll_x = v;
-        st.bool_val = open;
-        st.primary_slide.duration(h, 0.13, rm);
-        st.secondary_slide.duration(s, 0.13, rm);
-        st.hover_slide.duration(v, 0.13, rm);
-        let h_v, h_a = st.primary_slide.value(rm);
-        let s_v, s_a = st.secondary_slide.value(rm);
-        let v_v, v_a = st.hover_slide.value(rm);
-        kh = kui_ui::clamp01(h_v);
-        ks = kui_ui::clamp01(s_v);
-        kv = kui_ui::clamp01(v_v);
-        if h_a || s_a || v_a { need_anim = true; }
-    }
-    if need_anim { ui.request_animation_frame(); }
-
-    let final_val = rgb_from_hsv(h, s, v);
+    let final_val = cp.value();
     let final_hex = format_hex(final_val);
-    let label_txt = kui::tr(ui, "Accent", "强调色");
-    let panel_w: f32 = min(285.0, max(240.0, ui.viewport_w - 32.0));
-    let canvas_w: f32 = panel_w - 28.0;
+    if color_edited || !ui.is_focused(cp.hex_ed.id) {
+        cp.hex_ed.set_text_if_changed(final_hex);
+    }
+    if final_val.rgb != before_rgb { changed = true; }
 
-    let trigger = kui_ui::div(ui)
-        .id_u64(trig_id)
-        .role(kgpui::Role.Button)
-        .aria_label(label_txt)
-        .expanded(open)
-        .tab_index(0)
-        .h(46.0)
-        .px_pad(12.0)
-        .rounded(r)
-        .bg(p.panel)
-        .border_1()
-        .border_color(if open { p.focus } else { p.line })
-        .hover_bg(p.hover)
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .flex_row()
-        .items_center()
-        .gap(10.0)
+    // FormReveal open/close progress (0.42s enter / 0.40s exit) & spring-smoothed knobs (0.13s)
+    let progress = cp.reveal.sample(ui, cp.open, 0.42, 0.40);
+    cp.kh.duration(cp.h, 0.13, rm);
+    cp.ks.duration(cp.s, 0.13, rm);
+    cp.kv.duration(cp.v, 0.13, rm);
+    let h_v, h_a = cp.kh.value(rm);
+    let s_v, s_a = cp.ks.value(rm);
+    let v_v, v_a = cp.kv.value(rm);
+    let kh = kui_ui::clamp01(h_v);
+    let ks = kui_ui::clamp01(s_v);
+    let kv = kui_ui::clamp01(v_v);
+    if h_a || s_a || v_a { ui.request_animation_frame(); }
+
+    let avail_w = max(1.0, ui.viewport_w - 16.0);
+    let panel_w = min(285.0, avail_w);
+    let morph_w = min(140.0 + 145.0 * progress, avail_w);
+
+    let trigger = kui::form_field(ui, trig_id, cp.label)
+        .expanded(cp.open)
+        .gap(8.0)
+        .justify_start()
         .child(
             kui_ui::div(ui)
                 .size(23.0)
                 .flex_none()
                 .rounded_full()
                 .bg(kui_ui::rgb(final_val.rgb))
-                .border_1()
-                .border_color(p.line)
         )
         .child(
-            kui_ui::div(ui)
-                .flex_col()
-                .child(kui_ui::text_el(ui, label_txt).text_size(13.5).font_medium().text_color(p.ink).whitespace_nowrap())
-                .child(kui_ui::text_el(ui, final_hex).text_size(11.5).font_mono().text_color(p.secondary).whitespace_nowrap())
+            kui::form_col(ui, 0.0)
+                .child(kui_ui::text_el(ui, cp.label).text_size(14.0).line_height(18.0).text_color(p.ink).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, final_hex).text_size(12.0).line_height(16.0).font_mono().text_color(p.faint).whitespace_nowrap())
         );
 
-    var root = kui_ui::div(ui)
+    var root = kui::form_col(ui, 8.0)
         .id_u64(base)
-        .w(panel_w).min_h(400.0)
-        .flex_col()
+        .w(max(140.0, morph_w))
+        .max_w(avail_w)
         .items_start()
-        .gap(8.0)
         .child(trigger);
 
-    if open {
+    if cp.open || progress > 0.0 {
         let sv_h: f32 = 138.0;
+        let sv_b_now = ui.bounds_of(sv_id);
+        let sv_w = if sv_b_now.size.width > 10.0 { sv_b_now.size.width } else { max(100.0, panel_w - 18.0) };
+
         let sv_box = kui_ui::div(ui)
             .id_u64(sv_id)
             .role(kgpui::Role.Slider)
             .aria_label(kui::tr(ui, "Saturation and brightness", "饱和度和亮度"))
+            .aria_value(final_hex)
             .tab_index(0)
             .relative()
-            .w(canvas_w)
+            .w_full()
             .h(sv_h)
             .rounded(r)
             .overflow_hidden()
             .cursor_pointer()
             .focus_ring(p.focus)
-            .child(build_sv_canvas(ui, canvas_w, sv_h, h))
+            .child(build_sv_gradient(ui, cp.h))
             .child(
                 kui_ui::div(ui)
                     .absolute()
-                    .left(ks * canvas_w - 6.0)
+                    .left(ks * sv_w - 6.0)
                     .top((1.0 - kv) * sv_h - 6.0)
                     .size(12.0)
                     .rounded_full()
@@ -417,23 +450,29 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             );
 
         let hue_h: f32 = 18.0;
+        let hue_b_now = ui.bounds_of(hue_id);
+        let hue_w = if hue_b_now.size.width > 10.0 { hue_b_now.size.width } else { max(100.0, panel_w - 18.0) };
+
         let hue_box = kui_ui::div(ui)
             .id_u64(hue_id)
             .role(kgpui::Role.Slider)
             .aria_label(kui::tr(ui, "Hue", "色相"))
+            .aria_numeric_value(cp.h * 360.0)
+            .aria_min_numeric_value(0.0)
+            .aria_max_numeric_value(360.0)
             .tab_index(0)
             .relative()
-            .w(canvas_w)
+            .w_full()
             .h(hue_h)
             .rounded(r)
             .overflow_hidden()
             .cursor_pointer()
             .focus_ring(p.focus)
-            .child(build_hue_canvas(ui, canvas_w, hue_h))
+            .child(build_hue_gradient(ui))
             .child(
                 kui_ui::div(ui)
                     .absolute()
-                    .left(kh * canvas_w - 6.0)
+                    .left(kh * hue_w - 6.0)
                     .top(3.0)
                     .size(12.0)
                     .rounded_full()
@@ -442,24 +481,42 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                     .shadow_sm()
             );
 
-        let hex_row = kui_ui::div(ui)
-            .w_full()
+        let hex_box = kui_ui::div(ui)
+            .flex_1()
+            .min_w_0()
+            .h(28.0)
+            .px_pad(8.0)
+            .rounded(r)
+            .bg(p.panel)
+            .border_1()
+            .border_color(if ui.is_focused(cp.hex_ed.id) { p.faint } else { p.line })
             .flex_row()
             .items_center()
-            .gap(8.0)
-            .child(kui_ui::text_el(ui, "HEX").text_size(12.0).font_mono().text_color(p.faint).flex_none())
-            .child(kui_ui::div(ui).flex_1().min_w(0.0).child(hex_el));
+            .child(
+                kui::input_line(
+                    ui,
+                    cp.hex_ed,
+                    "#2F6BFF",
+                    13.0,
+                    28.0,
+                    p.ink,
+                    p.faint,
+                    p.focus.opacity(0.22),
+                ).aria_label("HEX")
+            );
 
-        var sw_row = kui_ui::div(ui)
+        let hex_row = kui::form_row(ui, 8.0)
             .w_full()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .gap(6.0);
-        for si in 0..extra_swatches.len {
-            let col_u32 = extra_swatches[si];
+            .child(kui_ui::text_el(ui, "HEX").text_size(12.0).font_mono().text_color(p.faint).flex_none())
+            .child(hex_box);
+
+        var sw_row = kui::form_row(ui, 6.0)
+            .w_full()
+            .flex_wrap();
+        var si: i64 = 0;
+        while si < cp.swatches.len {
+            let col_u32 = cp.swatches[si];
             let sid = kui_ui::eid_index(kui_ui::eid_child(base, "sw"), si);
-            let is_cur = col_u32 == final_val.rgb;
             sw_row = sw_row.child(
                 kui_ui::div(ui)
                     .id_u64(sid)
@@ -468,53 +525,49 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                     .tab_index(0)
                     .size(24.0)
                     .flex_none()
-                    .rounded(6.0)
+                    .rounded(r)
                     .bg(kui_ui::rgb(col_u32))
-                    .border_1()
-                    .border_color(if is_cur { p.ink } else { p.line })
                     .cursor_pointer()
                     .focus_ring(p.focus)
             );
+            si += 1;
         }
-        sw_row = sw_row.child(
-            kui_ui::div(ui)
-                .id_u64(save_id)
-                .role(kgpui::Role.Button)
-                .aria_label(kui::tr(ui, "+ Swatch", "+ 色样"))
-                .tab_index(0)
-                .h(24.0)
-                .px_pad(8.0)
-                .flex_none()
-                .rounded(6.0)
-                .bg(p.panel)
-                .border_1()
-                .border_color(p.line)
-                .hover_bg(p.hover)
-                .cursor_pointer()
-                .focus_ring(p.focus)
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .child(kui_ui::text_el(ui, kui::tr(ui, "+ Swatch", "+ 色样")).text_size(11.5).font_medium().text_color(p.ink).whitespace_nowrap())
-        );
+        sw_row = sw_row.child(kui::form_button(ui, save_id, kui::tr(ui, "+ Swatch", "+ 色样")));
 
-        let popover = kui_ui::div(ui)
+        let popover_body = kui::form_panel(ui)
+            .id_u64(panel_id)
             .w(panel_w)
-            .p(14.0)
-            .rounded(r)
-            .bg(p.panel)
-            .border_1()
-            .border_color(p.line)
             .shadow_md()
-            .flex_col()
-            .gap(10.0)
             .child(sv_box)
             .child(hue_box)
             .child(hex_row)
             .child(sw_row);
 
-        root = root.child(popover);
+        let wrapped = kui::form_reveal_wrap(cp.reveal, ui, popover_body, progress, cp.open, 260.0, 6.0)
+            .w(morph_w);
+        root = root.child(wrapped);
     }
 
-    root
+    return root, ColorChanged { value: final_val, changed: changed };
+}
+
+fn render(cp: ColorPicker&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
+    let el, ev = render_event(cp, ui);
+    return el, ev.changed;
+}
+
+var cp_demos: ColorPicker[24] = [ColorPicker { id_str: "kui-color-picker", label: "Accent", .. }; 24];
+
+fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let slot = max(0, min(23, ui.preview_slot));
+    let cp .= cp_demos[slot];
+
+    if ui.begin_demo("demo:color_picker:session") {
+        let presets: u32[5] = [0x17171a, 0x2f6bff, 0x61af84, 0xf7af65, 0x9f72e5];
+        cp = new("kui-color-picker", "Accent", ColorValue { rgb: 0x2f6bff })
+            .with_swatches(presets);
+    }
+    cp.label = kui::tr(ui, "Accent", "强调色");
+    let el, _ = cp.render(ui);
+    el
 }

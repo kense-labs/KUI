@@ -17,9 +17,11 @@ import engine.state;
 import engine.element;
 import foundation.tokens;
 import foundation.theme;
+import foundation.init;
 import primitives.control;
 import primitives.family;
 import primitives.glyph;
+import components.animated_counter;
 
 struct ActivityGoal {
     id: u8[..32],
@@ -31,26 +33,83 @@ struct ActivityGoal {
 
 fn goal(id: const u8[:], label: const u8[:], goal_val: f32, unit: const u8[:], color: kgpui::Hsla) -> ActivityGoal {
     var gid: u8[..32] = [];
-    gid.append(id);
+    let il = min(id.len, 32);
+    if il > 0 { gid.append(id[0..il]); }
     var gl: u8[..64] = [];
-    gl.append(label);
+    let ll = min(label.len, 64);
+    if ll > 0 { gl.append(label[0..ll]); }
     var gu: u8[..32] = [];
-    gu.append(unit);
-    return ActivityGoal { id: gid, label: gl, unit: gu, goal: goal_val, color: color };
+    let ul = min(unit.len, 32);
+    if ul > 0 { gu.append(unit[0..ul]); }
+    ActivityGoal { id: gid, label: gl, unit: gu, goal: goal_val, color: color }
+}
+
+struct ActivityValue {
+    goal_id: u8[..32] = [],
+    value: f32 = 0.0,
+}
+
+fn val_entry(goal_id: const u8[:], v: f32) -> ActivityValue {
+    var gid: u8[..32] = [];
+    let il = min(goal_id.len, 32);
+    if il > 0 { gid.append(goal_id[0..il]); }
+    ActivityValue { goal_id: gid, value: v }
 }
 
 struct ActivityDay {
     id: u8[..32],
     label: u8[..32],
-    values: f32[3],
+    entries: ActivityValue[..8],
 }
 
-fn day(id: const u8[:], label: const u8[:], v0: f32, v1: f32, v2: f32) -> ActivityDay {
+fn day_new(id: const u8[:], label: const u8[:], entries: const ActivityValue[:]) -> ActivityDay {
     var did: u8[..32] = [];
-    did.append(id);
+    let il = min(id.len, 32);
+    if il > 0 { did.append(id[0..il]); }
     var dlbl: u8[..32] = [];
-    dlbl.append(label);
-    return ActivityDay { id: did, label: dlbl, values: [max(0.0, v0), max(0.0, v1), max(0.0, v2)] };
+    let ll = min(label.len, 32);
+    if ll > 0 { dlbl.append(label[0..ll]); }
+    var out: ActivityValue[..8] = [];
+    var i: i64 = 0;
+    while i < entries.len && out.len < 8 {
+        out.push(entries[i]);
+        i += 1;
+    }
+    ActivityDay { id: did, label: dlbl, entries: out }
+}
+
+// Legacy 3-goal helper mapping cleanly to ID-keyed entries for the demo goals
+fn day(id: const u8[:], label: const u8[:], v0: f32, v1: f32, v2: f32) -> ActivityDay {
+    let entries: ActivityValue[3] = [
+        val_entry("deep", v0),
+        val_entry("writing", v1),
+        val_entry("reading", v2),
+    ];
+    day_new(id, label, entries)
+}
+
+fn day_value(d: const ActivityDay&, goal_id: const u8[:]) -> f32 {
+    var i: i64 = 0;
+    while i < d.entries.len {
+        if d.entries[i].goal_id == goal_id {
+            let v = d.entries[i].value;
+            if is_finite(v) && v > 0.0 { return v; }
+            return 0.0;
+        }
+        i += 1;
+    }
+    0.0
+}
+
+struct ActivityDayChanged {
+    day: u8[..32] = [],
+    index: i64 = 0,
+    emitted: bool = false,
+}
+
+struct ActivityGoalClosed {
+    goal: u8[..32] = [],
+    day: u8[..32] = [],
 }
 
 struct ActivityRings {
@@ -58,15 +117,115 @@ struct ActivityRings {
     title: u8[..96],
     goals: ActivityGoal[..4],
     days: ActivityDay[..14],
-    surface: bool,
+    day: i64 = 0,
+    surface: bool = true,
+    last_day_changed: ActivityDayChanged = ActivityDayChanged {},
+    closed_goals: ActivityGoalClosed[..8] = [],
 }
 
 fn new(id: const u8[:], title: const u8[:], goals: ActivityGoal[..4], days: ActivityDay[..14], surface: bool = true) -> ActivityRings {
     var aid: u8[..64] = [];
-    aid.append(id);
+    let il = min(id.len, 64);
+    if il > 0 { aid.append(id[0..il]); }
     var at: u8[..96] = [];
-    at.append(title);
-    return ActivityRings { id: aid, title: at, goals: goals, days: days, surface: surface };
+    let tl = min(title.len, 96);
+    if tl > 0 { at.append(title[0..tl]); }
+    let init_day = if days.len > 0 { days.len - 1 } else { 0 };
+    ActivityRings {
+        id: aid,
+        title: at,
+        goals: goals,
+        days: days,
+        day: init_day,
+        surface: surface,
+        last_day_changed: ActivityDayChanged {},
+        closed_goals: [],
+    }
+}
+
+fn with_day(ar: ActivityRings, index: i64) -> ActivityRings {
+    let clamped = if ar.days.len > 0 { max(0, min(ar.days.len - 1, index)) } else { 0 };
+    ActivityRings { day: clamped, ..ar }
+}
+
+fn with_surface(ar: ActivityRings, surface: bool) -> ActivityRings {
+    ActivityRings { surface: surface, ..ar }
+}
+
+fn selected_day(ar: const ActivityRings&) -> i64 {
+    ar.day
+}
+
+fn set_day(ar: ActivityRings&, index: i64) {
+    if index < 0 || index >= ar.days.len || index == ar.day { return; }
+    ar.day = index;
+    ar.last_day_changed = ActivityDayChanged {
+        day: ar.days[index].id,
+        index: index,
+        emitted: true,
+    };
+}
+
+// Replace days preserving selected day by ID; emits ActivityGoalClosed ONLY when
+// the matching selected day ID crosses from < goal to >= goal (matches Rust test!).
+fn set_days(ar: ActivityRings&, days: const ActivityDay[:]) {
+    var has_old = ar.day >= 0 && ar.day < ar.days.len;
+    var matched_idx: i64 = -1;
+    if has_old {
+        let old_id = ar.days[ar.day].id;
+        var i: i64 = 0;
+        while i < days.len {
+            if days[i].id == old_id {
+                matched_idx = i;
+                break;
+            }
+            i += 1;
+        }
+    }
+    if has_old && matched_idx >= 0 {
+        let old_d = ar.days[ar.day];
+        let next_d = days[matched_idx];
+        var gi: i64 = 0;
+        while gi < ar.goals.len {
+            let g = ar.goals[gi];
+            if is_finite(g.goal) && g.goal > 0.0 && day_value(old_d, g.id) < g.goal && day_value(next_d, g.id) >= g.goal {
+                if ar.closed_goals.len < 8 {
+                    ar.closed_goals.push(ActivityGoalClosed { goal: g.id, day: next_d.id });
+                }
+            }
+            gi += 1;
+        }
+    }
+    ar.days.resize(0);
+    var i: i64 = 0;
+    while i < days.len && ar.days.len < 14 {
+        ar.days.push(days[i]);
+        i += 1;
+    }
+    if matched_idx >= 0 {
+        ar.day = matched_idx;
+    } else if ar.days.len > 0 {
+        ar.day = ar.days.len - 1;
+    } else {
+        ar.day = 0;
+    }
+}
+
+fn is_zh(ui: const kui_ui::Ui&) -> bool {
+    ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese
+}
+
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
+
+fn key_activates(ui: const kui_ui::Ui&, eid: u64) -> bool {
+    let key_act = ui.is_focused(eid)
+        && (ui.key_pressed_named("Return")
+            || ui.key_pressed_named("Enter")
+            || ui.key_pressed_named("Space")
+            || ui.key_pressed_named(" "));
+    ui.was_clicked(eid) || (key_act && !ui.was_clicked_keyboard(eid))
 }
 
 fn paint_main_dial(
@@ -88,19 +247,21 @@ fn paint_main_dial(
     let tau: f32 = 6.2831853;
     let half_pi: f32 = 1.5707963;
 
-    for idx in 0..colors.len {
-        let outer_u: f32 = 106.0 - 20.0 * idx;
+    var idx: i64 = 0;
+    while idx < colors.len {
+        let outer_u: f32 = 106.0 - 20.0 * (idx);
         if outer_u <= 20.0 { break; }
         let mid_u = outer_u - 6.5;
-        let ticks_raw: i64 = (floor((tau * mid_u / 11.0) / 4.0 + 0.5) as i64) * 4;
+        let ticks_raw: i64 = (round((tau * mid_u / 11.0) / 4.0) as i64) * 4;
         let ticks: i64 = max(4, ticks_raw);
         let outer = (outer_u - 1.0) * scale;
         let inner = (outer_u - 12.0) * scale;
         let alpha: f32 = if highlighted < 0 || highlighted == idx { 1.0 } else { 0.22 };
         let prog = progs[idx];
 
-        for tick in 0..ticks {
-            let turn: f32 = (tick as f32) / ticks;
+        var tick: i64 = 0;
+        while tick < ticks {
+            let turn: f32 = (tick as f32) / (ticks);
             let ang = tau * turn;
             let ca = cos(ang);
             let sa = sin(ang);
@@ -112,24 +273,27 @@ fn paint_main_dial(
             pb.line_to(p1);
             pb.stroke_into(dl, 2.2 * scale, p.ink.opacity(track_alpha * alpha), false);
 
-            if prog * ticks > tick {
+            if prog * (ticks) > (tick) {
                 pb.reset();
                 pb.move_to(p0);
                 pb.line_to(p1);
                 pb.stroke_into(dl, 2.6 * scale, colors[idx].opacity(alpha), false);
             }
+            tick += 1;
         }
 
         let extra = kui_ui::clamp01(prog - 1.0);
-        if extra > 0.005 {
+        if extra > 0.0 {
             let lap = (outer_u - 17.0) * scale;
-            let steps: i64 = max(2, ceil(ticks * extra) as i64);
+            let steps: i64 = max(1, ceil((ticks) * extra) as i64);
             pb.reset();
-            for st in 0..steps + 1 {
-                let turn: f32 = extra * ((st as f32) / steps);
+            var st: i64 = 0;
+            while st <= steps {
+                let turn: f32 = extra * ((st as f32) / (steps));
                 let ang = tau * turn;
                 let pt = kgpui::Point { x: cx + cos(ang) * lap, y: cy + sin(ang) * lap };
                 if st == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+                st += 1;
             }
             pb.stroke_into(dl, 1.5 * scale, colors[idx].opacity(alpha), false);
         }
@@ -150,9 +314,10 @@ fn paint_main_dial(
         pb.move_to(head);
         pb.line_to(tail);
         pb.stroke_into(dl, 6.0 * scale, p.ink, false);
+        idx += 1;
     }
 
-    return kui_ui::canvas_el(ui, dial_size, dial_size, dl.vertices);
+    kui_ui::canvas_el(ui, dial_size, dial_size, dl.vertices)
 }
 
 fn paint_mini_rings(
@@ -171,26 +336,35 @@ fn paint_mini_rings(
     let track_alpha: f32 = if dark { 0.14 } else { 0.12 };
     let tau: f32 = 6.2831853;
 
-    for r in 0..colors.len {
-        let radius: f32 = (14.0 - 4.5 * r) * scale;
+    var r: i64 = 0;
+    while r < colors.len {
+        let radius: f32 = (14.0 - 4.5 * (r)) * scale;
         pb.reset();
-        pb.add_circle(cx, cy, radius, 28);
-        pb.stroke_into(dl, 2.8 * scale, ink.opacity(track_alpha), true);
+        pb.add_circle(cx, cy, radius, 48);
+        pb.stroke_into(dl, 3.0 * scale, ink.opacity(track_alpha), true);
 
         let sh = kui_ui::clamp01(shares[r]);
-        if sh > 0.005 {
+        if sh > 0.001 {
+            let steps = max(1, round(48.0 * sh) as i64);
             pb.reset();
-            pb.add_arc(cx, cy, radius, 0.0, tau * sh, max(4, (28.0 * sh) as i64));
-            pb.stroke_into(dl, 2.8 * scale, colors[r], false);
+            var st: i64 = 0;
+            while st <= steps {
+                let ang = tau * sh * ((st as f32) / (steps));
+                let pt = kgpui::Point { x: cx + cos(ang) * radius, y: cy + sin(ang) * radius };
+                if st == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
+                st += 1;
+            }
+            pb.stroke_into(dl, 3.0 * scale, colors[r], false);
         }
+        r += 1;
     }
-    return kui_ui::canvas_el(ui, sz, sz, dl.vertices);
+    kui_ui::canvas_el(ui, sz, sz, dl.vertices)
 }
 
 fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_ui::El {
     let p = kui::paint_get();
     let r_surf = kui::surface_radius();
-    let reduced = kui::disabled_motion();
+    let reduced = is_reduced(ui);
     let dark = p.panel.l < 0.5;
 
     let root_eid = kui_ui::eid_hash(ar.id);
@@ -199,8 +373,7 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
 
     var cur_day = selected_day;
     if nd > 0 {
-        if cur_day < 0 { cur_day = nd - 1; }
-        if cur_day >= nd { cur_day = nd - 1; }
+        if cur_day < 0 || cur_day >= nd { cur_day = nd - 1; }
     } else {
         cur_day = 0;
     }
@@ -216,45 +389,71 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
         active_goal = st.int_val;
     }
 
-    // Process day clicks & goal clicks/hovers
+    // Process day button clicks & keyboard RadioGroup navigation on #activity-week
+    let week_eid = kui_ui::eid_child(root_eid, "activity-week");
     let day_base = kui_ui::eid_child(root_eid, "activity-day");
-    for di in 0..nd {
-        if ui.was_clicked(kui_ui::eid_index(day_base, di)) {
+    var any_day_focused = ui.is_focused(week_eid);
+    var di: i64 = 0;
+    while di < nd {
+        let deid = kui_ui::eid_index(day_base, di);
+        if ui.is_focused(deid) { any_day_focused = true; }
+        if ui.was_clicked(deid) {
             cur_day = di;
+            ui.set_focus(deid, ui.click_from_keyboard);
+        }
+        di += 1;
+    }
+    if any_day_focused && nd > 0 {
+        var next_d: i64 = -1;
+        if ui.key_pressed_named("Left") || ui.key_pressed_named("Up") {
+            next_d = (cur_day + nd - 1) % nd;
+        } else if ui.key_pressed_named("Right") || ui.key_pressed_named("Down") {
+            next_d = (cur_day + 1) % nd;
+        } else if ui.key_pressed_named("Home") {
+            next_d = 0;
+        } else if ui.key_pressed_named("End") {
+            next_d = nd - 1;
+        }
+        if next_d >= 0 {
+            cur_day = next_d;
+            ui.set_focus(kui_ui::eid_index(day_base, next_d), true);
         }
     }
     selected_day = cur_day;
 
+    // Goal legend hovers & clicks / keyboard activation
     let goal_base = kui_ui::eid_child(root_eid, "activity-goal");
     var hovered_goal: i64 = -1;
-    for gi in 0..ng {
+    var gi: i64 = 0;
+    while gi < ng {
         let geid = kui_ui::eid_index(goal_base, gi);
         if ui.is_hovered(geid) { hovered_goal = gi; }
-        if ui.was_clicked(geid) {
+        if key_activates(ui, geid) {
             active_goal = if active_goal == gi { -1 } else { gi };
         }
+        gi += 1;
     }
 
-    // Hit-test concentric rings on the main dial
-    let visual_eid = kui_ui::eid_child(root_eid, "visual");
+    // Hit-test concentric rings on the main dial (click unnested from hover for touch/synthetic clicks)
+    let visual_eid = kui_ui::eid_child(root_eid, "activity-rings-visual");
     let vis_bounds = ui.bounds_of(visual_eid);
-    if vis_bounds.size.width > 1.0 && vis_bounds.size.height > 1.0 {
+    if vis_bounds.size.width > 1.0 && vis_bounds.size.height > 1.0 && (ui.is_hovered(visual_eid) || ui.was_clicked(visual_eid)) {
         let mx = ui.mouse_pos.x - vis_bounds.origin.x - vis_bounds.size.width * 0.5;
         let my = ui.mouse_pos.y - vis_bounds.origin.y - vis_bounds.size.height * 0.5;
         let dist = sqrt(mx * mx + my * my);
         let min_dim = min(vis_bounds.size.width, vis_bounds.size.height);
-        if ui.is_hovered(visual_eid) {
-            for gi in 0..ng {
-                let outer: f32 = 106.0 - 20.0 * gi;
-                let mid = (outer - 6.5) * min_dim / 220.0;
-                if mid >= 8.0 && abs(dist - mid) <= 8.0 {
-                    hovered_goal = gi;
-                    if ui.was_clicked(visual_eid) {
-                        active_goal = if active_goal == gi { -1 } else { gi };
-                    }
-                    break;
+        gi = 0;
+        while gi < ng {
+            let outer: f32 = 106.0 - 20.0 * (gi);
+            let mid = (outer - 6.5) * min_dim / 220.0;
+            if mid >= 8.0 && abs(dist - mid) <= 8.0 {
+                if ui.is_hovered(visual_eid) { hovered_goal = gi; }
+                if ui.was_clicked(visual_eid) {
+                    active_goal = if active_goal == gi { -1 } else { gi };
                 }
+                break;
             }
+            gi += 1;
         }
     }
 
@@ -265,16 +464,23 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
 
     let highlighted: i64 = if hovered_goal >= 0 { hovered_goal } else { active_goal };
 
-    // Animate per-ring progress slides
+    // Animate per-ring progress slides (starts from 0.0 -> target on mount unless reduced motion!)
     let ring_base = kui_ui::eid_child(root_eid, "ring-slide");
     var colors: kgpui::Hsla[..4] = [];
     var progs: f32[..4] = [];
     var sum_clamped: f32 = 0.0;
-    for gi in 0..ng {
-        let gval = ar.goals[gi].goal;
-        let cur_v: f32 = if nd > 0 && gi < 3 { ar.days[cur_day].values[gi] } else { 0.0 };
-        let target: f32 = if gval > 0.0 { kui_ui::clampf(cur_v / gval, 0.0, 2.0) } else { 0.0 };
+    var desc_buf: u8[>..] = [];
+    gi = 0;
+    while gi < ng {
+        let g = ar.goals[gi];
+        let gval = g.goal;
+        let cur_v: f32 = if nd > 0 { day_value(ar.days[cur_day], g.id) } else { 0.0 };
+        let target: f32 = if is_finite(gval) && gval > 0.0 { kui_ui::clampf(cur_v / gval, 0.0, 2.0) } else { 0.0 };
         sum_clamped = sum_clamped + kui_ui::clamp01(target);
+
+        let pct_i = if is_finite(gval) && gval > 0.0 { round((cur_v / gval) * 100.0) as i64 } else { 0 };
+        if gi > 0 { desc_buf.append(", "); }
+        format(desc_buf, g.label, " ", round(cur_v) as i64, " ", g.unit, " / ", round(gval) as i64, " (", pct_i, "%)");
 
         let reid = kui_ui::eid_index(ring_base, gi);
         var shown_p = target;
@@ -282,7 +488,8 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
             let st .= ui.state_of(reid);
             if !st.initialized {
                 st.initialized = true;
-                st.primary_slide = kui_ui::slide_new(if reduced { target } else { target });
+                st.primary_slide = kui_ui::slide_new(if reduced { target } else { 0.0 });
+                st.primary_slide.duration(target, 0.4, reduced);
             } else if abs(st.primary_slide.to - target) > 0.001 {
                 st.primary_slide.duration(target, 0.4, reduced);
             }
@@ -290,36 +497,57 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
             shown_p = kui_ui::clampf(pv, 0.0, 2.0);
             if act { ui.request_animation_frame(); }
         }
-        colors.push(ar.goals[gi].color);
+        colors.push(g.color);
         progs.push(shown_p);
+        gi += 1;
     }
 
-    let mean_pct: i64 = if ng > 0 { ((sum_clamped / ng) * 100.0 + 0.5) as i64 } else { 0 };
-    let compact = ui.viewport_w < 540.0;
+    let mean_pct_f64: f64 = if ng > 0 { ((sum_clamped / (ng)) * 100.0) } else { 0.0 };
+
+    // Responsive compact breakpoint measured from component width (< 480.0, fallback viewport_w)
+    let root_b = ui.bounds_of(root_eid);
+    let measured_w = if root_b.size.width > 1.0 { root_b.size.width } else { min(608.0, ui.viewport_w) };
+    let compact = measured_w < 480.0;
     let dial_size: f32 = if compact { 184.0 } else { 216.0 };
     let center_size: f32 = if compact { 30.0 } else { 36.0 };
+    let legend_h: f32 = if compact { 52.0 } else { 56.0 };
+    let legend_pad: f32 = if compact { 8.0 } else { 10.0 };
     let swatch_h: f32 = if compact { 30.0 } else { 32.0 };
     let dial_bg = if ar.surface { p.panel } else { p.stage };
     let active_bg = if dark { p.tray } else if ar.surface { p.stage } else { p.panel };
 
     let dial_canvas = paint_main_dial(ui, dial_size, colors, progs, highlighted, p, dial_bg, dark);
 
-    var center_num: u8[>..] = [];
-    var center_unit: u8[>..] = [];
+    // Center readout (AnimatedCounter when resting, value + unit when goal highlighted)
+    var center_line = kui_ui::div(ui)
+        .flex_row()
+        .items_end()
+        .justify_center();
     var center_sub: u8[>..] = [];
     if highlighted >= 0 && highlighted < ng {
-        let v: f32 = if nd > 0 && highlighted < 3 { ar.days[cur_day].values[highlighted] } else { 0.0 };
-        format(center_num, (v + 0.5) as i64);
-        center_unit.append(ar.goals[highlighted].unit);
+        let v: f32 = if nd > 0 { day_value(ar.days[cur_day], ar.goals[highlighted].id) } else { 0.0 };
+        var num_s: u8[>..] = [];
+        format(num_s, round(v) as i64);
+        center_line = center_line
+            .child(kui_ui::text_el(ui, num_s).text_size(center_size).line_height(center_size).text_color(p.ink))
+            .child(kui_ui::text_el(ui, ar.goals[highlighted].unit).ml(1.0).text_size(16.0).text_color(p.secondary));
         center_sub.append(ar.goals[highlighted].label);
     } else {
-        format(center_num, mean_pct);
-        center_unit.append("%");
+        let ctr = kui_animated_counter::new("activity-center", mean_pct_f64)
+            .with_size(center_size)
+            .with_wheel_style(1.0, 0.16, kui_ui::FontWeight.Regular)
+            .with_animate_on_view(true)
+            .with_accessibility(false);
+        center_line = center_line
+            .child(kui_animated_counter::render_u64(ctr, ui, kui_ui::eid_child(root_eid, "center-counter")))
+            .child(kui_ui::text_el(ui, "%").ml(1.0).text_size(16.0).text_color(p.secondary));
         center_sub.append(kui::tr(ui, "of goals", "目标"));
     }
 
     let visual = kui_ui::div(ui)
         .id_u64(visual_eid)
+        .role(kgpui::Role.Image)
+        .aria_label(desc_buf)
         .relative()
         .flex_none()
         .size(dial_size)
@@ -333,30 +561,18 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
                 .items_center()
                 .justify_center()
                 .gap(2.0)
-                .child(
-                    kui_ui::div(ui)
-                        .flex_row()
-                        .items_end()
-                        .gap(2.0)
-                        .child(
-                            kui_ui::text_el(ui, center_num)
-                                .text_size(center_size)
-                                .text_color(p.ink)
-                        )
-                        .child(
-                            kui_ui::text_el(ui, center_unit)
-                                .pb(3.0)
-                                .text_size(14.0)
-                                .text_color(p.secondary)
-                        )
-                )
+                .child(center_line)
                 .child(
                     kui_ui::text_el(ui, center_sub)
+                        .max_w(112.0)
+                        .truncate()
                         .text_size(12.0)
-                        .text_color(p.secondary)
-                )
+                        .line_height(15.0)
+                        .text_color(p.secondary),
+                ),
         );
 
+    // Legend buttons (Role.Button, tab_index 0, aria_toggled, aria_label, 52/56px height)
     var legend = kui_ui::div(ui)
         .flex_1()
         .min_w(0.0)
@@ -364,26 +580,36 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
         .gap(2.0);
     if compact { legend = legend.w_full(); }
 
-    for gi in 0..ng {
+    gi = 0;
+    while gi < ng {
+        let g = ar.goals[gi];
         let geid = kui_ui::eid_index(goal_base, gi);
-        let cur_v: f32 = if nd > 0 && gi < 3 { ar.days[cur_day].values[gi] } else { 0.0 };
-        let gval = ar.goals[gi].goal;
-        let pct: i64 = if gval > 0.0 { ((cur_v / gval) * 100.0 + 0.5) as i64 } else { 0 };
+        let cur_v: f32 = if nd > 0 { day_value(ar.days[cur_day], g.id) } else { 0.0 };
+        let gval = g.goal;
+        let pct: i64 = if is_finite(gval) && gval > 0.0 { round((cur_v / gval) * 100.0) as i64 } else { 0 };
         var sub_txt: u8[>..] = [];
-        format(sub_txt, (cur_v + 0.5) as i64, " / ", (gval + 0.5) as i64, " ", ar.goals[gi].unit);
+        format(sub_txt, round(cur_v) as i64, " / ", round(gval) as i64, " ", g.unit);
         var pct_txt: u8[>..] = [];
         format(pct_txt, pct, "%");
+        var goal_aria: u8[>..] = [];
+        format(goal_aria, g.label, " ", round(cur_v) as i64, " / ", round(gval) as i64, " ", g.unit, " (", pct, "%)");
 
         let is_hi = highlighted == gi;
         let is_dim = highlighted >= 0 && highlighted != gi;
+        let is_act = active_goal == gi;
         let row_bg = if is_hi || ui.is_hovered(geid) { active_bg } else { kui_ui::transparent_black() };
 
         legend = legend.child(
             kui_ui::div(ui)
                 .id_u64(geid)
+                .role(kgpui::Role.Button)
+                .aria_label(goal_aria)
+                .aria_toggled(if is_act { kgpui::Toggled.True } else { kgpui::Toggled.False })
+                .tab_index(0)
                 .w_full()
+                .min_h(legend_h)
                 .px_pad(12.0)
-                .py_pad(10.0)
+                .py_pad(legend_pad)
                 .rounded(r_surf)
                 .bg(row_bg)
                 .opacity(if is_dim { 0.5 } else { 1.0 })
@@ -391,7 +617,7 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
                 .flex_row()
                 .items_center()
                 .gap(12.0)
-                .child(kui_ui::div(ui).flex_none().w(3.0).h(swatch_h).rounded(2.0).bg(ar.goals[gi].color))
+                .child(kui_ui::div(ui).flex_none().w(3.0).h(swatch_h).rounded(2.0).bg(g.color))
                 .child(
                     kui_ui::div(ui)
                         .flex_1()
@@ -399,39 +625,48 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
                         .flex_col()
                         .gap(2.0)
                         .child(
-                            kui_ui::text_el(ui, ar.goals[gi].label)
+                            kui_ui::text_el(ui, g.label)
                                 .text_size(14.0)
+                                .line_height(20.0)
                                 .font_medium()
-                                .text_color(p.ink)
+                                .text_color(p.ink),
                         )
                         .child(
                             kui_ui::text_el(ui, sub_txt)
                                 .text_size(12.0)
-                                .text_color(p.secondary)
-                        )
+                                .text_color(p.secondary),
+                        ),
                 )
                 .child(
                     kui_ui::text_el(ui, pct_txt)
                         .flex_none()
                         .text_size(14.0)
                         .text_color(p.secondary)
-                        .whitespace_nowrap()
-                )
+                        .whitespace_nowrap(),
+                ),
         );
+        gi += 1;
     }
 
+    // Week strip (Role.RadioGroup + Role.RadioButton with roving tab_index, h=65, lh=16.8)
     var week = kui_ui::div(ui)
+        .id_u64(week_eid)
+        .role(kgpui::Role.RadioGroup)
+        .aria_label(kui::tr(ui, "Choose a day", "选择日期"))
         .w_full()
         .flex_row()
         .flex_wrap()
         .gap(2.0);
-    for di in 0..nd {
+    di = 0;
+    while di < nd {
         let deid = kui_ui::eid_index(day_base, di);
         var shares: f32[..4] = [];
-        for gi in 0..ng {
+        gi = 0;
+        while gi < ng {
             let gval = ar.goals[gi].goal;
-            let v: f32 = if gi < 3 { ar.days[di].values[gi] } else { 0.0 };
-            shares.push(if gval > 0.0 { kui_ui::clamp01(v / gval) } else { 0.0 });
+            let v = day_value(ar.days[di], ar.goals[gi].id);
+            shares.push(if is_finite(gval) && gval > 0.0 { kui_ui::clamp01(v / gval) } else { 0.0 });
+            gi += 1;
         }
         let mini = paint_mini_rings(ui, 30.0, colors, shares, p.ink, dark);
         let is_sel = cur_day == di;
@@ -442,6 +677,7 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
         };
         var lbl_el = kui_ui::text_el(ui, ar.days[di].label)
             .text_size(12.0)
+            .line_height(16.8)
             .text_color(if is_sel || ui.is_hovered(deid) { p.ink } else { p.secondary })
             .whitespace_nowrap();
         if is_sel { lbl_el = lbl_el.font_medium(); }
@@ -449,8 +685,13 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
         week = week.child(
             kui_ui::div(ui)
                 .id_u64(deid)
+                .role(kgpui::Role.RadioButton)
+                .aria_label(ar.days[di].label)
+                .aria_toggled(if is_sel { kgpui::Toggled.True } else { kgpui::Toggled.False })
+                .tab_index(if is_sel { 0 } else { -1 })
                 .flex_1()
-                .min_w(44.0)
+                .min_w(38.0)
+                .h(65.0)
                 .pt(8.0)
                 .pb(6.0)
                 .rounded(r_surf)
@@ -462,19 +703,24 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
                 .items_center()
                 .gap(4.0)
                 .child(mini)
-                .child(lbl_el)
+                .child(lbl_el),
         );
+        di += 1;
     }
 
+    // Body gap(28.0) in both compact and desktop modes
     var body = if compact {
-        kui_ui::div(ui).w_full().flex_col().items_center().gap(20.0)
+        kui_ui::div(ui).w_full().flex_col().items_center().justify_center().gap(28.0)
     } else {
         kui_ui::div(ui).w_full().flex_row().items_center().justify_center().gap(28.0)
     };
     body = body.child(visual).child(legend);
 
     var root = kui_ui::div(ui)
-        .id(ar.id)
+        .id_u64(root_eid)
+        .role(kgpui::Role.Group)
+        .aria_label(ar.title)
+        .relative()
         .w_full()
         .max_w(608.0)
         .flex_col()
@@ -489,19 +735,31 @@ fn render(ar: const ActivityRings&, ui: kui_ui::Ui&, selected_day: i64&) -> kui_
             .child(
                 kui_ui::text_el(ui, ar.title)
                     .text_size(15.0)
-                    .font_medium()
-                    .text_color(p.ink)
+                    .line_height(20.0)
+                    .font_semibold()
+                    .text_color(p.ink),
             );
     }
     root = root.child(body).child(week);
     if nd == 0 {
         root = root.child(
             kui_ui::text_el(ui, kui::tr(ui, "No activity yet", "暂无活动数据"))
-                .text_size(13.0)
-                .text_color(p.secondary)
+                .text_size(12.0)
+                .line_height(17.0)
+                .text_color(p.secondary),
         );
     }
-    return root;
+    root
+}
+
+fn render_stateful(ar: ActivityRings&, ui: kui_ui::Ui&) -> kui_ui::El {
+    ar.last_day_changed.emitted = false;
+    var d = ar.day;
+    let out = render(ar, ui, d);
+    if d != ar.day {
+        ar.set_day(d);
+    }
+    out
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
@@ -524,10 +782,10 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let b2_eid = kui_ui::eid_hash("activity-log-2");
     let reset_eid = kui_ui::eid_hash("activity-reset");
 
-    let reset_clicked = ui.was_clicked(reset_eid);
-    let inc0 = ui.was_clicked(b0_eid);
-    let inc1 = ui.was_clicked(b1_eid);
-    let inc2 = ui.was_clicked(b2_eid);
+    let reset_clicked = key_activates(ui, reset_eid);
+    let inc0 = key_activates(ui, b0_eid);
+    let inc1 = key_activates(ui, b1_eid);
+    let inc2 = key_activates(ui, b2_eid);
 
     let day_ids: const u8[:][7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
     let day_en: const u8[:][7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -538,7 +796,8 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     let day_bonus_base = kui_ui::eid_child(state_eid, "bonus");
     var days: ActivityDay[..14] = [];
-    for di in 0..7 {
+    var di: i64 = 0;
+    while di < 7 {
         let beid0 = kui_ui::eid_index(day_bonus_base, di * 2);
         let beid1 = kui_ui::eid_index(day_bonus_base, di * 2 + 1);
         var add0: f32 = 0.0;
@@ -567,6 +826,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             base_v1[di] + add1,
             base_v2[di] + add2,
         ));
+        di += 1;
     }
 
     var goals: ActivityGoal[..4] = [];
@@ -591,6 +851,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .child(
             kui_ui::div(ui)
                 .id_u64(b0_eid)
+                .role(kgpui::Role.Button)
+                .aria_label(kui::tr(ui, "25 min", "25 分钟"))
+                .tab_index(0)
                 .flex_none()
                 .h(32.0)
                 .px_pad(10.0)
@@ -603,11 +866,14 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .items_center()
                 .gap(6.0)
                 .child(kui::glyph_icon(ui, kui::Glyph.Clock, 13.0, p.secondary))
-                .child(kui_ui::text_el(ui, kui::tr(ui, "25 min", "25 分钟")).text_size(12.5).text_color(p.ink).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, kui::tr(ui, "25 min", "25 分钟")).text_size(12.5).text_color(p.ink).whitespace_nowrap()),
         )
         .child(
             kui_ui::div(ui)
                 .id_u64(b1_eid)
+                .role(kgpui::Role.Button)
+                .aria_label(kui::tr(ui, "250 words", "250 字"))
+                .tab_index(0)
                 .flex_none()
                 .h(32.0)
                 .px_pad(10.0)
@@ -620,11 +886,14 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .items_center()
                 .gap(6.0)
                 .child(kui::glyph_icon(ui, kui::Glyph.Edit, 13.0, p.secondary))
-                .child(kui_ui::text_el(ui, kui::tr(ui, "250 words", "250 字")).text_size(12.5).text_color(p.ink).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, kui::tr(ui, "250 words", "250 字")).text_size(12.5).text_color(p.ink).whitespace_nowrap()),
         )
         .child(
             kui_ui::div(ui)
                 .id_u64(b2_eid)
+                .role(kgpui::Role.Button)
+                .aria_label(kui::tr(ui, "10 pages", "10 页"))
+                .tab_index(0)
                 .flex_none()
                 .h(32.0)
                 .px_pad(10.0)
@@ -637,11 +906,14 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .items_center()
                 .gap(6.0)
                 .child(kui::glyph_icon(ui, kui::Glyph.Book, 13.0, p.secondary))
-                .child(kui_ui::text_el(ui, kui::tr(ui, "10 pages", "10 页")).text_size(12.5).text_color(p.ink).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, kui::tr(ui, "10 pages", "10 页")).text_size(12.5).text_color(p.ink).whitespace_nowrap()),
         )
         .child(
             kui_ui::div(ui)
                 .id_u64(reset_eid)
+                .role(kgpui::Role.Button)
+                .aria_label(kui::tr(ui, "Reset", "重置"))
+                .tab_index(0)
                 .flex_none()
                 .size(32.0)
                 .rounded(r_surf)
@@ -650,10 +922,10 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .child(kui::glyph_icon(ui, kui::Glyph.Undo, 14.0, p.secondary))
+                .child(kui::glyph_icon(ui, kui::Glyph.Undo, 14.0, p.secondary)),
         );
 
-    return kui_ui::div(ui)
+    kui_ui::div(ui)
         .w_full()
         .flex_col()
         .items_center()
@@ -665,6 +937,6 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .flex_col()
                 .gap(12.0)
                 .child(chart_el)
-                .child(controls)
-        );
+                .child(controls),
+        )
 }

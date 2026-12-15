@@ -1,5 +1,5 @@
 // ResponseFeedback — Inline thumbs up/down rating bar with structured reason chips,
-// multi-line optional note editor, spring expansion, simulated submission retry & thank-you confirmation.
+// multi-line optional note editor, spring expansion, CopyButton, and host-owned submission acknowledgement.
 // Exact 1:1 pure-K source-to-source port of KUI registry/src/components/response_feedback.rs
 // and apps/story/src/extra_story/feedback.rs.
 
@@ -22,8 +22,8 @@ import primitives.glyph;
 import primitives.clipboard;
 import primitives.editor;
 import primitives.brand_mark;
-import primitives.pro_icons;
 import components.pro_chrome;
+import components.copy_button;
 
 /// Whether a response was useful.
 enum FeedbackRating {
@@ -38,6 +38,8 @@ struct FeedbackSubmission {
     request_id: u64 = 0,
     rating: FeedbackRating = FeedbackRating.None,
     reason_mask: i64 = 0,
+    reason_count: i64 = 0,
+    reasons: (u8[..32])[3] = [[], [], []],
     note: u8[..256] = [],
 }
 
@@ -60,38 +62,58 @@ struct ResponseFeedback {
     id_str: u8[..48] = [],
     message_id: u8[..48] = [],
     model_name: u8[..64] = [],
+    response_body: u8[..512] = [],
     has_response: bool = false,
     rating: FeedbackRating = FeedbackRating.None,
     reason_mask: i64 = 0,
+    reason_count: i64 = 0,
+    reasons: (u8[..32])[3] = [[], [], []],
     editor: kui::Editor = kui::Editor { .. },
+    copy_btn: kui_copy_button::CopyButton = kui_copy_button::CopyButton { id_str: "feedback-copy", .. },
     phase: FeedbackPhase = FeedbackPhase.Form,
     expanded: bool = false,
     expansion: kui_ui::Slide = kui_ui::Slide {},
     sequence: u64 = 0,
     submitted_at: f64 = -10.0,
     thank_you_at: f64 = -10.0,
-    copied_at: f64 = -10.0,
     fail_next: bool = true,
     last_event: ResponseFeedbackEvent = ResponseFeedbackEvent.None,
     last_submission: FeedbackSubmission = FeedbackSubmission { .. },
 }
 
+fn set_u8_32(dst: u8[..32]&, s: const u8[:]) {
+    dst.resize(0);
+    let n = min(s.len, 32);
+    var i: i64 = 0;
+    while i < n { dst.push(s[i]); i += 1; }
+}
+
 fn set_u8_48(dst: u8[..48]&, s: const u8[:]) {
     dst.resize(0);
     let n = min(s.len, 48);
-    for i in 0..n { dst.push(s[i]); }
+    var i: i64 = 0;
+    while i < n { dst.push(s[i]); i += 1; }
 }
 
 fn set_u8_64(dst: u8[..64]&, s: const u8[:]) {
     dst.resize(0);
     let n = min(s.len, 64);
-    for i in 0..n { dst.push(s[i]); }
+    var i: i64 = 0;
+    while i < n { dst.push(s[i]); i += 1; }
 }
 
 fn set_u8_256(dst: u8[..256]&, s: const u8[:]) {
     dst.resize(0);
     let n = min(s.len, 256);
-    for i in 0..n { dst.push(s[i]); }
+    var i: i64 = 0;
+    while i < n { dst.push(s[i]); i += 1; }
+}
+
+fn set_u8_512(dst: u8[..512]&, s: const u8[:]) {
+    dst.resize(0);
+    let n = min(s.len, 512);
+    var i: i64 = 0;
+    while i < n { dst.push(s[i]); i += 1; }
 }
 
 fn has_bit(mask: i64, idx: i64) -> bool {
@@ -104,21 +126,89 @@ fn flip_bit(mask: i64, idx: i64) -> i64 {
     if ((mask / sh) % 2) == 1 { mask - sh } else { mask + sh }
 }
 
+fn has_reason(st: const ResponseFeedback&, label: const u8[:]) -> bool {
+    var i: i64 = 0;
+    while i < st.reason_count {
+        if st.reasons[i] == label { return true; }
+        i += 1;
+    }
+    false
+}
+
+fn toggle_reason(st: ResponseFeedback&, idx: i64, label: const u8[:]) {
+    st.reason_mask = flip_bit(st.reason_mask, idx);
+    var found: i64 = -1;
+    var i: i64 = 0;
+    while i < st.reason_count {
+        if st.reasons[i] == label { found = i; break; }
+        i += 1;
+    }
+    if found >= 0 {
+        var k = found;
+        while k + 1 < st.reason_count {
+            st.reasons[k] = st.reasons[k + 1];
+            k += 1;
+        }
+        st.reason_count -= 1;
+        st.reasons[st.reason_count].resize(0);
+    } else if st.reason_count < 3 {
+        set_u8_32(st.reasons[st.reason_count], label);
+        st.reason_count += 1;
+    }
+}
+
 fn thumb_down_svg() -> const u8[:] {
     // Exact 180-degree rotation of Glyph::Like on the 24x24 grid
     "<path d=\"M21 14 L17 14 L17 3 L21 3 L21 14 M17 13 L13 17 L12 21 L10 21 L9 19 L10 14 L4 14 L3 12 L5 4 L7 3 L13 3 L17 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>"
 }
 
-fn choose_rating(st: ResponseFeedback&, rating: FeedbackRating, rm: bool) {
+fn new(id: const u8[:], message_id: const u8[:]) -> ResponseFeedback {
+    var st = ResponseFeedback {
+        initialized: true,
+        has_response: false,
+        rating: FeedbackRating.None,
+        reason_mask: 0,
+        reason_count: 0,
+        editor: kui::editor_new(str(id, "-note"), kui::InputMode.Multi, ""),
+        copy_btn: kui_copy_button::icon_only(kui_copy_button::new("response-feedback-copy", "", "Copy answer")),
+        phase: FeedbackPhase.Form,
+        expanded: false,
+        expansion: kui_ui::slide_new(0.0),
+        sequence: 0,
+        submitted_at: -10.0,
+        thank_you_at: -10.0,
+        fail_next: false,
+        ..
+    };
+    set_u8_48(st.id_str, id);
+    set_u8_48(st.message_id, message_id);
+    st
+}
+
+fn with_response(st: ResponseFeedback&, model: const u8[:], text: const u8[:]) {
+    set_u8_64(st.model_name, model);
+    set_u8_512(st.response_body, text);
+    st.has_response = model.len > 0 || text.len > 0;
+}
+
+fn rating(st: const ResponseFeedback&) -> FeedbackRating {
+    st.rating
+}
+
+fn choose_rating(st: ResponseFeedback&, rating_in: FeedbackRating, rm: bool) {
     if st.phase == FeedbackPhase.Pending { return; }
-    if st.rating == rating && st.expanded {
+    if st.rating == rating_in && st.expanded {
         st.expanded = false;
         st.expansion.duration(0.0, 0.24, rm);
     } else {
-        if st.rating != rating {
+        if st.rating != rating_in {
             st.reason_mask = 0;
+            st.reason_count = 0;
+            st.reasons[0].resize(0);
+            st.reasons[1].resize(0);
+            st.reasons[2].resize(0);
         }
-        st.rating = rating;
+        st.rating = rating_in;
         st.phase = FeedbackPhase.Form;
         st.expanded = true;
         st.expansion.duration(1.0, 0.24, rm);
@@ -137,6 +227,12 @@ fn submit_feedback(st: ResponseFeedback&, now: f64) {
     st.last_submission.request_id = st.sequence;
     st.last_submission.rating = st.rating;
     st.last_submission.reason_mask = st.reason_mask;
+    st.last_submission.reason_count = st.reason_count;
+    var i: i64 = 0;
+    while i < 3 {
+        st.last_submission.reasons[i] = st.reasons[i];
+        i += 1;
+    }
     set_u8_256(st.last_submission.note, st.editor.value);
 }
 
@@ -152,38 +248,24 @@ fn complete_feedback(st: ResponseFeedback&, request_id: u64, success: bool, now:
 
 fn init_feedback(st: ResponseFeedback&, id: const u8[:], message_id: const u8[:], model: const u8[:]) {
     if st.initialized { return; }
-    st.initialized = true;
-    set_u8_48(st.id_str, id);
-    set_u8_48(st.message_id, message_id);
+    st = new(id, message_id);
     set_u8_64(st.model_name, model);
     st.has_response = model.len > 0;
-    st.rating = FeedbackRating.None;
-    st.reason_mask = 0;
-    st.editor = kui::editor_new(str(id, "-note"), kui::InputMode.Multi, "");
-    st.phase = FeedbackPhase.Form;
-    st.expanded = false;
-    st.expansion = kui_ui::slide_new(0.0);
-    st.sequence = 0;
     st.fail_next = true;
 }
 
 fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) -> kui_ui::El {
     let p = kui::paint_get();
     let radius = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let now = kui_ui::now_secs();
     let base = kui_ui::eid_hash(st.id_str);
+    st.last_event = ResponseFeedbackEvent.None;
 
-    // Simulated async submission (550ms) and thank-you auto-collapse (1600ms) from extra_story/feedback.rs
-    if st.phase == FeedbackPhase.Pending {
-        if now - st.submitted_at >= 0.55 {
-            let fail = st.fail_next;
-            st.fail_next = false;
-            complete_feedback(st, st.sequence, !fail, now);
-        } else {
-            ui.request_animation_frame();
-        }
-    } else if st.phase == FeedbackPhase.ThankYou && st.expanded {
+    let body_copy = if response_text.len > 0 { response_text } else { st.response_body };
+
+    // Thank-you auto-collapse (1.6s) belongs to the component itself; host owns submit completion!
+    if st.phase == FeedbackPhase.ThankYou && st.expanded {
         if now - st.thank_you_at >= 1.6 {
             st.expanded = false;
             st.expansion.duration(0.0, 0.24, rm);
@@ -192,35 +274,49 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
         }
     }
 
-    // Handle copy, thumbs up, thumbs down clicks
-    let copy_id = kui_ui::eid_child(base, "copy");
-    if ui.was_clicked(copy_id) {
-        let _ = kui::clipboard_write(ui, response_text);
-        st.copied_at = now;
-    }
-    let copied = (now - st.copied_at) < 1.8;
-    if copied { ui.request_animation_frame(); }
-
     let pos_id = kui_ui::eid_child(base, "positive");
+    let neg_id = kui_ui::eid_child(base, "negative");
+    let first_reason_id = kui_ui::eid_index(base, 20);
+
+    var kb_activated = false;
+    if ui.is_focused(pos_id) || ui.is_focused(neg_id) {
+        if ui.key_pressed_named("Return") || ui.key_pressed_named("Space") {
+            kb_activated = true;
+        }
+    }
+
     if ui.was_clicked(pos_id) {
         choose_rating(st, FeedbackRating.Positive, rm);
+        if kb_activated && st.expanded { ui.set_focus(first_reason_id, false); }
     }
-
-    let neg_id = kui_ui::eid_child(base, "negative");
     if ui.was_clicked(neg_id) {
         choose_rating(st, FeedbackRating.Negative, rm);
+        if kb_activated && st.expanded { ui.set_focus(first_reason_id, false); }
     }
 
     // Handle reason chip toggles & submit button click
     if st.expanded && st.phase != FeedbackPhase.ThankYou {
-        for idx in 0..3 {
+        let positive = st.rating == FeedbackRating.Positive;
+        var idx: i64 = 0;
+        while idx < 3 {
+            let chip_lbl = if positive {
+                if idx == 0 { kui::tr(ui, "Accurate", "准确") }
+                else if idx == 1 { kui::tr(ui, "Clear", "清晰") }
+                else { kui::tr(ui, "Useful", "有用") }
+            } else {
+                if idx == 0 { kui::tr(ui, "Inaccurate", "不准确") }
+                else if idx == 1 { kui::tr(ui, "Incomplete", "不完整") }
+                else { kui::tr(ui, "Unsafe", "不安全") }
+            };
             let rid = kui_ui::eid_index(base, 20 + idx);
             if ui.was_clicked(rid) && st.phase != FeedbackPhase.Pending {
-                st.reason_mask = flip_bit(st.reason_mask, idx);
+                toggle_reason(st, idx, chip_lbl);
             }
+            idx += 1;
         }
-        let submit_id = kui_ui::eid_child(base, "submit-feedback");
-        if ui.was_clicked(submit_id) {
+        let submit_id = kui_ui::eid_hash("submit-feedback");
+        let submit_child_id = kui_ui::eid_child(base, "submit-feedback");
+        if ui.was_clicked(submit_id) || ui.was_clicked(submit_child_id) {
             submit_feedback(st, now);
         }
         let note_id = st.editor.id;
@@ -234,33 +330,23 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
     if h_anim { ui.request_animation_frame(); }
     let height = kui_ui::clamp01(raw_h);
 
-    // Action bar: optional CopyButton + Thumbs Up + Thumbs Down
+    // Action bar: CopyButton + Thumbs Up + Thumbs Down (Tone::Clear — transparent even when active)
     var actions = kui_ui::div(ui).flex_row().items_center().gap(2.0);
     if st.has_response {
-        let copy_lbl = kui::tr(ui, "Copy answer", "复制回答");
-        actions = actions.child(
-            kui_ui::div(ui)
-                .id_u64(copy_id)
-                .role(kgpui::Role.Button)
-                .aria_label(copy_lbl)
-                .tab_index(0)
-                .size(36.0)
-                .flex_none()
-                .rounded(8.0)
-                .bg(kgpui::transparent_black())
-                .hover_bg(p.tray)
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .focus_ring(p.focus)
-                .child(kui::glyph_icon(
-                    ui,
-                    if copied { kui::Glyph.Check } else { kui::Glyph.Copy },
-                    16.0,
-                    if copied { p.success } else { p.secondary },
-                ))
-        );
+        let copy_id = str(st.id_str, "-copy");
+        var cb = st.copy_btn;
+        cb.id_str = copy_id;
+        cb.text = body_copy;
+        cb.label_str = kui::tr(ui, "Copy answer", "复制回答");
+        cb.is_icon_only = true;
+        let copy_el, _ = kui_copy_button::render_result(cb, ui);
+        st.copy_btn.result = cb.result;
+        st.copy_btn.previous = cb.previous;
+        st.copy_btn.clock = cb.clock;
+        st.copy_btn.reset_at = cb.reset_at;
+        st.copy_btn.busy = cb.busy;
+        st.copy_btn.epoch = cb.epoch;
+        actions = actions.child(copy_el);
     }
 
     let pos_active = st.rating == FeedbackRating.Positive;
@@ -270,12 +356,13 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
             .id_u64(pos_id)
             .role(kgpui::Role.Button)
             .aria_label(pos_lbl)
+            .aria_toggled(if pos_active { kgpui::Toggled.True } else { kgpui::Toggled.False })
             .tab_index(0)
             .selected(pos_active)
             .size(36.0)
             .flex_none()
             .rounded(8.0)
-            .bg(if pos_active { p.tray } else { kgpui::transparent_black() })
+            .bg(kgpui::transparent_black())
             .hover_bg(p.tray)
             .flex_row()
             .items_center()
@@ -292,12 +379,13 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
             .id_u64(neg_id)
             .role(kgpui::Role.Button)
             .aria_label(neg_lbl)
+            .aria_toggled(if neg_active { kgpui::Toggled.True } else { kgpui::Toggled.False })
             .tab_index(0)
             .selected(neg_active)
             .size(36.0)
             .flex_none()
             .rounded(8.0)
-            .bg(if neg_active { p.tray } else { kgpui::transparent_black() })
+            .bg(kgpui::transparent_black())
             .hover_bg(p.tray)
             .flex_row()
             .items_center()
@@ -307,11 +395,11 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
             .child(kui_ui::svg_el(ui, thumb_down_svg(), 16.0, 24.0, if neg_active { p.ink } else { p.secondary }))
     );
 
-    // Collapsible feedback drawer
+    // Collapsible feedback drawer (max_h 270 * height)
     var panel = kui_ui::div(ui)
         .w_full()
         .overflow_hidden()
-        .max_h(280.0 * height)
+        .max_h(270.0 * height)
         .opacity(height);
 
     if height > 0.01 || st.expanded {
@@ -321,11 +409,16 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
                 kui_ui::div(ui)
                     .w_full()
                     .min_h(32.0)
+                    .pl(24.0)
                     .flex_row()
                     .items_center()
-                    .gap(8.0)
-                    .child(kui::glyph_icon(ui, kui::Glyph.Check, 16.0, p.success))
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "Thank you for your feedback", "感谢你的反馈")).text_size(14.0).font_medium().text_color(p.ink))
+                    .child(
+                        kui_ui::text_el(ui, kui::tr(ui, "Thank you for your feedback", "感谢你的反馈"))
+                            .text_size(14.0)
+                            .line_height(20.0)
+                            .font_medium()
+                            .text_color(p.ink)
+                    )
             );
         } else {
             let positive = st.rating == FeedbackRating.Positive;
@@ -337,7 +430,8 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
             body = body.child(kui_ui::text_el(ui, prompt).text_size(14.0).font_medium().text_color(p.ink));
 
             var chips = kui_ui::div(ui).w_full().flex_row().flex_wrap().gap(8.0);
-            for idx in 0..3 {
+            var idx: i64 = 0;
+            while idx < 3 {
                 let chip_lbl = if positive {
                     if idx == 0 { kui::tr(ui, "Accurate", "准确") }
                     else if idx == 1 { kui::tr(ui, "Clear", "清晰") }
@@ -347,13 +441,18 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
                     else if idx == 1 { kui::tr(ui, "Incomplete", "不完整") }
                     else { kui::tr(ui, "Unsafe", "不安全") }
                 };
-                let sel = has_bit(st.reason_mask, idx);
+                let sel = has_bit(st.reason_mask, idx) || has_reason(st, chip_lbl);
                 let rid = kui_ui::eid_index(base, 20 + idx);
+                let hov = ui.is_hovered(rid);
+                let chip_border = if sel { p.ink } else if hov { p.faint } else { p.line };
+                let chip_bg = if sel { p.ink } else if hov { p.tray } else { p.panel };
+                let chip_fg = if sel { p.inverse } else if hov { p.ink } else { p.secondary };
                 chips = chips.child(
                     kui_ui::div(ui)
                         .id_u64(rid)
                         .role(kgpui::Role.Button)
                         .aria_label(chip_lbl)
+                        .aria_toggled(if sel { kgpui::Toggled.True } else { kgpui::Toggled.False })
                         .tab_index(0)
                         .selected(sel)
                         .h(32.0)
@@ -361,46 +460,68 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
                         .flex_none()
                         .rounded(8.0)
                         .border_1()
-                        .border_color(if sel { p.ink } else { p.line })
-                        .bg(if sel { p.ink } else { p.panel })
-                        .hover_bg(if sel { p.ink } else { p.tray })
+                        .border_color(chip_border)
+                        .bg(chip_bg)
                         .flex_row()
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
                         .focus_ring(p.focus)
-                        .child(kui_ui::text_el(ui, chip_lbl).text_size(12.0).font_medium().text_color(if sel { p.inverse } else { p.secondary }).whitespace_nowrap())
+                        .child(kui_ui::text_el(ui, chip_lbl).text_size(12.0).line_height(16.0).font_medium().text_color(chip_fg).whitespace_nowrap())
                 );
+                idx += 1;
             }
             body = body.child(chips);
 
-            // Multi-line note editor
+            // Multi-line note editor with real caret & selection (14px)
             let focused = ui.is_focused(st.editor.id);
             let placeholder = kui::tr(ui, "Optional note", "补充说明（可选）");
-            let note_text: const u8[:] = if st.editor.value.len > 0 { st.editor.value } else { placeholder };
-            let note_col = if st.editor.value.len > 0 { p.ink } else { p.faint };
-            body = body.child(
-                kui_ui::div(ui)
-                    .id_u64(st.editor.id)
-                    .role(kgpui::Role.TextField)
-                    .aria_label(placeholder)
-                    .tab_index(0)
-                    .w_full()
-                    .h(72.0)
-                    .px_pad(12.0)
-                    .py_pad(8.0)
-                    .rounded(8.0)
-                    .border_1()
-                    .border_color(if focused { p.focus } else { p.line })
-                    .bg(p.panel)
-                    .cursor_text()
-                    .child(kui_ui::text_el(ui, note_text).text_size(13.0).text_color(note_col))
-            );
+            var note_box = kui_ui::div(ui)
+                .id_u64(st.editor.id)
+                .role(kgpui::Role.MultilineTextInput)
+                .aria_label(placeholder)
+                .tab_index(0)
+                .relative()
+                .w_full()
+                .min_h(72.0)
+                .h(72.0)
+                .px_pad(12.0)
+                .py_pad(8.0)
+                .rounded(8.0)
+                .border_1()
+                .border_color(if focused { p.focus } else { p.line })
+                .bg(p.panel)
+                .overflow_y_scroll()
+                .flex_col()
+                .cursor_text();
+
+            if st.editor.value.len == 0 {
+                var ph = kui_ui::div(ui).w_full().min_h(20.0).flex_row().items_center();
+                if focused {
+                    ph = ph.child(kui_ui::div(ui).w(1.2).h(17.0).bg(p.ink).flex_none());
+                }
+                ph = ph.child(kui_ui::text_el(ui, placeholder).text_size(14.0).line_height(20.0).text_color(p.faint));
+                note_box = note_box.child(ph);
+            } else {
+                if focused && st.editor.select_all {
+                    note_box = note_box.child(kui_ui::div(ui).absolute().inset_0().rounded(6.0).bg(p.bright.opacity(0.16)));
+                }
+                let val = st.editor.value;
+                let cur = min(val.len, max(0, st.editor.cursor));
+                var row = kui_ui::div(ui).relative().w_full().min_h(20.0).flex_col();
+                row = row.child(kui_ui::text_el(ui, val).w_full().text_size(14.0).line_height(20.0).text_color(p.ink));
+                if focused && !st.editor.select_all {
+                    let cx = kui_ui::measure_text_width(val[0..cur], 14.0);
+                    row = row.child(kui_ui::div(ui).absolute().top(1.5).left(cx).w(1.2).h(17.0).bg(p.ink));
+                }
+                note_box = note_box.child(row);
+            }
+            body = body.child(note_box);
 
             if st.phase == FeedbackPhase.Failed {
                 body = body.child(
                     kui_ui::text_el(ui, kui::tr(ui, "Could not send. Please retry.", "发送失败，请重试。"))
-                        .text_size(12.5)
+                        .text_size(14.0)
                         .text_color(p.danger)
                 );
             }
@@ -410,31 +531,12 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
                 Failed => kui::tr(ui, "Try again", "重试"),
                 _ => kui::tr(ui, "Submit", "提交"),
             };
-            let submit_id = kui_ui::eid_child(base, "submit-feedback");
             body = body.child(
-                kui_ui::div(ui)
+                kui::face(ui, "submit-feedback", submit_lbl, 32.0, radius, kui::Tone.Primary)
                     .w_full()
-                    .flex_row()
-                    .items_center()
-                    .child(
-                        kui_ui::div(ui)
-                            .id_u64(submit_id)
-                            .role(kgpui::Role.Button)
-                            .aria_label(submit_lbl)
-                            .tab_index(0)
-                            .h(32.0)
-                            .px_pad(12.0)
-                            .flex_none()
-                            .rounded(radius)
-                            .bg(p.bright)
-                            .hover_bg(kui::primary_hover(p, 0.12))
-                            .flex_row()
-                            .items_center()
-                            .justify_center()
-                            .cursor_pointer()
-                            .focus_ring(p.focus)
-                            .child(kui_ui::text_el(ui, submit_lbl).text_size(13.0).font_medium().text_color(p.inverse).whitespace_nowrap())
-                    )
+                    .px_pad(12.0)
+                    .hover_bg(kui::primary_hover(p, 0.12))
+                    .text(submit_lbl)
             );
         }
         panel = panel.child(body);
@@ -452,7 +554,7 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
         if has_bm {
             hdr = hdr.child(kui::brand_mark_el(ui, bm, 16.0, p.ink));
         }
-        hdr = hdr.child(kui_ui::text_el(ui, st.model_name).text_size(13.5).font_medium().text_color(p.ink));
+        hdr = hdr.child(kui_ui::text_el(ui, st.model_name).text_size(14.0).font_medium().text_color(p.ink));
 
         root_el = root_el
             .p(16.0)
@@ -462,7 +564,7 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
             .border_1()
             .border_color(p.line)
             .child(hdr)
-            .child(kui_ui::text_el(ui, response_text).text_size(14.0).line_height(22.0).text_color(p.ink));
+            .child(kui_ui::text_el(ui, body_copy).text_size(14.0).line_height(22.0).text_color(p.ink));
     }
 
     root_el.child(actions).child(panel)
@@ -471,19 +573,39 @@ fn render(st: ResponseFeedback&, ui: kui_ui::Ui&, response_text: const u8[:]) ->
 var preview_states: ResponseFeedback[24] = [ResponseFeedback { .. }; 24];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let g_demo .= preview_states[ui.preview_slot];
-    if kui_ui::begin_demo(ui, "demo:response_feedback:session") {
+    let slot_idx = if ui.preview_slot >= 0 && ui.preview_slot < 24 { ui.preview_slot } else { 0 };
+    let g_demo .= preview_states[slot_idx];
+    if kui_ui::begin_demo(ui, "demo:response_feedback:session", true) || !g_demo.initialized {
         g_demo = ResponseFeedback { .. };
+        init_feedback(g_demo, "example-feedback", "example-message", "Claude Sonnet 5.5");
     }
-    init_feedback(g_demo, "example-feedback", "example-message", "Claude Sonnet 5.5");
     let answer = kui::tr(
         ui,
         "To prepare the release, verify the build in staging and run the checkout smoke test. Then publish the changelog and keep an eye on the first deployment.",
         "发布前，先在预发布环境验证构建并测试结账流程。然后发布更新日志，留意首次部署的运行情况。",
     );
+    with_response(g_demo, "Claude Sonnet 5.5", answer);
+
+    // Host-side simulated async submission (550ms; first fails keeping draft, second succeeds)
+    let now = kui_ui::now_secs();
+    if g_demo.phase == FeedbackPhase.Pending {
+        if now - g_demo.submitted_at >= 0.55 {
+            let fail = g_demo.fail_next;
+            g_demo.fail_next = false;
+            complete_feedback(g_demo, g_demo.sequence, !fail, now);
+        } else {
+            ui.request_animation_frame();
+        }
+    }
+
+    let view = render(g_demo, ui, answer);
+    if g_demo.phase == FeedbackPhase.Pending {
+        ui.request_animation_frame();
+    }
+
     kui_ui::div(ui)
         .w_full()
         .max_w(522.0)
         .flex_col()
-        .child(render(g_demo, ui, answer))
+        .child(view)
 }

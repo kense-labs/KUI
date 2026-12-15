@@ -50,6 +50,51 @@ enum Continent {
     Oceania,
 }
 
+fn continent_default() -> Continent {
+    Continent.Europe
+}
+
+fn ascii_lower(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { return b + 32; }
+    b
+}
+
+fn slug_eq_ci(s: const u8[:], lit: const u8[:]) -> bool {
+    var a: i64 = 0;
+    var b: i64 = s.len;
+    while a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\n' || s[a] == '\r') { a += 1; }
+    while b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\n' || s[b - 1] == '\r') { b -= 1; }
+    if b - a != lit.len { return false; }
+    var i: i64 = 0;
+    while i < lit.len {
+        if ascii_lower(s[a + i]) != lit[i] { return false; }
+        i += 1;
+    }
+    true
+}
+
+fn continent_from_slug(value: const u8[:]) -> Continent, bool {
+    if slug_eq_ci(value, "north-america") || slug_eq_ci(value, "north america") || slug_eq_ci(value, "north_america") {
+        return Continent.NorthAmerica, true;
+    }
+    if slug_eq_ci(value, "south-america") || slug_eq_ci(value, "south america") || slug_eq_ci(value, "south_america") {
+        return Continent.SouthAmerica, true;
+    }
+    if slug_eq_ci(value, "europe") {
+        return Continent.Europe, true;
+    }
+    if slug_eq_ci(value, "africa") {
+        return Continent.Africa, true;
+    }
+    if slug_eq_ci(value, "asia") {
+        return Continent.Asia, true;
+    }
+    if slug_eq_ci(value, "oceania") {
+        return Continent.Oceania, true;
+    }
+    return Continent.Europe, false;
+}
+
 fn continent_from_idx(idx: i64) -> Continent {
     if idx == 0 { return Continent.NorthAmerica; }
     if idx == 1 { return Continent.SouthAmerica; }
@@ -126,8 +171,15 @@ root struct WorldMapGeo {
     // Full-resolution main coastline per continent (for smooth 14s aurora band & hit-testing)
     coast_pts: Pt2[>..] = [],
     coast_norm_s: f32[>..] = [],
+    coast_arc_len: f32[6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     coast_start: i64[6] = [0, 0, 0, 0, 0, 0],
     coast_count: i64[6] = [0, 0, 0, 0, 0, 0],
+    // Full-resolution island rings per continent (for crisp base, focus hairline & elevation shadow strokes)
+    island_pts: Pt2[>..] = [],
+    island_ring_start: i64[>..] = [],
+    island_ring_count: i64[>..] = [],
+    island_sub_start: i64[6] = [0, 0, 0, 0, 0, 0],
+    island_sub_count: i64[6] = [0, 0, 0, 0, 0, 0],
     // Pre-triangulated landmass + islands triangles in 540x242 viewBox space (3 vertices per tri)
     tri_pts: Pt2[>..] = [],
     tri_start: i64[6] = [0, 0, 0, 0, 0, 0],
@@ -171,6 +223,30 @@ fn scan_compact_f32(s: const u8[:], start: i64) -> f32, i64, bool {
     return val as f32, i, true;
 }
 
+// Scan compact SVG signed float tokens (such as `"2.3-.5"` or `".9 0-1.1 .6"`).
+fn scan_svg_numbers(input: const u8[:]) -> f32[>..] {
+    var out: f32[>..] = [];
+    var i: i64 = 0;
+    while i < input.len {
+        let b = input[i];
+        let starts_num = is_dig(b)
+            || b == '.'
+            || ((b == '-' || b == '+') && i + 1 < input.len && (is_dig(input[i + 1]) || input[i + 1] == '.'));
+        if !starts_num {
+            i += 1;
+            continue;
+        }
+        let val, next_i, ok = scan_compact_f32(input, i);
+        if ok && next_i > i {
+            out.push(val);
+            i = next_i;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
 fn triangulate_subpath(
     sub: const Pt2[:],
     min_dist: f32,
@@ -182,13 +258,15 @@ fn triangulate_subpath(
     var dec: Pt2[>..] = [];
     dec.push(sub[0]);
     let md2 = min_dist * min_dist;
-    for i in 1..sub.len {
+    var si: i64 = 1;
+    while si < sub.len {
         let last = dec[dec.len - 1];
-        let dx = sub[i].x - last.x;
-        let dy = sub[i].y - last.y;
+        let dx = sub[si].x - last.x;
+        let dy = sub[si].y - last.y;
         if dx * dx + dy * dy >= md2 {
-            dec.push(sub[i]);
+            dec.push(sub[si]);
         }
+        si += 1;
     }
     if dec.len >= 3 {
         let f0 = dec[0];
@@ -206,19 +284,25 @@ fn triangulate_subpath(
     tmp_dl.tri_ranges.resize(0);
     tmp_dl.ops.resize(0);
     tmp_pb.move_to(kui_ui::point(dec[0].x, dec[0].y));
-    for i in 1..dec.len {
-        tmp_pb.line_to(kui_ui::point(dec[i].x, dec[i].y));
+    var di: i64 = 1;
+    while di < dec.len {
+        tmp_pb.line_to(kui_ui::point(dec[di].x, dec[di].y));
+        di += 1;
     }
     tmp_pb.close();
     tmp_pb.fill_into(tmp_dl, kui_ui::rgb(0xffffff));
 
-    for v in tmp_dl.vertices {
-        out_tris.push(Pt2 { x: v.x, y: v.y });
+    var vi: i64 = 0;
+    while vi < tmp_dl.vertices.len {
+        let vtx = tmp_dl.vertices[vi];
+        out_tris.push(Pt2 { x: vtx.x, y: vtx.y });
+        vi += 1;
     }
 }
 
 fn parse_continent_into_geo(ci: i64, d: const u8[:], tmp_pb: kui_ui::PathBuilder&, tmp_dl: kui_ui::DrawList&) {
     wm_geo.coast_start[ci] = wm_geo.coast_pts.len;
+    wm_geo.island_sub_start[ci] = wm_geo.island_ring_start.len;
     wm_geo.tri_start[ci] = wm_geo.tri_pts.len;
 
     var i: i64 = 0;
@@ -244,26 +328,45 @@ fn parse_continent_into_geo(ci: i64, d: const u8[:], tmp_pb: kui_ui::PathBuilder
                     if sub_idx == 0 {
                         // Record full-resolution main coastline + normalized arclength `0..1000`
                         let c_start = wm_geo.coast_pts.len;
-                        for pt in cur_sub { wm_geo.coast_pts.push(pt); }
+                        var pi: i64 = 0;
+                        while pi < cur_sub.len {
+                            wm_geo.coast_pts.push(cur_sub[pi]);
+                            pi += 1;
+                        }
                         wm_geo.coast_pts.push(cur_sub[0]);
                         let c_len = wm_geo.coast_pts.len - c_start;
                         var total: f32 = 0.0;
                         wm_geo.coast_norm_s.push(0.0);
-                        for k in 1..c_len {
+                        var k: i64 = 1;
+                        while k < c_len {
                             let p0 = wm_geo.coast_pts[c_start + k - 1];
                             let p1 = wm_geo.coast_pts[c_start + k];
                             let dx = p1.x - p0.x;
                             let dy = p1.y - p0.y;
                             total += sqrt(dx * dx + dy * dy);
                             wm_geo.coast_norm_s.push(total);
+                            k += 1;
                         }
+                        wm_geo.coast_arc_len[ci] = total;
                         let inv = 1000.0 / max(0.0001, total);
-                        for k in 0..c_len {
-                            wm_geo.coast_norm_s[c_start + k] *= inv;
+                        var nk: i64 = 0;
+                        while nk < c_len {
+                            wm_geo.coast_norm_s[c_start + nk] *= inv;
+                            nk += 1;
                         }
-                        triangulate_subpath(cur_sub, 2.8, tmp_pb, tmp_dl, wm_geo.tri_pts);
+                        triangulate_subpath(cur_sub, 1.2, tmp_pb, tmp_dl, wm_geo.tri_pts);
                     } else {
-                        triangulate_subpath(cur_sub, 1.8, tmp_pb, tmp_dl, wm_geo.tri_pts);
+                        // Store full-resolution island ring for base, hairline & elevation shadow strokes
+                        let r_start = wm_geo.island_pts.len;
+                        var pi: i64 = 0;
+                        while pi < cur_sub.len {
+                            wm_geo.island_pts.push(cur_sub[pi]);
+                            pi += 1;
+                        }
+                        wm_geo.island_pts.push(cur_sub[0]);
+                        wm_geo.island_ring_start.push(r_start);
+                        wm_geo.island_ring_count.push(wm_geo.island_pts.len - r_start);
+                        triangulate_subpath(cur_sub, 0.9, tmp_pb, tmp_dl, wm_geo.tri_pts);
                     }
                 }
                 cur_sub.resize(0);
@@ -304,6 +407,7 @@ fn parse_continent_into_geo(ci: i64, d: const u8[:], tmp_pb: kui_ui::PathBuilder
     }
 
     wm_geo.coast_count[ci] = wm_geo.coast_pts.len - wm_geo.coast_start[ci];
+    wm_geo.island_sub_count[ci] = wm_geo.island_ring_start.len - wm_geo.island_sub_start[ci];
     wm_geo.tri_count[ci] = wm_geo.tri_pts.len - wm_geo.tri_start[ci];
 }
 
@@ -315,6 +419,23 @@ fn ensure_world_geo() {
         parse_continent_into_geo(ci, continent_svg_path(continent_from_idx(ci)), tmp_pb, tmp_dl);
     }
     wm_geo.initialized = true;
+}
+
+// Sample the diagonal pastel coastline shine (`(0,0) -> (540,242)`).
+fn coastline_pastel_color(ax: f32, ay: f32) -> kgpui::Hsla {
+    let denom = MAP_VB_W * MAP_VB_W + MAP_VB_H * MAP_VB_H;
+    let u = kui_ui::clamp01((ax * MAP_VB_W + ay * MAP_VB_H) / denom);
+    let c0 = kui_ui::rgb(0xffa0ab);
+    let c1 = kui_ui::rgb(0xffb89e);
+    let c2 = kui_ui::rgb(0xc8a8e5);
+    let c3 = kui_ui::rgb(0xa8b5ff);
+    if u < 0.33 {
+        return kui::pro_mix_color(c0, c1, u / 0.33);
+    }
+    if u < 0.66 {
+        return kui::pro_mix_color(c1, c2, (u - 0.33) / 0.33);
+    }
+    kui::pro_mix_color(c2, c3, (u - 0.66) / 0.34)
 }
 
 // ── Upstream Hit-Testing (Ray-Cast + 7.5u Coastal Proximity Fallback) ────────
@@ -413,15 +534,35 @@ fn stroke_coastline_full(
     if col.a <= 0.002 { return; }
     let st = wm_geo.coast_start[ci];
     let cnt = wm_geo.coast_count[ci];
-    if cnt < 2 { return; }
-    pb.reset();
-    pb.move_to(kui_ui::point(ox + wm_geo.coast_pts[st].x * sc, oy + wm_geo.coast_pts[st].y * sc));
-    var k: i64 = 1;
-    while k < cnt {
-        pb.line_to(kui_ui::point(ox + wm_geo.coast_pts[st + k].x * sc, oy + wm_geo.coast_pts[st + k].y * sc));
-        k += 1;
+    if cnt >= 2 {
+        pb.reset();
+        pb.move_to(kui_ui::point(ox + wm_geo.coast_pts[st].x * sc, oy + wm_geo.coast_pts[st].y * sc));
+        var k: i64 = 1;
+        while k < cnt {
+            pb.line_to(kui_ui::point(ox + wm_geo.coast_pts[st + k].x * sc, oy + wm_geo.coast_pts[st + k].y * sc));
+            k += 1;
+        }
+        pb.stroke_into(dl, stroke_w, col, true);
     }
-    pb.stroke_into(dl, stroke_w, col, true);
+    // Stroke all island rings for this continent (UK, Greenland, Japan, Indonesia, NZ, Madagascar, etc.)
+    let sub0 = wm_geo.island_sub_start[ci];
+    let sub_cnt = wm_geo.island_sub_count[ci];
+    var ri: i64 = 0;
+    while ri < sub_cnt {
+        let rs = wm_geo.island_ring_start[sub0 + ri];
+        let rc = wm_geo.island_ring_count[sub0 + ri];
+        if rc >= 2 {
+            pb.reset();
+            pb.move_to(kui_ui::point(ox + wm_geo.island_pts[rs].x * sc, oy + wm_geo.island_pts[rs].y * sc));
+            var ik: i64 = 1;
+            while ik < rc {
+                pb.line_to(kui_ui::point(ox + wm_geo.island_pts[rs + ik].x * sc, oy + wm_geo.island_pts[rs + ik].y * sc));
+                ik += 1;
+            }
+            pb.stroke_into(dl, stroke_w, col, true);
+        }
+        ri += 1;
+    }
 }
 
 fn paint_coastline_arc_range(
@@ -501,21 +642,23 @@ fn paint_continent_focus(
     let fill_col = if dark { kui_ui::rgb(0x46464c) } else { kui_ui::rgb(0xffffff) };
     let stroke_col = if dark { kgpui::hsla(0.0, 0.0, 1.0, 0.14) } else { kui_ui::rgb(0xe2e2e2) };
     let drop_col = if dark { kui_ui::rgb(0x000000) } else { kui_ui::rgb(0x1f2128) };
-    let sh_a1: f32 = (if dark { 0.10 } else { 0.025 }) * alpha;
-    let sh_a2: f32 = (if dark { 0.16 } else { 0.040 }) * alpha;
-    let sh_a3: f32 = (if dark { 0.24 } else { 0.060 }) * alpha;
+    // Quadratic shadow attenuation prevents stacked shadows from bleeding through translucent fades
+    let sh_mul = alpha * alpha;
+    let sh_a1: f32 = (if dark { 0.10 } else { 0.025 }) * sh_mul;
+    let sh_a2: f32 = (if dark { 0.16 } else { 0.040 }) * sh_mul;
+    let sh_a3: f32 = (if dark { 0.24 } else { 0.060 }) * sh_mul;
 
-    // 3-pass unclipped elevation shadow
+    // 3-pass unclipped elevation shadow (linear scale matching Rust)
     emit_continent_tris(dl, ci, ox, oy + 2.4 * sc, sc, drop_col.opacity(sh_a1));
-    stroke_coastline_full(dl, pb, ci, ox, oy + 2.4 * sc, sc, max(1.4, 5.6 * sc), drop_col.opacity(sh_a1));
+    stroke_coastline_full(dl, pb, ci, ox, oy + 2.4 * sc, sc, max(0.5, 5.6 * sc), drop_col.opacity(sh_a1));
     emit_continent_tris(dl, ci, ox, oy + 1.6 * sc, sc, drop_col.opacity(sh_a2));
-    stroke_coastline_full(dl, pb, ci, ox, oy + 1.6 * sc, sc, max(1.0, 3.0 * sc), drop_col.opacity(sh_a2));
+    stroke_coastline_full(dl, pb, ci, ox, oy + 1.6 * sc, sc, max(0.4, 3.0 * sc), drop_col.opacity(sh_a2));
     emit_continent_tris(dl, ci, ox, oy + 0.8 * sc, sc, drop_col.opacity(sh_a3));
-    stroke_coastline_full(dl, pb, ci, ox, oy + 0.8 * sc, sc, max(0.8, 1.2 * sc), drop_col.opacity(sh_a3));
+    stroke_coastline_full(dl, pb, ci, ox, oy + 0.8 * sc, sc, max(0.35, 1.2 * sc), drop_col.opacity(sh_a3));
 
-    // Opaque elevated continent fill + crisp hairline border
+    // Opaque elevated continent fill + crisp hairline border (mainland + islands)
     emit_continent_tris(dl, ci, ox, oy, sc, fill_col.opacity(alpha));
-    stroke_coastline_full(dl, pb, ci, ox, oy, sc, max(0.7, 0.55 * sc), stroke_col.opacity(stroke_col.a * alpha));
+    stroke_coastline_full(dl, pb, ci, ox, oy, sc, max(0.4, 0.55 * sc), stroke_col.opacity(stroke_col.a * alpha));
 }
 
 fn paint_aurora_under_glow(
@@ -528,11 +671,11 @@ fn paint_aurora_under_glow(
     sc: f32,
     alpha: f32,
 ) {
-    paint_coastline_arc(dl, pb, ci, head, 210.0, ox, oy, sc, max(4.5, 15.0 * sc), kui_ui::rgb(0xff7fa6).opacity(0.11 * alpha));
-    paint_coastline_arc(dl, pb, ci, head, 210.0, ox, oy, sc, max(3.2, 9.5 * sc), kui_ui::rgb(0xff98b6).opacity(0.19 * alpha));
-    paint_coastline_arc(dl, pb, ci, head + 26.0, 162.0, ox, oy, sc, max(2.2, 5.5 * sc), kui_ui::rgb(0xffb3c6).opacity(0.34 * alpha));
-    paint_coastline_arc(dl, pb, ci, head + 56.0, 118.0, ox, oy, sc, max(1.5, 3.0 * sc), kui_ui::rgb(0xffd6e2).opacity(0.54 * alpha));
-    paint_coastline_arc(dl, pb, ci, head + 86.0, 74.0, ox, oy, sc, max(1.1, 1.8 * sc), kui_ui::rgb(0xffffff).opacity(0.72 * alpha));
+    paint_coastline_arc(dl, pb, ci, head, 210.0, ox, oy, sc, max(1.2, 15.0 * sc), kui_ui::rgb(0xff7fa6).opacity(0.11 * alpha));
+    paint_coastline_arc(dl, pb, ci, head, 210.0, ox, oy, sc, max(1.0, 9.5 * sc), kui_ui::rgb(0xff98b6).opacity(0.19 * alpha));
+    paint_coastline_arc(dl, pb, ci, head + 26.0, 162.0, ox, oy, sc, max(0.8, 5.5 * sc), kui_ui::rgb(0xffb3c6).opacity(0.34 * alpha));
+    paint_coastline_arc(dl, pb, ci, head + 56.0, 118.0, ox, oy, sc, max(0.6, 3.0 * sc), kui_ui::rgb(0xffd6e2).opacity(0.54 * alpha));
+    paint_coastline_arc(dl, pb, ci, head + 86.0, 74.0, ox, oy, sc, max(0.5, 1.8 * sc), kui_ui::rgb(0xffffff).opacity(0.72 * alpha));
 }
 
 fn paint_aurora_top_band(
@@ -545,17 +688,31 @@ fn paint_aurora_top_band(
     sc: f32,
     alpha: f32,
 ) {
-    paint_coastline_arc(dl, pb, ci, head, 210.0, ox, oy, sc, max(1.1, 1.5 * sc), kui_ui::rgb(0xff94b2).opacity(0.42 * alpha));
-    paint_coastline_arc(dl, pb, ci, head + 52.0, 148.0, ox, oy, sc, max(1.2, 1.65 * sc), kui_ui::rgb(0xffc2d4).opacity(0.76 * alpha));
-    paint_coastline_arc(dl, pb, ci, head + 104.0, 88.0, ox, oy, sc, max(1.3, 1.8 * sc), kui_ui::rgb(0xfff7fa).opacity(0.96 * alpha));
+    paint_coastline_arc(dl, pb, ci, head, 210.0, ox, oy, sc, max(0.6, 1.5 * sc), kui_ui::rgb(0xff94b2).opacity(0.42 * alpha));
+    paint_coastline_arc(dl, pb, ci, head + 52.0, 148.0, ox, oy, sc, max(0.65, 1.65 * sc), kui_ui::rgb(0xffc2d4).opacity(0.76 * alpha));
+    paint_coastline_arc(dl, pb, ci, head + 104.0, 88.0, ox, oy, sc, max(0.7, 1.8 * sc), kui_ui::rgb(0xfff7fa).opacity(0.96 * alpha));
 }
 
 // ── WorldMap State & Component ───────────────────────────────────────────────
 
+fn wm_reduced(ui: kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
+
+fn wm_chinese(ui: kui_ui::Ui&) -> bool {
+    ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese
+}
+
 fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&) -> f32 {
-    let v, act = s.value(ui.reduced_motion);
+    let v, act = s.value(wm_reduced(ui));
     if act { ui.request_animation_frame(); }
     v
+}
+
+fn pt_in_bounds(p: kgpui::Point, b: kui_ui::Bounds) -> bool {
+    b.size.width > 1.0 && b.size.height > 1.0
+        && p.x >= b.origin.x && p.x <= b.origin.x + b.size.width
+        && p.y >= b.origin.y && p.y <= b.origin.y + b.size.height
 }
 
 struct WorldMap {
@@ -574,18 +731,121 @@ struct WorldMap {
         kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0),
         kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0),
     ],
+    preview_targets: f32[6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     menu_slide: kui_ui::Slide = kui_ui::slide_snappy(0.0),
+    menu_target: f32 = 0.0,
     map_press: kui_ui::Slide = kui_ui::slide_snappy(0.0),
+    map_press_target: f32 = 0.0,
     playing: bool = true,
+    custom_label: const u8[:] = "",
+    has_height: bool = false,
+    height_px: f32 = 260.0,
+    loading: bool = false,
+    empty: bool = false,
+    event_continent_changed: bool = false,
+    event_continent: Continent = Continent.Europe,
+    event_menu_open_changed: bool = false,
+    event_menu_open: bool = false,
 }
 
-var wm_state: WorldMap = WorldMap { id: 0, .. };
-var wm_init: bool = false;
+fn new(id_str: const u8[:]) -> WorldMap {
+    let now = kui_ui::now_secs();
+    WorldMap {
+        id: kui_ui::eid_hash(id_str),
+        entered_at: now,
+        band_started_at: now,
+        ..
+    }
+}
+
+fn with_continent(st_in: WorldMap, c: Continent) -> WorldMap {
+    var st = st_in;
+    let ci = continent_idx(c);
+    st.active_idx = ci;
+    st.highlighted_idx = ci;
+    st
+}
+
+fn with_default_continent(st: WorldMap, c: Continent) -> WorldMap {
+    with_continent(st, c)
+}
+
+fn with_show_switcher(st_in: WorldMap, show: bool) -> WorldMap {
+    var st = st_in;
+    st.show_switcher = show;
+    st
+}
+
+fn with_label(st_in: WorldMap, label: const u8[:]) -> WorldMap {
+    var st = st_in;
+    st.custom_label = label;
+    st
+}
+
+fn with_playing(st_in: WorldMap, playing: bool) -> WorldMap {
+    var st = st_in;
+    st.playing = playing;
+    st
+}
+
+fn with_height(st_in: WorldMap, height_px: f32) -> WorldMap {
+    var st = st_in;
+    st.has_height = true;
+    st.height_px = max(120.0, height_px);
+    st
+}
+
+fn with_loading(st_in: WorldMap, loading: bool) -> WorldMap {
+    var st = st_in;
+    st.loading = loading;
+    st
+}
+
+fn with_empty(st_in: WorldMap, empty: bool) -> WorldMap {
+    var st = st_in;
+    st.empty = empty;
+    st
+}
+
+fn continent(st: const WorldMap&) -> Continent {
+    continent_from_idx(st.active_idx)
+}
+
+fn is_menu_open(st: const WorldMap&) -> bool {
+    st.menu_open
+}
+
+fn set_menu_open(st: WorldMap&, open: bool) {
+    if st.menu_open != open {
+        st.menu_open = open;
+        if open {
+            st.highlighted_idx = st.active_idx;
+        }
+        st.event_menu_open_changed = true;
+        st.event_menu_open = open;
+    }
+}
+
+fn is_loading(st: const WorldMap&) -> bool {
+    st.loading
+}
+
+fn set_loading(st: WorldMap&, loading: bool) {
+    st.loading = loading;
+}
+
+fn is_empty(st: const WorldMap&) -> bool {
+    st.empty
+}
+
+fn set_empty(st: WorldMap&, empty: bool) {
+    st.empty = empty;
+}
 
 fn set_continent(st: WorldMap&, ci: i64, now: f64) {
     if ci < 0 || ci >= 6 { return; }
     if st.active_idx == ci {
-        st.menu_open = false;
+        set_menu_open(st, false);
         return;
     }
     st.prev_idx = st.active_idx;
@@ -595,18 +855,65 @@ fn set_continent(st: WorldMap&, ci: i64, now: f64) {
     st.entered_at = now;
     st.band_started_at = now;
     st.initial_mount = false;
-    st.menu_open = false;
+    if st.menu_open {
+        st.menu_open = false;
+        st.event_menu_open_changed = true;
+        st.event_menu_open = false;
+    }
+    st.event_continent_changed = true;
+    st.event_continent = continent_from_idx(ci);
 }
 
 fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
     ensure_world_geo();
     let p = kui::pro_palette();
     let dark = p.dark;
-    let reduced = ui.reduced_motion;
+    let reduced = wm_reduced(ui);
+    let zh = wm_chinese(ui);
     let now = kui_ui::now_secs();
+    st.event_continent_changed = false;
+    st.event_menu_open_changed = false;
+
+    let root_b = ui.bounds_of(st.id);
+    let raw_w = if root_b.size.width > 40.0 { min(root_b.size.width, ui.viewport_w) } else { ui.viewport_w };
+
+    // Loading & empty states matching Rust `WorldMap`
+    if st.loading {
+        let elapsed = max(0.0, (now - st.band_started_at) as f32);
+        let phase = (elapsed / 1.4) - floor(elapsed / 1.4);
+        if !reduced { ui.request_animation_frame(); }
+        let sk_w = min(480.0, max(200.0, raw_w - 32.0));
+        let sk_h: f32 = if st.has_height { st.height_px } else { 260.0 };
+        return kui_ui::div(ui)
+            .id_u64(st.id)
+            .w_full()
+            .h(sk_h)
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_skeleton_bar_shimmer(ui, sk_w, 215.0, 16.0, phase));
+    }
+
+    if st.empty {
+        return kui_ui::div(ui)
+            .id_u64(st.id)
+            .w_full()
+            .child(kui::pro_empty_state(
+                ui,
+                kui::ProIcon.Globe,
+                kui::tr(ui, "No region selected", "未选择覆盖大洲"),
+                kui::tr(
+                    ui,
+                    "Select a continent to highlight regional market coverage.",
+                    "选择一个大洲以高亮展示区域覆盖范围。",
+                ),
+            ));
+    }
 
     let map_id = kui_ui::eid_child(st.id, "map-backdrop");
     let trigger_id = kui_ui::eid_child(st.id, "switcher-trigger");
+    let menu_card_id = kui_ui::eid_child(st.id, "menu-card");
+    let rows_id = kui_ui::eid_child(st.id, "menu-rows");
     let opt_ids: u64[6] = [
         kui_ui::eid_child(st.id, "opt-north-america"),
         kui_ui::eid_child(st.id, "opt-south-america"),
@@ -616,83 +923,128 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
         kui_ui::eid_child(st.id, "opt-oceania"),
     ];
 
-    // 1. Stage geometry fitting cleanly across `800x500` and `1120x680`
-    let avail_w = max(320.0, min(ui.viewport_w - 56.0, 920.0));
-    let avail_h = max(210.0, min(ui.viewport_h - 64.0, 440.0));
-    let scale = max(0.45, min(avail_w / MAP_VB_W, avail_h / MAP_VB_H));
+    // 1. Measured container responsive geometry (no overflow on 320px/390px mobile, scales smoothly to desktop)
+    let stage_pad_x: f32 = if raw_w > 520.0 { 28.0 } else { 14.0 };
+    let stage_pad_y: f32 = if st.has_height { 0.0 } else { 20.0 };
+    let meas_w = max(200.0, raw_w - stage_pad_x * 2.0);
+    let auto_h = max(190.0, min(400.0, meas_w * MAP_VB_H / MAP_VB_W));
+    let min_open_h: f32 = if st.menu_open { 256.0 } else { 190.0 };
+    let stage_h = if st.has_height { max(min_open_h, st.height_px) } else { max(min_open_h, auto_h) };
+    let avail_map_h = max(120.0, stage_h - stage_pad_y * 2.0);
+    let max_full_sc = max(200.0, raw_w - 4.0) / VB_FULL_W;
+    let scale = max(0.30, min(min(meas_w / MAP_VB_W, avail_map_h / MAP_VB_H), max_full_sc));
     let map_w = MAP_VB_W * scale;
     let map_h = MAP_VB_H * scale;
     let pad_px = VB_PAD * scale;
     let full_w_px = VB_FULL_W * scale;
     let full_h_px = VB_FULL_H * scale;
 
-    // 2. Pointer hover / click on switcher menu & direct landmass hit-testing
-    var opt_clicked: i64 = -1;
+    // 2. Pointer hover / click on switcher menu & direct landmass hit-testing (with menu click-through protection)
+    var has_mouse_down = false;
+    var mouse_down_pos = kgpui::Point { x: 0.0, y: 0.0 };
+    var ev_i: i64 = 0;
+    while ev_i < ui.events.len {
+        let ev = ui.events[ev_i];
+        if ev.kind == kui_ui::UiEventKind.MouseDown && ev.button == 1 {
+            has_mouse_down = true;
+            mouse_down_pos = kgpui::Point { x: ev.x, y: ev.y };
+            break;
+        }
+        ev_i += 1;
+    }
+
+    var opt_selected: i64 = -1;
     var any_opt_hovered = false;
+    var over_menu = false;
     if st.menu_open {
+        let mc_b = ui.bounds_of(menu_card_id);
+        over_menu = ui.is_hovered(menu_card_id) || pt_in_bounds(ui.mouse_pos, mc_b);
         for ci in 0..6 {
-            if ui.is_hovered(opt_ids[ci]) {
+            let ob = ui.bounds_of(opt_ids[ci]);
+            let hov = ui.is_hovered(opt_ids[ci]) || pt_in_bounds(ui.mouse_pos, ob);
+            if hov {
                 st.highlighted_idx = ci;
                 any_opt_hovered = true;
+                over_menu = true;
             }
-            if ui.was_clicked(opt_ids[ci]) {
-                opt_clicked = ci;
+            let down_hit = has_mouse_down && pt_in_bounds(mouse_down_pos, ob);
+            if down_hit || ui.was_clicked(opt_ids[ci]) {
+                opt_selected = ci;
             }
+        }
+        if has_mouse_down && pt_in_bounds(mouse_down_pos, mc_b) {
+            over_menu = true;
         }
     }
 
     let trig_clicked = ui.was_clicked(trigger_id);
-    if opt_clicked >= 0 {
-        set_continent(st, opt_clicked, now);
+    if opt_selected >= 0 {
+        set_continent(st, opt_selected, now);
+        ui.set_focus(st.id, false);
         ui.request_animation_frame();
     } else if trig_clicked {
-        st.menu_open = !st.menu_open;
-        if st.menu_open { st.highlighted_idx = st.active_idx; }
+        set_menu_open(st, !st.menu_open);
+        ui.set_focus(st.id, false);
         ui.request_animation_frame();
     } else {
-        // Direct hit-test against the 6 Natural Earth continent polygons
+        // Direct hit-test against the 6 Natural Earth continent polygons (blocked when over switcher or open menu)
         let mb = ui.bounds_of(map_id);
-        let over_trigger = ui.is_hovered(trigger_id);
-        if mb.size.width > 4.0 && mb.size.height > 4.0 && ui.is_hovered(map_id) && !over_trigger && !any_opt_hovered {
+        let over_trigger = ui.is_hovered(trigger_id) || pt_in_bounds(ui.mouse_pos, ui.bounds_of(trigger_id));
+        if mb.size.width > 4.0 && mb.size.height > 4.0 && ui.is_hovered(map_id) && !over_trigger && !any_opt_hovered && !over_menu {
             let vx = ((ui.mouse_pos.x - mb.origin.x) / mb.size.width) * MAP_VB_W;
             let vy = ((ui.mouse_pos.y - mb.origin.y) / mb.size.height) * MAP_VB_H;
             st.hovered_map_idx = hit_continent_vb(vx, vy);
         } else {
             st.hovered_map_idx = -1;
         }
-        let map_pressed = ui.is_pressed(map_id) && st.hovered_map_idx >= 0;
-        st.map_press.duration(if map_pressed { 1.0 } else { 0.0 }, if map_pressed { 0.08 } else { 0.14 }, reduced);
-        if ui.was_clicked(map_id) {
+        let map_pressed = ui.is_pressed(map_id) && st.hovered_map_idx >= 0 && !over_menu && !over_trigger;
+        let press_tgt: f32 = if map_pressed { 1.0 } else { 0.0 };
+        if abs(press_tgt - st.map_press_target) > 0.001 {
+            st.map_press_target = press_tgt;
+            st.map_press.duration(press_tgt, if map_pressed { 0.08 } else { 0.14 }, reduced);
+        }
+        if ui.was_clicked(map_id) && !over_menu && !over_trigger {
             if st.hovered_map_idx >= 0 {
                 set_continent(st, st.hovered_map_idx, now);
             } else if st.menu_open {
-                st.menu_open = false;
+                set_menu_open(st, false);
             }
             ui.request_animation_frame();
         }
     }
 
-    // Keyboard navigation matching upstream `WorldMap`
-    if st.show_switcher {
+    // Focus-guarded keyboard navigation using native K key names
+    var wm_focused = ui.is_focused(st.id) || ui.is_focused(trigger_id);
+    for ci in 0..6 {
+        if ui.is_focused(opt_ids[ci]) { wm_focused = true; }
+    }
+    if st.show_switcher && wm_focused && !trig_clicked && opt_selected < 0 {
         if !st.menu_open {
-            if ui.key_pressed_named("ArrowDown") || ui.key_pressed_named("ArrowUp") || ui.key_pressed_named("down") || ui.key_pressed_named("up") {
-                st.menu_open = true;
-                st.highlighted_idx = st.active_idx;
+            if ui.key_pressed_named("Down") || ui.key_pressed_named("Up")
+                || ui.key_pressed_named("Return") || ui.key_pressed_named("Space")
+            {
+                set_menu_open(st, true);
                 ui.request_animation_frame();
             }
         } else {
-            if ui.key_pressed_named("ArrowDown") || ui.key_pressed_named("down") {
+            if ui.key_pressed_named("Down") {
                 st.highlighted_idx = min(5, st.highlighted_idx + 1);
-            } else if ui.key_pressed_named("ArrowUp") || ui.key_pressed_named("up") {
+                ui.request_animation_frame();
+            } else if ui.key_pressed_named("Up") {
                 st.highlighted_idx = max(0, st.highlighted_idx - 1);
-            } else if ui.key_pressed_named("Home") || ui.key_pressed_named("home") {
+                ui.request_animation_frame();
+            } else if ui.key_pressed_named("Home") {
                 st.highlighted_idx = 0;
-            } else if ui.key_pressed_named("End") || ui.key_pressed_named("end") {
+                ui.request_animation_frame();
+            } else if ui.key_pressed_named("End") {
                 st.highlighted_idx = 5;
-            } else if ui.key_pressed_named("Enter") || ui.key_pressed_named("enter") || ui.key_pressed_named(" ") || ui.key_pressed_named("space") {
+                ui.request_animation_frame();
+            } else if ui.key_pressed_named("Return") || ui.key_pressed_named("Space") {
                 set_continent(st, st.highlighted_idx, now);
-            } else if ui.key_pressed_named("Escape") || ui.key_pressed_named("escape") || ui.key_pressed_named("Tab") || ui.key_pressed_named("tab") {
-                st.menu_open = false;
+                ui.request_animation_frame();
+            } else if ui.key_pressed_named("Escape") || ui.key_pressed_named("Tab") {
+                set_menu_open(st, false);
+                ui.request_animation_frame();
             }
         }
     }
@@ -739,32 +1091,39 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
     var preview_vals: f32[6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     for ci in 0..6 {
         let tgt: f32 = if preview_target == ci { 1.0 } else { 0.0 };
-        st.preview_slides[ci].duration(tgt, 0.18, reduced);
+        if abs(tgt - st.preview_targets[ci]) > 0.001 {
+            st.preview_targets[ci] = tgt;
+            st.preview_slides[ci].duration(tgt, 0.18, reduced);
+        }
         preview_vals[ci] = kui_ui::clamp01(slide_get(st.preview_slides[ci], ui));
     }
     let map_down = kui_ui::clamp01(slide_get(st.map_press, ui));
-    st.menu_slide.duration(if st.menu_open { 1.0 } else { 0.0 }, if st.menu_open { 0.24 } else { 0.18 }, reduced);
+    let menu_tgt: f32 = if st.menu_open { 1.0 } else { 0.0 };
+    if abs(menu_tgt - st.menu_target) > 0.001 {
+        st.menu_target = menu_tgt;
+        st.menu_slide.duration(menu_tgt, if st.menu_open { 0.24 } else { 0.18 }, reduced);
+    }
     let menu_amt = kui_ui::clamp01(slide_get(st.menu_slide, ui));
 
     // 4. Paint complete vector world map into padded canvas (`-28..-28..596x298`)
     var map_dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
     let base_fill = if dark { kui_ui::rgb(0x2a2a2d) } else { kui_ui::rgb(0xe8e8e8) };
-    let base_sw = max(0.6, 0.5 * scale);
+    let base_sw = max(0.35, 0.5 * scale);
 
-    // Base gray world (all 6 continents)
+    // Base gray world (all 6 continents + all islands)
     for ci in 0..6 {
         emit_continent_tris(map_dl, ci, pad_px, pad_px, scale, base_fill);
         stroke_coastline_full(map_dl, pb, ci, pad_px, pad_px, scale, base_sw, base_fill);
     }
 
-    // Smooth hover/menu preview silhouettes + subtle coastline shimmer for non-active continents
+    // Smooth hover/menu preview silhouettes + subtle coastline shimmer (`(pv * 0.68) * 0.55 = pv * 0.374`)
     for ci in 0..6 {
         if ci == st.active_idx { continue; }
         let pv = preview_vals[ci];
         if pv > 0.01 {
             paint_continent_focus(map_dl, pb, ci, pad_px, pad_px, scale, dark, pv * 0.68);
-            paint_aurora_top_band(map_dl, pb, ci, head_norm, pad_px, pad_px, scale, pv * 0.55);
+            paint_aurora_top_band(map_dl, pb, ci, head_norm, pad_px, pad_px, scale, pv * 0.374);
         }
     }
 
@@ -775,6 +1134,7 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
 
     // Active continent composite (`under_glow -> elevated shadow + opaque fill -> crisp 3-layer aurora band`)
     let active_c = continent_from_idx(st.active_idx);
+    let active_name = continent_label(ui, active_c);
     let enter_scale = (0.94 + 0.06 * enter_t) * (1.0 - 0.012 * map_down);
     let orig_x, orig_y = continent_origin(active_c);
     let focus_sc = scale * enter_scale;
@@ -816,12 +1176,15 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
         let trig_hov = ui.is_hovered(trigger_id);
         let trig_fill = if trig_hov { kui::pro_mix_color(trig_bg, row_fill, 0.58) } else { trig_bg };
         let chev_icon = if st.menu_open { kui::ProIcon.ChevronUp } else { kui::ProIcon.ChevronDown };
-        let active_name = continent_label(ui, active_c);
+        let trig_aria = str(kui::tr(ui, "Continent: ", "大洲："), active_name);
 
         let trigger_pill = kui_ui::div(ui)
             .id_u64(trigger_id)
             .role(kgpui::Role.Button)
-            .aria_label(active_name)
+            .aria_label(trig_aria)
+            .expanded(st.menu_open)
+            .tab_index(0)
+            .focus_ring(p.focus)
             .cursor_pointer()
             .flex_none()
             .h(28.0)
@@ -831,18 +1194,10 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
             .bg(trig_fill)
             .border_1()
             .border_color(if st.menu_open || trig_hov { p.line_strong } else { trig_border })
-            .shadow_sm()
             .flex_row()
             .items_center()
             .gap(4.0)
-            .child(
-                kui_ui::text_el(ui, active_name)
-                    .text_size(13.0)
-                    .line_height(18.0)
-                    .font_medium()
-                    .text_color(trig_fg)
-                    .whitespace_nowrap()
-            )
+            .child(kui::pro_swap_label(ui, kui_ui::eid_child(st.id, "trig-lbl"), active_name, 13.0, trig_fg, true))
             .child(kui::pro_icon(ui, chev_icon, 14.0, chev_col));
 
         var switcher_wrap = kui_ui::div(ui)
@@ -853,24 +1208,40 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
             .items_start()
             .child(trigger_pill);
 
-        if menu_amt > 0.02 {
-            var rows_col = kui_ui::div(ui).w_full().flex_col().gap(1.0);
+        if menu_amt > 0.008 {
+            let rows_measured = ui.bounds_of(rows_id).size.width > 1.0;
+            var rows_col = kui_ui::div(ui)
+                .id_u64(rows_id)
+                .relative()
+                .w_full()
+                .flex_col()
+                .child(kui::pro_pill_indicator(
+                    ui,
+                    rows_id,
+                    opt_ids[st.highlighted_idx],
+                    10.0,
+                    row_fill,
+                    kgpui::transparent_black(),
+                    false,
+                ));
             for ci in 0..6 {
                 let c = continent_from_idx(ci);
                 let is_sel = ci == st.active_idx;
                 let is_hi = ci == st.highlighted_idx;
                 let c_label = continent_label(ui, c);
+                let row_bg = if !rows_measured && is_hi { row_fill } else { kgpui::transparent_black() };
                 var row = kui_ui::div(ui)
                     .id_u64(opt_ids[ci])
                     .role(kgpui::Role.ListItem)
                     .aria_label(c_label)
+                    .selected(is_sel)
                     .cursor_pointer()
                     .w_full()
                     .h(31.0)
                     .pl(10.0)
                     .pr(8.0)
                     .rounded(10.0)
-                    .bg(if is_hi { row_fill } else { kgpui::transparent_black() })
+                    .bg(row_bg)
                     .flex_row()
                     .items_center()
                     .justify_between()
@@ -890,18 +1261,20 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
                     );
                 var chk_box = kui_ui::div(ui).size(15.0).flex_none().flex_row().items_center().justify_center();
                 if is_sel {
-                    chk_box = chk_box.child(kui::pro_icon(ui, kui::ProIcon.Check, 14.0, trig_fg));
+                    chk_box = chk_box.child(kui::pro_check_draw(ui, kui_ui::eid_child(opt_ids[ci], "chk"), true, 15.0, false, trig_fg));
                 }
                 row = row.child(chk_box);
                 rows_col = rows_col.child(row);
             }
 
             let dy = -4.0 * (1.0 - menu_amt);
+            let menu_w = min(172.0, max(136.0, map_w - 24.0));
             let menu_card = kui_ui::div(ui)
+                .id_u64(menu_card_id)
                 .absolute()
                 .top(34.0 + dy)
                 .left(0.0)
-                .w(172.0)
+                .w(menu_w)
                 .p(5.0)
                 .rounded(16.0)
                 .bg(trig_bg)
@@ -916,30 +1289,135 @@ fn render_world_map(st: WorldMap&, ui: kui_ui::Ui&) -> kui_ui::El {
         map_stage = map_stage.child(switcher_wrap);
     }
 
-    let stage_bg = if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) };
+    let root_aria: u8[>..] = if st.custom_label.len > 0 {
+        str(st.custom_label)
+    } else if zh {
+        str("世界地图（当前高亮：", active_name, "）")
+    } else {
+        str("World map with ", active_name, " highlighted")
+    };
+
     kui_ui::div(ui)
         .id_u64(st.id)
         .role(kgpui::Role.Image)
-        .aria_label(kui::tr(ui, "World map with highlighted continent", "带高亮大洲的世界地图"))
-        .size_full()
-        .bg(stage_bg)
+        .aria_label(root_aria[..])
+        .tab_index(0)
+        .focus_ring(p.focus)
+        .w_full()
+        .h(stage_h)
+        .px_pad(stage_pad_x)
+        .py_pad(stage_pad_y)
         .flex_col()
         .items_center()
         .justify_center()
-        .p(20.0)
         .child(map_stage)
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !wm_init {
-        let now = kui_ui::now_secs();
-        wm_state = WorldMap {
-            id: kui_ui::eid_hash("world-map"),
-            entered_at: now,
-            band_started_at: now,
-            ..
-        };
-        wm_init = true;
+    let sid0 = kui_ui::eid_hash("demo:world_map:main");
+    let sid1 = kui_ui::eid_hash("demo:world_map:time");
+    let sid2 = kui_ui::eid_hash("demo:world_map:pv0");
+    let sid3 = kui_ui::eid_hash("demo:world_map:pv1");
+    let sid4 = kui_ui::eid_hash("demo:world_map:pv2");
+    var st = new("world-map");
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            let bits = r0.int_val;
+            st.active_idx = bits & 7;
+            st.prev_idx = ((bits >> 3) & 15) - 1;
+            st.highlighted_idx = (bits >> 7) & 7;
+            st.hovered_map_idx = ((bits >> 10) & 15) - 1;
+            st.menu_open = ((bits >> 14) & 1) != 0;
+            st.initial_mount = ((bits >> 15) & 1) != 0;
+            st.menu_slide = r0.primary_slide;
+            st.map_press = r0.secondary_slide;
+            st.menu_target = r0.float_val;
+            st.map_press_target = r0.float_val2;
+            st.prev_at = r0.clock.start_secs;
+            st.entered_at = r0.clock2.start_secs;
+        }
     }
-    render_world_map(wm_state, ui)
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            st.band_started_at = r1.clock.start_secs;
+        }
+    }
+    {
+        let r2 .= ui.state_of(sid2);
+        if r2.initialized {
+            st.preview_slides[0] = r2.primary_slide;
+            st.preview_slides[1] = r2.secondary_slide;
+            st.preview_targets[0] = r2.float_val;
+            st.preview_targets[1] = r2.float_val2;
+        }
+    }
+    {
+        let r3 .= ui.state_of(sid3);
+        if r3.initialized {
+            st.preview_slides[2] = r3.primary_slide;
+            st.preview_slides[3] = r3.secondary_slide;
+            st.preview_targets[2] = r3.float_val;
+            st.preview_targets[3] = r3.float_val2;
+        }
+    }
+    {
+        let r4 .= ui.state_of(sid4);
+        if r4.initialized {
+            st.preview_slides[4] = r4.primary_slide;
+            st.preview_slides[5] = r4.secondary_slide;
+            st.preview_targets[4] = r4.float_val;
+            st.preview_targets[5] = r4.float_val2;
+        }
+    }
+
+    let el = render_world_map(st, ui);
+
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = (st.active_idx & 7)
+            | (((st.prev_idx + 1) & 15) << 3)
+            | ((st.highlighted_idx & 7) << 7)
+            | (((st.hovered_map_idx + 1) & 15) << 10)
+            | (if st.menu_open { 1 << 14 } else { 0 })
+            | (if st.initial_mount { 1 << 15 } else { 0 });
+        r0.primary_slide = st.menu_slide;
+        r0.secondary_slide = st.map_press;
+        r0.float_val = st.menu_target;
+        r0.float_val2 = st.map_press_target;
+        r0.clock.start_secs = st.prev_at;
+        r0.clock2.start_secs = st.entered_at;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.clock.start_secs = st.band_started_at;
+    }
+    {
+        let r2 .= ui.state_of(sid2);
+        r2.initialized = true;
+        r2.primary_slide = st.preview_slides[0];
+        r2.secondary_slide = st.preview_slides[1];
+        r2.float_val = st.preview_targets[0];
+        r2.float_val2 = st.preview_targets[1];
+    }
+    {
+        let r3 .= ui.state_of(sid3);
+        r3.initialized = true;
+        r3.primary_slide = st.preview_slides[2];
+        r3.secondary_slide = st.preview_slides[3];
+        r3.float_val = st.preview_targets[2];
+        r3.float_val2 = st.preview_targets[3];
+    }
+    {
+        let r4 .= ui.state_of(sid4);
+        r4.initialized = true;
+        r4.primary_slide = st.preview_slides[4];
+        r4.secondary_slide = st.preview_slides[5];
+        r4.float_val = st.preview_targets[4];
+        r4.float_val2 = st.preview_targets[5];
+    }
+    el
 }

@@ -1,4 +1,4 @@
-// GlassFolder — Translucent frosted-glass folder illustration whose pocket tips open on hover/click.
+// GlassFolder — Translucent frosted-glass folder illustration whose pocket tips open on hover/focus/click.
 // Source-to-source pure-K translation of upstream `registry/src/components/glass_folder.rs`.
 
 namespace kui_glass_folder;
@@ -14,6 +14,9 @@ import engine.style;
 import engine.state;
 import engine.element;
 import foundation.theme;
+import primitives.control;
+import primitives.family;
+import primitives.pro_icons;
 import components.pro_chrome;
 
 // ── Geometry & Motion helpers matching upstream glass_folder.rs ───────────────
@@ -26,8 +29,12 @@ fn gf_clamp(v: f32, lo: f32, hi: f32) -> f32 {
     if v < lo { lo } else if v > hi { hi } else { v }
 }
 
-fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&) -> f32 {
-    let v, act = s.value(ui.reduced_motion);
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
+
+fn slide_get(s: kui_ui::Slide&, ui: kui_ui::Ui&, reduced: bool) -> f32 {
+    let v, act = s.value(reduced);
     if act { ui.request_animation_frame(); }
     v
 }
@@ -96,7 +103,7 @@ fn build_folder_back_path(pb: kui_ui::PathBuilder&, ox: f32, oy: f32, sc: f32, y
     pb.close();
 }
 
-// Build a rotated rounded rectangle clipped softly at y <= 494 in folder coordinates.
+// Build a rotated rounded rectangle clipped linearly at y <= 496 without distorting angled edges.
 fn build_rotated_round_rect(
     pb: kui_ui::PathBuilder&,
     ox: f32,
@@ -116,29 +123,45 @@ fn build_rotated_round_rect(
     let r = min(rad, min((lx1 - lx0) * 0.5, (ly1 - ly0) * 0.5));
     let pi_f = PI as f32;
     let n_arc: i64 = 5;
-    var first = true;
     let cxs: f32[4] = [lx1 - r, lx1 - r, lx0 + r, lx0 + r];
     let cys: f32[4] = [ly0 + r, ly1 - r, ly1 - r, ly0 + r];
     let a0s: f32[4] = [-pi_f * 0.5, 0.0, pi_f * 0.5, pi_f];
 
+    // Collect polygon points, then Sutherland-Hodgman clip against fy <= 496.0
+    var pxs: f32[..32] = [];
+    var pys: f32[..32] = [];
     for ci in 0..4 {
         for si in 0..(n_arc + 1) {
             let ang = a0s[ci] + pi_f * 0.5 * (si / (n_arc as f32));
             let dx = cxs[ci] + cos(ang) * r - 140.0;
             let dy = cys[ci] + sin(ang) * r - 175.0;
-            let fx = pivot_x + dx * cos_r - dy * sin_r;
-            var fy = pivot_y + dx * sin_r + dy * cos_r;
-            if fy > 494.0 { fy = 494.0; }
-            let pt = kui_ui::point(ox + fx * sc, oy + fy * sc);
-            if first {
-                pb.move_to(pt);
-                first = false;
-            } else {
-                pb.line_to(pt);
-            }
+            pxs.push(pivot_x + dx * cos_r - dy * sin_r);
+            pys.push(pivot_y + dx * sin_r + dy * cos_r);
         }
     }
-    pb.close();
+    let y_max: f32 = 496.0;
+    var first = true;
+    let n = pxs.len;
+    var i: i64 = 0;
+    while i < n {
+        let j = (i + 1) % n;
+        let ax = pxs[i]; let ay = pys[i];
+        let bx = pxs[j]; let by = pys[j];
+        let a_in = ay <= y_max;
+        let b_in = by <= y_max;
+        if a_in {
+            let pt = kui_ui::point(ox + ax * sc, oy + ay * sc);
+            if first { pb.move_to(pt); first = false; } else { pb.line_to(pt); }
+        }
+        if a_in != b_in {
+            let t = (y_max - ay) / (by - ay);
+            let ix = ax + (bx - ax) * t;
+            let pt = kui_ui::point(ox + ix * sc, oy + y_max * sc);
+            if first { pb.move_to(pt); first = false; } else { pb.line_to(pt); }
+        }
+        i += 1;
+    }
+    if !first { pb.close(); }
 }
 
 // Build the foreshortened front pocket polygon (`y_top = lerp(108, 124, open_t)`, flaring by `9.5 * open_t` at top).
@@ -197,22 +220,138 @@ fn build_front_pocket_path(
     pb.close();
 }
 
-// ── State ────────────────────────────────────────────────────────────────────
+// ── State & Builders ─────────────────────────────────────────────────────────
+
+struct FolderDoc {
+    text: u8[..64] = [],
+}
 
 struct GlassFolder {
-    id_str: const u8[:],
+    id_str: const u8[:] = "glass-folder",
+    label: const u8[:] = "",
+    has_color: bool = false,
+    color: kgpui::Hsla = kgpui::Hsla { .. },
     doc_count: i64 = 3,
+    documents: FolderDoc[..5] = [],
+    width_opt: f32 = 0.0,
+    height_opt: f32 = 0.0,
+    loading: bool = false,
+    empty: bool = false,
     hovered: bool = false,
     pinned_open: bool = false,
-    hover_slide: kui_ui::Slide = kui_ui::slide_new(0.0),
-    open_slide: kui_ui::Slide = kui_ui::slide_new(0.0),
-    press_slide: kui_ui::Slide = kui_ui::slide_snappy(0.0),
-    tilt_x: kui_ui::Slide = kui_ui::slide_snappy(0.0),
-    tilt_y: kui_ui::Slide = kui_ui::slide_snappy(0.0),
+    key_pressed: bool = false,
+    event_open_changed: bool = false,
+    hover_slide: kui_ui::Slide = kui_ui::Slide {},
+    open_slide: kui_ui::Slide = kui_ui::Slide {},
+    press_slide: kui_ui::Slide = kui_ui::Slide {},
+    tilt_x: kui_ui::Slide = kui_ui::Slide {},
+    tilt_y: kui_ui::Slide = kui_ui::Slide {},
     inited: bool = false,
 }
 
-var g_glass_folder: GlassFolder = GlassFolder { id_str: "glass-folder" };
+fn new(id: const u8[:] = "glass-folder") -> GlassFolder {
+    GlassFolder {
+        id_str: id,
+        doc_count: 3,
+        hover_slide: kui_ui::slide_new(0.0),
+        open_slide: kui_ui::slide_new(0.0),
+        press_slide: kui_ui::slide_snappy(0.0),
+        tilt_x: kui_ui::slide_snappy(0.0),
+        tilt_y: kui_ui::slide_snappy(0.0),
+        inited: true,
+        ..
+    }
+}
+
+fn with_label(st: GlassFolder, lbl: const u8[:]) -> GlassFolder {
+    var out = st;
+    out.label = lbl;
+    out
+}
+
+fn with_color(st: GlassFolder, col: kgpui::Hsla) -> GlassFolder {
+    var out = st;
+    out.has_color = true;
+    out.color = col;
+    out
+}
+
+fn set_color(st: GlassFolder&, col: kgpui::Hsla) {
+    st.has_color = true;
+    st.color = col;
+}
+
+fn with_document_count(st: GlassFolder, n: i64) -> GlassFolder {
+    var out = st;
+    var c = n;
+    if c < 0 { c = 0; }
+    if c > 5 { c = 5; }
+    out.doc_count = c;
+    out
+}
+
+fn with_documents(st: GlassFolder, docs: const (const u8[:])[:]) -> GlassFolder {
+    var out = st;
+    let n = min(5, docs.len);
+    out.documents.resize(n, FolderDoc {});
+    var i: i64 = 0;
+    while i < n {
+        let src = docs[i];
+        let m = min(64, src.len);
+        out.documents[i].text.resize(m, 0);
+        var j: i64 = 0;
+        while j < m {
+            out.documents[i].text[j] = src[j];
+            j += 1;
+        }
+        i += 1;
+    }
+    out.doc_count = out.documents.len;
+    out
+}
+
+fn with_open(st: GlassFolder, open: bool) -> GlassFolder {
+    var out = st;
+    out.pinned_open = open;
+    out.open_slide.reset(if open { 1.0 } else { 0.0 });
+    out
+}
+
+fn is_open(st: const GlassFolder&) -> bool {
+    st.pinned_open
+}
+
+fn set_open(st: GlassFolder&, open: bool, ui: kui_ui::Ui&) {
+    if st.pinned_open == open { return; }
+    st.pinned_open = open;
+    st.event_open_changed = true;
+    st.open_slide.duration(if open { 1.0 } else { 0.0 }, 0.48, is_reduced(ui));
+    ui.request_animation_frame();
+}
+
+fn with_width(st: GlassFolder, w: f32) -> GlassFolder {
+    var out = st;
+    out.width_opt = max(0.0, w);
+    out
+}
+
+fn with_height(st: GlassFolder, h: f32) -> GlassFolder {
+    var out = st;
+    out.height_opt = max(0.0, h);
+    out
+}
+
+fn with_loading(st: GlassFolder, on: bool) -> GlassFolder {
+    var out = st;
+    out.loading = on;
+    out
+}
+
+fn with_empty(st: GlassFolder, on: bool) -> GlassFolder {
+    var out = st;
+    out.empty = on;
+    out
+}
 
 fn ensure_init(st: GlassFolder&) {
     if !st.inited {
@@ -230,68 +369,136 @@ fn ensure_init(st: GlassFolder&) {
 
 fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
     ensure_init(st);
-    let dark = ui.dark_mode;
-    let reduced = ui.reduced_motion;
+    let p = kui::pro_palette();
+    let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
+    let reduced = is_reduced(ui);
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let base = kui_ui::eid_hash(st.id_str);
     let stage_id = kui_ui::eid_child(base, "stage");
+    st.event_open_changed = false;
 
-    let stage_w: f32 = 420.0;
-    let stage_h: f32 = 280.0;
+    if st.loading {
+        let phase = if reduced { 0.0 } else {
+            let f = (kui_ui::now_secs() as f32) / 1.4;
+            ui.request_animation_frame();
+            f - floor(f)
+        };
+        return kui_ui::div(ui)
+            .id_u64(stage_id)
+            .w_full()
+            .h(if st.height_opt > 10.0 { st.height_opt } else { 240.0 })
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(12.0)
+            .child(kui::pro_skeleton_bar_shimmer(ui, 156.0, 126.0, 16.0, phase))
+            .child(kui::pro_skeleton_bar_shimmer(ui, 112.0, 12.0, 6.0, phase));
+    }
+
+    if st.empty {
+        return kui_ui::div(ui)
+            .id_u64(stage_id)
+            .w_full()
+            .h(if st.height_opt > 10.0 { st.height_opt } else { 240.0 })
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_empty_state(
+                ui,
+                kui::ProIcon.Folder,
+                kui::tr(ui, "Empty folder", "空文件夹"),
+                kui::tr(ui, "Add documents to preview them inside.", "添加文档即可在此预览。"),
+            ));
+    }
+
+    // Responsive 3:2 stage measurement (fits 320px/390px mobile AND shrinks cleanly on resize)
+    let hb = ui.bounds_of(stage_id);
+    let vp_cap = max(220.0, ui.viewport_w - 24.0);
+    let avail_w = if st.width_opt > 20.0 {
+        min(st.width_opt, vp_cap)
+    } else if hb.size.width > 20.0 {
+        min(hb.size.width, vp_cap)
+    } else {
+        min(420.0, vp_cap)
+    };
+    let stage_w = min(420.0, max(220.0, avail_w));
+    let stage_h = if st.height_opt > 20.0 { st.height_opt } else { round(stage_w * (2.0 / 3.0)) };
 
     let is_hov = ui.is_hovered(stage_id);
+    let focused = ui.is_focused(stage_id);
     if is_hov != st.hovered {
         st.hovered = is_hov;
         if !is_hov {
-            st.press_slide.set(0.0, reduced);
-            st.tilt_x.duration(0.0, 0.36, reduced);
-            st.tilt_y.duration(0.0, 0.36, reduced);
+            if abs(st.tilt_x.to) > 0.002 { st.tilt_x.duration(0.0, 0.36, reduced); }
+            if abs(st.tilt_y.to) > 0.002 { st.tilt_y.duration(0.0, 0.36, reduced); }
         }
     }
 
-    if is_hov {
-        let hb = ui.bounds_of(stage_id);
-        if hb.size.width > 4.0 && hb.size.height > 4.0 {
-            let nx = gf_clamp(((ui.mouse_pos.x - hb.origin.x) / hb.size.width - 0.5) * 2.0, -1.0, 1.0);
-            let ny = gf_clamp(((ui.mouse_pos.y - hb.origin.y) / hb.size.height - 0.5) * 2.0, -1.0, 1.0);
-            st.tilt_x.duration(nx, 0.18, reduced);
-            st.tilt_y.duration(ny, 0.18, reduced);
-        }
+    if is_hov && hb.size.width > 4.0 && hb.size.height > 4.0 {
+        let nx = gf_clamp(((ui.mouse_pos.x - hb.origin.x) / hb.size.width - 0.5) * 2.0, -1.0, 1.0);
+        let ny = gf_clamp(((ui.mouse_pos.y - hb.origin.y) / hb.size.height - 0.5) * 2.0, -1.0, 1.0);
+        if abs(st.tilt_x.to - nx) > 0.002 { st.tilt_x.duration(nx, 0.18, reduced); }
+        if abs(st.tilt_y.to - ny) > 0.002 { st.tilt_y.duration(ny, 0.18, reduced); }
     }
 
-    let is_pressed = ui.is_pressed(stage_id);
-    st.press_slide.set(if is_pressed { 1.0 } else { 0.0 }, reduced);
-
-    if ui.was_clicked(stage_id) {
-        st.pinned_open = !st.pinned_open;
-    }
-    for ev in ui.events {
-        match ev.kind {
-            KeyDown => {
-                let k = ui.event_key_name(ev);
-                if k == "Enter" || k == "Space" || k == " " {
+    // Focus-guarded keyboard toggle (`Return` / `Space`) with press feedback
+    if focused {
+        var ev_i: i64 = 0;
+        while ev_i < ui.events.len {
+            let ev = ui.events[ev_i];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let kn = ui.event_key_name(ev);
+                if kn == "Return" || kn == "Space" {
+                    st.key_pressed = true;
                     st.pinned_open = !st.pinned_open;
+                    st.event_open_changed = true;
                 }
-            },
-            _ => {},
+            } else if ev.kind == kui_ui::UiEventKind.KeyUp {
+                let kn = ui.event_key_name(ev);
+                if kn == "Return" || kn == "Space" {
+                    st.key_pressed = false;
+                }
+            }
+            ev_i += 1;
         }
+    } else {
+        st.key_pressed = false;
     }
 
-    let target_peek: f32 = if st.hovered { 1.0 } else { 0.0 };
-    let target_open: f32 = if st.pinned_open { 1.0 } else { 0.0 };
-    st.hover_slide.duration(target_peek, 0.24, reduced);
-    st.open_slide.duration(target_open, 0.48, reduced);
+    if ui.was_clicked(stage_id) && !ui.click_from_keyboard {
+        st.pinned_open = !st.pinned_open;
+        st.event_open_changed = true;
+    }
 
-    let hover_t = if reduced { target_peek } else { gf_clamp(slide_get(st.hover_slide, ui), 0.0, 1.0) };
-    let full_open_t = if reduced { target_open } else { gf_clamp(slide_get(st.open_slide, ui), 0.0, 1.0) };
-    let press_t = if reduced { 0.0 } else { gf_clamp(slide_get(st.press_slide, ui), 0.0, 1.0) };
-    let cur_tx = if reduced { 0.0 } else { gf_clamp(slide_get(st.tilt_x, ui), -1.0, 1.0) };
-    let cur_ty = if reduced { 0.0 } else { gf_clamp(slide_get(st.tilt_y, ui), -1.0, 1.0) };
+    let is_down = ui.is_pressed(stage_id) || st.key_pressed;
+    let press_tgt: f32 = if is_down { 1.0 } else { 0.0 };
+    if abs(st.press_slide.to - press_tgt) > 0.002 {
+        st.press_slide.duration(press_tgt, if is_down { 0.08 } else { 0.14 }, reduced);
+    }
+
+    // Focus-peek parity: hover OR (focused && !pinned_open) triggers 30% peek
+    let target_peek: f32 = if st.hovered || (focused && !st.pinned_open) { 1.0 } else { 0.0 };
+    let target_open: f32 = if st.pinned_open { 1.0 } else { 0.0 };
+    if abs(st.hover_slide.to - target_peek) > 0.002 {
+        st.hover_slide.duration(target_peek, 0.24, reduced);
+    }
+    if abs(st.open_slide.to - target_open) > 0.002 {
+        st.open_slide.duration(target_open, 0.48, reduced);
+    }
+
+    let hover_t = if reduced { target_peek } else { gf_clamp(slide_get(st.hover_slide, ui, reduced), 0.0, 1.0) };
+    let full_open_t = if reduced { target_open } else { gf_clamp(slide_get(st.open_slide, ui, reduced), 0.0, 1.0) };
+    let press_t = if reduced { 0.0 } else { gf_clamp(slide_get(st.press_slide, ui, reduced), 0.0, 1.0) };
+    let cur_tx = if reduced { 0.0 } else { gf_clamp(slide_get(st.tilt_x, ui, reduced), -1.0, 1.0) };
+    let cur_ty = if reduced { 0.0 } else { gf_clamp(slide_get(st.tilt_y, ui, reduced), -1.0, 1.0) };
 
     let open_t = gf_clamp(full_open_t + 0.30 * hover_t * (1.0 - full_open_t), 0.0, 1.0);
 
+    // Exact Rust folder scale: fit_w * 0.31 (~130.2px at 420x280)
+    let fit_w = min(stage_w, stage_h * 1.5);
     let icon_scale = gf_lerp(1.0, 1.03, open_t);
     let press_scale = 1.0 - 0.026 * press_t;
-    let folder_w = 186.0 * icon_scale * press_scale;
+    let folder_w = (fit_w * 0.31) * icon_scale * press_scale;
     let sc = folder_w / 600.0;
     let folder_h = 500.0 * sc;
     let par_dx = cur_tx * 5.5;
@@ -299,15 +506,33 @@ fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
     let ox = (stage_w - folder_w) * 0.5 + par_dx;
     let oy = (stage_h - folder_h) * 0.5 + par_dy;
 
-    let back_c = if dark { kui_ui::rgb(0x3e8fc7) } else { kui_ui::rgb(0x5bb7ea) };
+    let back_c = if st.has_color {
+        st.color
+    } else if dark {
+        kui_ui::rgb(0x3e8fc7)
+    } else {
+        kui_ui::rgb(0x5bb7ea)
+    };
     let sh_c = if dark { kgpui::black() } else { kui_ui::rgb(0x3c82b4) };
     let paper_top_c = if dark { kui_ui::rgb(0x2c2f38) } else { kui_ui::rgb(0xfbfdff) };
     let paper_bot_c = if dark { kui_ui::rgb(0x23262f) } else { kui_ui::rgb(0xe2eaf3) };
     let paper_stroke_rgb = if dark { kgpui::white() } else { kui_ui::rgb(0x1a3d61) };
     let line_c = if dark { kui_ui::rgb(0xe0f0ff).with_alpha(0.27) } else { kui_ui::rgb(0x14385c).with_alpha(0.19) };
     let doc_sh_c = if dark { kgpui::black().with_alpha(0.14) } else { kui_ui::rgb(0x001e3c).with_alpha(0.08) };
-    let glass_top_c = if dark { kui_ui::rgb(0x5eb8e8) } else { kui_ui::rgb(0x88d6f8) };
-    let glass_bot_c = if dark { kui_ui::rgb(0x2c80bc) } else { kui_ui::rgb(0x44a8dc) };
+    let glass_top_c = if st.has_color {
+        kui::pro_mix_color(st.color, kgpui::white(), 0.32)
+    } else if dark {
+        kui_ui::rgb(0x5eb8e8)
+    } else {
+        kui_ui::rgb(0x88d6f8)
+    };
+    let glass_bot_c = if st.has_color {
+        kui::pro_mix_color(st.color, kgpui::black(), 0.22)
+    } else if dark {
+        kui_ui::rgb(0x2c80bc)
+    } else {
+        kui_ui::rgb(0x44a8dc)
+    };
     let depth_c = if dark { kui_ui::rgb(0x001226) } else { kui_ui::rgb(0x00284b) };
 
     var dl = kui_ui::DrawList { .. };
@@ -340,16 +565,17 @@ fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
     pb.line_to(kui_ui::point(ox + 562.0 * sc, oy + 40.5 * sc));
     pb.stroke_into(dl, 1.5, kgpui::white().with_alpha(if dark { 0.42 } else { 0.64 }));
 
-    // 3) Angled paper documents with exact upstream DOC_LINES
+    // 3) Angled paper documents with smooth shading & exact upstream DOC_LINES
     let doc_ly: f32[7] = [87.0, 115.0, 143.0, 171.0, 199.0, 227.0, 255.0];
     let doc_lw: f32[7] = [78.0, 180.0, 140.0, 175.0, 126.0, 168.0, 110.0];
     let count = st.doc_count;
     let pi_f = PI as f32;
 
-    for slot in 0..count {
+    var slot: i64 = 0;
+    while slot < count {
         let is_front = slot + 1 == count;
         let base_tx, base_ty, deg = document_pose(slot, count, open_t);
-        let denom: f32 = if count > 1 { count - 1 } else { 1 };
+        let denom: f32 = if count > 1 { count - 1 } else { 1.0 };
         let depth_factor = 0.65 + 0.35 * (slot / denom);
         let tx = base_tx + cur_tx * 9.5 * depth_factor;
         let ty = base_ty + cur_ty * 6.0 * depth_factor;
@@ -365,8 +591,14 @@ fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
         build_rotated_round_rect(pb, ox, oy, sc, pivot_x, pivot_y, cos_r, sin_r, 0.6, 0.6, 279.4, 349.4, 19.4);
         pb.fill_into(dl, paper_top_c);
 
-        build_rotated_round_rect(pb, ox, oy, sc, pivot_x, pivot_y, cos_r, sin_r, 0.6, 170.0, 279.4, 349.4, 12.0);
-        pb.fill_into(dl, paper_bot_c.with_alpha(0.55));
+        // Smooth 4-band vertical shading gradient on paper sheet
+        for pb_i in 0..4 {
+            let y0 = 110.0 + (pb_i as f32) * 59.8;
+            let y1 = y0 + 60.5;
+            let pa = ((pb_i + 1) as f32) / 4.0 * 0.55;
+            build_rotated_round_rect(pb, ox, oy, sc, pivot_x, pivot_y, cos_r, sin_r, 0.6, y0, 279.4, min(349.4, y1), 6.0);
+            pb.fill_into(dl, paper_bot_c.with_alpha(pa));
+        }
 
         for li in 0..7 {
             let ly = doc_ly[li];
@@ -382,20 +614,17 @@ fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
         };
         build_rotated_round_rect(pb, ox, oy, sc, pivot_x, pivot_y, cos_r, sin_r, 0.6, 0.6, 279.4, 349.4, 19.4);
         pb.stroke_into(dl, 1.0, paper_stroke_rgb.with_alpha(stroke_a));
+        slot += 1;
     }
 
-    // 4) Frosted translucent front glass pocket
-    build_front_pocket_path(pb, ox, oy, sc, open_t, 0.0, 1.0, 0.0);
-    let veil_c = if dark { kui_ui::rgb(0x1f5a86).with_alpha(0.36) } else { kui_ui::rgb(0xbce8ff).with_alpha(0.38) };
-    pb.fill_into(dl, veil_c);
-
+    // 4) Frosted translucent front glass pocket (calibrated Rust 0.37..0.47 / 0.38..0.45 opacity, no heavy extra veil!)
     let bands: i64 = 8;
     for bi in 0..bands {
         let bv0: f32 = bi / (bands as f32);
         let bv1: f32 = (bi + 1) / (bands as f32);
         let mid_v = (bv0 + bv1) * 0.5;
         let g_col = kui::pro_mix_color(glass_top_c, glass_bot_c, mid_v);
-        let g_a = gf_lerp(if dark { 0.42 } else { 0.44 }, if dark { 0.64 } else { 0.58 }, mid_v);
+        let g_a = gf_lerp(if dark { 0.38 } else { 0.37 }, if dark { 0.45 } else { 0.47 }, mid_v);
         build_front_pocket_path(pb, ox, oy, sc, open_t, bv0, bv1, 0.0);
         pb.fill_into(dl, g_col.with_alpha(g_a));
     }
@@ -405,7 +634,7 @@ fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
         let dv0 = depth_v0 + (1.0 - depth_v0) * (di / 3.0);
         let dv1 = depth_v0 + (1.0 - depth_v0) * ((di + 1) / 3.0);
         let dv_mid = (di + 0.5) / 3.0;
-        let da = dv_mid * (if dark { 0.34 } else { 0.24 });
+        let da = dv_mid * (if dark { 0.28 } else { 0.20 });
         build_front_pocket_path(pb, ox, oy, sc, open_t, dv0, dv1, 0.0);
         pb.fill_into(dl, depth_c.with_alpha(da));
     }
@@ -421,50 +650,109 @@ fn render(st: GlassFolder&, ui: kui_ui::Ui&) -> kui_ui::El {
     pb.line_to(kui_ui::point(ox + (600.0 + flare_top - r_p_top * 0.85) * sc, oy + (y_p_top + 1.4) * sc));
     pb.stroke_into(dl, 1.35, kgpui::white().with_alpha(if dark { 0.50 } else { 0.72 }));
 
-    let a11y = kui::tr(
-        ui,
-        "Blue folder holding three documents behind a frosted front pocket",
-        "磨砂玻璃前袋中收纳三份文档的蓝色文件夹插画",
-    );
+    let a11y = if st.label.len > 0 {
+        st.label
+    } else {
+        kui::tr(
+            ui,
+            "Blue folder holding three documents behind a frosted front pocket",
+            "磨砂玻璃前袋中收纳三份文档的蓝色文件夹插画",
+        )
+    };
 
-    kui_ui::div(ui)
+    var root = kui_ui::div(ui)
         .id_u64(stage_id)
-        .role(kgpui::Role.Image)
+        .role(kgpui::Role.Button)
         .aria_label(a11y)
+        .aria_toggled(if st.pinned_open { kgpui::Toggled.True } else { kgpui::Toggled.False })
+        .tab_index(0)
+        .focus_ring(p.focus)
+        .rounded(14.0)
         .w(stage_w)
         .h(stage_h)
         .relative()
         .overflow_hidden()
         .cursor_pointer()
-        .child(
-            kui_ui::radial_glow_el(
-                ui,
-                250.0,
-                160.0,
-                kui_ui::rgb(0x5bb7ea).with_alpha(if dark { 0.14 + 0.08 * open_t } else { 0.16 + 0.08 * open_t }),
-            )
+        .child(kui_ui::canvas_el(ui, stage_w, stage_h, dl.vertices));
+
+    // Named document caption chips along bottom when open_t > 0.05
+    if st.documents.len > 0 && open_t > 0.05 {
+        var chips = kui_ui::div(ui)
             .absolute()
-            .left((stage_w - 250.0) * 0.5 + par_dx * 0.5)
-            .top(stage_h * 0.44 + par_dy * 0.4)
-        )
-        .child(kui_ui::canvas_el(ui, stage_w, stage_h, dl.vertices))
+            .left(12.0)
+            .right(12.0)
+            .bottom(10.0)
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .justify_center()
+            .gap(6.0)
+            .opacity(gf_clamp((open_t - 0.05) / 0.45, 0.0, 1.0));
+        var di2: i64 = 0;
+        while di2 < st.documents.len {
+            chips = chips.child(
+                kui_ui::div(ui)
+                    .px_pad(8.0)
+                    .py_pad(2.5)
+                    .rounded_full()
+                    .bg(p.chip)
+                    .border_1()
+                    .border_color(p.line)
+                    .child(kui_ui::text_el(ui, st.documents[di2].text[..]).text_size(11.0).text_color(p.ink).whitespace_nowrap())
+            );
+            di2 += 1;
+        }
+        root = root.child(chips);
+    }
+
+    root
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let dark = ui.dark_mode;
-    let stage_bg = if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) };
-    let border_c = if dark { kgpui::white().with_alpha(0.08) } else { kgpui::black().with_alpha(0.06) };
+    let sid0 = kui_ui::eid_hash("demo:glass_folder:main");
+    let sid1 = kui_ui::eid_hash("demo:glass_folder:tilt");
+    var st = new("glass-folder");
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            st.pinned_open = (r0.int_val & 1) != 0;
+            st.hovered = ((r0.int_val >> 1) & 1) != 0;
+            st.key_pressed = ((r0.int_val >> 2) & 1) != 0;
+            st.hover_slide = r0.hover_slide;
+            st.open_slide = r0.primary_slide;
+            st.press_slide = r0.press_slide;
+        }
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            st.tilt_x = r1.primary_slide;
+            st.tilt_y = r1.secondary_slide;
+        }
+    }
+    let folder_el = render(st, ui);
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = (if st.pinned_open { 1 } else { 0 })
+            | (if st.hovered { 2 } else { 0 })
+            | (if st.key_pressed { 4 } else { 0 });
+        r0.hover_slide = st.hover_slide;
+        r0.primary_slide = st.open_slide;
+        r0.press_slide = st.press_slide;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.primary_slide = st.tilt_x;
+        r1.secondary_slide = st.tilt_y;
+    }
 
     kui_ui::div(ui)
         .w_full()
-        .h_full()
-        .rounded(16.0)
-        .bg(stage_bg)
-        .border_1()
-        .border_color(border_c)
         .flex_col()
         .items_center()
         .justify_center()
-        .p(20.0)
-        .child(render(g_glass_folder, ui))
+        .p(16.0)
+        .child(folder_el)
 }

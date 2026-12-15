@@ -1,4 +1,4 @@
-// Read a conversation and append a new message in sequence.
+// ChatThread — Read a conversation and append a new message in sequence.
 // Direct pure-K port of upstream KUI `registry/src/components/chat_thread.rs`
 // and `apps/story/src/family_story/operations.rs` ("chat-thread").
 
@@ -8,6 +8,7 @@ import std;
 import math;
 import kgpui;
 import engine.color;
+import engine.geom;
 import engine.motion;
 import engine.style;
 import engine.state;
@@ -18,187 +19,240 @@ import primitives.control;
 import primitives.family;
 import primitives.glyph;
 import primitives.editor;
+import primitives.ops_surface;
 
 struct Message {
-    author: u8[..48],
-    time: u8[..32],
-    text: u8[..256],
-    own: bool,
-    attachment: u8[..96],
-    reactions: i64,
+    author: u8[..48] = [],
+    time: u8[..32] = [],
+    text: u8[..256] = [],
+    own: bool = false,
+    attachment: u8[..96] = [],
+    reactions: i64 = 0,
+}
+
+enum ChatEventKind {
+    None,
+    Send,
+    Attach,
+    Download,
+    React,
+}
+
+struct ChatEvent {
+    kind: ChatEventKind = ChatEventKind.None,
+    idx: i64 = -1,
+    text: u8[..256] = [],
+}
+
+struct ChatThread {
+    id_str: const u8[:],
+    topic: u8[..96] = [],
+    messages: Message[..64] = [],
+    online: bool = true,
+    typing: u8[..96] = [],
+    previous_len: i64 = 0,
+    composer: kui::Editor = kui::Editor { id: 0, .. },
 }
 
 fn msg(author: const u8[:], time: const u8[:], text: const u8[:], own: bool, attachment: const u8[:], reactions: i64) -> Message {
     var a: u8[..48] = [];
-    a.append(author);
+    let na = min(48, author.len);
+    if na > 0 { a.append(author[0..na]); }
     var tm: u8[..32] = [];
-    tm.append(time);
+    let ntm = min(32, time.len);
+    if ntm > 0 { tm.append(time[0..ntm]); }
     var tx: u8[..256] = [];
-    tx.append(text);
+    let ntx = min(256, text.len);
+    if ntx > 0 { tx.append(text[0..ntx]); }
     var at: u8[..96] = [];
-    at.append(attachment);
-    return Message { author: a, time: tm, text: tx, own: own, attachment: at, reactions: reactions };
+    let nat = min(96, attachment.len);
+    if nat > 0 { at.append(attachment[0..nat]); }
+    Message { author: a, time: tm, text: tx, own: own, attachment: at, reactions: reactions }
+}
+
+fn trim_ws(s: const u8[:]) -> const u8[:] {
+    var lo: i64 = 0;
+    var hi = s.len;
+    while lo < hi && (s[lo] == ' ' || s[lo] == '\t' || s[lo] == '\n' || s[lo] == '\r') { lo += 1; }
+    while hi > lo && (s[hi - 1] == ' ' || s[hi - 1] == '\t' || s[hi - 1] == '\n' || s[hi - 1] == '\r') { hi -= 1; }
+    s[lo..hi]
 }
 
 fn is_blank(raw: const u8[:]) -> bool {
-    for b in raw {
-        if b != 32 && b != 9 && b != 10 && b != 13 { return false; }
-    }
-    return true;
+    trim_ws(raw).len == 0
 }
 
-fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let p = kui::paint_get();
-    let r_surf = kui::surface_radius();
+fn presence_id(id: const u8[:]) -> u64 { kui_ui::eid_child(kui_ui::eid_hash(id), "presence") }
+fn attach_id(id: const u8[:]) -> u64 { kui_ui::eid_child(kui_ui::eid_hash(id), "attach") }
+fn send_id(id: const u8[:]) -> u64 { kui_ui::eid_child(kui_ui::eid_hash(id), "send") }
+fn like_id(id: const u8[:], idx: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id), "like"), idx) }
+fn file_id(id: const u8[:], idx: i64) -> u64 { kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id), "file"), idx) }
 
-    let root_eid = kui_ui::eid_hash("chat-thread");
-    let pres_eid = kui_ui::eid_child(root_eid, "presence");
-    let attach_eid = kui_ui::eid_child(root_eid, "attach");
-    let send_eid = kui_ui::eid_child(root_eid, "send");
-    let comp_id = "chat-thread-composer";
-    let comp_eid = kui_ui::eid_hash(comp_id);
-    let like_base = kui_ui::eid_child(root_eid, "like");
-    let file_base = kui_ui::eid_child(root_eid, "file");
-    let extra_msg_base = kui_ui::eid_child(root_eid, "extra-msg");
-
-    // State in root_eid:
-    // bool_val = online (true initially)
-    // int_val = bitmask of toggled reactions (bits 0..15) | (extra_count << 16)
-    // float_val = last downloaded attachment index (-1 none)
-    var online = true;
-    var react_mask: i64 = 0;
-    var extra_count: i64 = 0;
-    var dl_idx: i64 = -1;
-    {
-        let st .= ui.state_of(root_eid);
-        if !st.initialized {
-            st.initialized = true;
-            st.bool_val = true;
-            st.int_val = 0;
-            st.float_val = -1.0;
-        }
-        online = st.bool_val;
-        react_mask = st.int_val & 0xffff;
-        extra_count = (st.int_val >> 16) & 0xff;
-        dl_idx = if st.float_val < -0.5 { -1 } else { (st.float_val + 0.5) as i64 };
+fn new(id: const u8[:], topic: const u8[:], messages: const Message[:]) -> ChatThread {
+    var top: u8[..96] = [];
+    let nt = min(96, topic.len);
+    if nt > 0 { top.append(topic[0..nt]); }
+    var list: Message[..64] = [];
+    let nm = min(messages.len, 64);
+    list.resize(nm, Message {});
+    var i: i64 = 0;
+    while i < nm {
+        list[i] = messages[i];
+        i += 1;
     }
+    ChatThread {
+        id_str: id,
+        topic: top,
+        messages: list,
+        online: true,
+        typing: [],
+        previous_len: messages.len,
+        composer: kui::editor_new(str(id, "-composer"), kui::InputMode.Single, "Write a message…"),
+    }
+}
+
+fn add_message(ct: ChatThread&, m: Message) {
+    if ct.messages.len >= 64 { return; }
+    let idx = ct.messages.len;
+    ct.messages.resize(idx + 1, Message {});
+    ct.messages[idx] = m;
+}
+
+fn set_typing(ct: ChatThread&, s: const u8[:]) {
+    ct.typing.resize(0);
+    let n = min(96, s.len);
+    if n > 0 { ct.typing.append(s[0..n]); }
+}
+
+fn build_participants(messages: const Message[:]) -> u8[>..] {
+    var seen_idx: i64[..32] = [];
+    var out: u8[>..] = [];
+    var i: i64 = 0;
+    while i < messages.len {
+        if !messages[i].own && messages[i].author.len > 0 {
+            var dup = false;
+            var j: i64 = 0;
+            while j < seen_idx.len {
+                if messages[seen_idx[j]].author == messages[i].author { dup = true; break; }
+                j += 1;
+            }
+            if !dup && seen_idx.len < 32 {
+                if seen_idx.len > 0 { out.append(", "); }
+                out.append(messages[i].author);
+                seen_idx.push(i);
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn render_icon_btn(ui: kui_ui::Ui&, eid: u64, label: const u8[:], g: kui::Glyph, p: kui::Paint) -> kui_ui::El {
+    kui::ops_action(ui, eid, label, false)
+        .size(30.0)
+        .child(kui::glyph_icon(ui, g, 16.0, p.secondary))
+}
+
+fn render(ct: ChatThread&, ui: kui_ui::Ui&) -> kui_ui::El, ChatEvent {
+    let p = kui::paint_get();
+    let r_md = kui::theme_global().tokens.radius.md;
+    let r_surf = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+
+    let root_eid = kui_ui::eid_hash(ct.id_str);
+    let pres_eid = presence_id(ct.id_str);
+    let att_eid = attach_id(ct.id_str);
+    let snd_eid = send_id(ct.id_str);
+    let log_eid = kui_ui::eid_child(root_eid, "messages");
+
+    if ct.composer.id == 0 {
+        ct.composer = kui::editor_new(str(ct.id_str, "-composer"), kui::InputMode.Single, "Write a message…");
+    }
+    ct.composer.placeholder = kui::tr(ui, "Write a message…", "输入消息…");
+
+    var ev = ChatEvent {};
 
     if ui.was_clicked(pres_eid) {
-        online = !online;
+        ct.online = !ct.online;
     }
 
-    // Composer editor
-    let draft_cur = ui.read_text_state(comp_eid, "");
-    var ed = kui::editor_new(comp_id, kui::InputMode.Single, kui::tr(ui, "Write a message…", "输入消息…"));
-    kui::set_text(ed, draft_cur);
-    let ed_el, ed_ev = kui::render_editor(ed, ui);
-    let ed_txt = kui::text_value(ed);
-    let submitted = match ed_ev { Submitted => true, _ => false };
-
-    if online && (ui.was_clicked(send_eid) || submitted) && !is_blank(ed_txt) && extra_count < 8 {
-        let slot_eid = kui_ui::eid_index(extra_msg_base, extra_count);
-        ui.write_text_state(slot_eid, ed_txt);
-        {
-            let ms .= ui.state_of(slot_eid);
-            ms.bool_val = false; // not attachment
+    // Handle composer input cleanly (embedded Editor retains cursor & selection!)
+    let ed_ev = ct.composer.handle_input(ui);
+    let submitted = ed_ev == kui::EditEvent.Submitted;
+    if ui.was_clicked(snd_eid) || submitted {
+        let trimmed = trim_ws(ct.composer.text_value());
+        if ct.online && trimmed.len > 0 {
+            ev.kind = ChatEventKind.Send;
+            let n = min(256, trimmed.len);
+            ev.text.append(trimmed[0..n]);
+            ct.composer.set_text("");
         }
-        extra_count = extra_count + 1;
-        ui.write_text_state(comp_eid, "");
-    } else {
-        ui.write_text_state(comp_eid, ed_txt);
+    } else if ui.was_clicked(att_eid) {
+        // Rust allows Attach even while offline (only send() checks online).
+        ev.kind = ChatEventKind.Attach;
     }
 
-    if online && ui.was_clicked(attach_eid) && extra_count < 8 {
-        let slot_eid = kui_ui::eid_index(extra_msg_base, extra_count);
-        ui.write_text_state(slot_eid, kui::tr(ui, "Attached the sample export.", "已添加样例导出。"));
-        {
-            let ms .= ui.state_of(slot_eid);
-            ms.bool_val = true; // has revenue-sample.csv attachment
+    // Check reaction & download clicks
+    var mi: i64 = 0;
+    while mi < ct.messages.len {
+        if ev.kind == ChatEventKind.None && ui.was_clicked(like_id(ct.id_str, mi)) {
+            ev.kind = ChatEventKind.React;
+            ev.idx = mi;
         }
-        extra_count = extra_count + 1;
-    }
-
-    // Build message list (3 upstream messages + user-sent/attached messages)
-    var msgs: Message[..16] = [];
-    msgs.push(msg(
-        "Maya",
-        "16:12",
-        kui::tr(ui, "Yesterday’s export stopped at 10,000 rows. Is that expected?", "昨天的导出在一万行时停止了，这是预期的吗？"),
-        false,
-        "",
-        0,
-    ));
-    msgs.push(msg(
-        kui::tr(ui, "You", "你"),
-        "16:20",
-        kui::tr(ui, "I’ll check the export job with our backend team.", "我来和后端一起检查导出任务。"),
-        true,
-        "",
-        0,
-    ));
-    msgs.push(msg(
-        "Daniel",
-        "09:18",
-        kui::tr(ui, "Fixed. The export now streams every row.", "已修复，现在会流式导出所有记录。"),
-        false,
-        "export-check.csv",
-        2,
-    ));
-
-    for ei in 0..extra_count {
-        let slot_eid = kui_ui::eid_index(extra_msg_base, ei);
-        let body = ui.read_text_state(slot_eid, "");
-        var has_att = false;
-        {
-            let ms .= ui.state_of(slot_eid);
-            has_att = ms.bool_val;
+        if ev.kind == ChatEventKind.None && ct.messages[mi].attachment.len > 0 && ui.was_clicked(file_id(ct.id_str, mi)) {
+            ev.kind = ChatEventKind.Download;
+            ev.idx = mi;
         }
-        msgs.push(msg(
-            kui::tr(ui, "You", "你"),
-            kui::tr(ui, "Now", "刚刚"),
-            body,
-            true,
-            if has_att { "revenue-sample.csv" } else { "" },
-            0,
-        ));
+        mi += 1;
     }
 
-    // Process reaction and download clicks
-    for i in 0..msgs.len {
-        let bit: i64 = 1 << i;
-        if ui.was_clicked(kui_ui::eid_index(like_base, i)) {
-            react_mask = react_mask ^ bit;
+    // Auto-scroll to bottom when new own message arrives
+    if ct.messages.len != ct.previous_len {
+        let last_own = ct.messages.len > 0 && ct.messages[ct.messages.len - 1].own;
+        let lst .= ui.state_of(log_eid);
+        if last_own {
+            lst.scroll_y = max(0.0, (ct.messages.len as f32) * 110.0);
         }
-        if msgs[i].attachment.len > 0 && ui.was_clicked(kui_ui::eid_index(file_base, i)) {
-            dl_idx = i;
-        }
+        ct.previous_len = ct.messages.len;
     }
 
-    {
-        let st .= ui.state_of(root_eid);
-        st.bool_val = online;
-        st.int_val = (react_mask & 0xffff) | ((extra_count & 0xff) << 16);
-        st.float_val = dl_idx;
-    }
+    let panel_inner_w = max(140.0, min(522.0, max(1.0, ui.viewport_w - 16.0)) - 32.0);
+    let bubble_max_w = max(120.0, panel_inner_w * 0.90);
 
-    // Build message log
     var log_el = kui_ui::div(ui)
+        .id_u64(log_eid)
         .w_full()
         .max_h(300.0)
         .overflow_y_scroll()
         .flex_col()
         .gap(12.0);
 
-    for i in 0..msgs.len {
-        let m = msgs[i];
-        let same_author = i > 0 && msgs[i - 1].author == m.author;
-        let reacted = ((react_mask >> i) & 1) != 0;
-        let r_cnt = m.reactions + (if reacted { 1 } else { 0 });
+    var i: i64 = 0;
+    while i < ct.messages.len {
+        let m = ct.messages[i];
+        let same_author = i > 0 && ct.messages[i - 1].author == m.author;
+
+        // Arrival animation (160ms fade + 4px rise, once per mounted message index)
+        let arr_id = kui_ui::eid_index(kui_ui::eid_child(root_eid, "message-arrived"), i);
+        var arr_t: f32 = 1.0;
+        if !rm {
+            let ast .= ui.state_of(arr_id);
+            if !ast.initialized {
+                ast.initialized = true;
+                ast.clock.restart(false);
+            }
+            let elapsed, active = ast.clock.time(0.16, false);
+            arr_t = kui_ui::clamp01(elapsed / 0.16);
+            if active { ui.request_animation_frame(); }
+        }
 
         var bubble_col = kui_ui::div(ui)
             .w_full()
             .flex_col()
-            .gap(4.0);
+            .gap(3.0)
+            .relative()
+            .top(4.0 * (1.0 - arr_t))
+            .opacity(arr_t);
         if m.own {
             bubble_col = bubble_col.items_end();
         } else {
@@ -211,69 +265,49 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                     .flex_row()
                     .items_center()
                     .gap(8.0)
-                    .child(kui_ui::text_el(ui, m.author).text_size(13.0).font_medium().text_color(p.ink))
-                    .child(kui_ui::text_el(ui, m.time).text_size(12.0).text_color(p.secondary))
+                    .child(kui::ops_title(ui, m.author))
+                    .child(kui::ops_note(ui, m.time))
             );
         }
 
         bubble_col = bubble_col.child(
             kui_ui::div(ui)
-                .max_w(420.0)
+                .max_w(bubble_max_w)
                 .py_pad(7.0)
                 .px_pad(10.0)
-                .rounded(r_surf)
+                .rounded(r_md)
                 .bg(if m.own { p.bright } else { p.stage })
                 .child(
                     kui_ui::text_el(ui, m.text)
-                        .text_size(13.5)
+                        .text_size(14.0)
+                        .line_height(20.0)
                         .text_color(if m.own { p.inverse } else { p.ink })
                 )
         );
 
         if m.attachment.len > 0 {
-            let feid = kui_ui::eid_index(file_base, i);
-            bubble_col = bubble_col.child(
-                kui_ui::div(ui)
-                    .id_u64(feid)
-                    .flex_none()
-                    .h(30.0)
-                    .px_pad(10.0)
-                    .rounded(r_surf)
-                    .border_1()
-                    .border_color(p.line)
-                    .bg(if ui.is_hovered(feid) { p.hover } else { p.panel })
-                    .cursor_pointer()
-                    .flex_row()
-                    .items_center()
-                    .gap(6.0)
-                    .child(kui::glyph_icon(ui, kui::Glyph.Download, 13.0, p.secondary))
-                    .child(kui_ui::text_el(ui, m.attachment).text_size(12.5).text_color(p.ink).whitespace_nowrap())
-            );
+            let feid = file_id(ct.id_str, i);
+            bubble_col = bubble_col.child(kui::ops_text_action(ui, feid, m.attachment, false));
         }
 
-        let leid = kui_ui::eid_index(like_base, i);
-        var cnt_s: u8[>..] = [];
-        format(cnt_s, r_cnt);
-        bubble_col = bubble_col.child(
-            kui_ui::div(ui)
-                .id_u64(leid)
-                .flex_none()
-                .h(28.0)
-                .px_pad(8.0)
-                .rounded(r_surf)
-                .bg(if ui.is_hovered(leid) { p.hover } else { kui_ui::transparent_black() })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .gap(5.0)
-                .child(kui::glyph_icon(ui, kui::Glyph.Heart, 13.0, if reacted { p.danger } else { p.secondary }))
-                .child(kui_ui::text_el(ui, cnt_s).text_size(12.0).text_color(if reacted { p.ink } else { p.secondary }))
-        );
+        let leid = like_id(ct.id_str, i);
+        let cnt_eid = kui_ui::eid_index(kui_ui::eid_child(root_eid, "reaction-count"), i);
+        var cnt_s: u8[..24] = [];
+        format(cnt_s, m.reactions);
+        let like_btn = kui::ops_action(ui, leid, str("♡  ", cnt_s), false)
+            .h(28.0)
+            .px_pad(8.0)
+            .gap(8.0)
+            .child(kui::glyph_icon(ui, kui::Glyph.Heart, 13.0, p.secondary))
+            .child(kui::ops_swap_label(ui, cnt_eid, cnt_s, 14.0, p.ink, 20.0));
+        bubble_col = bubble_col.child(like_btn);
 
         log_el = log_el.child(bubble_col);
+        i += 1;
     }
 
-    let pres_lbl = if online { kui::tr(ui, "Go offline", "离线") } else { kui::tr(ui, "Go online", "上线") };
+    let names = build_participants(ct.messages);
+    let pres_lbl = if ct.online { kui::tr(ui, "Go offline", "离线") } else { kui::tr(ui, "Go online", "上线") };
     let header = kui_ui::div(ui)
         .w_full()
         .flex_row()
@@ -283,110 +317,154 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .child(
             kui_ui::div(ui)
                 .flex_1()
-                .min_w(0.0)
+                .min_w_0()
                 .flex_col()
-                .gap(2.0)
-                .child(
-                    kui_ui::text_el(ui, kui::tr(ui, "CSV export limit", "CSV 导出上限"))
-                        .text_size(15.0)
-                        .font_medium()
-                        .text_color(p.ink)
-                )
-                .child(
-                    kui_ui::text_el(ui, "Maya, Daniel")
-                        .text_size(12.5)
-                        .text_color(p.secondary)
-                )
+                .gap(0.0)
+                .child(kui::ops_title(ui, ct.topic))
+                .child(kui::ops_note(ui, names))
         )
-        .child(
-            kui_ui::div(ui)
-                .id_u64(pres_eid)
-                .flex_none()
-                .h(32.0)
-                .px_pad(10.0)
-                .rounded(r_surf)
-                .border_1()
-                .border_color(p.line)
-                .bg(if ui.is_hovered(pres_eid) { p.hover } else { p.panel })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .child(
-                    kui_ui::text_el(ui, pres_lbl)
-                        .text_size(13.0)
-                        .text_color(p.ink)
-                        .whitespace_nowrap()
-                )
-        );
+        .child(kui::ops_text_action(ui, pres_eid, pres_lbl, false));
+
+    let comp_line = kui::input_line(
+        ui,
+        ct.composer,
+        ct.composer.placeholder,
+        14.0,
+        34.0,
+        p.ink,
+        p.faint,
+        p.hover,
+    );
+    let input_box = kui_ui::div(ui)
+        .flex_1()
+        .min_w_0()
+        .h(36.0)
+        .px_pad(8.0)
+        .rounded(r_surf)
+        .border_1()
+        .border_color(p.line)
+        .bg(p.panel)
+        .flex_row()
+        .items_center()
+        .child(comp_line);
 
     let composer = kui_ui::div(ui)
         .w_full()
         .flex_row()
         .items_center()
         .gap(8.0)
-        .opacity(if online { 1.0 } else { 0.5 })
-        .child(
-            kui_ui::div(ui)
-                .id_u64(attach_eid)
-                .flex_none()
-                .size(34.0)
-                .rounded(r_surf)
-                .border_1()
-                .border_color(p.line)
-                .bg(if online && ui.is_hovered(attach_eid) { p.hover } else { p.panel })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .child(kui::glyph_icon(ui, kui::Glyph.Plus, 15.0, p.ink))
-        )
-        .child(kui_ui::div(ui).flex_1().min_w(0.0).child(ed_el))
-        .child(
-            kui_ui::div(ui)
-                .id_u64(send_eid)
-                .flex_none()
-                .size(34.0)
-                .rounded(r_surf)
-                .border_1()
-                .border_color(p.line)
-                .bg(if online && ui.is_hovered(send_eid) { p.hover } else { p.panel })
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .child(kui::glyph_icon(ui, kui::Glyph.Send, 15.0, p.ink))
-        );
+        .child(render_icon_btn(ui, att_eid, kui::tr(ui, "Attach file", "附加文件"), kui::Glyph.Plus, p))
+        .child(input_box)
+        .child(render_icon_btn(ui, snd_eid, kui::tr(ui, "Send", "发送"), kui::Glyph.Send, p));
 
     var panel = kui_ui::div(ui)
         .id_u64(root_eid)
         .w_full()
         .max_w(522.0)
         .p(16.0)
-        .rounded(r_surf)
+        .rounded(r_md)
         .border_1()
         .border_color(p.line)
         .bg(p.panel)
         .flex_col()
         .gap(12.0)
         .child(header)
-        .child(kui_ui::div(ui).w_full().h(1.0).bg(p.line))
-        .child(log_el)
-        .child(kui_ui::div(ui).w_full().h(1.0).bg(p.line))
-        .child(composer);
+        .child(kui::ops_divider(ui))
+        .child(log_el);
 
-    if dl_idx >= 0 && dl_idx < msgs.len && msgs[dl_idx].attachment.len > 0 {
-        var note_s: u8[>..] = [];
-        format(note_s, kui::tr(ui, "Downloaded", "已下载"), " ", msgs[dl_idx].attachment);
-        panel = panel.child(
-            kui_ui::text_el(ui, note_s)
-                .text_size(12.0)
-                .text_color(p.secondary)
-        );
+    if ct.typing.len > 0 {
+        panel = panel.child(kui::ops_note(ui, ct.typing));
     }
 
-    return kui_ui::div(ui)
+    panel = panel
+        .child(kui::ops_divider(ui))
+        .child(composer);
+
+    return panel, ev;
+}
+
+struct DemoChatSlot {
+    ct: ChatThread = ChatThread { id_str: "chat-thread", .. },
+    reacted_mask: u64 = 0,
+    info: u8[..96] = [],
+}
+
+var preview_states: DemoChatSlot[24] = [DemoChatSlot {}; 24];
+
+fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
+    let slot = clamp(ui.preview_slot, 0, 23);
+    let ds .= preview_states[slot];
+
+    var dk: u8[..48] = [];
+    format(dk, "demo:chat_thread:s", slot);
+    if kui_ui::begin_demo(ui, dk, true) {
+        let seed_msgs: Message[3] = [
+            msg(
+                "Maya",
+                "16:12",
+                kui::tr(ui, "Yesterday’s export stopped at 10,000 rows. Is that expected?", "昨天的导出在一万行时停止了，这是预期的吗？"),
+                false,
+                "",
+                0,
+            ),
+            msg(
+                kui::tr(ui, "You", "你"),
+                "16:20",
+                kui::tr(ui, "I’ll check the export job with our backend team.", "我来和后端一起检查导出任务。"),
+                true,
+                "",
+                0,
+            ),
+            msg(
+                "Daniel",
+                "09:18",
+                kui::tr(ui, "Fixed. The export now streams every row.", "已修复，现在会流式导出所有记录。"),
+                false,
+                "export-check.csv",
+                2,
+            ),
+        ];
+        ds.ct = new("chat-thread", kui::tr(ui, "CSV export limit", "CSV 导出上限"), seed_msgs);
+        ds.reacted_mask = 0;
+        ds.info.resize(0);
+    }
+
+    let panel, ev = ds.ct.render(ui);
+    if ev.kind == ChatEventKind.Send {
+        ds.ct.add_message(msg(kui::tr(ui, "You", "你"), kui::tr(ui, "Now", "刚刚"), ev.text, true, "", 0));
+    } else if ev.kind == ChatEventKind.Attach {
+        ds.ct.add_message(msg(
+            kui::tr(ui, "You", "你"),
+            kui::tr(ui, "Now", "刚刚"),
+            kui::tr(ui, "Attached the sample export.", "已添加样例导出。"),
+            true,
+            "revenue-sample.csv",
+            0,
+        ));
+    } else if ev.kind == ChatEventKind.React && ev.idx >= 0 && ev.idx < ds.ct.messages.len {
+        let bit: u64 = 1 << ((ev.idx & 63) as u64);
+        if (ds.reacted_mask & bit) != 0 {
+            ds.reacted_mask &= (0xffffffffffffffff - bit);
+            ds.ct.messages[ev.idx].reactions = max(0, ds.ct.messages[ev.idx].reactions - 1);
+        } else {
+            ds.reacted_mask |= bit;
+            ds.ct.messages[ev.idx].reactions += 1;
+        }
+    } else if ev.kind == ChatEventKind.Download && ev.idx >= 0 && ev.idx < ds.ct.messages.len {
+        ds.info.resize(0);
+        let att = ds.ct.messages[ev.idx].attachment;
+        let n = min(96, att.len);
+        if n > 0 { ds.info.append(att[0..n]); }
+    }
+
+    var wrap = kui_ui::div(ui)
         .w_full()
         .flex_col()
         .items_center()
+        .gap(8.0)
         .child(panel);
+    if ds.info.len > 0 {
+        wrap = wrap.child(kui::ops_note(ui, ds.info));
+    }
+    wrap
 }

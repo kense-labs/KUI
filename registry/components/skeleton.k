@@ -17,41 +17,61 @@ import foundation.theme;
 import primitives.control;
 import primitives.family;
 
-fn smooth_in_out(t_in: f32) -> f32 {
-    let t = kui_ui::clamp01(t_in);
-    return t * t * (3.0 - 2.0 * t);
+// Exact 14-step bisection of cubic-bezier(0.65, 0, 0.35, 1) + Hermite from Rust presentation::in_out.
+fn in_out(x: f32) -> f32 {
+    if x <= 0.0 || x >= 1.0 {
+        return kui_ui::clamp01(x);
+    }
+    var a: f32 = 0.0;
+    var b: f32 = 1.0;
+    for _ in 0..14 {
+        let t = (a + b) * 0.5;
+        let s = 1.0 - t;
+        if 3.0 * s * s * t * 0.65 + 3.0 * s * t * t * 0.35 + t * t * t < x {
+            a = t;
+        } else {
+            b = t;
+        }
+    }
+    let t = (a + b) * 0.5;
+    t * t * (3.0 - 2.0 * t)
 }
 
 struct Skeleton {
     id: u8[..96],
     label: u8[..160],
-    widths: f32[..16],
     avatar: bool,
+    widths: f32[>..],
 }
 
 fn new(id: const u8[:], label: const u8[:], widths: const f32[:]) -> Skeleton {
     var sid: u8[..96] = [];
-    sid.append(id);
+    let id_n = min(id.len, 96);
+    if id_n > 0 { sid.append(id[0..id_n]); }
     var slbl: u8[..160] = [];
-    slbl.append(label);
-    var ws: f32[..16] = [];
-    for w_in in widths {
-        if ws.len < 16 {
-            ws.push(kui_ui::clamp01(w_in));
-        }
+    let lbl_n = min(label.len, 160);
+    if lbl_n > 0 { slbl.append(label[0..lbl_n]); }
+    var ws: f32[>..] = [];
+    var idx: i64 = 0;
+    while idx < widths.len {
+        ws.push(kui_ui::clamp01(widths[idx]));
+        idx += 1;
     }
     return Skeleton {
         id: sid,
         label: slbl,
-        widths: ws,
         avatar: false,
+        widths: ws,
     };
 }
 
 fn with_avatar(s: Skeleton) -> Skeleton {
-    var out = s;
-    out.avatar = true;
-    return out;
+    return Skeleton {
+        id: s.id,
+        label: s.label,
+        avatar: true,
+        widths: copy(s.widths),
+    };
 }
 
 fn restart(s: const Skeleton&, ui: kui_ui::Ui&) {
@@ -71,7 +91,7 @@ fn pulse_tint(p: kui::Paint, age: f32, index: i64, reduced: bool) -> kgpui::Hsla
         let cyc_raw = t / 1.8;
         let cyc = (cyc_raw - floor(cyc_raw)) * 2.0;
         let wave = if cyc < 1.0 { cyc } else { 2.0 - cyc };
-        1.0 - 0.48 * smooth_in_out(wave)
+        1.0 - 0.48 * in_out(wave)
     };
     return p.line.opacity(amount);
 }
@@ -79,7 +99,7 @@ fn pulse_tint(p: kui::Paint, age: f32, index: i64, reduced: bool) -> kgpui::Hsla
 fn render(s: const Skeleton&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r_surf = kui::surface_radius();
-    let reduced = kui::disabled_motion();
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
     let eid = kui_ui::eid_hash(s.id);
 
     var age: f32 = 0.0;
@@ -101,7 +121,8 @@ fn render(s: const Skeleton&, ui: kui_ui::Ui&) -> kui_ui::El {
         .min_w(0.0)
         .flex_col()
         .gap(8.0);
-    for i in 0..s.widths.len {
+    var i: i64 = 0;
+    while i < s.widths.len {
         lines_col = lines_col.child(
             kui_ui::div(ui)
                 .h(10.0)
@@ -109,10 +130,13 @@ fn render(s: const Skeleton&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .rounded(r_surf)
                 .bg(pulse_tint(p, age, i + 1, reduced))
         );
+        i += 1;
     }
 
     var root = kui_ui::div(ui)
         .id(s.id)
+        .role(kgpui::Role.Status)
+        .aria_label(s.label)
         .w_full()
         .max_w(338.0)
         .flex_row()
@@ -134,7 +158,7 @@ fn render(s: const Skeleton&, ui: kui_ui::Ui&) -> kui_ui::El {
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r_surf = kui::surface_radius();
-    let reduced = kui::disabled_motion();
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
 
     let state_eid = kui_ui::eid_hash("skeleton-demo-state");
     let reload_id = "skeleton-demo-reload";
@@ -169,7 +193,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             if elapsed >= 1.65 {
                 st.bool_val = false;
                 st.primary_slide.duration(1.0, 0.24, reduced);
-            } else if !reduced {
+                ui.request_animation_frame();
+            } else {
+                // Async load completion timer must still fire under reduced motion.
                 ui.request_animation_frame();
             }
         }
@@ -212,8 +238,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                 .opacity(loaded_val)
                 .child(
                     kui_ui::text_el(ui, kui::tr(ui, "Quarterly launch", "季度发布"))
-                        .text_size(14.0)
-                        .font_medium()
+                        .text_size(15.0)
+                        .line_height(20.0)
+                        .font_semibold()
                         .text_color(p.ink)
                 )
                 .child(
@@ -225,7 +252,8 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                             "Emma 已分享最终交互稿。三个文件可以评审。",
                         ),
                     )
-                    .text_size(13.0)
+                    .text_size(12.0)
+                    .line_height(17.0)
                     .text_color(p.secondary)
                 )
         );
@@ -237,27 +265,36 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         kui::tr(ui, "Project summary loaded", "项目摘要已载入")
     };
 
-    let btn_bg = if ui.is_hovered(reload_eid) { p.hover } else { p.panel };
-    let reload_btn = kui_ui::div(ui)
+    let reload_lbl = kui::tr(ui, "Reload", "重新载入");
+    var reload_btn = kui_ui::div(ui)
         .id(reload_id)
+        .role(kgpui::Role.Button)
+        .aria_label(reload_lbl)
+        .tab_index(0)
         .flex_none()
         .h(34.0)
         .px_pad(12.0)
         .rounded(r_surf)
         .border_1()
         .border_color(p.line)
-        .bg(btn_bg)
+        .bg(p.panel)
+        .hover_bg(p.hover)
         .cursor_pointer()
+        .focus_ring(p.focus)
         .flex_row()
         .items_center()
         .justify_center()
         .child(
-            kui_ui::text_el(ui, kui::tr(ui, "Reload", "重新载入"))
-                .text_size(13.0)
+            kui_ui::text_el(ui, reload_lbl)
+                .text_size(14.0)
+                .line_height(19.6)
                 .font_medium()
                 .text_color(p.ink)
                 .whitespace_nowrap()
         );
+    if ui.control_pressed(reload_eid) {
+        reload_btn = reload_btn.opacity(0.74);
+    }
 
     let toolbar = kui_ui::div(ui)
         .w_full()
@@ -266,10 +303,11 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .flex_wrap()
         .items_center()
         .justify_between()
-        .gap(8.0)
+        .gap(4.0)
         .child(
             kui_ui::text_el(ui, status_text)
-                .text_size(13.0)
+                .text_size(12.0)
+                .line_height(17.0)
                 .text_color(p.secondary)
         )
         .child(reload_btn);
@@ -282,13 +320,13 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             kui_ui::div(ui)
                 .w_full()
                 .max_w(380.0)
-                .p(20.0)
+                .p(16.0)
                 .rounded(r_surf)
                 .border_1()
                 .border_color(p.line)
                 .bg(p.panel)
                 .flex_col()
-                .gap(8.0)
+                .gap(12.0)
                 .child(stage)
                 .child(toolbar)
         );

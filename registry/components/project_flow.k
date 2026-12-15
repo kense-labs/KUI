@@ -15,9 +15,15 @@ import engine.style;
 import engine.state;
 import engine.element;
 import foundation.theme;
+import primitives.control;
+import primitives.family;
 import primitives.pro_icons;
 import primitives.brand_mark;
 import components.pro_chrome;
+
+fn is_reduced(ui: const kui_ui::Ui&) -> bool {
+    kui::disabled_motion() || ui.reduced_motion
+}
 
 let STAGE_W: f32 = 2312.0;
 let STAGE_H: f32 = 1644.0;
@@ -216,7 +222,7 @@ fn build_sbend_connector(
     let a2 = Pt2 { x: x_start + dir * (r - k), y: y_mid };
     let a3 = Pt2 { x: x_start + dir * r, y: y_mid };
     for step in 1..13 {
-        c.pts.push(cubic_pt(a0, a1, a2, a3, (step as f32) / 12.0));
+        c.pts.push(cubic_pt(a0, a1, a2, a3, step / 12.0));
     }
     c.pts.push(Pt2 { x: x_end - dir * r, y: y_mid });
     let b0 = Pt2 { x: x_end - dir * r, y: y_mid };
@@ -224,7 +230,7 @@ fn build_sbend_connector(
     let b2 = Pt2 { x: x_end, y: y_mid + r - k };
     let b3 = Pt2 { x: x_end, y: y_mid + r };
     for step in 1..13 {
-        c.pts.push(cubic_pt(b0, b1, b2, b3, (step as f32) / 12.0));
+        c.pts.push(cubic_pt(b0, b1, b2, b3, step / 12.0));
     }
     c.pts.push(Pt2 { x: x_end, y: y_end });
     finalize_connector(c);
@@ -285,19 +291,19 @@ fn build_drag_guide_pts() -> Pt2[..60] {
     let p2 = Pt2 { x: ox + 401.588, y: oy + 67.101 };
     let p3 = Pt2 { x: ox + 343.088, y: oy + 69.601 };
     for i in 0..25 {
-        pts.push(cubic_pt(p0, p1, p2, p3, (i as f32) / 24.0));
+        pts.push(cubic_pt(p0, p1, p2, p3, i / 24.0));
     }
     let q1 = Pt2 { x: ox + 284.588, y: oy + 72.101 };
     let q2 = Pt2 { x: ox + 224.588, y: oy + 22.601 };
     let q3 = Pt2 { x: ox + 147.588, y: oy + 20.101 };
     for i in 1..17 {
-        pts.push(cubic_pt(p3, q1, q2, q3, (i as f32) / 16.0));
+        pts.push(cubic_pt(p3, q1, q2, q3, i / 16.0));
     }
     let r1 = Pt2 { x: ox + 70.588, y: oy + 17.601 };
     let r2 = Pt2 { x: ox + 10.588, y: oy + 55.601 };
     let r3 = Pt2 { x: ox + 9.588, y: oy + 96.101 };
     for i in 1..17 {
-        pts.push(cubic_pt(q3, r1, r2, r3, (i as f32) / 16.0));
+        pts.push(cubic_pt(q3, r1, r2, r3, i / 16.0));
     }
     pts
 }
@@ -463,19 +469,25 @@ fn render_avatar_badge(
     pulse_phase: f32,
 ) -> kui_ui::El {
     let ring_bg = if dark {
-        if bg_kind == 0 { kui_ui::rgb(0x3a2e1a) }
-        else if bg_kind == 1 { kui_ui::rgb(0x2d2440) }
-        else { kui_ui::rgb(0x3a212a) }
+        if bg_kind == 0 { kui_ui::rgb(0x352d19) }
+        else if bg_kind == 1 { kui_ui::rgb(0x2e2653) }
+        else { kui_ui::rgb(0x59274b) }
     } else {
-        if bg_kind == 0 { kui_ui::rgb(0xfff1dc) }
-        else if bg_kind == 1 { kui_ui::rgb(0xf0e9ff) }
-        else { kui_ui::rgb(0xffe6ee) }
+        if bg_kind == 0 { kui_ui::rgb(0xfdf7e8) }
+        else if bg_kind == 1 { kui_ui::rgb(0xf0e8fd) }
+        else { kui_ui::rgb(0xfde8e8) }
     };
-    let inner_sz = max(10.0, diameter * 0.72);
+    let inner_sz = max(10.0, diameter * 0.68);
     var inner = kui_ui::div(ui);
     if is_agent {
-        let cells = kui::agent_pixel_cells(if index == 1 { "Web Design Agent" } else { "Subtask Agent" });
-        let tone = if dark { kui_ui::rgb(0xc4b5fd) } else { kui_ui::rgb(0x6d28d9) };
+        let cells = kui::agent_pixel_cells("ux-agent");
+        let tone = if bg_kind == 0 {
+            kui_ui::rgb(0xd99b26)
+        } else if bg_kind == 1 {
+            kui_ui::rgb(0x7c5cff)
+        } else {
+            kui_ui::rgb(0xe04f7b)
+        };
         let sq = max(2.0, inner_sz * 0.22);
         let gap = max(0.8, inner_sz * 0.08);
         var grid = kui_ui::div(ui).flex_col().gap(gap);
@@ -483,7 +495,7 @@ fn render_avatar_badge(
             var row_el = kui_ui::div(ui).flex_row().items_center().gap(gap);
             for c in 0..3 {
                 let idx_cell = r * 3 + c;
-                let wave = 0.62 + 0.38 * cos(((pulse_phase * 1000.0 + kui::AGENT_WAVE_MS[idx_cell]) / 1200.0) * (TAU as f32));
+                let wave = 0.62 + 0.38 * cos(((pulse_phase * 1000.0 + kui::AGENT_WAVE_MS[idx_cell]) / 1200.0) * TAU);
                 let a = if cells[idx_cell] { wave } else { 0.14 * wave };
                 row_el = row_el.child(
                     kui_ui::div(ui).size(sq).rounded(max(0.6, sq * 0.28)).bg(tone.opacity(a))
@@ -588,6 +600,7 @@ fn render_tech_tool_tile(ui: kui_ui::Ui&, tool: TechTool, tile_sz: f32, tile_r: 
         .overflow_hidden()
         .border_1()
         .border_color(bdr)
+        .shadow_sm()
         .flex_row()
         .items_center()
         .justify_center();
@@ -595,18 +608,18 @@ fn render_tech_tool_tile(ui: kui_ui::Ui&, tool: TechTool, tile_sz: f32, tile_r: 
         Slack => {
             face = face
                 .bg(kui_ui::rgb(0x4b144b))
-                .child(kui::brand_mark_el(ui, kui::BrandMark.Slack, icon_sz, kui_ui::rgb(0xffffff)));
+                .child(kui_ui::svg_el(ui, kui::pro_app_artwork("slack"), icon_sz, 24.0, kui_ui::rgb(0xffffff)));
         },
         Gmail => {
             let bg_c = if dark { kui_ui::rgb(0x26262a) } else { kui_ui::rgb(0xffffff) };
             face = face
                 .bg(bg_c)
-                .child(kui::brand_mark_el(ui, kui::BrandMark.Gmail, icon_sz, kui_ui::rgb(0xea4335)));
+                .child(kui_ui::svg_el(ui, kui::pro_app_artwork("gmail"), icon_sz, 24.0, kui_ui::rgb(0xea4335)));
         },
         Figma => {
             face = face
                 .bg_gradient(kui_ui::rgb(0x292c2e), kui_ui::rgb(0x050505), (PI as f32) * 0.5)
-                .child(kui::brand_mark_el(ui, kui::BrandMark.Figma, icon_sz, kui_ui::rgb(0xa259ff)));
+                .child(kui_ui::svg_el(ui, kui::pro_app_artwork("figma"), icon_sz, 24.0, kui_ui::rgb(0xa259ff)));
         },
         Framer => {
             face = face
@@ -655,7 +668,9 @@ fn render_tech_stack_row(ui: kui_ui::Ui&, tools: const TechTool[:], s: f32, dark
     let tile_r = max(3.5, 12.7 * s);
 
     var icons_row = kui_ui::div(ui).flex_row().items_center().gap(icon_gap);
-    for tool in tools {
+    var ti: i64 = 0;
+    while ti < tools.len {
+        let tool = tools[ti];
         let icon_wrap = kui_ui::div(ui)
             .relative()
             .w(outer_sz)
@@ -688,6 +703,7 @@ fn render_tech_stack_row(ui: kui_ui::Ui&, tools: const TechTool[:], s: f32, dark
                     .child(render_tech_tool_tile(ui, tool, tile_sz, tile_r, dark))
             );
         icons_row = icons_row.child(icon_wrap);
+        ti += 1;
     }
 
     kui_ui::div(ui)
@@ -700,16 +716,26 @@ fn render_tech_stack_row(ui: kui_ui::Ui&, tools: const TechTool[:], s: f32, dark
 
 // ── ProjectFlow State & Component ────────────────────────────────────────────
 
-fn slide_val(s: kui_ui::Slide&, ui: kui_ui::Ui&) -> f32 {
-    let v, act = s.value(ui.reduced_motion);
+fn slide_val(s: kui_ui::Slide&, ui: kui_ui::Ui&, reduced: bool) -> f32 {
+    let v, act = s.value(reduced);
     if act { ui.request_animation_frame(); }
     v
 }
 
 struct ProjectFlow {
     id: u64,
+    label: const u8[:] = "",
+    client_name: const u8[:] = "Unify",
+    task_title: const u8[:] = "",
+    height_opt: f32 = 0.0,
+    loading: bool = false,
+    empty: bool = false,
+    auto_intro: bool = false,
     selected_idx: i64 = -1,
     hovered_idx: i64 = -1,
+    node_was_down: bool[6] = [false, false, false, false, false, false],
+    event_selected: i64 = -2,
+    event_replayed: bool = false,
     node_hover: kui_ui::Slide[6] = [
         kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0),
         kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0), kui_ui::slide_snappy(0.0),
@@ -729,8 +755,60 @@ struct ProjectFlow {
     playing: bool = true,
 }
 
-var pf_state: ProjectFlow = ProjectFlow { id: 0, .. };
-var pf_init: bool = false;
+fn new(id: const u8[:] = "project-flow") -> ProjectFlow {
+    ProjectFlow {
+        id: kui_ui::eid_hash(id),
+        started_at: kui_ui::now_secs(),
+        ..
+    }
+}
+
+fn with_label(st: ProjectFlow, lbl: const u8[:]) -> ProjectFlow {
+    var out = st; out.label = lbl; out
+}
+fn with_client_name(st: ProjectFlow, name: const u8[:]) -> ProjectFlow {
+    var out = st; out.client_name = name; out
+}
+fn with_task_title(st: ProjectFlow, title: const u8[:]) -> ProjectFlow {
+    var out = st; out.task_title = title; out
+}
+fn with_selected_node(st: ProjectFlow, idx: i64) -> ProjectFlow {
+    var out = st; out.selected_idx = if idx >= 0 && idx < 6 { idx } else { -1 }; out
+}
+fn with_show_replay(st: ProjectFlow, show: bool) -> ProjectFlow {
+    var out = st; out.show_replay = show; out
+}
+fn with_auto_intro(st: ProjectFlow, on: bool) -> ProjectFlow {
+    var out = st;
+    out.auto_intro = on;
+    if on { out.intro_started_at = kui_ui::now_secs(); }
+    out
+}
+fn with_playing(st: ProjectFlow, on: bool) -> ProjectFlow {
+    var out = st; out.playing = on; out
+}
+fn with_height(st: ProjectFlow, h: f32) -> ProjectFlow {
+    var out = st; out.height_opt = max(0.0, h); out
+}
+fn with_loading(st: ProjectFlow, on: bool) -> ProjectFlow {
+    var out = st; out.loading = on; out
+}
+fn with_empty(st: ProjectFlow, on: bool) -> ProjectFlow {
+    var out = st; out.empty = on; out
+}
+fn replay(st: ProjectFlow&, ui: kui_ui::Ui&) {
+    st.intro_started_at = kui_ui::now_secs();
+    st.event_replayed = true;
+    ui.request_animation_frame();
+}
+fn select_node(st: ProjectFlow&, idx: i64, ui: kui_ui::Ui&) {
+    ensure_geom();
+    st.selected_idx = if idx >= 0 && idx < 6 { idx } else { -1 };
+    st.event_selected = st.selected_idx;
+    if st.selected_idx >= 0 { fire_incident_packets(st, st.selected_idx, kui_ui::now_secs()); }
+    ui.request_animation_frame();
+}
+
 var pf_conns: PolyConnector[5] = [
     PolyConnector { .. }, PolyConnector { .. }, PolyConnector { .. },
     PolyConnector { .. }, PolyConnector { .. },
@@ -758,9 +836,45 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
     ensure_geom();
     let p = kui::pro_palette();
     let dark = p.dark;
-    let reduced = ui.reduced_motion;
+    let reduced = is_reduced(ui);
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let now = kui_ui::now_secs();
     let live_elapsed = max(0.0, (now - st.started_at) as f32);
+    st.event_selected = -2;
+    st.event_replayed = false;
+
+    if st.loading {
+        let phase = if reduced { 0.0 } else {
+            let f = (now as f32) / 1.4;
+            ui.request_animation_frame();
+            f - floor(f)
+        };
+        let sk_w = min(520.0, max(260.0, ui.viewport_w - 32.0));
+        return kui_ui::div(ui)
+            .id_u64(st.id)
+            .w_full()
+            .h(if st.height_opt > 40.0 { st.height_opt } else { 460.0 })
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_skeleton_bar_shimmer(ui, sk_w, 360.0, 20.0, phase));
+    }
+
+    if st.empty {
+        return kui_ui::div(ui)
+            .id_u64(st.id)
+            .w_full()
+            .h(if st.height_opt > 40.0 { st.height_opt } else { 280.0 })
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .child(kui::pro_empty_state(
+                ui,
+                kui::ProIcon.GitBranch,
+                kui::tr(ui, "No workflow nodes", "暂无流程节点"),
+                kui::tr(ui, "Connect tasks and roles to visualize the project flow.", "添加任务与角色即可生成项目流程图。"),
+            ));
+    }
 
     let stage_id = kui_ui::eid_child(st.id, "stage");
     let replay_id = kui_ui::eid_child(st.id, "replay-btn");
@@ -773,13 +887,18 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
         kui_ui::eid_child(st.id, "node-ux"),
     ];
 
-    // 1. Handle interactions (hover, press, click, replay, keyboard)
+    // 1. Handle interactions (hover, press, click, replay, focus-guarded native K keys)
     var cur_hov: i64 = -1;
     var clicked_node: i64 = -1;
+    var any_focus_inside = ui.is_focused(st.id) || ui.is_focused(replay_id);
     for ni in 0..6 {
         if ui.is_hovered(node_ids[ni]) { cur_hov = ni; }
+        if ui.is_focused(node_ids[ni]) { any_focus_inside = true; }
         let pressed = ui.is_pressed(node_ids[ni]);
-        st.node_press[ni].duration(if pressed { 1.0 } else { 0.0 }, if pressed { 0.08 } else { 0.14 }, reduced);
+        if pressed != st.node_was_down[ni] {
+            st.node_was_down[ni] = pressed;
+            st.node_press[ni].duration(if pressed { 1.0 } else { 0.0 }, if pressed { 0.08 } else { 0.14 }, reduced);
+        }
         if ui.was_clicked(node_ids[ni]) { clicked_node = ni; }
     }
     if cur_hov != st.hovered_idx {
@@ -789,30 +908,38 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
     if clicked_node >= 0 {
         if st.selected_idx == clicked_node {
             st.selected_idx = -1;
-            fire_incident_packets(st, clicked_node, now);
         } else {
             st.selected_idx = clicked_node;
-            fire_incident_packets(st, clicked_node, now);
         }
+        st.event_selected = st.selected_idx;
+        fire_incident_packets(st, clicked_node, now);
     } else if ui.was_clicked(replay_id) {
+        // Rust parity: replay preserves current node selection!
         st.intro_started_at = now;
-        st.selected_idx = -1;
+        st.event_replayed = true;
         ui.request_animation_frame();
     } else if ui.was_clicked(stage_id) && st.selected_idx >= 0 {
         st.selected_idx = -1;
+        st.event_selected = -1;
     }
 
-    if ui.key_pressed_named("r") || ui.key_pressed_named("R") {
-        st.intro_started_at = now;
-        ui.request_animation_frame();
-    } else if ui.key_pressed_named("ArrowRight") || ui.key_pressed_named("ArrowDown") || ui.key_pressed_named("right") || ui.key_pressed_named("down") {
-        st.selected_idx = if st.selected_idx < 0 { 0 } else { (st.selected_idx + 1) % 6 };
-        fire_incident_packets(st, st.selected_idx, now);
-    } else if ui.key_pressed_named("ArrowLeft") || ui.key_pressed_named("ArrowUp") || ui.key_pressed_named("left") || ui.key_pressed_named("up") {
-        st.selected_idx = if st.selected_idx < 0 { 5 } else { (st.selected_idx + 5) % 6 };
-        fire_incident_packets(st, st.selected_idx, now);
-    } else if ui.key_pressed_named("Escape") || ui.key_pressed_named("escape") {
-        st.selected_idx = -1;
+    if any_focus_inside {
+        if ui.key_pressed_named("r") || ui.key_pressed_named("R") || ((ui.is_focused(st.id) || ui.is_focused(replay_id)) && (ui.key_pressed_named("Return") || ui.key_pressed_named("Space"))) {
+            st.intro_started_at = now;
+            st.event_replayed = true;
+            ui.request_animation_frame();
+        } else if ui.key_pressed_named("Right") || ui.key_pressed_named("Down") {
+            st.selected_idx = if st.selected_idx < 0 { 0 } else { (st.selected_idx + 1) % 6 };
+            st.event_selected = st.selected_idx;
+            fire_incident_packets(st, st.selected_idx, now);
+        } else if ui.key_pressed_named("Left") || ui.key_pressed_named("Up") {
+            st.selected_idx = if st.selected_idx < 0 { 5 } else { (st.selected_idx + 5) % 6 };
+            st.event_selected = st.selected_idx;
+            fire_incident_packets(st, st.selected_idx, now);
+        } else if ui.key_pressed_named("Escape") {
+            st.selected_idx = -1;
+            st.event_selected = -1;
+        }
     }
 
     // 2. Evaluate intro timeline & packet bursts
@@ -852,10 +979,13 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
     let raw_cyc = live_elapsed / PULSE_CYCLE_SECS;
     let pulse_phase = if animate_pulses { raw_cyc - floor(raw_cyc) } else { 0.42 };
 
-    // 3. Proportional stage scaling fitting cleanly inside viewport (`800x500` & `1120x680`)
-    let avail_w = max(320.0, min(ui.viewport_w - 40.0, 960.0));
-    let avail_h = max(240.0, min(ui.viewport_h - 48.0, 620.0));
-    let s = max(0.14, min(avail_w / STAGE_W, avail_h / STAGE_H));
+    // 3. Responsive measured container scaling (fits 320px/390px mobile AND desktop with zero overflow)
+    let mb = ui.bounds_of(st.id);
+    let vp_cap = max(240.0, min(ui.viewport_w - 16.0, 960.0));
+    let avail_w = if mb.size.width > 40.0 { min(mb.size.width - 16.0, vp_cap) } else { vp_cap };
+    let auto_h = kui_ui::clampf(avail_w * (STAGE_H / STAGE_W), 220.0, 660.0);
+    let avail_h = if st.height_opt > 40.0 { st.height_opt } else { min(auto_h, max(220.0, ui.viewport_h - 32.0)) };
+    let s = max(0.11, min(avail_w / STAGE_W, avail_h / STAGE_H));
     let stage_w_px = STAGE_W * s;
     let stage_h_px = STAGE_H * s;
 
@@ -866,17 +996,17 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
     var node_downs: f32[6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
     for ni in 0..6 {
         let tgt = if st.hovered_idx == ni { 1.0 } else if st.selected_idx == ni { 0.75 } else { 0.0 };
-        st.node_hover[ni].duration(tgt, 0.18, reduced);
-        node_hovs[ni] = kui_ui::clamp01(slide_val(st.node_hover[ni], ui));
-        node_downs[ni] = kui_ui::clamp01(slide_val(st.node_press[ni], ui));
+        if abs(st.node_hover[ni].to - tgt) > 0.002 { st.node_hover[ni].duration(tgt, 0.18, reduced); }
+        node_hovs[ni] = kui_ui::clamp01(slide_val(st.node_hover[ni], ui, reduced));
+        node_downs[ni] = kui_ui::clamp01(slide_val(st.node_press[ni], ui, reduced));
     }
 
     var conn_illums: f32[5] = [0.0, 0.0, 0.0, 0.0, 0.0];
     for ci in 0..5 {
         let touched = any_focus && (pf_conns[ci].from_idx == active_focus || pf_conns[ci].to_idx == active_focus);
         let tgt = if touched { 1.0 } else if packet_active[ci] { 0.75 } else { 0.0 };
-        st.conn_illum[ci].duration(tgt, 0.20, reduced);
-        conn_illums[ci] = kui_ui::clamp01(slide_val(st.conn_illum[ci], ui));
+        if abs(st.conn_illum[ci].to - tgt) > 0.002 { st.conn_illum[ci].duration(tgt, 0.20, reduced); }
+        conn_illums[ci] = kui_ui::clamp01(slide_val(st.conn_illum[ci], ui, reduced));
     }
 
     let sky = kui_ui::rgb(0x82bcff);
@@ -892,8 +1022,8 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
     var bg_dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
 
-    // Subtle radial dot matrix (`38` stage-unit pitch, stepped slightly coarser at tiny scales for crisp speed)
-    let pitch: f32 = 46.0;
+    // Subtle radial dot matrix (`38.0` stage-unit pitch matching Rust!)
+    let pitch: f32 = 38.0;
     let dot_sz = max(1.25, 4.0 * s);
     var gy: f32 = 140.0;
     while gy <= 1520.0 {
@@ -917,8 +1047,8 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
     // Dashed Bezier drag guide during replay (`3.40s .. 5.30s`)
     if intro.guide_head - intro.guide_tail > 0.01 && pf_guide.len >= 2 {
         let n_seg = pf_guide.len - 1;
-        let i_start = max(0, min(n_seg, floor(intro.guide_tail * (n_seg as f32)) as i64));
-        let i_end = max(0, min(n_seg, ceil(intro.guide_head * (n_seg as f32)) as i64));
+        let i_start = max(0, min(n_seg, floor(intro.guide_tail * n_seg) as i64));
+        let i_end = max(0, min(n_seg, ceil(intro.guide_head * n_seg) as i64));
         let dash_w = max(1.2, 4.0 * s);
         var idx = i_start;
         while idx < i_end {
@@ -1027,7 +1157,7 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
                 )
                 .child(render_client_mark_tile(ui, s, dark))
                 .child(
-                    kui_ui::text_el(ui, "Unify")
+                    kui_ui::text_el(ui, if st.client_name.len > 0 { st.client_name } else { "Unify" })
                         .text_size(title_sz)
                         .line_height(title_sz * 1.1)
                         .font_medium()
@@ -1069,7 +1199,7 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .flex_col()
                 .gap(max(3.0, 12.0 * s))
                 .child(
-                    kui_ui::text_el(ui, kui::tr(ui, "Task: Web Design", "任务：网页设计"))
+                    kui_ui::text_el(ui, if st.task_title.len > 0 { st.task_title } else { kui::tr(ui, "Task: Web Design", "任务：网页设计") })
                         .text_size(title_sz)
                         .line_height(title_sz * 1.1)
                         .font_medium()
@@ -1463,6 +1593,8 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
             .id_u64(replay_id)
             .role(kgpui::Role.Button)
             .aria_label(kui::tr(ui, "Replay workflow animation", "重播流程动画"))
+            .tab_index(0)
+            .focus_ring(p.focus)
             .cursor_pointer()
             .absolute()
             .right(12.0)
@@ -1488,32 +1620,73 @@ fn render_project_flow(st: ProjectFlow&, ui: kui_ui::Ui&) -> kui_ui::El {
         stage_div = stage_div.child(replay_btn);
     }
 
-    let stage_bg = if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) };
-    kui_ui::div(ui)
-        .id_u64(st.id)
-        .role(kgpui::Role.Image)
-        .aria_label(kui::tr(
+    let root_aria = if st.label.len > 0 {
+        st.label
+    } else {
+        kui::tr(
             ui,
             "A client task branching into subtasks, client notes, and assigned roles",
             "客户任务分支至子任务、客户备注与指派角色的产品流程图",
-        ))
-        .size_full()
-        .bg(stage_bg)
+        )
+    };
+    kui_ui::div(ui)
+        .id_u64(st.id)
+        .role(kgpui::Role.Image)
+        .aria_label(root_aria)
+        .tab_index(0)
+        .focus_ring(p.focus)
+        .rounded(14.0)
+        .w_full()
+        .min_h(stage_h_px)
         .flex_col()
         .items_center()
         .justify_center()
-        .p(16.0)
+        .p(8.0)
         .child(stage_div)
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !pf_init {
-        pf_state = ProjectFlow {
-            id: kui_ui::eid_hash("project-flow"),
-            started_at: kui_ui::now_secs(),
-            ..
-        };
-        pf_init = true;
+    let sid0 = kui_ui::eid_hash("demo:project_flow:main");
+    let sid1 = kui_ui::eid_hash("demo:project_flow:pkt");
+    var st = new("project-flow");
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            st.selected_idx = (r0.int_val & 15) - 1;
+            st.hovered_idx = ((r0.int_val >> 4) & 15) - 1;
+            st.playing = ((r0.int_val >> 8) & 1) != 0;
+            st.started_at = r0.clock.start_secs;
+            st.intro_started_at = r0.clock2.start_secs;
+        }
     }
-    render_project_flow(pf_state, ui)
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            st.packet_started[0] = r1.float_val;
+            st.packet_started[1] = r1.float_val2;
+            st.packet_started[2] = r1.scroll_x;
+            st.packet_started[3] = r1.scroll_y;
+            st.packet_started[4] = r1.clock.start_secs;
+        }
+    }
+    let flow_el = render_project_flow(st, ui);
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = ((st.selected_idx + 1) & 15)
+            | (((st.hovered_idx + 1) & 15) << 4)
+            | (if st.playing { 1 << 8 } else { 0 });
+        r0.clock.start_secs = st.started_at;
+        r0.clock2.start_secs = st.intro_started_at;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.float_val = st.packet_started[0] as f32;
+        r1.float_val2 = st.packet_started[1] as f32;
+        r1.scroll_x = st.packet_started[2] as f32;
+        r1.scroll_y = st.packet_started[3] as f32;
+        r1.clock.start_secs = st.packet_started[4];
+    }
+    flow_el
 }

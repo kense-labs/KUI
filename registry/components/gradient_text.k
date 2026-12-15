@@ -47,6 +47,38 @@ fn hex_to_rgb01(hex: u32) -> f32[3] {
     ]
 }
 
+fn hex_nibble(c: u8) -> i64 {
+    if c >= '0' && c <= '9' { return (c - '0') as i64; }
+    if c >= 'a' && c <= 'f' { return (c - 'a') as i64 + 10; }
+    if c >= 'A' && c <= 'F' { return (c - 'A') as i64 + 10; }
+    -1
+}
+
+fn parse_hex_u32(s: const u8[:], fallback: u32) -> u32 {
+    var start: i64 = 0;
+    if s.len > 0 && s[0] == '#' { start = 1; }
+    let rem = s.len - start;
+    if rem == 3 {
+        let r = hex_nibble(s[start]);
+        let g = hex_nibble(s[start + 1]);
+        let b = hex_nibble(s[start + 2]);
+        if r >= 0 && g >= 0 && b >= 0 {
+            return (((r * 17) as u32) << 16) | (((g * 17) as u32) << 8) | ((b * 17) as u32);
+        }
+    } else if rem == 6 {
+        var acc: u32 = 0;
+        var i: i64 = 0;
+        while i < 6 {
+            let n = hex_nibble(s[start + i]);
+            if n < 0 { return fallback; }
+            acc = (acc << 4) | (n as u32);
+            i += 1;
+        }
+        return acc;
+    }
+    fallback
+}
+
 fn interp_loop_keys(which: i64, phase: f32) -> f32, f32 {
     let p = (phase - floor(phase)) * 4.0;
     let seg = (floor(p) as i64) % 4;
@@ -93,18 +125,15 @@ fn blend_radial_blob(
     ]
 }
 
-// Evaluate the four-layer liquid gradient (100deg linear base + 3 orbiting radial blobs),
-// optionally pulled toward an interactive pointer-scrubbed focal band (scrub_u, scrub_v).
-fn sample_liquid_gradient_scrubbed(
+fn sample_liquid_gradient_palette(
     u: f32,
     v: f32,
     phase: f32,
-    dark: bool,
+    hexes: u32[4],
     scrub_u: f32,
     scrub_v: f32,
     scrub_mix: f32,
 ) -> kgpui::Hsla {
-    let hexes = if dark { DARK_DEFAULTS } else { LIGHT_DEFAULTS };
     let c1 = hex_to_rgb01(hexes[0]);
     let c2 = hex_to_rgb01(hexes[1]);
     let c3 = hex_to_rgb01(hexes[2]);
@@ -134,7 +163,6 @@ fn sample_liquid_gradient_scrubbed(
     out = blend_radial_blob(out, c4, 0.80, 1.90, pos_bx, pos_by, u, v);
     out = blend_radial_blob(out, c3, 0.70, 1.70, pos_ax, pos_ay, u, v);
 
-    // Iridescent focal band concentrated around the scrubbed cursor position.
     if mix > 0.002 {
         let focal: f32[3] = [
             min(1.0, c3[0] * 0.65 + c4[0] * 0.35 + 0.10),
@@ -163,38 +191,152 @@ fn sample_liquid_gradient_scrubbed(
     })
 }
 
+fn sample_liquid_gradient_scrubbed(
+    u: f32,
+    v: f32,
+    phase: f32,
+    dark: bool,
+    scrub_u: f32,
+    scrub_v: f32,
+    scrub_mix: f32,
+) -> kgpui::Hsla {
+    sample_liquid_gradient_palette(u, v, phase, if dark { DARK_DEFAULTS } else { LIGHT_DEFAULTS }, scrub_u, scrub_v, scrub_mix)
+}
+
 struct ScrubSpringState {
     scrub_u: kui_ui::Slide = kui_ui::Slide {},
     scrub_v: kui_ui::Slide = kui_ui::Slide {},
     scrub_mix: kui_ui::Slide = kui_ui::Slide {},
 }
 
-struct GradientTextShowcase {
-    id_str: const u8[:] = "gradient-text",
+// Reusable GradientText component matching Rust GradientText API.
+struct GradientText {
+    id_str: const u8[:] = "gradient-text-word",
+    text: const u8[:] = "feel.",
+    has_custom_colors: bool = false,
+    colors: u32[4] = [0xdd0674, 0x5e3ee0, 0xff5fae, 0x7c5cff],
+    speed: f32 = 8.0,
+    sweep: bool = true,
+    paused: bool = false,
+    font_size: f32 = 48.0,
+    line_height: f32 = 54.0,
+    has_line_height: bool = false,
+    font_weight: kui_ui::FontWeight = kui_ui::FontWeight.Bold,
+    has_base_color: bool = false,
+    base_color: kgpui::Hsla = kgpui::Hsla { .. },
+    heading_level: i64 = 0,
     replay_nonce: i64 = 0,
     flow_started: f64 = 0.0,
-    sweep_started: f64 = -5.0,
+    sweep_started: f64 = 0.0,
     scrub: ScrubSpringState = ScrubSpringState {},
 }
 
-fn new(id: const u8[:] = "gradient-text") -> GradientTextShowcase {
+fn gradient_text_new(text: const u8[:], id: const u8[:] = "gradient-text-word") -> GradientText {
     let now = kui_ui::now_secs();
-    GradientTextShowcase {
+    GradientText {
         id_str: id,
-        replay_nonce: 0,
+        text: text,
         flow_started: now,
-        sweep_started: now - 5.0,
+        sweep_started: now,
         scrub: ScrubSpringState {
             scrub_u: kui_ui::slide_snappy(0.5),
             scrub_v: kui_ui::slide_snappy(0.5),
             scrub_mix: kui_ui::slide_new(0.0),
         },
+        ..
     }
 }
 
-fn replay(st: GradientTextShowcase&) {
-    st.replay_nonce += 1;
-    st.sweep_started = kui_ui::now_secs();
+fn with_colors(gt: GradientText, c0: u32, c1: u32, c2: u32, c3: u32) -> GradientText {
+    var out = gt;
+    out.has_custom_colors = true;
+    out.colors = [c0, c1, c2, c3];
+    out
+}
+
+fn with_hex_colors(gt: GradientText, h0: const u8[:], h1: const u8[:], h2: const u8[:], h3: const u8[:]) -> GradientText {
+    var out = gt;
+    out.has_custom_colors = true;
+    out.colors = [
+        parse_hex_u32(h0, LIGHT_DEFAULTS[0]),
+        parse_hex_u32(h1, LIGHT_DEFAULTS[1]),
+        parse_hex_u32(h2, LIGHT_DEFAULTS[2]),
+        parse_hex_u32(h3, LIGHT_DEFAULTS[3]),
+    ];
+    out
+}
+
+fn with_speed(gt: GradientText, speed_secs: f32) -> GradientText {
+    var out = gt;
+    out.speed = max(0.1, speed_secs);
+    out
+}
+
+fn with_sweep(gt: GradientText, enabled: bool) -> GradientText {
+    var out = gt;
+    out.sweep = enabled;
+    out
+}
+
+fn with_paused(gt: GradientText, paused: bool) -> GradientText {
+    var out = gt;
+    out.paused = paused;
+    out
+}
+
+fn with_font_size(gt: GradientText, px_sz: f32) -> GradientText {
+    var out = gt;
+    out.font_size = max(8.0, px_sz);
+    out
+}
+
+fn with_line_height(gt: GradientText, px_lh: f32) -> GradientText {
+    var out = gt;
+    out.line_height = max(8.0, px_lh);
+    out.has_line_height = true;
+    out
+}
+
+fn with_font_weight(gt: GradientText, w: kui_ui::FontWeight) -> GradientText {
+    var out = gt;
+    out.font_weight = w;
+    out
+}
+
+fn with_base_color(gt: GradientText, col: kgpui::Hsla) -> GradientText {
+    var out = gt;
+    out.has_base_color = true;
+    out.base_color = col;
+    out
+}
+
+fn with_heading_level(gt: GradientText, level: i64) -> GradientText {
+    var out = gt;
+    var lv = level;
+    if lv < 1 { lv = 1; }
+    if lv > 6 { lv = 6; }
+    out.heading_level = lv;
+    out
+}
+
+fn with_replay_nonce(gt: GradientText, nonce: i64) -> GradientText {
+    var out = gt;
+    out.replay_nonce = nonce;
+    out.sweep_started = kui_ui::now_secs();
+    out
+}
+
+fn replay_text(gt: GradientText&) {
+    gt.replay_nonce += 1;
+    gt.sweep_started = kui_ui::now_secs();
+}
+
+fn set_text(gt: GradientText&, txt: const u8[:]) {
+    gt.text = txt;
+}
+
+fn set_speed(gt: GradientText&, speed_secs: f32) {
+    gt.speed = max(0.1, speed_secs);
 }
 
 fn render_gradient_text(
@@ -209,7 +351,10 @@ fn render_gradient_text(
     scrub_u: f32,
     scrub_v: f32,
     scrub_mix: f32,
+    use_custom: bool = false,
+    custom_hexes: u32[4] = LIGHT_DEFAULTS,
 ) -> kui_ui::El {
+    let hexes = if use_custom { custom_hexes } else if dark { DARK_DEFAULTS } else { LIGHT_DEFAULTS };
     let total_w = max(1.0, kui_ui::measure_text_width(text, font_px, kui_ui::FontFamily.Sans, kui_ui::FontWeight.SemiBold));
     var row = kui_ui::div(ui).flex_row().items_center().flex_none();
     var pos: i64 = 0;
@@ -219,9 +364,10 @@ fn render_gradient_text(
         let cw = kui_ui::char_advance_ratio(cp, kui_ui::FontFamily.Sans, kui_ui::FontWeight.SemiBold) * font_px;
         let mid_u = kui_ui::clamp01((cur_x + cw * 0.5) / total_w);
         let v = kui_ui::clampf(0.48 + 0.14 * (mid_u - 0.5), 0.15, 0.85);
-        let grad_c = sample_liquid_gradient_scrubbed(mid_u, v, flow_phase, dark, scrub_u, scrub_v, scrub_mix);
-        let mix_a = kui_ui::clamp01((sweep_progress - mid_u * 0.88) * 5.0);
-        let col = if mix_a >= 0.99 {
+        let grad_c = sample_liquid_gradient_palette(mid_u, v, flow_phase, hexes, scrub_u, scrub_v, scrub_mix);
+        // Sharp sweep wavefront matching Rust sweep_x split
+        let mix_a = kui_ui::clamp01((sweep_progress - mid_u) * 18.0 + 0.5);
+        let col = if sweep_progress >= 0.999 || mix_a >= 0.99 {
             grad_c
         } else if mix_a <= 0.01 {
             base_ink
@@ -242,26 +388,100 @@ fn render_gradient_text(
     row
 }
 
-fn render(st: GradientTextShowcase&, ui: kui_ui::Ui&) -> kui_ui::El {
+fn render_text(gt: GradientText&, ui: kui_ui::Ui&) -> kui_ui::El {
     let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
     let reduced = kui::disabled_motion() || ui.reduced_motion;
     let now = kui_ui::now_secs();
+    let eid = kui_ui::eid_hash(gt.id_str);
+    let b = ui.bounds_of(eid);
+
+    if !reduced && ui.is_hovered(eid) && b.size.width > 4.0 && b.size.height > 4.0 {
+        let u = kui_ui::clamp01((ui.mouse_pos.x - b.origin.x) / b.size.width);
+        let v = kui_ui::clamp01((ui.mouse_pos.y - b.origin.y) / b.size.height);
+        if abs(gt.scrub.scrub_u.to - u) > 0.002 { gt.scrub.scrub_u.duration(u, 0.14, false); }
+        if abs(gt.scrub.scrub_v.to - v) > 0.002 { gt.scrub.scrub_v.duration(v, 0.14, false); }
+        if abs(gt.scrub.scrub_mix.to - 1.0) > 0.002 { gt.scrub.scrub_mix.duration(1.0, 0.18, false); }
+    } else {
+        // On leave: preserve exit scrub_u/scrub_v and fade ONLY scrub_mix over 0.42s
+        if abs(gt.scrub.scrub_mix.to) > 0.002 { gt.scrub.scrub_mix.duration(0.0, 0.42, reduced); }
+    }
+
+    let su, sua = gt.scrub.scrub_u.value(reduced);
+    let sv, sva = gt.scrub.scrub_v.value(reduced);
+    let sm, sma = gt.scrub.scrub_mix.value(reduced);
+
+    let sweep_raw: f32 = if reduced || !gt.sweep { 1.0 } else { kui_ui::clamp01(((now - gt.sweep_started) as f32) / SWEEP_SECONDS) };
+    let sweep = gt_sweep_ease(sweep_raw);
+    let flow_phase: f32 = if reduced || gt.paused {
+        0.0
+    } else {
+        let f = max(0.0, (now - gt.flow_started) as f32) / max(0.1, gt.speed);
+        f - floor(f)
+    };
+    if !reduced && (!gt.paused || sweep_raw < 1.0 || sua || sva || sma) {
+        ui.request_animation_frame();
+    }
+    let ink = if gt.has_base_color { gt.base_color } else if dark { kui_ui::rgb(0xededed) } else { kui_ui::rgb(0x171717) };
+    let lh = if gt.has_line_height { gt.line_height } else { gt.font_size * 1.12 };
+
+    var wrap = kui_ui::div(ui)
+        .id_u64(eid)
+        .cursor_ew_resize()
+        .child(render_gradient_text(ui, gt.text, gt.font_size, lh, ink, flow_phase, sweep, dark, su, sv, sm, gt.has_custom_colors, gt.colors));
+    if gt.heading_level > 0 {
+        wrap = wrap.role(kgpui::Role.Heading).aria_label(gt.text);
+    }
+    wrap
+}
+
+struct GradientTextShowcase {
+    id_str: const u8[:] = "gradient-text",
+    replay_nonce: i64 = 0,
+    flow_started: f64 = 0.0,
+    sweep_started: f64 = 0.0,
+    scrub: ScrubSpringState = ScrubSpringState {},
+}
+
+fn new(id: const u8[:] = "gradient-text") -> GradientTextShowcase {
+    let now = kui_ui::now_secs();
+    GradientTextShowcase {
+        id_str: id,
+        replay_nonce: 0,
+        flow_started: now,
+        // Starts at `now` so the 1.10s initial entrance sweep plays on first mount!
+        sweep_started: now,
+        scrub: ScrubSpringState {
+            scrub_u: kui_ui::slide_snappy(0.5),
+            scrub_v: kui_ui::slide_snappy(0.5),
+            scrub_mix: kui_ui::slide_new(0.0),
+        },
+    }
+}
+
+fn replay(st: GradientTextShowcase&) {
+    st.replay_nonce += 1;
+    st.sweep_started = kui_ui::now_secs();
+}
+
+fn render(st: GradientTextShowcase&, ui: kui_ui::Ui&) -> kui_ui::El {
+    let dark = kui::theme_global().mode == kui::ThemeMode.Dark;
+    let reduced = kui::disabled_motion() || ui.reduced_motion;
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+    let now = kui_ui::now_secs();
     let base = kui_ui::eid_hash(st.id_str);
     let head_id = kui_ui::eid_child(base, "hero-heading");
-    let replay_id_str = "gradient-text:replay-btn";
+    let replay_id_str = str(st.id_str, ":replay-btn");
 
-    // Pointer scrubbing over heading smoothly pulls iridescent focal band
+    // Pointer scrubbing over heading smoothly pulls iridescent focal band (0.16s / 0.18s; leave fades mix 0.42s)
     let hb = ui.bounds_of(head_id);
     if !reduced && ui.is_hovered(head_id) && hb.size.width > 4.0 && hb.size.height > 4.0 {
         let u = kui_ui::clamp01((ui.mouse_pos.x - hb.origin.x) / hb.size.width);
         let v = kui_ui::clamp01((ui.mouse_pos.y - hb.origin.y) / hb.size.height);
-        st.scrub.scrub_u.duration(u, 0.14, false);
-        st.scrub.scrub_v.duration(v, 0.14, false);
-        st.scrub.scrub_mix.duration(1.0, 0.20, false);
+        if abs(st.scrub.scrub_u.to - u) > 0.002 { st.scrub.scrub_u.duration(u, 0.16, false); }
+        if abs(st.scrub.scrub_v.to - v) > 0.002 { st.scrub.scrub_v.duration(v, 0.16, false); }
+        if abs(st.scrub.scrub_mix.to - 1.0) > 0.002 { st.scrub.scrub_mix.duration(1.0, 0.18, false); }
     } else {
-        st.scrub.scrub_u.duration(0.5, 0.42, reduced);
-        st.scrub.scrub_v.duration(0.5, 0.42, reduced);
-        st.scrub.scrub_mix.duration(0.0, 0.36, reduced);
+        if abs(st.scrub.scrub_mix.to) > 0.002 { st.scrub.scrub_mix.duration(0.0, 0.42, reduced); }
     }
 
     let su, sua = st.scrub.scrub_u.value(reduced);
@@ -276,18 +496,24 @@ fn render(st: GradientTextShowcase&, ui: kui_ui::Ui&) -> kui_ui::El {
     let sweep_raw: f32 = if reduced { 1.0 } else { kui_ui::clamp01(((now - st.sweep_started) as f32) / SWEEP_SECONDS) };
     let sweep = gt_sweep_ease(sweep_raw);
     let flow_phase: f32 = if reduced {
-        0.15
+        0.0
     } else {
         let f = max(0.0, (now - st.flow_started) as f32) / 8.0;
         f - floor(f)
     };
-    if !reduced || sweep_raw < 1.0 || sua || sva || sma {
+    if !reduced && (sweep_raw < 1.0 || sua || sva || sma || true) {
         ui.request_animation_frame();
     }
 
-    let narrow = ui.viewport_w > 0.0 && ui.viewport_w < 540.0;
-    let font_px: f32 = if narrow { 38.0 } else { 56.0 };
-    let line_px: f32 = if narrow { 43.0 } else { 61.0 };
+    // Responsive headline sizing so 320px/390px mobile fits with zero overflow
+    let font_px: f32 = if ui.viewport_w > 0.0 && ui.viewport_w < 380.0 {
+        28.0
+    } else if ui.viewport_w > 0.0 && ui.viewport_w < 540.0 {
+        36.0
+    } else {
+        56.0
+    };
+    let line_px: f32 = font_px * 1.10;
     let ink = if dark { kui_ui::rgb(0xededed) } else { kui_ui::rgb(0x171717) };
 
     let line1 = kui::tr(ui, "Interfaces people", "真正让人动容的");
@@ -299,7 +525,7 @@ fn render(st: GradientTextShowcase&, ui: kui_ui::Ui&) -> kui_ui::El {
     let heading = kui_ui::div(ui)
         .id_u64(head_id)
         .role(kgpui::Role.Heading)
-        .aria_label(kui::tr(ui, "Interfaces people actually feel.", "真正让人动容的交互质感。"))
+        .aria_label(kui::tr(ui, "Interfaces people actually feel.", "真正让人动容的 交互质感。"))
         .relative()
         .flex_col()
         .items_center()
@@ -328,13 +554,12 @@ fn render(st: GradientTextShowcase&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .child(payoff_el)
         );
 
+    let pad_x = if ui.viewport_w < 400.0 { 12.0 } else { 24.0 };
     kui_ui::div(ui)
         .id_u64(base)
         .w_full()
-        .h_full()
-        .px_pad(24.0)
+        .px_pad(pad_x)
         .py_pad(32.0)
-        .bg(if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) })
         .flex_col()
         .items_center()
         .justify_center()
@@ -342,13 +567,40 @@ fn render(st: GradientTextShowcase&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(kui_ui::div(ui).mt(28.0).child(replay_btn))
 }
 
-var g_gt: GradientTextShowcase = GradientTextShowcase {};
-var g_gt_inited: bool = false;
-
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !g_gt_inited {
-        g_gt = new("gradient-text");
-        g_gt_inited = true;
+    let sid0 = kui_ui::eid_hash("demo:gradient_text:main");
+    let sid1 = kui_ui::eid_hash("demo:gradient_text:scrub");
+    var st = new("gradient-text");
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            st.replay_nonce = r0.int_val;
+            st.flow_started = r0.clock.start_secs;
+            st.sweep_started = r0.clock2.start_secs;
+        }
     }
-    g_gt.render(ui)
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            st.scrub.scrub_u = r1.primary_slide;
+            st.scrub.scrub_v = r1.secondary_slide;
+            st.scrub.scrub_mix = r1.hover_slide;
+        }
+    }
+    let el = st.render(ui);
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = st.replay_nonce;
+        r0.clock.start_secs = st.flow_started;
+        r0.clock2.start_secs = st.sweep_started;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.primary_slide = st.scrub.scrub_u;
+        r1.secondary_slide = st.scrub.scrub_v;
+        r1.hover_slide = st.scrub.scrub_mix;
+    }
+    el
 }

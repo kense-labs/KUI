@@ -2602,7 +2602,7 @@ fn handle_interactions(rc: ReviewCenter&, ui: kui_ui::Ui&, base: u64, rm: bool, 
             Changed => {
                 return;
             },
-            None => {},
+            _ => {},
         }
 
         // Also handle Cmd+Enter / Esc even if focus momentarily shifted inside the ReviewCenter

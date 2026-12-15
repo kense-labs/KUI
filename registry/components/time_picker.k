@@ -1,4 +1,4 @@
-// TimePicker — Fixed-step local wall-clock selection with listbox popup and keyboard navigation.
+// TimePicker — Fixed-step local wall-clock selection with floating overlay listbox and keyboard navigation.
 // Source-to-source pure-K port of KUI `registry/src/components/time_picker.rs` & `family_story/forms.rs`.
 
 namespace kui_time_picker;
@@ -16,10 +16,18 @@ import foundation.init;
 import foundation.theme;
 import primitives.control;
 import primitives.family;
+import primitives.form_chrome;
 import primitives.glyph;
 
 struct WallTime {
     minutes: i32 = 570, // 9:30 AM default
+}
+
+fn wall_time_try_new(hour: i32, minute: i32) -> WallTime, bool {
+    if hour < 0 || hour >= 24 || minute < 0 || minute >= 60 {
+        return WallTime { minutes: 0 }, false;
+    }
+    return WallTime { minutes: hour * 60 + minute }, true;
 }
 
 fn wall_time_new(hour: i32, minute: i32) -> WallTime {
@@ -49,6 +57,26 @@ fn display_time(t: WallTime, full_24h: bool) -> u8[>..] {
     out
 }
 
+fn trigger_id(id: const u8[:]) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(id), "time")
+}
+
+fn menu_id(id: const u8[:]) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(id), "times")
+}
+
+fn list_id(id: const u8[:]) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(id), "slots")
+}
+
+fn slot_id(id: const u8[:], idx: i64) -> u64 {
+    kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id), "slot"), idx)
+}
+
+fn dot_id(id: const u8[:]) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(id), "time-selected-dot")
+}
+
 struct TimePicker {
     id_str: const u8[:],
     label: const u8[:],
@@ -58,9 +86,13 @@ struct TimePicker {
     full_24h: bool = false,
     open: bool = false,
     active_mins: i32 = 570,
+    direction: f32 = 1.0,
+    reveal: kui::FormReveal = kui::FormReveal {},
+    rolling: kui::RollingValue = kui::RollingValue {},
 }
 
 fn new(id: const u8[:], label: const u8[:], val: WallTime) -> TimePicker {
+    let base = kui_ui::eid_hash(id);
     TimePicker {
         id_str: id,
         label: label,
@@ -70,279 +102,295 @@ fn new(id: const u8[:], label: const u8[:], val: WallTime) -> TimePicker {
         full_24h: false,
         open: false,
         active_mins: val.minutes,
+        direction: 1.0,
+        reveal: kui::form_reveal_new(false, kui_ui::eid_child(base, "reveal")),
+        rolling: kui::rolling_value_new(),
     }
+}
+
+fn with_step(tp: TimePicker, step: i32) -> TimePicker {
+    if step == 1 || step == 5 || step == 10 || step == 15 || step == 30 {
+        return TimePicker { step: step, ..tp };
+    }
+    tp
+}
+
+fn with_24h(tp: TimePicker, yes: bool) -> TimePicker {
+    TimePicker { full_24h: yes, ..tp }
+}
+
+fn with_description(tp: TimePicker, text: const u8[:]) -> TimePicker {
+    TimePicker { description: text, ..tp }
+}
+
+fn value(tp: const TimePicker&) -> WallTime {
+    tp.value
+}
+
+fn scroll_to_slot(ui: kui_ui::Ui&, sc_id: u64, idx: i32, slot_count: i32, center: bool) {
+    let row_h: f32 = 36.0;
+    let view_h: f32 = 238.0;
+    let max_scroll = max(0.0, slot_count * row_h - view_h);
+    let item_top = idx * row_h;
+    let item_bot = item_top + row_h;
+    let st .= ui.state_of(sc_id);
+    if center {
+        st.scroll_y = clamp(item_top - (view_h - row_h) * 0.5, 0.0, max_scroll);
+    } else if item_top < st.scroll_y {
+        st.scroll_y = clamp(item_top, 0.0, max_scroll);
+    } else if item_bot > st.scroll_y + view_h {
+        st.scroll_y = clamp(item_bot - view_h, 0.0, max_scroll);
+    }
+}
+
+fn open_picker(tp: TimePicker&, ui: kui_ui::Ui&, l_id: u64, sc_id: u64, step: i32, slot_count: i32, keyboard: bool) {
+    tp.open = true;
+    tp.active_mins = (tp.value.minutes / step) * step;
+    let active_idx = max(0, min(slot_count - 1, tp.active_mins / step));
+    scroll_to_slot(ui, sc_id, active_idx, slot_count, true);
+    ui.set_focus(l_id, keyboard);
+    ui.request_animation_frame();
+}
+
+fn close_picker(tp: TimePicker&, ui: kui_ui::Ui&, t_id: u64, keyboard: bool) {
+    tp.open = false;
+    ui.set_focus(t_id, keyboard);
+    ui.request_animation_frame();
+}
+
+fn choose_time(tp: TimePicker&, ui: kui_ui::Ui&, next: WallTime, t_id: u64, keyboard: bool) -> bool {
+    var changed = false;
+    if tp.value.minutes != next.minutes {
+        tp.direction = if next.minutes > tp.value.minutes { 1.0 } else { -1.0 };
+        tp.value = next;
+        changed = true;
+    }
+    close_picker(tp, ui, t_id, keyboard);
+    changed
 }
 
 fn render(tp: TimePicker&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
     let base = kui_ui::eid_hash(tp.id_str);
-    let trig_id = kui_ui::eid_child(base, "trigger");
-    let list_id = kui_ui::eid_child(base, "times");
-    let anim_id = kui_ui::eid_child(base, "anim");
+    let trig_id = trigger_id(tp.id_str);
+    let m_id = menu_id(tp.id_str);
+    let sc_id = list_id(tp.id_str);
+
+    if tp.reveal.panel_id == 0 {
+        tp.reveal = kui::form_reveal_new(tp.open, kui_ui::eid_child(base, "reveal"));
+    }
+    tp.reveal.bind_anchor(trig_id);
 
     var changed = false;
     let step = max(1, tp.step);
     let slot_count = 1440 / step;
-
-    if tp.open && ui.mouse_down_left && !ui.bounds_of(base).contains(ui.mouse_pos) {
-        tp.open = false;
-    }
     let was_open = tp.open;
-    let trigger_key = ui.is_focused(trig_id) && (ui.key_pressed_named("Down") || ui.key_pressed_named("Up"));
-    if !tp.open && (ui.was_clicked(trig_id) || trigger_key) {
-        tp.open = true;
-        tp.active_mins = (tp.value.minutes / step) * step;
-    } else if tp.open && ui.was_clicked(trig_id) && !ui.key_pressed_named("Return") && !ui.key_pressed_named("Space") {
-        tp.open = false;
-    } else if tp.open {
-        if ui.key_pressed_named("Escape") {
-            tp.open = false;
-        } else if ui.key_pressed_named("Up") {
-            tp.active_mins = (tp.active_mins + 1440 - step) % 1440;
-        } else if ui.key_pressed_named("Down") {
-            tp.active_mins = (tp.active_mins + step) % 1440;
-        } else if ui.key_pressed_named("Home") {
-            tp.active_mins = 0;
-        } else if ui.key_pressed_named("End") {
-            tp.active_mins = 1440 - step;
-        } else if ui.key_pressed_named("Return") || ui.key_pressed_named("Space") {
-            if tp.value.minutes != tp.active_mins {
-                tp.value = WallTime { minutes: tp.active_mins };
-                changed = true;
-            }
-            tp.open = false;
-        }
-    }
 
-    // Windowed view of slots around active_mins (show 7 slots centered, scroll with wheel or buttons)
-    let active_idx = max(0, min(slot_count - 1, tp.active_mins / step));
-    var start_slot = max(0, min(slot_count - 7, active_idx - 3));
-    let scroll_id = kui_ui::eid_child(base, "scroll");
-    {
-        let ss .= ui.state_of(scroll_id);
-        if !ss.initialized || (tp.open && !was_open) {
-            ss.initialized = true;
-            ss.int_val = start_slot;
-        }
-        start_slot = ss.int_val as i32;
-        if tp.open && (ui.key_pressed_named("Down") || ui.key_pressed_named("Up") ||
-                       ui.key_pressed_named("Home") || ui.key_pressed_named("End")) {
-            start_slot = min(active_idx, max(active_idx - 6, start_slot));
-        }
-        if tp.open && ui.is_hovered(list_id) {
-            let wy = ui.wheel_delta_y();
-            if wy < -0.1 { start_slot = min(slot_count - 7, start_slot + 2); }
-            else if wy > 0.1 { start_slot = max(0, start_slot - 2); }
-        }
-        start_slot = max(0, min(slot_count - 7, start_slot));
-        ss.int_val = start_slot;
-    }
+    let trig_b = ui.bounds_of(trig_id);
+    let panel_b = ui.bounds_of(tp.reveal.panel_id);
+    let has_bounds = (trig_b.size.width > 0.0 || trig_b.size.height > 0.0)
+        || (panel_b.size.width > 0.0 || panel_b.size.height > 0.0);
 
-    let up_id = kui_ui::eid_child(base, "up");
-    let dn_id = kui_ui::eid_child(base, "dn");
-    if tp.open {
-        if ui.was_clicked(up_id) {
-            start_slot = max(0, start_slot - 4);
-            let ss .= ui.state_of(scroll_id);
-            ss.int_val = start_slot;
-        }
-        if ui.was_clicked(dn_id) {
-            start_slot = min(slot_count - 7, start_slot + 4);
-            let ss .= ui.state_of(scroll_id);
-            ss.int_val = start_slot;
-        }
-        for k in 0..7 {
-            let idx = start_slot + (k as i32);
-            if idx >= slot_count { break; }
-            let sid = kui_ui::eid_index(kui_ui::eid_child(base, "slot"), k);
-            let mins = idx * step;
-            if ui.is_hovered(sid) {
-                tp.active_mins = mins;
-            }
+    // Check slot clicks first while open.
+    var clicked_slot: i32 = -1;
+    if was_open {
+        var si: i32 = 0;
+        while si < slot_count {
+            let sid = slot_id(tp.id_str, si);
             if ui.was_clicked(sid) {
-                if tp.value.minutes != mins {
-                    tp.value = WallTime { minutes: mins };
-                    changed = true;
-                }
-                tp.active_mins = mins;
-                tp.open = false;
+                clicked_slot = si;
+                break;
+            }
+            si += 1;
+        }
+    }
+
+    if !was_open {
+        let trig_open_key = ui.is_focused(trig_id) && (
+            ui.key_pressed_named("Up")
+                || ui.key_pressed_named("Down")
+                || ui.key_pressed_named("Space")
+                || ui.key_pressed_named("Return")
+                || ui.key_pressed_named("Enter")
+        );
+        if ui.was_clicked(trig_id) || trig_open_key {
+            open_picker(tp, ui, m_id, sc_id, step, slot_count, ui.click_from_keyboard || trig_open_key);
+        }
+    } else {
+        let outside_down = has_bounds && ui.mouse_down_outside2(trig_b, panel_b);
+        if clicked_slot >= 0 {
+            let mins = clicked_slot * step;
+            tp.active_mins = mins;
+            changed = choose_time(tp, ui, WallTime { minutes: mins }, trig_id, ui.click_from_keyboard);
+        } else if outside_down {
+            close_picker(tp, ui, trig_id, false);
+        } else if ui.was_clicked_pointer(trig_id) {
+            close_picker(tp, ui, trig_id, false);
+        } else if ui.is_focused(m_id) || ui.is_focused(trig_id) {
+            if ui.key_pressed_named("Escape") {
+                close_picker(tp, ui, trig_id, true);
+            } else if ui.key_pressed_named("Return") || ui.key_pressed_named("Enter") || ui.key_pressed_named("Space") {
+                changed = choose_time(tp, ui, WallTime { minutes: tp.active_mins }, trig_id, true);
+            } else if ui.key_pressed_named("Up") {
+                tp.active_mins = (tp.active_mins + 1440 - step) % 1440;
+                scroll_to_slot(ui, sc_id, tp.active_mins / step, slot_count, false);
+            } else if ui.key_pressed_named("Down") {
+                tp.active_mins = (tp.active_mins + step) % 1440;
+                scroll_to_slot(ui, sc_id, tp.active_mins / step, slot_count, false);
+            } else if ui.key_pressed_named("Home") {
+                tp.active_mins = 0;
+                scroll_to_slot(ui, sc_id, 0, slot_count, false);
+            } else if ui.key_pressed_named("End") {
+                tp.active_mins = 1440 - step;
+                scroll_to_slot(ui, sc_id, slot_count - 1, slot_count, false);
             }
         }
     }
 
-    var progress: f32 = if tp.open { 1.0 } else { 0.0 };
-    var need_anim = false;
-    {
-        let st .= ui.state_of(anim_id);
-        if !st.initialized {
-            st.initialized = true;
-            st.primary_slide = kui_ui::slide_snappy(progress);
+    // Hover moves active row only when pointer moves.
+    if tp.open && ui.has_mouse_move() {
+        var hi: i32 = 0;
+        while hi < slot_count {
+            let sid = slot_id(tp.id_str, hi);
+            if ui.is_hovered(sid) {
+                tp.active_mins = hi * step;
+                break;
+            }
+            hi += 1;
         }
-        st.primary_slide.duration(if tp.open { 1.0 } else { 0.0 }, if tp.open { 0.26 } else { 0.14 }, rm);
-        let pv, pa = st.primary_slide.value(rm);
-        progress = kui_ui::clamp01(pv);
-        if pa { need_anim = true; }
     }
-    if need_anim { ui.request_animation_frame(); }
 
-    let w_px: f32 = min(340.0, max(1.0, ui.viewport_w - (if ui.viewport_w < 532.0 { 34.0 } else { 16.0 })));
-    let trigger = kui_ui::div(ui)
-        .id_u64(trig_id)
-        .role(kgpui::Role.Button)
-        .aria_label(tp.label)
-        .expanded(tp.open)
-        .tab_index(0)
+    let progress = tp.reveal.sample(ui, tp.open, 0.26, 0.14);
+
+    let trigger = kui::form_field(ui, trig_id, tp.label)
+        .relative()
         .w_full()
-        .h(44.0)
-        .px_pad(12.0)
-        .rounded(r)
-        .bg(p.panel)
-        .border_1()
-        .border_color(if ui.is_hovered(trig_id) { p.faint } else { p.line })
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .flex_row()
-        .items_center()
+        .expanded(tp.open)
         .gap(9.0)
-        .child(kui::glyph_icon(ui, kui::Glyph.Clock, 16.0, p.faint))
         .child(
-            kui_ui::text_el(ui, display_time(tp.value, tp.full_24h))
-                .text_size(14.0)
-                .font_medium()
-                .text_color(p.ink)
-                .flex_1()
-                .min_w(0.0)
-                .whitespace_nowrap()
+            kui_ui::div(ui)
+                .flex_none()
+                .size(16.0)
+                .child(kui::glyph_icon(ui, kui::Glyph.Clock, 16.0, p.faint))
         )
-        .child(kui::glyph_icon(ui, if tp.open { kui::Glyph.Up } else { kui::Glyph.Down }, 14.0, p.faint));
+        .child(
+            kui_ui::div(ui)
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .child(kui::rolling_value_label(tp.rolling, ui, display_time(tp.value, tp.full_24h), tp.direction))
+        )
+        .child(
+            kui_ui::div(ui)
+                .flex_none()
+                .size(16.0)
+                .child(kui::glyph_chevron_rotated(ui, 16.0, p.faint, PI * progress))
+        );
 
-    var root = kui_ui::div(ui)
+    var root = kui::form_section(ui, 340.0)
+        .relative()
         .id_u64(base)
-        .w(w_px)
-        .flex_col()
-        .gap(8.0)
         .child(kui_ui::text_el(ui, tp.label).text_size(14.0).line_height(20.0).text_color(p.ink))
         .child(trigger);
 
-    if tp.open || progress > 0.02 {
-        var menu = kui_ui::div(ui)
-            .id_u64(list_id)
-            .role(kgpui::Role.ListBox)
+    if tp.open || progress > 0.0 {
+        var list = kui_ui::div(ui)
+            .id_u64(sc_id)
             .w_full()
-            .p(5.0)
-            .rounded(r)
-            .bg(p.panel)
-            .border_1()
-            .border_color(p.line)
-            .shadow_lg()
-            .opacity(progress)
+            .h(238.0)
+            .overflow_y_scroll()
             .flex_col()
-            .gap(1.0);
+            .gap(0.0);
 
-        // Scroll-up bar
-        menu = menu.child(
-            kui_ui::div(ui)
-                .id_u64(up_id)
-                .role(kgpui::Role.Button)
-                .aria_label(kui::tr(ui, "Earlier times", "更早时间"))
-                .w_full()
-                .h(22.0)
-                .rounded(4.0)
-                .hover_bg(p.hover)
-                .cursor_pointer()
-                .flex_row().items_center().justify_center()
-                .opacity(if start_slot > 0 { 1.0 } else { 0.3 })
-                .child(kui::glyph_icon(ui, kui::Glyph.Up, 12.0, p.secondary))
-        );
-
-        for k in 0..7 {
-            let idx = start_slot + (k as i32);
-            if idx >= slot_count { break; }
-            let mins = idx * step;
+        var i: i32 = 0;
+        while i < slot_count {
+            let mins = i * step;
             let wt = WallTime { minutes: mins };
+            let lbl = display_time(wt, tp.full_24h);
             let is_sel = mins == tp.value.minutes;
             let is_act = mins == tp.active_mins;
-            let sid = kui_ui::eid_index(kui_ui::eid_child(base, "slot"), k);
-            let lbl = display_time(wt, tp.full_24h);
+            let sid = slot_id(tp.id_str, i);
 
-            var row = kui_ui::div(ui)
+            var row = kui::face(ui, "", lbl, 36.0, r, kui::Tone.Clear)
                 .id_u64(sid)
+                .tab_index(-1)
                 .role(kgpui::Role.ListBoxOption)
-                .aria_label(lbl)
                 .selected(is_sel)
                 .w_full()
-                .h(34.0)
                 .px_pad(12.0)
-                .rounded(r)
-                .bg(if is_act { p.stage } else { kgpui::transparent_black() })
-                .hover_bg(p.hover)
-                .cursor_pointer()
-                .flex_row()
-                .items_center()
                 .justify_between()
-                .child(kui_ui::text_el(ui, lbl).text_size(13.5).font_mono().text_color(p.ink).whitespace_nowrap());
+                .font_weight(kui_ui::FontWeight.Regular)
+                .bg(if is_act { p.stage } else { kgpui::transparent_black() })
+                .child(
+                    kui_ui::text_el(ui, lbl)
+                        .text_size(14.0)
+                        .font_weight(kui_ui::FontWeight.Regular)
+                        .text_color(p.ink)
+                        .whitespace_nowrap()
+                );
             if is_sel {
-                row = row.child(kui_ui::div(ui).size(6.0).rounded_full().bg(p.ink).flex_none());
+                row = row.child(
+                    kui_ui::div(ui)
+                        .id_u64(dot_id(tp.id_str))
+                        .size(6.0)
+                        .rounded_full()
+                        .bg(p.ink)
+                        .flex_none()
+                );
             }
-            menu = menu.child(row);
+            list = list.child(row);
+            i += 1;
         }
 
-        // Scroll-down bar
-        menu = menu.child(
-            kui_ui::div(ui)
-                .id_u64(dn_id)
-                .role(kgpui::Role.Button)
-                .aria_label(kui::tr(ui, "Later times", "更晚时间"))
-                .w_full()
-                .h(22.0)
-                .rounded(4.0)
-                .hover_bg(p.hover)
-                .cursor_pointer()
-                .flex_row().items_center().justify_center()
-                .opacity(if start_slot + 7 < slot_count { 1.0 } else { 0.3 })
-                .child(kui::glyph_icon(ui, kui::Glyph.Down, 12.0, p.secondary))
-        );
+        let menu = kui::form_panel(ui)
+            .id_u64(m_id)
+            .role(kgpui::Role.ListBox)
+            .aria_label(tp.label)
+            .tab_index(0)
+            .p(5.0)
+            .gap(0.0)
+            .shadow_lg()
+            .child(list);
 
-        root = root.child(menu);
-    } else if tp.description.len > 0 {
+        let rb = ui.bounds_of(base);
+        let p_origin = if rb.size.width > 0.0 || rb.size.height > 0.0 {
+            rb.origin
+        } else {
+            kgpui::Point { x: -1000000.0, y: -1000000.0 }
+        };
+
         root = root.child(
-            kui_ui::text_el(ui, tp.description)
-                .text_size(12.0).line_height(17.0)
-                .text_color(p.faint)
+            kui::form_reveal_popup(tp.reveal, ui, menu, progress, tp.open, 0.0, 250.0, 6.0, p_origin)
         );
+    }
+
+    if tp.description.len > 0 {
+        root = root.child(kui::form_hint(ui, tp.description).opacity(1.0 - progress));
     }
 
     return root, changed;
 }
 
+var preview_states: TimePicker[24] = [TimePicker { id_str: "kui-time-picker-demo", label: "Review time", .. }; 24];
+
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let sid = kui_ui::eid_hash("demo:time-picker:state");
-    var tp = new("kui-time-picker-demo", kui::tr(ui, "Review time", "评审时间"), wall_time_new(9, 30));
+    let slot = clamp(ui.preview_slot, 0, 23);
+    let tp .= preview_states[slot];
+    var dk: u8[..48] = [];
+    format(dk, "demo:time_picker:s", slot);
+    if kui_ui::begin_demo(ui, dk, true) {
+        tp = new("kui-time-picker-demo", kui::tr(ui, "Review time", "评审时间"), wall_time_new(9, 30))
+            .with_description(kui::tr(ui, "Local time for the review.", "评审使用当地时间。"));
+    }
+    tp.label = kui::tr(ui, "Review time", "评审时间");
     tp.description = kui::tr(ui, "Local time for the review.", "评审使用当地时间。");
-
-    {
-        let st .= ui.state_of(sid);
-        if !st.initialized {
-            st.initialized = true;
-            st.int_val = 570;
-            st.float_val = 570.0;
-            st.bool_val = false;
-        }
-        tp.value = WallTime { minutes: st.int_val as i32 };
-        tp.active_mins = round(st.float_val) as i32;
-        tp.open = st.bool_val;
-    }
-
     let el, _ = tp.render(ui);
-
-    {
-        let st .= ui.state_of(sid);
-        st.int_val = tp.value.minutes;
-        st.float_val = tp.active_mins;
-        st.bool_val = tp.open;
-    }
-
-    el
+    kui_ui::div(ui)
+        .w_full()
+        .min_h(313.0)
+        .flex_col()
+        .items_center()
+        .justify_start()
+        .child(el)
 }

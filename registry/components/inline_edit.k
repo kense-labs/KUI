@@ -1,14 +1,18 @@
-// InlineEdit — Edit a value in place with validation, optimistic async save,
-// failure simulation toggle, and retry recovery.
+// InlineEdit — Edit a value in place with validation, optimistic host-driven save,
+// and retry recovery.
 // Source-to-source pure-K port of KUI registry/src/components/inline_edit.rs
 // and apps/story/src/family_story/fields.rs.
 
 namespace kui_inline_edit;
 
 import std;
+import math;
+import kgpui;
 import engine.color;
+import engine.geom;
 import engine.motion;
 import engine.style;
+import engine.text;
 import engine.state;
 import engine.element;
 import foundation.theme;
@@ -25,266 +29,580 @@ enum EditPhase {
     Failed,
 }
 
+type InlinePhase = EditPhase;
+
 struct SaveRequest {
     revision: u64 = 0,
     submitted: bool = false,
+    value: u8[>..] = [],
 }
 
 struct InlineEdit {
-    id_str: const u8[:],
-    label: const u8[:],
+    id_str: const u8[:] = "inline-edit",
+    label: const u8[:] = "",
     multi: bool = false,
     require_non_empty: bool = false,
     empty_error: const u8[:] = "",
-    fail_error: const u8[:] = "",
     phase: EditPhase = EditPhase.Idle,
     revision: u64 = 0,
-    save_started_at: f32 = 0.0,
     saved_text: u8[..256] = [],
     draft_text: u8[..256] = [],
-    editor: kui::Editor,
+    message: u8[..256] = [],
+    editor: kui::Editor = kui::Editor { id: 0, .. },
+    clock: kui_ui::PhaseClock = kui_ui::PhaseClock {},
+    group_focused: bool = false,
+}
+
+fn is_zh(ui: const kui_ui::Ui&) -> bool {
+    ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese
 }
 
 fn copy_buf(s: const u8[:]) -> u8[..256] {
     var out: u8[..256] = [];
-    let n = min(s.len, 256);
+    var n = min(s.len, 256);
+    while n > 0 && n < s.len && (s[n] & 0xC0) == 0x80 { n -= 1; }
     if n > 0 { out.append(s[0..n]); }
     out
 }
 
-fn phase_to_i64(ph: EditPhase) -> i64 {
-    match ph {
-        Idle => 0,
-        Editing => 1,
-        Saving => 2,
-        Saved => 3,
-        Failed => 4,
+fn to_bytes(s: const u8[:]) -> u8[>..] {
+    var out: u8[>..] = [];
+    if s.len > 0 { out.append(s); }
+    out
+}
+
+fn is_ws_cp(cp: u32) -> bool {
+    cp == 0x20 || (cp >= 0x09 && cp <= 0x0D) || cp == 0x85 || cp == 0xA0
+        || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028
+        || cp == 0x2029 || cp == 0x202F || cp == 0x205F || cp == 0x3000
+}
+
+fn trim_edges(s: const u8[:]) -> const u8[:] {
+    var lo: i64 = 0;
+    while lo < s.len {
+        let cp, nxt = kui_ui::utf8_next(s, lo);
+        if !is_ws_cp(cp) { break; }
+        lo = if nxt > lo { nxt } else { lo + 1 };
     }
+    var hi: i64 = s.len;
+    while hi > lo {
+        var prev = hi - 1;
+        while prev > lo && (s[prev] & 0xC0) == 0x80 { prev -= 1; }
+        let cp, _ = kui_ui::utf8_next(s, prev);
+        if !is_ws_cp(cp) { break; }
+        hi = prev;
+    }
+    s[lo..hi]
 }
 
-fn phase_from_i64(v: i64) -> EditPhase {
-    if v == 1 { return EditPhase.Editing; }
-    if v == 2 { return EditPhase.Saving; }
-    if v == 3 { return EditPhase.Saved; }
-    if v == 4 { return EditPhase.Failed; }
-    EditPhase.Idle
+fn collapse_whitespace(s: const u8[:]) -> u8[..256] {
+    var out: u8[..256] = [];
+    var i: i64 = 0;
+    var need_space = false;
+    while i < s.len {
+        let cp, nxt = kui_ui::utf8_next(s, i);
+        let step = if nxt > i { nxt } else { i + 1 };
+        if is_ws_cp(cp) {
+            if out.len > 0 { need_space = true; }
+        } else {
+            if need_space {
+                if out.len + 1 <= 256 { out.push(' '); }
+                need_space = false;
+            }
+            let seg = s[i..step];
+            if out.len + seg.len <= 256 { out.append(seg); }
+        }
+        i = step;
+    }
+    out
 }
 
-fn new(id: const u8[:], label: const u8[:], initial: const u8[:], multi: bool = false) -> InlineEdit {
-    let ed_id = str(id, "-ed");
+fn count_wrapped_rows(text: const u8[:], width: f32, size: f32) -> f32 {
+    if text.len == 0 { return 1.0; }
+    var ed = kgpui::Editor { .. };
+    var rows: kgpui::TextLine[>..<] = [];
+    var edges: f32[>..<] = [];
+    if ed.load_text(text) {
+        var bi: i64 = 1;
+        while bi < ed.boundaries.len {
+            let cluster = text[ed.boundaries[bi - 1]..ed.boundaries[bi]];
+            edges.push(0.0);
+            edges.push(kui_ui::measure_text_width(cluster, size));
+            bi += 1;
+        }
+        if ed.plan_rows(edges, max(40.0, width), rows) {
+            return max(1.0, rows.len as f32);
+        }
+    }
+    let tb = kui_ui::measure_text_wrapped(
+        text,
+        max(40.0, width),
+        size,
+        21.0,
+        kui_ui::FontFamily.Sans,
+        kui_ui::FontWeight.Regular,
+        false,
+    );
+    max(1.0, tb.lines as f32)
+}
+
+fn nearest_caret_offset(text: const u8[:], local_x: f32, size: f32) -> i64 {
+    if local_x <= 0.0 || text.len == 0 { return 0; }
+    var best_off: i64 = 0;
+    var best_dist: f32 = local_x;
+    var cur_x: f32 = 0.0;
+    var off: i64 = 0;
+    while off < text.len {
+        let _, nxt = kui_ui::utf8_next(text, off);
+        let step = if nxt > off { nxt } else { off + 1 };
+        cur_x += kui_ui::measure_text_width(text[off..step], size);
+        let dist = abs(cur_x - local_x);
+        if dist <= best_dist {
+            best_dist = dist;
+            best_off = step;
+        }
+        off = step;
+    }
+    best_off
+}
+
+fn new(
+    id: const u8[:] = "inline-edit",
+    label: const u8[:] = "Project name",
+    initial: const u8[:] = "Atlas web app",
+    multi: bool = false,
+) -> InlineEdit {
+    let base = kui_ui::eid_hash(id);
     let mode = if multi { kui::InputMode.InlineMulti } else { kui::InputMode.InlineSingle };
-    var ed = kui::editor_new(ed_id, mode, label);
+    var ed = kui::Editor {
+        id: kui_ui::eid_child(base, "editor"),
+        mode: mode,
+        placeholder: label,
+        ..
+    };
     ed.set_text(initial);
     InlineEdit {
         id_str: id,
         label: label,
         multi: multi,
-        require_non_empty: !multi,
+        require_non_empty: false,
         empty_error: "",
-        fail_error: "",
         phase: EditPhase.Idle,
         revision: 0,
-        save_started_at: 0.0,
         saved_text: copy_buf(initial),
         draft_text: copy_buf(initial),
+        message: [],
         editor: ed,
+        clock: kui_ui::phase_clock_new(),
+        group_focused: false,
     }
 }
 
-fn render(ie: InlineEdit&, ui: kui_ui::Ui&, fail_next: bool&, edited_notice: bool&) -> kui_ui::El, SaveRequest {
+fn multiline(ie: InlineEdit) -> InlineEdit {
+    var out = ie;
+    out.multi = true;
+    out.editor.mode = kui::InputMode.InlineMulti;
+    out
+}
+
+fn require_non_empty(ie: InlineEdit, error_msg: const u8[:]) -> InlineEdit {
+    var out = ie;
+    out.require_non_empty = true;
+    out.empty_error = error_msg;
+    out
+}
+
+fn saved(ie: const InlineEdit&) -> const u8[:] {
+    ie.saved_text
+}
+
+fn draft(ie: const InlineEdit&) -> const u8[:] {
+    ie.draft_text
+}
+
+fn phase(ie: const InlineEdit&) -> EditPhase {
+    ie.phase
+}
+
+fn message(ie: const InlineEdit&) -> const u8[:] {
+    ie.message
+}
+
+fn revision(ie: const InlineEdit&) -> u64 {
+    ie.revision
+}
+
+fn trigger_id(ie: const InlineEdit&) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(ie.id_str), "edit")
+}
+
+fn edit_area_id(ie: const InlineEdit&) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(ie.id_str), "edit-area")
+}
+
+fn save_button_id(ie: const InlineEdit&) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(ie.id_str), "save")
+}
+
+fn cancel_button_id(ie: const InlineEdit&) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(ie.id_str), "cancel")
+}
+
+fn retry_button_id(ie: const InlineEdit&) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(ie.id_str), "retry")
+}
+
+fn message_id(ie: const InlineEdit&) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(ie.id_str), "message")
+}
+
+fn editor_id(ie: const InlineEdit&) -> u64 {
+    ie.editor.id
+}
+
+fn set_saved(ie: InlineEdit&, v: const u8[:]) {
+    ie.saved_text = copy_buf(v);
+    if ie.phase != EditPhase.Editing {
+        ie.revision += 1;
+        ie.phase = EditPhase.Idle;
+        ie.message.resize(0);
+    }
+}
+
+fn fail_validation(ie: InlineEdit&, msg: const u8[:]) {
+    ie.message = copy_buf(msg);
+    if msg.len > 0 && ie.phase == EditPhase.Saving {
+        ie.phase = EditPhase.Editing;
+    }
+}
+
+fn clear_validation(ie: InlineEdit&) {
+    ie.message.resize(0);
+}
+
+fn finish_ok(ie: InlineEdit&, rev: u64) {
+    if ie.phase != EditPhase.Saving || rev != ie.revision {
+        return;
+    }
+    ie.saved_text = ie.draft_text;
+    ie.phase = EditPhase.Saved;
+    ie.message.resize(0);
+    ie.clock.restart(kui::disabled_motion());
+}
+
+fn finish_err(ie: InlineEdit&, rev: u64, msg: const u8[:]) {
+    if ie.phase != EditPhase.Saving || rev != ie.revision {
+        return;
+    }
+    ie.message = copy_buf(msg);
+    ie.phase = EditPhase.Failed;
+    ie.clock.restart(kui::disabled_motion());
+}
+
+fn no_validator(trimmed: const u8[:]) -> const u8[:] {
+    let _ = trimmed;
+    ""
+}
+
+fn check_problem<V>(ie: const InlineEdit&, ui: const kui_ui::Ui&, raw: const u8[:]) -> const u8[:] {
+    let trimmed = trim_edges(raw);
+    let custom = V(trimmed);
+    if custom.len > 0 { return custom; }
+    if ie.require_non_empty && trimmed.len == 0 {
+        if ie.empty_error.len > 0 { return ie.empty_error; }
+        return kui::tr(ui, "Enter a value.", "请输入内容。");
+    }
+    ""
+}
+
+fn begin_editing(ie: InlineEdit&, ui: kui_ui::Ui&) {
+    if ie.phase == EditPhase.Saving { return; }
+    let seed = if ie.phase == EditPhase.Failed { copy_buf(ie.draft_text) } else { copy_buf(ie.saved_text) };
+    ie.phase = EditPhase.Editing;
+    ie.message.resize(0);
+    ie.editor.mode = if ie.multi { kui::InputMode.InlineMulti } else { kui::InputMode.InlineSingle };
+    ie.editor.placeholder = ie.label;
+    ie.editor.set_text(seed);
+    ie.editor.select_all = true;
+    ie.editor.was_focused = true;
+    ie.group_focused = true;
+    ui.set_focus(ie.editor.id, false);
+}
+
+fn cancel_editing(ie: InlineEdit&, ui: kui_ui::Ui&, edit_id: u64, keyboard: bool) {
+    ie.phase = EditPhase.Idle;
+    ie.message.resize(0);
+    ie.group_focused = false;
+    ie.editor.was_focused = false;
+    ui.set_focus(edit_id, keyboard);
+}
+
+fn start_save(ie: InlineEdit&, ui: kui_ui::Ui&, rm: bool) -> SaveRequest {
+    ie.phase = EditPhase.Saving;
+    ie.message.resize(0);
+    ie.revision += 1;
+    ie.clock.restart(rm);
+    ie.group_focused = false;
+    ie.editor.was_focused = false;
+    ui.request_animation_frame();
+    SaveRequest {
+        revision: ie.revision,
+        submitted: true,
+        value: to_bytes(ie.draft_text),
+    }
+}
+
+fn submit_editing<V>(
+    ie: InlineEdit&,
+    ui: kui_ui::Ui&,
+    edit_id: u64,
+    restore: bool,
+    restore_keyboard: bool,
+    rm: bool,
+) -> SaveRequest {
+    let problem = check_problem(ie, ui, ie.editor.text_value(), V);
+    if problem.len > 0 {
+        ie.message = copy_buf(problem);
+        return SaveRequest { revision: ie.revision, submitted: false, value: [] };
+    }
+    let raw = ie.editor.text_value();
+    ie.draft_text = if ie.multi {
+        copy_buf(trim_edges(raw))
+    } else {
+        collapse_whitespace(raw)
+    };
+    var req = SaveRequest { revision: ie.revision, submitted: false, value: [] };
+    if ie.draft_text == ie.saved_text {
+        ie.phase = EditPhase.Idle;
+        ie.message.resize(0);
+        ie.group_focused = false;
+        ie.editor.was_focused = false;
+    } else {
+        req = start_save(ie, ui, rm);
+    }
+    if restore {
+        ui.set_focus(edit_id, restore_keyboard);
+    }
+    req
+}
+
+fn render_impl<V>(ie: InlineEdit&, ui: kui_ui::Ui&) -> i32, SaveRequest {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
-    let now = kui_ui::now_secs() as f32;
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(ie.id_str);
     let edit_id = kui_ui::eid_child(base, "edit");
+    let area_id = kui_ui::eid_child(base, "edit-area");
+    let shell_id = kui_ui::eid_child(base, "shell");
     let save_id = kui_ui::eid_child(base, "save");
     let cancel_id = kui_ui::eid_child(base, "cancel");
     let retry_id = kui_ui::eid_child(base, "retry");
-    let clock_id = kui_ui::eid_child(base, "clock");
+    let msg_id = kui_ui::eid_child(base, "message");
 
-    var req = SaveRequest { revision: ie.revision, submitted: false };
+    // Ensure editor identity and mode always match the component configuration.
+    let expected_ed_id = kui_ui::eid_child(base, "editor");
+    if ie.editor.id == 0 { ie.editor.id = expected_ed_id; }
+    ie.editor.mode = if ie.multi { kui::InputMode.InlineMulti } else { kui::InputMode.InlineSingle };
 
-    // Resolve simulated 450ms async save timer
-    if ie.phase == EditPhase.Saving {
-        ui.request_animation_frame();
-        let elapsed = now - ie.save_started_at;
-        if elapsed >= 0.45 || rm {
-            var should_fail = false;
-            {
-                let cl .= ui.state_of(clock_id);
-                should_fail = cl.bool_val;
-                cl.bool_val = false;
-                cl.clock.restart(rm);
-            }
-            if should_fail {
-                ie.phase = EditPhase.Failed;
-            } else {
-                ie.saved_text = copy_buf(ie.draft_text);
-                ie.phase = EditPhase.Saved;
-                edited_notice = true;
-            }
-        }
-    }
+    var req = SaveRequest { revision: ie.revision, submitted: false, value: [] };
+    var just_began = false;
 
-    var validation_err = false;
-
+    // 1. Resting trigger activation (click or keyboard Enter/Return/Space)
     if ie.phase != EditPhase.Editing && ie.phase != EditPhase.Saving && ui.was_clicked(edit_id) {
-        let seed: const u8[:] = if ie.phase == EditPhase.Failed { ie.draft_text } else { ie.saved_text };
-        ie.phase = EditPhase.Editing;
-        ie.editor.set_text(seed);
-        ie.editor.select_all = true;
-        ui.set_focus(ie.editor.id, false);
+        begin_editing(ie, ui);
+        just_began = true;
     }
 
+    // 2. Retry button activation in Failed phase
     if ie.phase == EditPhase.Failed && ui.was_clicked(retry_id) {
-        let do_fail = fail_next;
-        fail_next = false;
-        ie.phase = EditPhase.Saving;
-        ie.revision += 1;
-        ie.save_started_at = now;
-        {
-            let cl .= ui.state_of(clock_id);
-            cl.bool_val = do_fail;
-            cl.clock.restart(rm);
-        }
-        req = SaveRequest { revision: ie.revision, submitted: true };
-        ui.request_animation_frame();
+        req = start_save(ie, ui, rm);
     }
 
-    if ie.phase == EditPhase.Editing {
-        let ev = ie.editor.handle_input(ui);
-        let save_hit = ui.was_clicked(save_id) || (!ie.multi && ev == kui::EditEvent.Submitted);
-        let cancel_hit = ui.was_clicked(cancel_id) || ev == kui::EditEvent.Cancelled;
-        if cancel_hit {
-            ie.phase = EditPhase.Idle;
-            ie.editor.set_text(ie.saved_text);
-        } else if save_hit {
-            let trimmed = trim(ie.editor.text_value());
-            if ie.require_non_empty && trimmed.len == 0 {
-                validation_err = true;
-            } else {
-                ie.draft_text = copy_buf(trimmed);
-                if ie.draft_text == ie.saved_text {
-                    ie.phase = EditPhase.Idle;
-                } else {
-                    let do_fail = fail_next;
-                    fail_next = false;
-                    ie.phase = EditPhase.Saving;
-                    ie.revision += 1;
-                    ie.save_started_at = now;
-                    {
-                        let cl .= ui.state_of(clock_id);
-                        cl.bool_val = do_fail;
-                        cl.clock.restart(rm);
+    // 3. Active editing input handling (skipped on the same frame editing began)
+    if ie.phase == EditPhase.Editing && !just_began {
+        let cancel_clicked = ui.was_clicked(cancel_id);
+        let save_clicked = ui.was_clicked(save_id);
+        let cancel_kbd = ui.was_clicked_keyboard(cancel_id);
+        let save_kbd = ui.was_clicked_keyboard(save_id);
+
+        // Pointer click inside the editor shell focuses the editor and places the caret.
+        if !cancel_clicked && !save_clicked {
+            let shell_b = ui.bounds_of(shell_id);
+            let ed_b = ui.bounds_of(ie.editor.id);
+            var ev_i: i64 = 0;
+            while ev_i < ui.events.len {
+                let ev = ui.events[ev_i];
+                if ev.kind == kui_ui::UiEventKind.MouseDown && ev.button == 1 {
+                    let pt = kui_ui::point(ev.x, ev.y);
+                    if shell_b.contains(pt) || ed_b.contains(pt) {
+                        ui.set_focus(ie.editor.id, false);
+                        if ev.clicks >= 2 {
+                            ie.editor.select_all = true;
+                        } else if !ie.multi && ed_b.size.width > 0.0 {
+                            ie.editor.cursor = nearest_caret_offset(ie.editor.text_value(), ev.x - ed_b.origin.x, 23.0);
+                            ie.editor.select_all = false;
+                        } else {
+                            ie.editor.select_all = false;
+                        }
                     }
-                    req = SaveRequest { revision: ie.revision, submitted: true };
-                    ui.request_animation_frame();
                 }
+                ev_i += 1;
             }
         }
+
+        let in_group = ui.is_focused(ie.editor.id) || ui.is_focused(save_id) || ui.is_focused(cancel_id);
+        let ed_ev = ie.editor.handle_input(ui);
+        let area_b = ui.bounds_of(area_id);
+        let msg_b = ui.bounds_of(msg_id);
+        let has_area = area_b.size.width > 0.0 && area_b.size.height > 0.0;
+        let outside_click = if !has_area {
+            false
+        } else if msg_b.size.width > 0.0 && msg_b.size.height > 0.0 {
+            ui.mouse_down_outside2(area_b, msg_b)
+        } else {
+            ui.mouse_down_outside(area_b)
+        };
+        let group_blurred = (ie.group_focused && !in_group) || (ed_ev == kui::EditEvent.Blurred && !in_group);
+        let escape_hit = ed_ev == kui::EditEvent.Cancelled || (in_group && ui.key_pressed_named("Escape"));
+
+        if cancel_clicked || escape_hit {
+            cancel_editing(ie, ui, edit_id, escape_hit || cancel_kbd);
+        } else if save_clicked || ed_ev == kui::EditEvent.Submitted {
+            let kbd = ed_ev == kui::EditEvent.Submitted || save_kbd;
+            req = submit_editing(ie, ui, edit_id, true, kbd, rm, V);
+        } else if outside_click || group_blurred {
+            ie.group_focused = false;
+            ie.editor.was_focused = false;
+            req = submit_editing(ie, ui, edit_id, false, false, rm, V);
+        } else {
+            if ed_ev == kui::EditEvent.Changed && ie.message.len > 0 {
+                let next_msg = check_problem(ie, ui, ie.editor.text_value(), V);
+                ie.message = copy_buf(next_msg);
+            }
+            ie.group_focused = in_group;
+        }
     }
 
-    var phase_age: f32 = 2.0;
-    {
-        let cl .= ui.state_of(clock_id);
-        let lim: f32 = if ie.phase == EditPhase.Saving { 60.0 } else { 1.6 };
-        let a, act = cl.clock.time(lim, rm);
+    var phase_age: f32 = 1.6;
+    if ie.phase == EditPhase.Saving {
+        let a, act = ie.clock.time(60.0, rm);
+        phase_age = a;
+        if act { ui.request_animation_frame(); }
+    } else if ie.phase == EditPhase.Saved {
+        let a, act = ie.clock.time(1.6, rm);
         phase_age = a;
         if act { ui.request_animation_frame(); }
     }
 
     let is_title = !ie.multi;
+    let measured_base = ui.bounds_of(base).size.width;
+    let avail_row_w = if measured_base > 0.0 {
+        measured_base
+    } else {
+        max(60.0, min(ui.viewport_w - 32.0, 440.0) - 50.0)
+    };
+
     var root = kui_ui::div(ui)
         .id_u64(base)
-        .w_full().min_w(0.0)
-        .flex_col().gap(3.0);
+        .w_full().min_w_0()
+        .flex_col().items_start().gap(3.0)
+        .text_color(p.ink);
 
     if ie.phase == EditPhase.Editing {
-        let focused = ui.is_focused(ie.editor.id);
         let val = ie.editor.text_value();
+        let formula_w = max(60.0, min(ui.viewport_w, 440.0) - 118.0);
+        let max_ed_w = if measured_base > 0.0 {
+            min(formula_w, max(60.0, measured_base - 64.0))
+        } else {
+            min(formula_w, max(60.0, avail_row_w - 64.0))
+        };
+        let border_col = if ie.message.len > 0 { p.danger } else { p.ink };
+        let selection_col = p.ink.opacity(0.18);
+
         var ed_shell = kui_ui::div(ui)
-            .id_u64(ie.editor.id)
-            .role(kgpui::Role.TextInput)
-            .aria_label(ie.label)
-            .tab_index(0)
-            .flex_1().min_w(0.0)
+            .id_u64(shell_id)
+            .min_w_0()
             .px_pad(7.0)
             .rounded(r)
             .bg(p.panel)
-            .border_1().border_color(if validation_err { p.danger } else { p.ink })
-            .cursor_text()
-            .flex_row();
+            .border_1().border_color(border_col)
+            .cursor_text();
 
         if is_title {
-            ed_shell = ed_shell.h(36.0).items_center();
-            ed_shell = ed_shell.child(
-                kui_ui::text_el(ui, val).text_size(22.0).font_semibold().text_color(p.ink).whitespace_nowrap()
-            );
-            if focused { ed_shell = ed_shell.child(kui_ui::div(ui).w(1.5).h(22.0).ml(1.0).bg(p.bright)); }
+            let measured_w = kui::label_advance(val, 23.0);
+            let single_w = min(max(110.0, measured_w + 20.0), max_ed_w);
+            ed_shell = ed_shell
+                .w(single_w).h(36.0).flex_none()
+                .flex_row().items_center()
+                .child(kui::input_line(ui, ie.editor, ie.label, 23.0, 34.0, p.ink, p.faint, selection_col));
         } else {
-            ed_shell = ed_shell.min_h(58.0).py_pad(6.0).items_start();
-            ed_shell = ed_shell.child(
-                kui_ui::text_el(ui, val).text_size(14.0).line_height(21.0).text_color(p.ink)
-            );
-            if focused { ed_shell = ed_shell.child(kui_ui::div(ui).w(1.5).h(17.0).ml(1.0).mt(2.0).bg(p.bright)); }
+            let wrap_w = max(40.0, max_ed_w - 16.0);
+            let rows = kui_ui::clampf(count_wrapped_rows(val, wrap_w, 14.0), 2.0, 9.0);
+            let ed_h = rows * 21.0 + 8.0;
+            let inner_h = rows * 21.0;
+            ed_shell = ed_shell
+                .flex_1().h(ed_h).py_pad(3.0)
+                .flex_col()
+                .child(kui::input_multi(ui, ie.editor, ie.label, 14.0, 21.0, inner_h, inner_h, p.ink, p.faint, selection_col));
         }
 
-        let save_btn = kui_ui::div(ui)
+        let save_lbl = kui::tr(ui, "Save", "保存");
+        let cancel_lbl = kui::tr(ui, "Cancel", "取消");
+
+        let save_btn = kui::face(ui, "save", save_lbl, 28.0, r, kui::Tone.Primary)
             .id_u64(save_id)
-            .role(kgpui::Role.Button)
-            .aria_label(kui::tr(ui, "Save", "保存"))
-            .tab_index(0)
-            .mt(4.0).size(28.0).flex_none()
-            .rounded(r).bg(p.bright).hover_bg(p.primary_hover(0.14))
+            .mt(4.0).w(28.0)
             .border_1().border_color(p.bright)
-            .flex_row().items_center().justify_center()
-            .cursor_pointer().focus_ring(p.focus)
+            .hover_bg(p.hover)
             .child(kui::glyph_icon(ui, kui::Glyph.Check, 15.0, p.inverse));
 
-        let cancel_btn = kui_ui::div(ui)
+        let cancel_btn = kui::face(ui, "cancel", cancel_lbl, 28.0, r, kui::Tone.Surface)
             .id_u64(cancel_id)
-            .role(kgpui::Role.Button)
-            .aria_label(kui::tr(ui, "Cancel", "取消"))
-            .tab_index(0)
-            .mt(4.0).size(28.0).flex_none()
-            .rounded(r).bg(p.panel).hover_bg(p.hover)
+            .mt(4.0).w(28.0)
             .border_1().border_color(p.line)
-            .flex_row().items_center().justify_center()
-            .cursor_pointer().focus_ring(p.focus)
+            .hover_bg(p.hover)
             .child(kui::glyph_icon(ui, kui::Glyph.Close, 15.0, p.secondary));
 
-        root = root.child(
-            kui_ui::div(ui).w_full().flex_row().items_start().gap(4.0)
-                .child(ed_shell)
-                .child(save_btn)
-                .child(cancel_btn)
-        );
+        var edit_row = kui_ui::div(ui)
+            .id_u64(area_id)
+            .flex_row().items_start().gap(4.0)
+            .child(ed_shell)
+            .child(save_btn)
+            .child(cancel_btn);
+        if !is_title {
+            edit_row = edit_row.w_full();
+        }
+        root = root.child(edit_row);
     } else {
         let disp: const u8[:] = if ie.phase == EditPhase.Saving { ie.draft_text } else { ie.saved_text };
         let shown: const u8[:] = if disp.len == 0 { ie.label } else { disp };
+        let aria_name = str(ie.label, ": ", disp);
         let hov = ui.is_hovered(edit_id);
 
-        var text_el = kui_ui::text_el(ui, shown)
+        var text_node = kui_ui::text_el(ui, shown)
+            .min_w_0()
             .text_size(if is_title { 23.0 } else { 14.0 })
-            .line_height(if is_title { 30.0 } else { 21.0 })
-            .text_color(p.ink)
-            .flex_1().min_w(0.0);
-        if is_title { text_el = text_el.font_semibold(); }
+            .text_color(p.ink);
+        if is_title {
+            text_node = text_node.font_semibold();
+        } else {
+            text_node = text_node.line_height(21.0);
+        }
 
         var row = kui_ui::div(ui)
             .id_u64(edit_id)
             .role(kgpui::Role.Button)
-            .aria_label(ie.label)
+            .aria_label(aria_name)
             .tab_index(0)
-            .w_full().px_pad(4.0).py_pad(2.0).rounded(r)
+            .max_w(avail_row_w)
+            .flex_row().items_center().gap(5.0)
+            .rounded(r).px_pad(2.0)
             .hover_bg(p.hover)
-            .flex_row().items_center().gap(6.0)
-            .cursor_pointer().focus_ring(p.focus)
-            .child(text_el);
+            .cursor_pointer().focus_ring(p.ink)
+            .child(text_node);
 
         if ie.phase == EditPhase.Saving {
-            row = row.child(kui::glyph_spinner(ui, 14.0, (phase_age * 1.4) % 1.0, p.secondary));
+            row = row.child(kui::glyph_spinner(ui, 14.0, (phase_age * 5.0) % 1.0, p.secondary));
         } else if ie.phase == EditPhase.Saved && phase_age < 1.6 {
             let check_a = min(1.0, phase_age / 0.2);
             row = row.child(
@@ -293,202 +611,227 @@ fn render(ie: InlineEdit&, ui: kui_ui::Ui&, fail_next: bool&, edited_notice: boo
             );
         } else {
             row = row.child(
-                kui_ui::div(ui).flex_none().opacity(if hov { 1.0 } else { 0.45 })
+                kui_ui::div(ui).flex_none().opacity(if hov { 1.0 } else { 0.0 })
                     .child(kui::glyph_icon(ui, kui::Glyph.Edit, 13.0, p.faint))
             );
         }
         root = root.child(row);
     }
 
-    let err_txt: const u8[:] = if validation_err {
-        ie.empty_error
-    } else if ie.phase == EditPhase.Failed {
-        ie.fail_error
-    } else {
-        ""
-    };
-
-    if err_txt.len > 0 {
+    if ie.message.len > 0 {
         var msg_row = kui_ui::div(ui)
+            .id_u64(msg_id)
             .role(kgpui::Role.Alert)
-            .flex_row().items_center().gap(8.0)
-            .child(kui_ui::text_el(ui, err_txt).text_size(13.0).text_color(p.danger));
+            .flex_row().items_center().gap(6.0)
+            .child(kui_ui::text_el(ui, ie.message).text_size(13.0).text_color(p.danger));
         if ie.phase == EditPhase.Failed {
             let retry_lbl = kui::tr(ui, "Retry", "重试");
             msg_row = msg_row.child(
-                kui_ui::div(ui)
+                kui::face(ui, "retry", retry_lbl, 24.0, r, kui::Tone.Clear)
                     .id_u64(retry_id)
-                    .role(kgpui::Role.Button)
-                    .aria_label(retry_lbl)
-                    .tab_index(0)
-                    .h(24.0).px_pad(8.0).flex_none()
-                    .rounded(r).hover_bg(p.hover)
-                    .flex_row().items_center().justify_center()
-                    .cursor_pointer().focus_ring(p.focus)
-                    .child(kui_ui::text_el(ui, retry_lbl).text_size(13.0).font_medium().text_color(p.ink).whitespace_nowrap())
+                    .hover_bg(p.hover)
+                    .child(kui_ui::text_el(ui, retry_lbl))
             );
         }
         root = root.child(msg_row);
     }
 
-    return root, req;
+    return root.idx, req;
+}
+
+fn render_with<V>(ie: InlineEdit&, ui: kui_ui::Ui&) -> kui_ui::El, SaveRequest {
+    let idx, req = render_impl(ie, ui, V);
+    return kui_ui::El { idx: idx, ui: ui }, req;
+}
+
+fn render(ie: InlineEdit&, ui: kui_ui::Ui&) -> kui_ui::El, SaveRequest {
+    let idx, req = render_impl(ie, ui, no_validator);
+    return kui_ui::El { idx: idx, ui: ui }, req;
+}
+
+// --- Story host (`apps/story/src/family_story/fields.rs` `Demo::Project`) ---
+
+struct PendingSave {
+    active: bool = false,
+    revision: u64 = 0,
+    fail: bool = false,
+    started_at: f64 = 0.0,
+}
+
+struct DemoState {
+    name: InlineEdit = InlineEdit {},
+    desc: InlineEdit = InlineEdit {},
+    name_save: PendingSave = PendingSave {},
+    desc_save: PendingSave = PendingSave {},
+    fail_next: bool = false,
+    edited: bool = false,
+    sw: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+}
+
+var demo_slots: DemoState[>..] = [];
+
+fn demo_slot_index(ui: const kui_ui::Ui&) -> i64 {
+    if ui.preview_slot >= 0 && ui.preview_slot < 24 { return ui.preview_slot; }
+    0
+}
+
+fn demo_state_mut(ui: const kui_ui::Ui&) -> DemoState& {
+    let idx = demo_slot_index(ui);
+    if demo_slots.len <= idx {
+        demo_slots.resize(idx + 1, DemoState {});
+    }
+    return demo_slots[idx];
+}
+
+fn init_demo_state(st: DemoState&, ui: const kui_ui::Ui&) {
+    let def_name = kui::tr(ui, "Atlas web app", "Atlas 网页应用");
+    let def_desc = kui::tr(
+        ui,
+        "Offline-first field notes for the Atlas survey team. Drafts sync the moment a connection returns.",
+        "为 Atlas 调研团队提供离线优先的现场笔记。网络恢复后，草稿会立即同步。",
+    );
+    st.name = new("name", kui::tr(ui, "Project name", "项目名称"), def_name)
+        .require_non_empty(kui::tr(ui, "Give the project a name.", "请填写项目名称。"));
+    st.desc = new("description", kui::tr(ui, "Description", "描述"), def_desc)
+        .multiline();
+    st.name_save = PendingSave {};
+    st.desc_save = PendingSave {};
+    st.fail_next = false;
+    st.edited = false;
+    st.sw = kui_ui::slide_snappy(0.0);
+}
+
+fn tick_demo_save(ie: InlineEdit&, ps: PendingSave&, edited: bool&, ui: kui_ui::Ui&, now: f64) {
+    if !ps.active { return; }
+    if now - ps.started_at >= 0.45 {
+        let rev = ps.revision;
+        let fail = ps.fail;
+        ps.active = false;
+        if fail {
+            ie.finish_err(rev, kui::tr(ui, "Couldn’t save changes.", "未能保存更改。"));
+        } else {
+            ie.finish_ok(rev);
+            edited = true;
+        }
+    } else {
+        ui.request_animation_frame();
+    }
+}
+
+fn schedule_demo_save(
+    req: const SaveRequest&,
+    ps: PendingSave&,
+    fail_next: bool&,
+    sw: kui_ui::Slide&,
+    ui: kui_ui::Ui&,
+    now: f64,
+    rm: bool,
+) {
+    if !req.submitted { return; }
+    let do_fail = fail_next;
+    fail_next = false;
+    sw.set(0.0, rm);
+    ps.active = true;
+    ps.revision = req.revision;
+    ps.fail = do_fail;
+    ps.started_at = now;
+    ui.request_animation_frame();
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let zh = is_zh(ui);
+    let now = kui_ui::now_secs();
     let sid = kui_ui::eid_hash("demo:inline-edit");
-    let fail_id = kui_ui::eid_child(sid, "fail-switch");
-    let name_sid = kui_ui::eid_child(sid, "name-state");
-    let desc_sid = kui_ui::eid_child(sid, "desc-state");
+    let fail_id = kui_ui::eid_hash("fail");
 
-    let lang_tag = if ui.chinese { "zh" } else { "en" };
-    let name_saved_k = kui_ui::eid_child(name_sid, str("saved-", lang_tag));
-    let name_draft_k = kui_ui::eid_child(name_sid, str("draft-", lang_tag));
-    let desc_saved_k = kui_ui::eid_child(desc_sid, str("saved-", lang_tag));
-    let desc_draft_k = kui_ui::eid_child(desc_sid, str("draft-", lang_tag));
-
-    let def_name = kui::tr(ui, "Atlas web app", "Atlas 网页应用");
-    let def_desc = kui::tr(
-        ui,
-        "Offline-first field notes for the Atlas survey team. Drafts sync the moment a connection returns.",
-        "为 Atlas 调研团队提供离线优先的现场笔记。网络恢复后，草稿会立即同步。"
-    );
-
-    var fail_next = false;
-    var edited_notice = false;
+    let st .= demo_state_mut(ui);
+    var need_init = false;
     {
-        let rs .= ui.state_of(sid);
-        fail_next = rs.bool_val;
-        edited_notice = rs.int_val != 0;
+        let session .= ui.state_of(sid);
+        if !session.initialized || session.bool_val != zh {
+            session.initialized = true;
+            session.bool_val = zh;
+            need_init = true;
+        }
     }
+    if need_init {
+        init_demo_state(st, ui);
+    }
+
+    // Resolve simulated 450ms async host saves (never skipped under reduced_motion).
+    tick_demo_save(st.name, st.name_save, st.edited, ui, now);
+    tick_demo_save(st.desc, st.desc_save, st.edited, ui, now);
 
     if ui.was_clicked(fail_id) {
-        fail_next = !fail_next;
+        st.fail_next = !st.fail_next;
+        st.sw.set(if st.fail_next { 1.0 } else { 0.0 }, rm);
     }
 
-    var name_ie = new("name", kui::tr(ui, "Project name", "项目名称"), def_name, false);
-    name_ie.empty_error = kui::tr(ui, "Give the project a name.", "请填写项目名称。");
-    name_ie.fail_error = kui::tr(ui, "Couldn’t save changes.", "未能保存更改。");
-    name_ie.saved_text = ui.read_text_state(name_saved_k, def_name);
-    name_ie.draft_text = ui.read_text_state(name_draft_k, def_name);
-    name_ie.editor.set_text(name_ie.draft_text);
-    {
-        let ns .= ui.state_of(name_sid);
-        name_ie.phase = phase_from_i64(ns.int_val & 0xF);
-        name_ie.revision = (ns.int_val >> 4) as u64;
-        name_ie.save_started_at = ns.float_val;
-    }
+    let name_el, name_req = st.name.render(ui);
+    let desc_el, desc_req = st.desc.render(ui);
 
-    var desc_ie = new("description", kui::tr(ui, "Description", "描述"), def_desc, true);
-    desc_ie.fail_error = kui::tr(ui, "Couldn’t save changes.", "未能保存更改。");
-    desc_ie.saved_text = ui.read_text_state(desc_saved_k, def_desc);
-    desc_ie.draft_text = ui.read_text_state(desc_draft_k, def_desc);
-    desc_ie.editor.set_text(desc_ie.draft_text);
-    {
-        let ds .= ui.state_of(desc_sid);
-        desc_ie.phase = phase_from_i64(ds.int_val & 0xF);
-        desc_ie.revision = (ds.int_val >> 4) as u64;
-        desc_ie.save_started_at = ds.float_val;
-    }
+    schedule_demo_save(name_req, st.name_save, st.fail_next, st.sw, ui, now, rm);
+    schedule_demo_save(desc_req, st.desc_save, st.fail_next, st.sw, ui, now, rm);
 
-    let name_el, _ = name_ie.render(ui, fail_next, edited_notice);
-    let desc_el, _ = desc_ie.render(ui, fail_next, edited_notice);
-
-    // Persist both inline editors and switch state
-    ui.write_text_state(name_saved_k, name_ie.saved_text);
-    if name_ie.phase == EditPhase.Editing {
-        ui.write_text_state(name_draft_k, name_ie.editor.text_value());
-    } else {
-        ui.write_text_state(name_draft_k, name_ie.draft_text);
-    }
-    {
-        let ns .= ui.state_of(name_sid);
-        ns.int_val = phase_to_i64(name_ie.phase) | ((name_ie.revision as i64) << 4);
-        ns.float_val = name_ie.save_started_at;
-    }
-
-    ui.write_text_state(desc_saved_k, desc_ie.saved_text);
-    if desc_ie.phase == EditPhase.Editing {
-        ui.write_text_state(desc_draft_k, desc_ie.editor.text_value());
-    } else {
-        ui.write_text_state(desc_draft_k, desc_ie.draft_text);
-    }
-    {
-        let ds .= ui.state_of(desc_sid);
-        ds.int_val = phase_to_i64(desc_ie.phase) | ((desc_ie.revision as i64) << 4);
-        ds.float_val = desc_ie.save_started_at;
-    }
-
-    var sw_t: f32 = if fail_next { 1.0 } else { 0.0 };
-    var sw_act = false;
-    {
-        let rs .= ui.state_of(sid);
-        rs.bool_val = fail_next;
-        rs.int_val = if edited_notice { 1 } else { 0 };
-        if !rs.initialized {
-            rs.initialized = true;
-            rs.primary_slide.reset(sw_t);
-        }
-        rs.primary_slide.set(if fail_next { 1.0 } else { 0.0 }, rm);
-        let sv, sa = rs.primary_slide.value(rm);
-        sw_t = kui_ui::clamp01(sv);
-        sw_act = sa;
-    }
+    let sw_raw, sw_act = st.sw.value(rm);
     if sw_act { ui.request_animation_frame(); }
+    let progress = kui_ui::clamp01(sw_raw);
 
     let fail_lbl = kui::tr(ui, "Fail the next save", "下次保存失败");
     let switch_track = kui_ui::div(ui)
         .relative()
         .w(42.0).h(24.0).flex_none()
         .rounded_full()
-        .bg(p.hover.blend(p.bright.opacity(sw_t)))
+        .bg(p.hover.blend(p.bright.opacity(progress)))
         .child(
             kui_ui::div(ui)
-                .absolute().left(3.0 + 18.0 * sw_t).top(3.0)
+                .absolute().left(3.0 + 18.0 * progress).top(3.0)
                 .size(18.0).rounded_full().shadow_sm()
-                .bg(kgpui::white().blend(p.inverse.opacity(sw_t)))
+                .bg(kgpui::white().blend(p.inverse.opacity(progress)))
         );
 
-    let switch_row = kui_ui::div(ui)
+    let switch_row = kui::face(ui, "fail", fail_lbl, 44.0, r, kui::Tone.Clear)
         .id_u64(fail_id)
+        .mt(8.0)
+        .justify_start()
         .role(kgpui::Role.Switch)
-        .aria_label(fail_lbl)
-        .checked(fail_next)
-        .tab_index(0)
-        .mt(8.0).h(44.0).px_pad(4.0).rounded(r).hover_bg(p.hover)
-        .flex_row().items_center().justify_start().gap(10.0)
-        .cursor_pointer().focus_ring(p.focus)
+        .aria_toggled(if st.fail_next { kgpui::Toggled.True } else { kgpui::Toggled.False })
         .child(switch_track)
-        .child(kui_ui::text_el(ui, fail_lbl).text_size(14.0).font_medium().text_color(p.ink).whitespace_nowrap());
+        .child(kui_ui::text_el(ui, fail_lbl).whitespace_nowrap());
 
-    let notice_txt = if edited_notice {
+    let notice_txt = if st.edited {
         kui::tr(ui, "Last edited by you just now", "你刚刚编辑过")
     } else {
         kui::tr(ui, "Last edited by Emma Collins on Mon 15 Sep", "上次编辑：Emma Collins，9 月 15 日星期一")
     };
 
-    let w_cap = min(440.0, max(280.0, ui.viewport_w - 32.0));
+    let w_cap = min(440.0, max(1.0, ui.viewport_w - 32.0));
     kui_ui::div(ui)
+        .id("inline-edit-card")
         .w(w_cap).max_w(440.0)
         .bg(p.panel).rounded(r).border_1().border_color(p.line)
-        .p(24.0).pb(28.0)
+        .p(24.0).pb(32.0)
         .flex_col().gap(18.0)
         .child(
-            kui_ui::div(ui).w_full().flex_col().gap(4.0)
+            kui_ui::div(ui).w_full().min_w_0().flex_col()
                 .child(kui_ui::text_el(ui, kui::tr(ui, "Project name", "项目名称")).text_size(13.0).text_color(p.secondary))
                 .child(name_el)
         )
         .child(
-            kui_ui::div(ui).w_full().flex_col().gap(4.0)
+            kui_ui::div(ui).w_full().min_w_0().flex_col()
                 .child(kui_ui::text_el(ui, kui::tr(ui, "Description", "描述")).text_size(13.0).text_color(p.secondary))
                 .child(desc_el)
         )
         .child(
-            kui_ui::div(ui).w_full().border_t_1().border_color(p.line).pt(12.0)
-                .flex_col().gap(4.0)
+            kui_ui::div(ui).w_full().min_w_0().border_t_1().border_color(p.line).pt(12.0).flex_col().items_start()
                 .child(switch_row)
-                .child(kui_ui::text_el(ui, notice_txt).text_size(12.0).text_color(p.secondary))
+        )
+        .child(
+            kui_ui::text_el(ui, notice_txt)
+                .id("inline-edit-notice")
+                .mt(-10.0).text_size(12.0).text_color(p.secondary)
         )
 }

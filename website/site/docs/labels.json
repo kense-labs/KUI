@@ -124,8 +124,8 @@
     "en": "Reuse controls in kui/registry or copy existing registry items instead of creating parallel controls"
   },
   "ai.rule.2": {
-    "zh": "使用最新版 K 编译器（k >= 0.4.1），渲染前先调用 kui::init_theme()",
-    "en": "Build with the latest K compiler (k >= 0.4.1) and call kui::init_theme() before rendering"
+    "zh": "使用最新版 K 编译器（k >= 0.8.1），通过 k.kcl 引入 kgpui ^1.1.2，渲染前先调用 kui::init_theme()",
+    "en": "Build with the latest K compiler (k >= 0.8.1), declare kgpui ^1.1.2 in k.kcl, and call kui::init_theme() before rendering"
   },
   "ai.rule.3": {
     "zh": "保持组件无宿主依赖：统一基于 engine.element 与 DrawList 渲染到原生 GPU 与浏览器",
@@ -320,8 +320,8 @@
     "en": "Component library · K module"
   },
   "docs.install.library.body": {
-    "zh": "直接在 K 源码中通过 import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\"; 与 import kui from \"./kui/registry\"; 引入官方 KGPUI 与整个组件库，并在首帧渲染前初始化主题与 UI 上下文。",
-    "en": "Import official kense-labs/KGPUI (`import kgpui from \"./kui/k.kcl (`kense-labs/KGPUI`)\";`) and the full library (`import kui from \"./kui/registry\";`), then initialize the theme and UI context before rendering."
+    "zh": "在 k.kcl 中声明 kgpui（kense-labs/KGPUI ^1.1.2）与 kui（kense-labs/KUI），在 K 源码中直接 import kgpui; 与 import kui;，并在首帧渲染前初始化主题与 UI 上下文。",
+    "en": "Declare `kgpui` (`kense-labs/KGPUI ^1.1.2`) and `kui` (`kense-labs/KUI`) in `k.kcl`, write `import kgpui;` and `import kui;` in your K source, and initialize the theme and UI context before rendering."
   },
   "docs.install.features": {
     "zh": "渲染后端与平台",

@@ -120,6 +120,7 @@ struct Style {
 
     border_widths: kgpui::BorderWidths = kgpui::BorderWidths { .. },
     border_color: kgpui::Hsla = kgpui::Hsla { .. },
+    border_dashed: bool = false,
     corners: kgpui::CornerRadii = kgpui::CornerRadii { .. },
 
     shadow: kgpui::BoxShadow = kgpui::BoxShadow { .. },
@@ -155,8 +156,18 @@ struct Style {
     busy: bool = false,
     checked: bool = false,
     has_checked: bool = false,
+    checked_mixed: bool = false,
     selected: bool = false,
     expanded: bool = false,
+    aria_active_descendant: bool = false,
+    has_aria_numeric: bool = false,
+    aria_numeric: f64 = 0.0,
+    has_aria_min: bool = false,
+    aria_min: f64 = 0.0,
+    has_aria_max: bool = false,
+    aria_max: f64 = 0.0,
+    has_aria_step: bool = false,
+    aria_step: f64 = 0.0,
     stop_propagation: bool = false,
 }
 

@@ -153,6 +153,33 @@ fn busy(e: El, b: bool) -> El {
 fn checked(e: El, c: bool) -> El {
     e.ui.nodes[e.idx].style.checked = c;
     e.ui.nodes[e.idx].style.has_checked = true;
+    e.ui.nodes[e.idx].style.checked_mixed = false;
+    e
+}
+
+fn checked_mixed(e: El) -> El {
+    e.ui.nodes[e.idx].style.has_checked = true;
+    e.ui.nodes[e.idx].style.checked = false;
+    e.ui.nodes[e.idx].style.checked_mixed = true;
+    e
+}
+
+fn aria_toggled(e: El, t: kgpui::Toggled) -> El {
+    e.ui.nodes[e.idx].style.has_checked = true;
+    match t {
+        False => {
+            e.ui.nodes[e.idx].style.checked = false;
+            e.ui.nodes[e.idx].style.checked_mixed = false;
+        },
+        True => {
+            e.ui.nodes[e.idx].style.checked = true;
+            e.ui.nodes[e.idx].style.checked_mixed = false;
+        },
+        Mixed => {
+            e.ui.nodes[e.idx].style.checked = false;
+            e.ui.nodes[e.idx].style.checked_mixed = true;
+        },
+    }
     e
 }
 
@@ -163,6 +190,49 @@ fn selected(e: El, s: bool) -> El {
 
 fn expanded(e: El, ex: bool) -> El {
     e.ui.nodes[e.idx].style.expanded = ex;
+    e
+}
+
+fn aria_active_descendant(e: El, on: bool = true) -> El {
+    e.ui.nodes[e.idx].style.aria_active_descendant = on;
+    e
+}
+
+fn aria_numeric_value(e: El, v: f64) -> El {
+    e.ui.nodes[e.idx].style.has_aria_numeric = true;
+    e.ui.nodes[e.idx].style.aria_numeric = v;
+    e
+}
+
+fn aria_min_numeric_value(e: El, v: f64) -> El {
+    e.ui.nodes[e.idx].style.has_aria_min = true;
+    e.ui.nodes[e.idx].style.aria_min = v;
+    e
+}
+
+fn aria_max_numeric_value(e: El, v: f64) -> El {
+    e.ui.nodes[e.idx].style.has_aria_max = true;
+    e.ui.nodes[e.idx].style.aria_max = v;
+    e
+}
+
+fn aria_numeric_value_step(e: El, v: f64) -> El {
+    e.ui.nodes[e.idx].style.has_aria_step = true;
+    e.ui.nodes[e.idx].style.aria_step = v;
+    e
+}
+
+fn aria_value(e: El, txt: const u8[:]) -> El {
+    let off, len = e.ui.intern_str(txt);
+    e.ui.nodes[e.idx].aria_value_offset = off;
+    e.ui.nodes[e.idx].aria_value_len = len;
+    e
+}
+
+fn aria_description(e: El, txt: const u8[:]) -> El {
+    let off, len = e.ui.intern_str(txt);
+    e.ui.nodes[e.idx].aria_desc_offset = off;
+    e.ui.nodes[e.idx].aria_desc_len = len;
     e
 }
 
@@ -346,6 +416,7 @@ fn border_b_1(e: El) -> El { e.ui.nodes[e.idx].style.border_widths.bottom = 1.0;
 fn border_l_1(e: El) -> El { e.ui.nodes[e.idx].style.border_widths.left = 1.0; e }
 fn border_r_1(e: El) -> El { e.ui.nodes[e.idx].style.border_widths.right = 1.0; e }
 fn border_color(e: El, c: kgpui::Hsla) -> El { e.ui.nodes[e.idx].style.border_color = c; e }
+fn border_dashed(e: El) -> El { e.ui.nodes[e.idx].style.border_dashed = true; e }
 
 fn rounded(e: El, r: f32) -> El { e.ui.nodes[e.idx].style.corners = corners_all(r); e }
 fn rounded_full(e: El) -> El { e.rounded(9999.0) }

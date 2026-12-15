@@ -4,7 +4,10 @@
 namespace kui_phone_input;
 
 import std;
+import math;
+import kgpui;
 import engine.color;
+import engine.geom;
 import engine.motion;
 import engine.style;
 import engine.state;
@@ -13,9 +16,14 @@ import foundation.tokens;
 import foundation.theme;
 import primitives.control;
 import primitives.family;
+import primitives.form_chrome;
 import primitives.editor;
 import primitives.glyph;
 import primitives.phone_flags;
+
+let ROW_HEIGHT: f32 = 36.0;
+let ROW_GAP: f32 = 2.0;
+let LIST_HEIGHT: f32 = 280.0;
 
 struct CountryEntry {
     iso: const u8[:],
@@ -35,13 +43,17 @@ struct PhoneValue {
 struct PhoneInput {
     id_str: const u8[:],
     label: const u8[:] = "",
-    country: i64 = 47,
+    country: i64 = 0,
     edit: kui::Editor = kui::Editor { id: 0, .. },
     query: kui::Editor = kui::Editor { id: 0, .. },
     open: bool = false,
-    active: i64 = 47,
-    scroll_top: i64 = 0,
-    notice: u8[..96] = [],
+    active: i64 = 0,
+    reveal_active: bool = false,
+    clearing_search: bool = false,
+    direction: f32 = 1.0,
+    reveal: kui::FormReveal = kui::FormReveal {},
+    indicator: kui_ui::Slide = kui_ui::Slide { omega: 20.14 },
+    dial: kui::RollingValue = kui::RollingValue {},
 }
 
 fn country_count() -> i64 { 49 }
@@ -101,10 +113,24 @@ fn country_at(i: i64) -> CountryEntry {
 }
 
 fn find_country_by_iso(iso: const u8[:]) -> i64 {
-    for i in 0..country_count() {
+    var i: i64 = 0;
+    while i < country_count() {
         if country_at(i).iso == iso { return i; }
+        i += 1;
     }
-    47
+    0
+}
+
+fn trigger_id(id: const u8[:]) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(id), "country")
+}
+
+fn list_id(id: const u8[:]) -> u64 {
+    kui_ui::eid_child(kui_ui::eid_hash(id), "countries")
+}
+
+fn option_id(id: const u8[:], country_idx: i64) -> u64 {
+    kui_ui::eid_index(kui_ui::eid_child(kui_ui::eid_hash(id), "country-opt"), country_idx)
 }
 
 fn lower_ascii(c: u8) -> u8 {
@@ -112,25 +138,41 @@ fn lower_ascii(c: u8) -> u8 {
     c
 }
 
+fn trim_ws(s: const u8[:]) -> const u8[:] {
+    var lo: i64 = 0;
+    var hi = s.len;
+    while lo < hi && (s[lo] == ' ' || s[lo] == '\t' || s[lo] == '\n' || s[lo] == '\r') { lo += 1; }
+    while hi > lo && (s[hi - 1] == ' ' || s[hi - 1] == '\t' || s[hi - 1] == '\n' || s[hi - 1] == '\r') { hi -= 1; }
+    s[lo..hi]
+}
+
 fn contains_ci(hay: const u8[:], needle: const u8[:]) -> bool {
     if needle.len == 0 { return true; }
     if needle.len > hay.len { return false; }
-    for i in 0..(hay.len - needle.len + 1) {
+    let limit = hay.len - needle.len + 1;
+    var i: i64 = 0;
+    while i < limit {
         var ok = true;
-        for j in 0..needle.len {
+        var j: i64 = 0;
+        while j < needle.len {
             if lower_ascii(hay[i + j]) != lower_ascii(needle[j]) { ok = false; break; }
+            j += 1;
         }
         if ok { return true; }
+        i += 1;
     }
     false
 }
 
 fn phone_value(pi: const PhoneInput&) -> PhoneValue {
     let c = country_at(pi.country);
-    let raw = pi.edit.text_value();
+    let raw = trim_ws(pi.edit.text_value());
     var digits: u8[..32] = [];
-    for b in raw {
+    var ri: i64 = 0;
+    while ri < raw.len {
+        let b = raw[ri];
         if b >= '0' && b <= '9' && digits.len < 32 { digits.push(b); }
+        ri += 1;
     }
     var nat: u8[..32] = [];
     let dial_digits_start: i64 = if c.dial.len > 0 && c.dial[0] == '+' { 1 } else { 0 };
@@ -174,13 +216,16 @@ fn format_us_ca_if_complete(pi: PhoneInput&) {
     }
 }
 
-fn match_countries(q: const u8[:]) -> i64[..64] {
+fn match_countries(raw_q: const u8[:]) -> i64[..64] {
+    let q = trim_ws(raw_q);
     var out: i64[..64] = [];
-    for i in 0..country_count() {
+    var i: i64 = 0;
+    while i < country_count() {
         let c = country_at(i);
         if contains_ci(c.iso, q) || contains_ci(c.en, q) || contains_ci(c.zh, q) || contains_ci(c.dial, q) {
             out.push(i);
         }
+        i += 1;
     }
     out
 }
@@ -188,349 +233,362 @@ fn match_countries(q: const u8[:]) -> i64[..64] {
 fn flag_box(ui: kui_ui::Ui&, iso: const u8[:]) -> kui_ui::El {
     kui_ui::div(ui)
         .w(20.0)
-        .h(16.0)
+        .h(20.0)
         .flex_none()
-        .rounded(2.0)
-        .overflow_hidden()
         .flex_row()
         .items_center()
         .justify_center()
-        .child(kui::phone_flag_el(ui, iso, 20.0))
+        .child(
+            kui_ui::div(ui)
+                .w(20.0)
+                .h(15.0)
+                .rounded(1.5)
+                .overflow_hidden()
+                .flex_row()
+                .items_center()
+                .justify_center()
+                .child(kui::phone_flag_el(ui, iso, 20.0))
+        )
 }
 
 fn new(id_str: const u8[:], label: const u8[:], iso: const u8[:]) -> PhoneInput {
     let idx = find_country_by_iso(iso);
     let c = country_at(idx);
+    let base = kui_ui::eid_hash(id_str);
     PhoneInput {
         id_str: id_str,
         label: label,
         country: idx,
         edit: kui::editor_new(str(id_str, "-num"), kui::InputMode.Single, c.sample),
-        query: kui::editor_new(str(id_str, "-q"), kui::InputMode.Search, "Country or calling code…"),
+        query: kui::editor_new(str(id_str, "-q"), kui::InputMode.Combobox, "Country or calling code…"),
         open: false,
         active: idx,
-        scroll_top: 0,
-        ..
+        reveal_active: false,
+        clearing_search: false,
+        direction: 1.0,
+        reveal: kui::form_reveal_new(false, kui_ui::eid_child(base, "reveal")),
+        indicator: kui_ui::slide_snappy(0.0),
+        dial: kui::rolling_value_new(),
     }
 }
 
 fn choose_country(pi: PhoneInput&, idx: i64, ui: kui_ui::Ui&) {
-    pi.country = clamp(idx, 0, country_count() - 1);
+    let clamped = clamp(idx, 0, country_count() - 1);
+    pi.direction = if clamped >= pi.country { 1.0 } else { -1.0 };
+    pi.country = clamped;
     pi.edit.placeholder = country_at(pi.country).sample;
     pi.open = false;
-    pi.notice.resize(0);
     ui.set_focus(pi.edit.id, false);
+    ui.request_animation_frame();
+}
+
+fn toggle_picker(pi: PhoneInput&, ui: kui_ui::Ui&, trig_id: u64, l_id: u64, keyboard: bool) {
+    pi.open = !pi.open;
+    if pi.open {
+        pi.clearing_search = pi.query.text_value().len > 0;
+        pi.query.set_text("");
+        ui.set_focus(pi.query.id, keyboard);
+        pi.query.was_focused = true;
+        pi.active = pi.country;
+        pi.indicator.reset(pi.active);
+        ui.state_of(l_id).scroll_y = 0.0;
+        pi.reveal_active = true;
+    } else {
+        ui.set_focus(trig_id, keyboard);
+    }
+    ui.request_animation_frame();
+}
+
+fn reveal_country_row(ui: kui_ui::Ui&, l_id: u64, active: i64, count: i64, view_h: f32) {
+    if count <= 0 { return; }
+    let step = ROW_HEIGHT + ROW_GAP;
+    let total_h = max(0.0, count * step - ROW_GAP);
+    let max_scroll = max(0.0, total_h - view_h);
+    let top = active * step;
+    let bot = top + ROW_HEIGHT;
+    let st .= ui.state_of(l_id);
+    if top < st.scroll_y {
+        st.scroll_y = clamp(top, 0.0, max_scroll);
+    } else if bot > st.scroll_y + view_h {
+        st.scroll_y = clamp(bot - view_h, 0.0, max_scroll);
+    }
 }
 
 fn render(pi: PhoneInput&, ui: kui_ui::Ui&) -> kui_ui::El, PhoneValue {
     let p = kui::paint_get();
     let r = kui::surface_radius();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
+    let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
+
     let base = kui_ui::eid_hash(pi.id_str);
-    let trig_id = kui_ui::eid_child(base, "country");
-    let up_id = kui_ui::eid_child(base, "scroll-up");
-    let dn_id = kui_ui::eid_child(base, "scroll-dn");
+    let trig_id = trigger_id(pi.id_str);
+    let l_id = list_id(pi.id_str);
+
+    if pi.reveal.panel_id == 0 {
+        pi.reveal = kui::form_reveal_new(pi.open, kui_ui::eid_child(base, "reveal"));
+    }
+
     let c = country_at(pi.country);
     pi.edit.placeholder = c.sample;
     pi.query.placeholder = kui::tr(ui, "Country or calling code…", "国家、地区或区号…");
 
-    // Trigger toggle
-    if ui.was_clicked(trig_id) {
-        pi.open = !pi.open;
-        if pi.open {
-            pi.query.set_text("");
-            pi.active = pi.country;
-            pi.scroll_top = max(0, pi.country - 3);
-            ui.set_focus(pi.query.id, false);
-        } else {
-            ui.set_focus(trig_id, false);
-        }
+    let was_open = pi.open;
+    let root_b = ui.bounds_of(base);
+    let has_root_b = root_b.size.width > 0.0 || root_b.size.height > 0.0;
+
+    // Trigger click or Up/Down when closed
+    let trig_key_open = !was_open && ui.is_focused(trig_id)
+        && (ui.key_pressed_named("Up") || ui.key_pressed_named("Down"));
+    if ui.was_clicked(trig_id) || trig_key_open {
+        toggle_picker(pi, ui, trig_id, l_id, ui.click_from_keyboard || trig_key_open);
     }
 
-    // Handle phone input typing
+    // Handle phone input typing (format US/CA ONLY on Blurred, never hijack typing on Changed!)
     let ed_ev = pi.edit.handle_input(ui);
-    if ed_ev == kui::EditEvent.Changed {
-        pi.notice.resize(0);
-        // Auto-open picker if user types '+' in empty phone field
-        if pi.edit.text_value() == "+" {
-            pi.open = true;
-            pi.query.set_text("+");
-            pi.edit.set_text("");
-            pi.active = 0;
-            pi.scroll_top = 0;
-            ui.set_focus(pi.query.id, false);
-        } else {
-            pi.format_us_ca_if_complete();
-        }
+    if ed_ev == kui::EditEvent.Blurred {
+        pi.format_us_ca_if_complete();
     }
 
-    // Handle query input and keyboard navigation when dropdown is open
+    // Handle outside click while open
+    if was_open && pi.open && has_root_b && ui.mouse_down_outside(root_b) {
+        pi.open = false;
+        ui.request_animation_frame();
+    }
+
+    // Handle query input, keyboard navigation, and row clicks while open
     var matches = match_countries(pi.query.text_value());
-    if pi.open {
-        let q_ev = pi.query.handle_input(ui);
-        if q_ev == kui::EditEvent.Changed {
-            matches = match_countries(pi.query.text_value());
-            pi.active = 0;
-            pi.scroll_top = 0;
-        } else if q_ev == kui::EditEvent.Cancelled {
-            pi.open = false;
-            ui.set_focus(trig_id, false);
-        } else if q_ev == kui::EditEvent.Submitted && matches.len > 0 {
-            let pick = clamp(pi.active, 0, matches.len - 1);
-            pi.choose_country(matches[pick], ui);
-        }
-        if ui.is_focused(pi.query.id) && matches.len > 0 {
-            if ui.key_pressed_named("Down") {
-                pi.active = min(matches.len - 1, pi.active + 1);
-            } else if ui.key_pressed_named("Up") {
-                pi.active = max(0, pi.active - 1);
-            }
-        }
-        if ui.was_clicked(up_id) {
-            pi.scroll_top = max(0, pi.scroll_top - 4);
-        }
-        if ui.was_clicked(dn_id) {
-            let max_top = max(0, matches.len - 6);
-            pi.scroll_top = min(max_top, pi.scroll_top + 4);
-        }
-        // Check country option clicks
-        let visible_n = min(6, matches.len);
-        if pi.scroll_top > max(0, matches.len - visible_n) {
-            pi.scroll_top = max(0, matches.len - visible_n);
-        }
-        for k in 0..visible_n {
-            let m_idx = pi.scroll_top + k;
-            let ci = matches[m_idx];
-            let opt_id = kui_ui::eid_index(kui_ui::eid_child(base, "country-opt"), ci);
-            if ui.was_clicked(opt_id) {
-                pi.choose_country(ci, ui);
+    if was_open && pi.open {
+        // Check option clicks before query blur/events
+        var clicked_country: i64 = -1;
+        var mi: i64 = 0;
+        while mi < matches.len {
+            let ci = matches[mi];
+            if ui.was_clicked(option_id(pi.id_str, ci)) {
+                clicked_country = ci;
                 break;
             }
-            if ui.is_hovered(opt_id) {
-                pi.active = m_idx;
+            mi += 1;
+        }
+        if clicked_country >= 0 {
+            pi.choose_country(clicked_country, ui);
+        } else {
+            let q_focused = ui.is_focused(pi.query.id);
+            let q_empty_before = pi.query.text_value().len == 0;
+            if q_focused && ui.key_pressed_named("Tab") {
+                pi.open = false;
+            } else if q_focused && matches.len > 0 && q_empty_before && ui.key_pressed_named("Home") {
+                pi.active = 0;
+                pi.reveal_active = true;
+            } else if q_focused && matches.len > 0 && q_empty_before && ui.key_pressed_named("End") {
+                pi.active = matches.len - 1;
+                pi.reveal_active = true;
+            } else if q_focused && matches.len > 0 && ui.key_pressed_named("PageUp") {
+                pi.active = max(0, pi.active - 8);
+                pi.reveal_active = true;
+            } else if q_focused && matches.len > 0 && ui.key_pressed_named("PageDown") {
+                pi.active = min(matches.len - 1, pi.active + 8);
+                pi.reveal_active = true;
+            } else {
+                let q_ev = pi.query.handle_input(ui);
+                if q_ev == kui::EditEvent.Changed {
+                    matches = match_countries(pi.query.text_value());
+                    let opening = pi.clearing_search && pi.query.text_value().len == 0;
+                    pi.clearing_search = false;
+                    if !opening {
+                        pi.active = 0;
+                        ui.state_of(l_id).scroll_y = 0.0;
+                        pi.indicator.reset(0.0);
+                        pi.reveal_active = true;
+                    }
+                } else if q_ev == kui::EditEvent.Cancelled {
+                    toggle_picker(pi, ui, trig_id, l_id, true);
+                } else if q_ev == kui::EditEvent.NavigateDown && matches.len > 0 {
+                    pi.active = min(matches.len - 1, pi.active + 1);
+                    pi.reveal_active = true;
+                } else if q_ev == kui::EditEvent.NavigateUp && matches.len > 0 {
+                    pi.active = max(0, pi.active - 1);
+                    pi.reveal_active = true;
+                } else if q_ev == kui::EditEvent.Submitted && matches.len > 0 {
+                    let pick = clamp(pi.active, 0, matches.len - 1);
+                    pi.choose_country(matches[pick], ui);
+                }
             }
         }
     }
 
-    let c_now = country_at(pi.country);
-    let country_name_now = if ui.chinese { c_now.zh } else { c_now.en };
-    let trig_aria = str(country_name_now, " ", c_now.dial);
-
-    let trigger_btn = kui_ui::div(ui)
-        .id_u64(trig_id)
-        .role(kgpui::Role.Button)
-        .aria_label(trig_aria)
-        .expanded(pi.open)
-        .tab_index(0)
-        .flex_none()
-        .h(34.0)
-        .px_pad(8.0)
-        .gap(6.0)
-        .rounded(6.0)
-        .bg(if pi.open { p.hover } else { kgpui::transparent_black() })
-        .hover_bg(p.hover)
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .flex_row()
-        .items_center()
-        .child(flag_box(ui, c_now.iso))
-        .child(kui_ui::text_el(ui, c_now.dial).text_size(13.5).font_medium().text_color(p.ink).whitespace_nowrap())
-        .child(kui::glyph_icon(ui, kui::Glyph.Down, 13.0, p.faint));
-
-    let num_txt = pi.edit.text_value();
-    let num_empty = num_txt.len == 0;
-    let num_focused = ui.is_focused(pi.edit.id);
-    var num_box = kui_ui::div(ui)
-        .id_u64(pi.edit.id)
-        .role(kgpui::Role.TextInput)
-        .aria_label(pi.label)
-        .tab_index(0)
-        .flex_1()
-        .min_w(0.0)
-        .h(34.0)
-        .px_pad(8.0)
-        .flex_row()
-        .items_center()
-        .cursor_text()
-        .child(
-            kui_ui::text_el(ui, if num_empty { pi.edit.placeholder } else { num_txt })
-                .text_size(14.0)
-                .text_color(if num_empty { p.faint } else { p.ink })
-                .truncate()
-        );
-    if num_focused {
-        num_box = num_box.child(kui_ui::div(ui).w(1.5).h(16.0).ml(1.0).bg(p.bright));
+    // Hover updates active only on pointer movement
+    if pi.open && ui.has_mouse_move() {
+        var hi: i64 = 0;
+        while hi < matches.len {
+            let ci = matches[hi];
+            if ui.is_hovered(option_id(pi.id_str, ci)) {
+                pi.active = hi;
+                break;
+            }
+            hi += 1;
+        }
     }
 
-    let field_row = kui_ui::div(ui)
+    let progress = pi.reveal.sample(ui, pi.open, 0.40, 0.32);
+    pi.indicator.duration(pi.active, 0.28, rm);
+    let ind_v, ind_active = pi.indicator.value(rm);
+    if ind_active { ui.request_animation_frame(); }
+
+    let c_now = country_at(pi.country);
+    let country_name_now = if zh { c_now.zh } else { c_now.en };
+    let trig_aria = str(country_name_now, " ", c_now.dial);
+    let dial_el = kui::rolling_value_label(pi.dial, ui, c_now.dial, pi.direction);
+
+    let trigger_btn = kui::form_button(ui, trig_id, "")
+        .aria_label(trig_aria)
+        .expanded(pi.open)
+        .child(flag_box(ui, c_now.iso))
+        .child(dial_el)
+        .child(kui::glyph_icon(ui, kui::Glyph.Down, 13.0, p.faint));
+
+    let num_line = kui::input_line(
+        ui,
+        pi.edit,
+        pi.edit.placeholder,
+        14.0,
+        30.0,
+        p.ink,
+        p.faint,
+        p.hover,
+    ).aria_label(pi.label);
+
+    let field_row = kui::form_row(ui, 8.0)
         .w_full()
         .h(44.0)
         .p(4.0)
-        .gap(4.0)
         .rounded(r)
-        .bg(p.panel)
         .border_1()
-        .border_color(if num_focused || pi.open { p.faint } else { p.line })
-        .flex_row()
-        .items_center()
+        .border_color(p.line)
+        .bg(p.panel)
         .child(trigger_btn)
-        .child(kui_ui::div(ui).w(1.0).h(20.0).bg(p.line).flex_none())
-        .child(num_box);
+        .child(
+            kui_ui::div(ui)
+                .flex_1()
+                .min_w_0()
+                .h(30.0)
+                .flex_row()
+                .items_center()
+                .child(num_line)
+        );
 
-    var root = kui_ui::div(ui)
+    var root = kui::form_section(ui, 380.0)
         .id_u64(base)
-        .w_full()
-        .max_w(380.0)
-        .flex_col()
-        .gap(6.0)
-        .child(kui_ui::text_el(ui, pi.label).text_size(14.0).font_medium().text_color(p.ink))
+        .child(kui_ui::text_el(ui, pi.label).text_size(14.0).line_height(20.0).text_color(p.ink))
         .child(field_row);
 
-    if pi.open {
-        let q_txt = pi.query.text_value();
-        let q_empty = q_txt.len == 0;
-        let q_focused = ui.is_focused(pi.query.id);
-        var q_input = kui_ui::div(ui)
-            .id_u64(pi.query.id)
-            .role(kgpui::Role.SearchInput)
-            .aria_label(kui::tr(ui, "Find country", "搜索国家或地区"))
-            .tab_index(0)
-            .w_full()
-            .h(32.0)
-            .px_pad(10.0)
-            .gap(6.0)
-            .rounded(6.0)
-            .bg(p.stage)
-            .border_1()
-            .border_color(if q_focused { p.faint } else { p.line })
-            .flex_row()
-            .items_center()
-            .cursor_text()
-            .child(kui::glyph_icon(ui, kui::Glyph.Search, 13.5, p.faint))
-            .child(
-                kui_ui::text_el(ui, if q_empty { pi.query.placeholder } else { q_txt })
-                    .text_size(13.0)
-                    .text_color(if q_empty { p.faint } else { p.ink })
-                    .truncate()
-            );
-        if q_focused {
-            q_input = q_input.child(kui_ui::div(ui).w(1.5).h(14.0).bg(p.bright));
+    if pi.open || progress > 0.0 {
+        let height: f32 = if matches.len == 0 {
+            44.0
+        } else {
+            min(LIST_HEIGHT, matches.len * (ROW_HEIGHT + ROW_GAP) - ROW_GAP)
+        };
+        if pi.reveal_active && matches.len > 0 {
+            reveal_country_row(ui, l_id, clamp(pi.active, 0, matches.len - 1), matches.len, height);
+            pi.reveal_active = false;
         }
 
-        var rows = kui_ui::div(ui)
-            .id_u64(kui_ui::eid_child(base, "countries"))
+        let q_line = kui::input_line(
+            ui,
+            pi.query,
+            pi.query.placeholder,
+            14.0,
+            32.0,
+            p.ink,
+            p.faint,
+            p.hover,
+        ).aria_label(kui::tr(ui, "Find country", "搜索国家或地区"));
+
+        var rows = kui::form_col(ui, ROW_GAP)
+            .id_u64(l_id)
             .role(kgpui::Role.ListBox)
             .aria_label(kui::tr(ui, "Countries", "国家或地区"))
+            .relative()
             .w_full()
-            .flex_col()
-            .gap(2.0);
+            .h(height)
+            .overflow_y_scroll();
+
+        rows = rows.child(
+            kui_ui::div(ui)
+                .absolute()
+                .left(0.0)
+                .right(0.0)
+                .top((ROW_HEIGHT + ROW_GAP) * ind_v)
+                .h(ROW_HEIGHT)
+                .rounded(r)
+                .bg(p.hover)
+                .opacity(if matches.len == 0 { 0.0 } else { 1.0 })
+        );
 
         if matches.len == 0 {
             rows = rows.child(
                 kui_ui::div(ui)
                     .px_pad(10.0)
                     .py_pad(12.0)
-                    .child(kui_ui::text_el(ui, kui::tr(ui, "No countries found", "没有匹配的国家")).text_size(13.0).text_color(p.faint))
+                    .child(kui_ui::text_el(ui, kui::tr(ui, "No countries found", "没有匹配的国家")).text_size(14.0).text_color(p.faint))
             );
         } else {
-            let visible_n = min(6, matches.len);
-            let start_i = clamp(pi.scroll_top, 0, max(0, matches.len - visible_n));
-            for k in 0..visible_n {
-                let m_idx = start_i + k;
-                let ci = matches[m_idx];
+            var pos: i64 = 0;
+            while pos < matches.len {
+                let ci = matches[pos];
                 let item = country_at(ci);
-                let opt_id = kui_ui::eid_index(kui_ui::eid_child(base, "country-opt"), ci);
+                let opt_id = option_id(pi.id_str, ci);
                 let is_sel = ci == pi.country;
-                let is_act = m_idx == pi.active;
-                let cname = if ui.chinese { item.zh } else { item.en };
+                let is_act = pos == pi.active;
+                let cname = if zh { item.zh } else { item.en };
 
                 var check_slot = kui_ui::div(ui).size(16.0).flex_none().flex_row().items_center().justify_center();
                 if is_sel {
-                    check_slot = check_slot.child(kui::glyph_icon(ui, kui::Glyph.Check, 15.0, p.ink));
+                    check_slot = check_slot.child(kui::glyph_icon(ui, kui::Glyph.Check, 16.0, p.ink));
                 }
 
-                let opt_row = kui_ui::div(ui)
+                let row_el = kui::face(ui, "", str(cname, " ", item.dial), ROW_HEIGHT, r, kui::Tone.Clear)
                     .id_u64(opt_id)
                     .role(kgpui::Role.ListBoxOption)
-                    .aria_label(str(cname, " ", item.dial))
+                    .tab_index(-1)
                     .selected(is_sel)
-                    .tab_index(0)
                     .w_full()
-                    .h(34.0)
-                    .px_pad(10.0)
+                    .h(ROW_HEIGHT)
+                    .flex_none()
                     .gap(10.0)
-                    .rounded(r)
-                    .bg(if is_act || is_sel { p.hover } else { kgpui::transparent_black() })
-                    .hover_bg(p.hover)
-                    .cursor_pointer()
-                    .flex_row()
-                    .items_center()
+                    .px_pad(10.0)
+                    .justify_start()
                     .child(flag_box(ui, item.iso))
                     .child(
                         kui_ui::div(ui)
                             .flex_1()
-                            .min_w(0.0)
-                            .child(kui_ui::text_el(ui, cname).text_size(13.0).font_medium().text_color(if is_act || is_sel { p.ink } else { p.secondary }).truncate())
+                            .min_w_0()
+                            .child(
+                                kui_ui::text_el(ui, cname)
+                                    .text_size(14.0)
+                                    .font_medium()
+                                    .text_color(if is_act || is_sel { p.ink } else { p.secondary })
+                                    .truncate()
+                            )
                     )
                     .child(kui_ui::text_el(ui, item.dial).text_size(12.0).text_color(p.faint).flex_none().whitespace_nowrap())
                     .child(check_slot);
-                rows = rows.child(opt_row);
-            }
-
-            if matches.len > 6 {
-                let range_lbl = str(start_i + 1, "–", start_i + visible_n, " / ", matches.len);
-                rows = rows.child(
-                    kui_ui::div(ui)
-                        .w_full()
-                        .pt(4.0)
-                        .border_t_1()
-                        .border_color(p.line)
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(kui_ui::text_el(ui, range_lbl).text_size(11.0).text_color(p.faint))
-                        .child(
-                            kui_ui::div(ui)
-                                .flex_row()
-                                .items_center()
-                                .gap(4.0)
-                                .child(
-                                    kui_ui::div(ui)
-                                        .id_u64(up_id).role(kgpui::Role.Button).tab_index(0)
-                                        .size(24.0).rounded(5.0).hover_bg(p.hover).cursor_pointer()
-                                        .flex_row().items_center().justify_center()
-                                        .child(kui::glyph_icon(ui, kui::Glyph.Up, 13.0, p.secondary))
-                                )
-                                .child(
-                                    kui_ui::div(ui)
-                                        .id_u64(dn_id).role(kgpui::Role.Button).tab_index(0)
-                                        .size(24.0).rounded(5.0).hover_bg(p.hover).cursor_pointer()
-                                        .flex_row().items_center().justify_center()
-                                        .child(kui::glyph_icon(ui, kui::Glyph.Down, 13.0, p.secondary))
-                                )
-                        )
-                );
+                rows = rows.child(row_el);
+                pos += 1;
             }
         }
 
-        let dropdown = kui_ui::div(ui)
+        let inner_panel = kui::form_panel(ui)
             .w_full()
-            .p(8.0)
-            .gap(6.0)
-            .rounded(r)
-            .bg(p.panel)
-            .border_1()
-            .border_color(p.line)
-            .shadow_md()
-            .flex_col()
-            .child(q_input)
+            .child(kui_ui::div(ui).w_full().h(32.0).flex_row().items_center().child(q_line))
             .child(rows);
-        root = root.child(dropdown);
+
+        let wrapped = kui::form_reveal_wrap(pi.reveal, ui, inner_panel, progress, pi.open, height + 56.0, 0.0)
+            .w(min(105.0 + 275.0 * progress, max(1.0, ui.viewport_w)));
+        root = root.child(wrapped);
     }
 
     root = root.child(
-        kui_ui::text_el(ui, kui::tr(ui, "Type + to search by calling code", "输入 + 可按国际区号搜索"))
-            .text_size(12.0)
-            .text_color(p.faint)
+        kui::form_hint(ui, kui::tr(ui, "Type + to search by calling code", "输入 + 可按国际区号搜索"))
     );
 
     let val = pi.phone_value();
@@ -538,70 +596,55 @@ fn render(pi: PhoneInput&, ui: kui_ui::Ui&) -> kui_ui::El, PhoneValue {
 }
 
 var phone_demos: PhoneInput[24] = [PhoneInput { id_str: "phone-input", .. }; 24];
+var demo_notices: u8[..96][24] = [[]; 24];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let g_phone .= phone_demos[ui.preview_slot];
-    let session .= ui.state_of(kui_ui::eid_hash("demo:phone_input:session"));
-    if !session.initialized {
-        session.initialized = true;
+    let slot = clamp(ui.preview_slot, 0, 23);
+    let g_phone .= phone_demos[slot];
+    let notice .= demo_notices[slot];
+    var dk: u8[..48] = [];
+    format(dk, "demo:phone_input:s", slot);
+    if kui_ui::begin_demo(ui, dk, true) {
         g_phone = new("phone-input", "Mobile number", "US");
+        notice.resize(0);
     }
     g_phone.label = kui::tr(ui, "Mobile number", "手机号码");
 
     let p = kui::paint_get();
     let r = kui::surface_radius();
     let el, val = g_phone.render(ui);
-    if ui.events.len > 0 && ui.is_focused(g_phone.edit.id) { g_phone.notice.resize(0); }
+    if ui.events.len > 0 && ui.is_focused(g_phone.edit.id) { notice.resize(0); }
 
     let send_id = kui_ui::eid_hash("phone-send-code");
     if ui.was_clicked(send_id) && val.possible {
-        g_phone.notice.resize(0);
+        notice.resize(0);
         let prefix = kui::tr(ui, "Demo verification", "模拟验证");
-        g_phone.notice.append(prefix);
-        g_phone.notice.append(": ");
-        g_phone.notice.append(val.international);
+        notice.append(prefix);
+        notice.append(": ");
+        let room = min(96 - notice.len, val.international.len);
+        if room > 0 { notice.append(val.international[0..room]); }
     }
 
-    var send_btn = kui_ui::div(ui)
+    var send_btn = kui::face(ui, "", kui::tr(ui, "Send code", "发送验证码"), 32.0, r, kui::Tone.Primary)
         .id_u64(send_id)
-        .role(kgpui::Role.Button)
-        .aria_label(kui::tr(ui, "Send code", "发送验证码"))
         .tab_index(if val.possible { 0 } else { -1 })
-        .w_full()
-        .max_w(380.0)
-        .h(32.0)
-        .rounded(r)
-        .bg(p.bright)
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .child(
-            kui_ui::text_el(ui, kui::tr(ui, "Send code", "发送验证码"))
-                .text_size(14.0)
-                .font_medium()
-                .text_color(p.inverse)
-                .whitespace_nowrap()
-        );
-    if val.possible {
-        send_btn = send_btn.cursor_pointer().focus_ring(p.focus);
-    } else {
-        send_btn = send_btn.opacity(0.45);
+        .w(min(380.0, max(1.0, ui.viewport_w)))
+        .text(kui::tr(ui, "Send code", "发送验证码"));
+    if !val.possible {
+        send_btn = send_btn.disabled(true).opacity(0.45).cursor(kgpui::CursorStyle.Arrow);
     }
 
     var wrap = kui_ui::div(ui)
-        .w_full().min_h(309.0)
+        .w_full()
+        .min_h(309.0)
         .flex_col()
         .items_center()
         .justify_start()
         .gap(16.0)
         .child(el)
         .child(send_btn);
-    if g_phone.notice.len > 0 {
-        wrap = wrap.child(
-            kui_ui::text_el(ui, g_phone.notice)
-                .text_size(12.0)
-                .text_color(p.secondary)
-        );
+    if notice.len > 0 {
+        wrap = wrap.child(kui::form_hint(ui, notice));
     }
     wrap
 }

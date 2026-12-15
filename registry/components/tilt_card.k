@@ -53,6 +53,71 @@ fn hex_to_rgb01(hex: u32) -> f32[3] {
     ]
 }
 
+// Reusable TiltCard configuration matching Rust TiltCard builder API.
+struct TiltCard {
+    id_str: const u8[:] = "tilt-card-view",
+    max_tilt: f32 = DEFAULT_MAX_TILT,
+    glare: bool = true,
+    scale: f32 = DEFAULT_SCALE,
+    perspective: f32 = DEFAULT_PERSPECTIVE,
+    radius: f32 = DEFAULT_RADIUS,
+    width: f32 = DEFAULT_WIDTH,
+    height: f32 = DEFAULT_HEIGHT,
+}
+
+fn tilt_card_new(id: const u8[:] = "tilt-card-view") -> TiltCard {
+    TiltCard { id_str: id, .. }
+}
+
+fn with_max_tilt(tc: TiltCard, deg: f32) -> TiltCard {
+    var out = tc;
+    out.max_tilt = kui_ui::clampf(deg, 0.0, 35.0);
+    out
+}
+
+fn with_glare(tc: TiltCard, on: bool) -> TiltCard {
+    var out = tc;
+    out.glare = on;
+    out
+}
+
+fn with_scale(tc: TiltCard, sc: f32) -> TiltCard {
+    var out = tc;
+    out.scale = kui_ui::clampf(sc, 0.90, 1.25);
+    out
+}
+
+fn with_perspective(tc: TiltCard, persp: f32) -> TiltCard {
+    var out = tc;
+    out.perspective = kui_ui::clampf(persp, 220.0, 4000.0);
+    out
+}
+
+fn with_radius(tc: TiltCard, r: f32) -> TiltCard {
+    var out = tc;
+    out.radius = max(0.0, r);
+    out
+}
+
+fn with_size(tc: TiltCard, w: f32, h: f32) -> TiltCard {
+    var out = tc;
+    if w > 40.0 { out.width = w; }
+    if h > 40.0 { out.height = h; }
+    out
+}
+
+fn with_width(tc: TiltCard, w: f32) -> TiltCard {
+    var out = tc;
+    if w > 40.0 { out.width = w; }
+    out
+}
+
+fn with_height(tc: TiltCard, h: f32) -> TiltCard {
+    var out = tc;
+    if h > 40.0 { out.height = h; }
+    out
+}
+
 // Analytic second-order spring supporting snappy hover tracking (zeta = 0.90)
 // and soft-overshoot release recovery (zeta = 0.56).
 struct TiltSpring {
@@ -183,79 +248,98 @@ fn add_projected_rrect(pb: kui_ui::PathBuilder&, s: TiltSurface, u0: f32, v0: f3
     pb.close();
 }
 
-fn paint_card_canvas(
+fn fill_projected_cell(
+    dl: kui_ui::DrawList&,
+    pb: kui_ui::PathBuilder&,
+    s: TiltSurface,
+    u0: f32,
+    v0: f32,
+    u1: f32,
+    v1: f32,
+    col: kgpui::Hsla,
+) {
+    let cu0, cv0 = surface_clip_rounded(s, u0, v0);
+    let cu1, cv1 = surface_clip_rounded(s, u1, v0);
+    let cu2, cv2 = surface_clip_rounded(s, u1, v1);
+    let cu3, cv3 = surface_clip_rounded(s, u0, v1);
+    pb.reset();
+    pb.move_to(surface_project(s, cu0, cv0));
+    pb.line_to(surface_project(s, cu1, cv1));
+    pb.line_to(surface_project(s, cu2, cv2));
+    pb.line_to(surface_project(s, cu3, cv3));
+    pb.close();
+    pb.fill_into(dl, col);
+}
+
+// Base card face canvas (painted UNDER typography): dual projected shadow, 135 deg diagonal gradient,
+// 155 deg top-left sheen, contactless waves, and 135 deg metallic gold EMV chip.
+fn paint_card_base_canvas(
     ui: kui_ui::Ui&,
     s: TiltSurface,
     cw: f32,
     ch: f32,
     c0: kgpui::Hsla,
     c1: kgpui::Hsla,
-    gx: f32,
-    gy: f32,
-    glare_a: f32,
+    nx: f32,
+    ny: f32,
+    shadow_t: f32,
     locked: bool,
     dark: bool,
 ) -> kui_ui::El {
     var dl = kui_ui::DrawList { .. };
     var pb = kui_ui::PathBuilder { .. };
-
     let ru = min(0.48, s.radius / max(1.0, s.w));
     let rv = min(0.48, s.radius / max(1.0, s.h));
 
-    // Smooth 135-deg diagonal finish gradient across projected rounded card (20 clipped bands)
-    let bands = 20;
-    for bi in 0..bands {
-        let t0: f32 = bi / (bands as f32);
-        let t1: f32 = (bi + 1) / (bands as f32);
-        let tm = (t0 + t1) * 0.5;
-        let col = kui_ui::mix_color(c0, c1, tm);
-        // Horizontal band clipped to rounded outline
-        let u_a = max(0.0, t0 - 0.004);
-        let u_b = min(1.0, t1 + 0.004);
-        pb.reset();
-        let segs = 12;
-        var started = false;
-        // Top edge from u_a..u_b
-        for k in 0..(segs + 1) {
-            let u = u_a + (u_b - u_a) * (k / (segs as f32));
-            let cu, cv = surface_clip_rounded(s, u, 0.0);
-            let pt = surface_project(s, cu, cv);
-            if !started { pb.move_to(pt); started = true; } else { pb.line_to(pt); }
-        }
-        // Right side down
-        for k in 1..segs {
-            let v = k / (segs as f32);
-            let cu, cv = surface_clip_rounded(s, u_b, v);
-            pb.line_to(surface_project(s, cu, cv));
-        }
-        // Bottom edge right-to-left
-        for k in 0..(segs + 1) {
-            let u = u_b - (u_b - u_a) * (k / (segs as f32));
-            let cu, cv = surface_clip_rounded(s, u, 1.0);
-            pb.line_to(surface_project(s, cu, cv));
-        }
-        // Left side up
-        for k in 1..segs {
-            let v = 1.0 - k / (segs as f32);
-            let cu, cv = surface_clip_rounded(s, u_a, v);
-            pb.line_to(surface_project(s, cu, cv));
-        }
-        pb.close();
-        pb.fill_into(dl, col);
-    }
-
-    // Top-left luminous sheen
+    // 1. Two projected dynamic shadows (far ambient + near contact)
+    let sh_dx = -nx * 10.0 * shadow_t;
+    let sh_dy = (8.0 + 14.0 * shadow_t) - ny * 7.0 * shadow_t;
+    var sh_far = s;
+    sh_far.ox += sh_dx - 5.0;
+    sh_far.oy += sh_dy - 2.0;
+    sh_far.w += 10.0;
+    sh_far.h += 10.0;
     pb.reset();
-    for i in 0..24 {
-        let ang = (i as f32) * (TAU / 24.0);
-        let cu, cv = surface_clip_rounded(s, 0.16 + 0.52 * cos(ang), 0.12 + 0.52 * sin(ang));
-        let pt = surface_project(s, cu, cv);
-        if i == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
-    }
-    pb.close();
-    pb.fill_into(dl, kgpui::hsla(216.0 / 360.0, 1.0, 0.66, if locked { 0.18 } else { 0.12 }));
+    add_projected_rrect(pb, sh_far, 0.0, 0.0, 1.0, 1.0, ru, rv, 6);
+    pb.fill_into(dl, kgpui::black().opacity(if dark { 0.34 + 0.14 * shadow_t } else { 0.10 + 0.08 * shadow_t }));
 
-    // Contactless wave icon on top-right (viewBox 0..24, 20x20px at (296, 22))
+    var sh_near = s;
+    sh_near.ox += sh_dx * 0.45;
+    sh_near.oy += 4.0 + 5.0 * shadow_t;
+    pb.reset();
+    add_projected_rrect(pb, sh_near, 0.0, 0.0, 1.0, 1.0, ru, rv, 6);
+    pb.fill_into(dl, kgpui::black().opacity(if dark { 0.42 + 0.12 * shadow_t } else { 0.12 + 0.08 * shadow_t }));
+
+    // 2. True 135-deg diagonal finish gradient across projected rounded card
+    pb.reset();
+    add_projected_rrect(pb, s, 0.0, 0.0, 1.0, 1.0, ru, rv, 8);
+    pb.fill_into(dl, kui_ui::mix_color(c0, c1, 0.5));
+
+    let cols = 10;
+    let rows = 8;
+    for r in 0..rows {
+        let v0 = r / (rows * 1.0);
+        let v1 = (r + 1) / (rows * 1.0);
+        let vm = (v0 + v1) * 0.5;
+        for c in 0..cols {
+            let u0 = c / (cols * 1.0);
+            let u1 = (c + 1) / (cols * 1.0);
+            let um = (u0 + u1) * 0.5;
+            // 135 deg diagonal from top-left (0,0) to bottom-right (1,1)
+            let diag_t = kui_ui::clamp01(0.5 + (um - 0.5) * 0.7071 + (vm - 0.5) * 0.7071);
+            let col = kui_ui::mix_color(c0, c1, diag_t);
+            fill_projected_cell(dl, pb, s, u0, v0, u1, v1, col);
+
+            // 155 deg top-left luminous sheen
+            let sheen_t = kui_ui::clamp01(1.0 - (um * 0.4226 + vm * 0.9063) * 1.35);
+            if sheen_t > 0.02 {
+                let sa = sheen_t * (if locked { 0.20 } else { 0.14 });
+                fill_projected_cell(dl, pb, s, u0, v0, u1, v1, kgpui::hsla(216.0 / 360.0, 1.0, 0.72, sa));
+            }
+        }
+    }
+
+    // 3. Contactless wave icon on top-right (viewBox 0..24, 20x20px at (296, 22))
     let icon_u0 = (DEFAULT_WIDTH - 44.0) / DEFAULT_WIDTH;
     let icon_v0 = 22.0 / DEFAULT_HEIGHT;
     let icon_su = 20.0 / DEFAULT_WIDTH;
@@ -276,16 +360,37 @@ fn paint_card_canvas(
     }
     pb.stroke_into(dl, 1.75 * s.scale, kgpui::hsla(0.0, 0.0, 1.0, 0.86), true);
 
-    // Gold metallic EMV chip (40x30px at (24, 78))
+    // 4. Gold metallic EMV chip with 135 deg gradient (#f4df9e -> #c79c49) at (24, 78, 40x30)
     let chip_u0 = 24.0 / DEFAULT_WIDTH;
     let chip_v0 = 78.0 / DEFAULT_HEIGHT;
     let chip_u1 = 64.0 / DEFAULT_WIDTH;
     let chip_v1 = 108.0 / DEFAULT_HEIGHT;
     let chip_ru = 6.0 / DEFAULT_WIDTH;
     let chip_rv = 6.0 / DEFAULT_HEIGHT;
+    let gold_hi = kui_ui::rgb(0xf4df9e);
+    let gold_lo = kui_ui::rgb(0xc79c49);
     pb.reset();
     add_projected_rrect(pb, s, chip_u0, chip_v0, chip_u1, chip_v1, chip_ru, chip_rv, 5);
-    pb.fill_into(dl, kui_ui::rgb(0xe3c274));
+    pb.fill_into(dl, kui_ui::mix_color(gold_hi, gold_lo, 0.5));
+    // Diagonal metallic sheen bands inside chip
+    for ci in 0..4 {
+        let f0 = (ci as f32) / 4.0;
+        let f1 = ((ci + 1) as f32) / 4.0;
+        let fm = (f0 + f1) * 0.5;
+        let su0 = chip_u0 + (chip_u1 - chip_u0) * (f0 * 0.85 + 0.075);
+        let su1 = chip_u0 + (chip_u1 - chip_u0) * (f1 * 0.85 + 0.075);
+        let sv0 = chip_v0 + (chip_v1 - chip_v0) * 0.08;
+        let sv1 = chip_v0 + (chip_v1 - chip_v0) * 0.92;
+        pb.reset();
+        pb.move_to(surface_project(s, su0, sv0));
+        pb.line_to(surface_project(s, su1, sv0));
+        pb.line_to(surface_project(s, su1, sv1));
+        pb.line_to(surface_project(s, su0, sv1));
+        pb.close();
+        pb.fill_into(dl, kui_ui::mix_color(gold_hi, gold_lo, fm));
+    }
+    pb.reset();
+    add_projected_rrect(pb, s, chip_u0, chip_v0, chip_u1, chip_v1, chip_ru, chip_rv, 5);
     pb.stroke_into(dl, 0.9, kgpui::hsla(38.0 / 360.0, 0.62, 0.24, 0.42), true);
 
     let cu1 = chip_u0 + (chip_u1 - chip_u0) * 0.335;
@@ -303,6 +408,26 @@ fn paint_card_canvas(
     }
     pb.stroke_into(dl, 0.85 * s.scale, kgpui::hsla(38.0 / 360.0, 0.58, 0.22, 0.36), true);
 
+    kui_ui::canvas_el(ui, cw, ch, dl.vertices)
+}
+
+// Overlay glare + outer rim canvas painted AFTER DOM text (proper specular Z-order!).
+fn paint_card_glare_canvas(
+    ui: kui_ui::Ui&,
+    s: TiltSurface,
+    cw: f32,
+    ch: f32,
+    gx: f32,
+    gy: f32,
+    glare_a: f32,
+    locked: bool,
+    dark: bool,
+) -> kui_ui::El {
+    var dl = kui_ui::DrawList { .. };
+    var pb = kui_ui::PathBuilder { .. };
+    let ru = min(0.48, s.radius / max(1.0, s.w));
+    let rv = min(0.48, s.radius / max(1.0, s.h));
+
     // 11-ring radial specular glare clipped to rounded card outline
     let ga = kui_ui::clamp01(glare_a);
     if ga > 0.004 {
@@ -318,7 +443,7 @@ fn paint_card_canvas(
             if ra <= 0.0015 { continue; }
             pb.reset();
             for pi in 0..28 {
-                let ang: f32 = (pi as f32) * ((TAU as f32) / 28.0);
+                let ang: f32 = pi * (TAU / 28.0);
                 let cu, cv = surface_clip_rounded(s, gx + gr_u * cos(ang), gy + gr_v * sin(ang));
                 let pt = surface_project(s, cu, cv);
                 if pi == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
@@ -449,18 +574,41 @@ fn toggle_lock(s: TiltLiveState&, reduced: bool, now: f64) {
     }
 }
 
+fn nudge_angle(s: TiltLiveState&, dx: f32, dy: f32, reduced: bool, now: f64) {
+    if !s.locked {
+        s.locked = true;
+        s.lock_nx = 0.0;
+        s.lock_ny = 0.0;
+    }
+    s.lock_nx = kui_ui::clampf(s.lock_nx + dx, -1.0, 1.0);
+    s.lock_ny = kui_ui::clampf(s.lock_ny + dy, -1.0, 1.0);
+    s.last_u = kui_ui::clamp01(0.5 + s.lock_nx * 0.5);
+    s.last_v = kui_ui::clamp01(0.5 + s.lock_ny * 0.5);
+    if !reduced {
+        tilt_spring_retarget(s.nx, s.lock_nx, 22.0, 0.78, now);
+        tilt_spring_retarget(s.ny, s.lock_ny, 22.0, 0.78, now);
+        tilt_spring_retarget(s.active, 1.0, 20.0, 0.76, now);
+        s.gx.duration(kui_ui::clampf(0.5 + s.lock_nx * 0.36, 0.08, 0.92), 0.22, false);
+        s.gy.duration(kui_ui::clampf(0.5 + s.lock_ny * 0.36, 0.08, 0.92), 0.22, false);
+        s.glare_alpha.duration(0.88, 0.24, false);
+    }
+}
+
 fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::pro_palette();
     let dark = p.dark;
     let reduced = kui::disabled_motion() || ui.reduced_motion;
+    let _zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let now = kui_ui::now_secs();
     let base = kui_ui::eid_hash("tilt-card");
     let card_id = kui_ui::eid_child(base, "membership-card");
     let lock_id = kui_ui::eid_child(base, "lock-angle");
 
-    // Pointer hover / leave tracking on card
+    // Exact card bounds (card_w x card_h — NOT inflated by pad_m!)
     let cb = ui.bounds_of(card_id);
-    let over = ui.is_hovered(card_id) && cb.size.width > 4.0 && cb.size.height > 4.0;
+    let over = cb.size.width > 4.0 && cb.size.height > 4.0
+        && ui.mouse_pos.x >= cb.origin.x && ui.mouse_pos.x <= cb.origin.x + cb.size.width
+        && ui.mouse_pos.y >= cb.origin.y && ui.mouse_pos.y <= cb.origin.y + cb.size.height;
     if over {
         let u = kui_ui::clamp01((ui.mouse_pos.x - cb.origin.x) / cb.size.width);
         let v = kui_ui::clamp01((ui.mouse_pos.y - cb.origin.y) / cb.size.height);
@@ -473,9 +621,9 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
             tilt_spring_retarget(s.nx, nx_t, 24.0, 0.90, now);
             tilt_spring_retarget(s.ny, ny_t, 24.0, 0.90, now);
             tilt_spring_retarget(s.active, 1.0, 22.0, 0.88, now);
-            s.gx.duration(u, 0.16, false);
-            s.gy.duration(v, 0.16, false);
-            s.glare_alpha.duration(1.0, 0.40, false);
+            if abs(s.gx.to - u) > 0.002 { s.gx.duration(u, 0.16, false); }
+            if abs(s.gy.to - v) > 0.002 { s.gy.duration(v, 0.16, false); }
+            if abs(s.glare_alpha.to - 1.0) > 0.002 { s.glare_alpha.duration(1.0, 0.40, false); }
         }
     } else if s.hovered {
         s.hovered = false;
@@ -498,13 +646,37 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
         }
     }
 
-    // Card click: chip area cycles finish; card body locks/unlocks angle
-    if ui.was_clicked(card_id) {
+    // Tactile press spring (0.08s down / 0.14s up)
+    let is_down = ui.is_pressed(card_id);
+    let press_target: f32 = if is_down { 1.0 } else { 0.0 };
+    if abs(s.press_slide.to - press_target) > 0.002 {
+        s.press_slide.duration(press_target, if is_down { 0.08 } else { 0.14 }, reduced);
+    }
+
+    // Instant reaction on MouseDown inside card bounds (plus synthetic click_id support)
+    var md_card = false;
+    var md_x: f32 = ui.mouse_pos.x;
+    var md_y: f32 = ui.mouse_pos.y;
+    var ev_i: i64 = 0;
+    while ev_i < ui.events.len {
+        let ev = ui.events[ev_i];
+        if ev.kind == kui_ui::UiEventKind.MouseDown && ev.button == 1 && cb.size.width > 4.0 && cb.contains(kui_ui::point(ev.x, ev.y)) {
+            md_card = true;
+            md_x = ev.x;
+            md_y = ev.y;
+        }
+        ev_i += 1;
+    }
+
+    if md_card || (ui.was_clicked(card_id) && !ui.click_from_keyboard) {
         if cb.size.width > 4.0 && cb.size.height > 4.0 {
-            let u = kui_ui::clamp01((ui.mouse_pos.x - cb.origin.x) / cb.size.width);
-            let v = kui_ui::clamp01((ui.mouse_pos.y - cb.origin.y) / cb.size.height);
+            let px = if md_card { md_x } else { ui.mouse_pos.x };
+            let py = if md_card { md_y } else { ui.mouse_pos.y };
+            let u = kui_ui::clamp01((px - cb.origin.x) / cb.size.width);
+            let v = kui_ui::clamp01((py - cb.origin.y) / cb.size.height);
             s.last_u = u;
             s.last_v = v;
+            // Exact EMV chip coordinates on 340x214: (24..64, 78..108) -> u in 0.04..0.23, v in 0.32..0.55
             if u >= 0.04 && u <= 0.23 && v >= 0.32 && v <= 0.55 {
                 set_accent(s, s.accent_idx + 1, reduced);
             } else {
@@ -522,7 +694,19 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
             set_accent(s, idx, reduced);
         }
     }
-    if ui.key_pressed_named("Escape") && s.locked {
+
+    // Focus-scoped keyboard controls on card (Left/Right/Up/Down nudge ±0.35, Return/Space/t finish cycle, Escape unlock)
+    if ui.is_focused(card_id) {
+        if ui.key_pressed_named("Left") { nudge_angle(s, -0.35, 0.0, reduced, now); }
+        else if ui.key_pressed_named("Right") { nudge_angle(s, 0.35, 0.0, reduced, now); }
+        else if ui.key_pressed_named("Up") { nudge_angle(s, 0.0, -0.35, reduced, now); }
+        else if ui.key_pressed_named("Down") { nudge_angle(s, 0.0, 0.35, reduced, now); }
+        else if ui.key_pressed_named("Return") || ui.key_pressed_named("Space") || ui.key_pressed_named("t") {
+            set_accent(s, s.accent_idx + 1, reduced);
+        } else if ui.key_pressed_named("Escape") && s.locked {
+            toggle_lock(s, reduced, now);
+        }
+    } else if ui.is_focused(lock_id) && ui.key_pressed_named("Escape") && s.locked {
         toggle_lock(s, reduced, now);
     }
 
@@ -532,6 +716,7 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
     let gx_v, gx_a = s.gx.value(reduced);
     let gy_v, gy_a = s.gy.value(reduced);
     let gl_v, gl_a = s.glare_alpha.value(reduced);
+    let press_v, press_a = s.press_slide.value(reduced);
     let pulse_age, pulse_a = s.pulse_clock.time(0.45, reduced);
     let pulse_u = kui_ui::clamp01(pulse_age / 0.45);
     let pulse_b: f32 = if pulse_u < 1.0 && !reduced { sin(pulse_u * PI) * 0.45 } else { 0.0 };
@@ -542,27 +727,34 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
     let c1r, a3 = s.c1_r.value(reduced);
     let c1g, a4 = s.c1_g.value(reduced);
     let c1b, a5 = s.c1_b.value(reduced);
-    if !reduced && (nx_a || ny_a || act_a || gx_a || gy_a || gl_a || pulse_a || a0 || a1 || a2 || a3 || a4 || a5) {
+    if !reduced && (nx_a || ny_a || act_a || gx_a || gy_a || gl_a || press_a || pulse_a || a0 || a1 || a2 || a3 || a4 || a5) {
         ui.request_animation_frame();
     }
 
     let c0 = kui_ui::rgba_to_hsla(kgpui::QuadColor { r: kui_ui::clamp01(c0r), g: kui_ui::clamp01(c0g), b: kui_ui::clamp01(c0b), a: 1.0 });
     let c1 = kui_ui::rgba_to_hsla(kgpui::QuadColor { r: kui_ui::clamp01(c1r), g: kui_ui::clamp01(c1g), b: kui_ui::clamp01(c1b), a: 1.0 });
 
+    let focus_vis = ui.is_focus_visible(card_id);
+    let press_t = if reduced { 0.0 } else { kui_ui::clamp01(press_v) };
     let nx: f32 = if reduced { 0.0 } else { nx_v };
     let ny: f32 = if reduced { 0.0 } else { ny_v };
     let active_t = kui_ui::clampf(act_v, 0.0, 1.3);
     let glare_eff: f32 = if reduced { 0.0 } else { kui_ui::clamp01(gl_v + pulse_b) };
     let rx_rad = (-ny * DEFAULT_MAX_TILT) * (PI / 180.0);
     let ry_rad = (nx * DEFAULT_MAX_TILT) * (PI / 180.0);
-    let cur_scale: f32 = if reduced { 1.0 } else { 1.0 + (DEFAULT_SCALE - 1.0) * active_t + 0.012 * pulse_b };
-    let lift_px: f32 = if reduced { 0.0 } else { 2.0 * active_t };
-    let shadow_t = kui_ui::clamp01(active_t);
+    let cur_scale: f32 = if reduced { 1.0 } else { 1.0 + (DEFAULT_SCALE - 1.0) * active_t + 0.012 * pulse_b - 0.018 * press_t };
+    let lift_px: f32 = if reduced { if focus_vis { 4.0 } else { 0.0 } } else { (if focus_vis { 4.0 } else { 2.0 * active_t }) - 1.6 * press_t };
+    let base_shadow_t: f32 = if focus_vis || (reduced && s.hovered) { 1.0 } else { kui_ui::clamp01(active_t) };
+    let shadow_t = kui_ui::clamp01(base_shadow_t - 0.25 * press_t);
 
+    // Responsive card sizing for 320px/390px mobile without overflow
+    let card_w = min(DEFAULT_WIDTH, max(240.0, ui.viewport_w - 40.0));
+    let sc = card_w / DEFAULT_WIDTH;
+    let card_h = DEFAULT_HEIGHT * sc;
     let pad_m: f32 = 20.0;
-    let cw = DEFAULT_WIDTH + pad_m * 2.0;
-    let ch = DEFAULT_HEIGHT + pad_m * 2.0;
-    let surf = surface_new(pad_m, pad_m, DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_RADIUS, rx_rad, ry_rad, cur_scale, lift_px, DEFAULT_PERSPECTIVE);
+    let cw = card_w + pad_m * 2.0;
+    let ch = card_h + pad_m * 2.0;
+    let surf = surface_new(pad_m, pad_m, card_w, card_h, DEFAULT_RADIUS * sc, rx_rad, ry_rad, cur_scale, lift_px, DEFAULT_PERSPECTIVE);
     let fin = card_finish(s.accent_idx);
 
     let pt_brand = surface_project(surf, 24.0 / DEFAULT_WIDTH, 22.0 / DEFAULT_HEIGHT);
@@ -572,82 +764,79 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
     let pt_slbl = surface_project(surf, 130.0 / DEFAULT_WIDTH, 155.0 / DEFAULT_HEIGHT);
     let pt_sval = surface_project(surf, 130.0 / DEFAULT_WIDTH, 173.0 / DEFAULT_HEIGHT);
 
-    let shift_x = -nx * 10.0 * shadow_t;
-    let shift_y = (8.0 + 16.0 * shadow_t) - ny * 7.0 * shadow_t;
-
+    // Exact hitbox card_w x card_h; canvases overflow by (-pad_m, -pad_m); glare overlay AFTER DOM text!
     let card_stage = kui_ui::div(ui)
         .id_u64(card_id)
         .role(kgpui::Role.Button)
         .aria_label(kui::tr(ui, "KUI membership card", "KUI 会员卡"))
         .tab_index(0)
         .relative()
-        .w(cw)
-        .h(ch)
+        .w(card_w)
+        .h(card_h)
+        .max_w(DEFAULT_WIDTH)
         .flex_none()
         .cursor_pointer()
         .focus_ring(p.focus)
-        // Soft dynamic drop shadow underneath projected card
+        // Base card canvas + dual dynamic shadows UNDER typography
         .child(
             kui_ui::div(ui)
                 .absolute()
-                .left(pad_m)
-                .top(pad_m)
-                .w(DEFAULT_WIDTH)
-                .h(DEFAULT_HEIGHT)
-                .rounded(DEFAULT_RADIUS)
-                .shadow(kui_ui::box_shadow(
-                    kgpui::black().opacity(if dark { 0.58 + 0.14 * shadow_t } else { 0.18 + 0.12 * shadow_t }),
-                    kui_ui::point(shift_x, shift_y),
-                    24.0 + 24.0 * shadow_t,
-                    -10.0,
-                ))
-        )
-        .child(
-            kui_ui::div(ui)
-                .absolute()
-                .inset_0()
-                .child(paint_card_canvas(ui, surf, cw, ch, c0, c1, kui_ui::clamp01(gx_v), kui_ui::clamp01(gy_v), glare_eff, s.locked, dark))
+                .left(-pad_m)
+                .top(-pad_m)
+                .w(cw)
+                .h(ch)
+                .child(paint_card_base_canvas(ui, surf, cw, ch, c0, c1, nx, ny, shadow_t, s.locked, dark))
         )
         // Projected typography lockup ("KUI Pro" / "KUI Black" / etc.)
         .child(
             kui_ui::div(ui)
                 .absolute()
-                .left(pt_brand.x)
-                .top(pt_brand.y)
+                .left(pt_brand.x - pad_m)
+                .top(pt_brand.y - pad_m)
                 .flex_row()
                 .items_center()
                 .gap(5.0)
-                .child(kui_ui::text_el(ui, "KUI").text_size(15.0 * cur_scale).font_semibold().text_color(kgpui::white()).whitespace_nowrap())
-                .child(kui_ui::text_el(ui, fin.tier).text_size(15.0 * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.78)).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, "KUI").text_size(15.0 * sc * cur_scale).font_semibold().text_color(kgpui::white()).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, fin.tier).text_size(15.0 * sc * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.78)).whitespace_nowrap())
         )
         // Masked card number
         .child(
             kui_ui::div(ui)
                 .absolute()
-                .left(pt_num.x)
-                .top(pt_num.y)
-                .child(kui_ui::text_el(ui, "••••  ••••  ••••  4821").text_size(16.5 * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.95)).whitespace_nowrap())
+                .left(pt_num.x - pad_m)
+                .top(pt_num.y - pad_m)
+                .child(kui_ui::text_el(ui, "••••  ••••  ••••  4821").text_size(16.5 * sc * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.95)).whitespace_nowrap())
         )
-        // Bottom metadata columns: MEMBER / Alex Morgan & SINCE / 10/26
+        // Bottom metadata columns
         .child(
-            kui_ui::div(ui).absolute().left(pt_mlbl.x).top(pt_mlbl.y)
-                .child(kui_ui::text_el(ui, kui::tr(ui, "MEMBER", "持卡会员")).text_size(10.0 * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.62)).whitespace_nowrap())
-        )
-        .child(
-            kui_ui::div(ui).absolute().left(pt_mval.x).top(pt_mval.y)
-                .child(kui_ui::text_el(ui, "Alex Morgan").text_size(13.0 * cur_scale).font_medium().text_color(kgpui::white()).whitespace_nowrap())
+            kui_ui::div(ui).absolute().left(pt_mlbl.x - pad_m).top(pt_mlbl.y - pad_m)
+                .child(kui_ui::text_el(ui, kui::tr(ui, "MEMBER", "持卡会员")).text_size(10.0 * sc * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.62)).whitespace_nowrap())
         )
         .child(
-            kui_ui::div(ui).absolute().left(pt_slbl.x).top(pt_slbl.y)
-                .child(kui_ui::text_el(ui, kui::tr(ui, "SINCE", "加入时间")).text_size(10.0 * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.62)).whitespace_nowrap())
+            kui_ui::div(ui).absolute().left(pt_mval.x - pad_m).top(pt_mval.y - pad_m)
+                .child(kui_ui::text_el(ui, "Alex Morgan").text_size(13.0 * sc * cur_scale).font_medium().text_color(kgpui::white()).whitespace_nowrap())
         )
         .child(
-            kui_ui::div(ui).absolute().left(pt_sval.x).top(pt_sval.y)
-                .child(kui_ui::text_el(ui, "10/26").text_size(13.0 * cur_scale).font_medium().text_color(kgpui::white()).whitespace_nowrap())
+            kui_ui::div(ui).absolute().left(pt_slbl.x - pad_m).top(pt_slbl.y - pad_m)
+                .child(kui_ui::text_el(ui, kui::tr(ui, "SINCE", "加入时间")).text_size(10.0 * sc * cur_scale).font_medium().text_color(kgpui::hsla(0.0, 0.0, 1.0, 0.62)).whitespace_nowrap())
+        )
+        .child(
+            kui_ui::div(ui).absolute().left(pt_sval.x - pad_m).top(pt_sval.y - pad_m)
+                .child(kui_ui::text_el(ui, "10/26").text_size(13.0 * sc * cur_scale).font_medium().text_color(kgpui::white()).whitespace_nowrap())
+        )
+        // Overlay specular glare + rim canvas AFTER typography (proper Z-order!)
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .left(-pad_m)
+                .top(-pad_m)
+                .w(cw)
+                .h(ch)
+                .child(paint_card_glare_canvas(ui, surf, cw, ch, kui_ui::clamp01(gx_v), kui_ui::clamp01(gy_v), glare_eff, s.locked, dark))
         );
 
-    // Finish switcher strip + Lock angle button
-    var finish_strip = kui_ui::div(ui).mt(4.0).flex_row().flex_wrap().items_center().justify_center().gap(6.0);
+    // Finish switcher strip + Lock angle button (mt 22 matching Rust)
+    var finish_strip = kui_ui::div(ui).mt(22.0).w_full().flex_row().flex_wrap().items_center().justify_center().gap(6.0);
     for idx in 0..4 {
         let cf = card_finish(idx);
         let sel = idx == s.accent_idx;
@@ -707,13 +896,7 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
             .items_center()
             .cursor_pointer()
             .focus_ring(p.focus)
-            .child(
-                kui_ui::text_el(ui, lock_lbl)
-                    .text_size(11.5)
-                    .font_medium()
-                    .text_color(if s.locked { p.ink } else { p.muted })
-                    .whitespace_nowrap()
-            )
+            .child(kui::pro_swap_label(ui, kui_ui::eid_child(base, "lock-lbl"), lock_lbl, 11.5, if s.locked { p.ink } else { p.muted }, true))
     );
 
     let hint_text = if s.locked {
@@ -730,13 +913,18 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
         )
     };
 
+    let hint_el = if ui.viewport_w < 460.0 {
+        kui_ui::text_el(ui, hint_text).text_size(12.0).text_color(kui_ui::rgb(0x8f8f8f)).text_center()
+    } else {
+        kui::pro_swap_label(ui, kui_ui::eid_child(base, "caption-swap"), hint_text, 12.5, kui_ui::rgb(0x8f8f8f), false)
+    };
+    let pad_x = if ui.viewport_w < 400.0 { 12.0 } else { 24.0 };
+    // Transparent root (no baked showcase stage background!)
     kui_ui::div(ui)
         .id_u64(base)
         .w_full()
-        .h_full()
-        .px_pad(24.0)
-        .py_pad(24.0)
-        .bg(if dark { kui_ui::rgb(0x0c0c0e) } else { kui_ui::rgb(0xf8f8fa) })
+        .px_pad(pad_x)
+        .py_pad(32.0)
         .flex_col()
         .items_center()
         .justify_center()
@@ -745,20 +933,156 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(
             kui_ui::div(ui)
                 .mt(12.0)
+                .w_full()
                 .flex_row()
                 .items_center()
                 .justify_center()
-                .child(kui_ui::text_el(ui, hint_text).text_size(12.5).text_color(kui_ui::rgb(0x8f8f8f)).text_center())
+                .child(hint_el)
         )
 }
 
-var g_tilt: TiltLiveState = TiltLiveState {};
-var g_tilt_inited: bool = false;
-
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    if !g_tilt_inited {
-        g_tilt = live_new();
-        g_tilt_inited = true;
+    let sid0 = kui_ui::eid_hash("demo:tilt_card:main");
+    let sid1 = kui_ui::eid_hash("demo:tilt_card:nx");
+    let sid2 = kui_ui::eid_hash("demo:tilt_card:ny");
+    let sid3 = kui_ui::eid_hash("demo:tilt_card:act");
+    let sid4 = kui_ui::eid_hash("demo:tilt_card:glare");
+    let sid5 = kui_ui::eid_hash("demo:tilt_card:c0");
+    let sid6 = kui_ui::eid_hash("demo:tilt_card:c1");
+    var s = live_new();
+    {
+        let r0 .= ui.state_of(sid0);
+        if r0.initialized {
+            s.accent_idx = r0.int_val & 3;
+            s.locked = ((r0.int_val >> 2) & 1) != 0;
+            s.hovered = ((r0.int_val >> 3) & 1) != 0;
+            s.lock_nx = r0.float_val;
+            s.lock_ny = r0.float_val2;
+            s.last_u = r0.scroll_x;
+            s.last_v = r0.scroll_y;
+            s.pulse_clock = r0.clock;
+            s.press_slide = r0.press_slide;
+        }
     }
-    render_showcase(g_tilt, ui)
+    {
+        let r1 .= ui.state_of(sid1);
+        if r1.initialized {
+            s.nx.from = r1.float_val;
+            s.nx.target = r1.float_val2;
+            s.nx.velocity = r1.scroll_x;
+            s.nx.omega = r1.scroll_y;
+            s.nx.damping = r1.primary_slide.to;
+            s.nx.start_secs = r1.clock.start_secs;
+        }
+    }
+    {
+        let r2 .= ui.state_of(sid2);
+        if r2.initialized {
+            s.ny.from = r2.float_val;
+            s.ny.target = r2.float_val2;
+            s.ny.velocity = r2.scroll_x;
+            s.ny.omega = r2.scroll_y;
+            s.ny.damping = r2.primary_slide.to;
+            s.ny.start_secs = r2.clock.start_secs;
+        }
+    }
+    {
+        let r3 .= ui.state_of(sid3);
+        if r3.initialized {
+            s.active.from = r3.float_val;
+            s.active.target = r3.float_val2;
+            s.active.velocity = r3.scroll_x;
+            s.active.omega = r3.scroll_y;
+            s.active.damping = r3.primary_slide.to;
+            s.active.start_secs = r3.clock.start_secs;
+        }
+    }
+    {
+        let r4 .= ui.state_of(sid4);
+        if r4.initialized {
+            s.gx = r4.primary_slide;
+            s.gy = r4.secondary_slide;
+            s.glare_alpha = r4.hover_slide;
+        }
+    }
+    {
+        let r5 .= ui.state_of(sid5);
+        if r5.initialized {
+            s.c0_r = r5.primary_slide;
+            s.c0_g = r5.secondary_slide;
+            s.c0_b = r5.hover_slide;
+        }
+    }
+    {
+        let r6 .= ui.state_of(sid6);
+        if r6.initialized {
+            s.c1_r = r6.primary_slide;
+            s.c1_g = r6.secondary_slide;
+            s.c1_b = r6.hover_slide;
+        }
+    }
+    let el = render_showcase(s, ui);
+    {
+        let r0 .= ui.state_of(sid0);
+        r0.initialized = true;
+        r0.int_val = (s.accent_idx & 3) | (if s.locked { 4 } else { 0 }) | (if s.hovered { 8 } else { 0 });
+        r0.float_val = s.lock_nx;
+        r0.float_val2 = s.lock_ny;
+        r0.scroll_x = s.last_u;
+        r0.scroll_y = s.last_v;
+        r0.clock = s.pulse_clock;
+        r0.press_slide = s.press_slide;
+    }
+    {
+        let r1 .= ui.state_of(sid1);
+        r1.initialized = true;
+        r1.float_val = s.nx.from;
+        r1.float_val2 = s.nx.target;
+        r1.scroll_x = s.nx.velocity;
+        r1.scroll_y = s.nx.omega;
+        r1.primary_slide.to = s.nx.damping;
+        r1.clock.start_secs = s.nx.start_secs;
+    }
+    {
+        let r2 .= ui.state_of(sid2);
+        r2.initialized = true;
+        r2.float_val = s.ny.from;
+        r2.float_val2 = s.ny.target;
+        r2.scroll_x = s.ny.velocity;
+        r2.scroll_y = s.ny.omega;
+        r2.primary_slide.to = s.ny.damping;
+        r2.clock.start_secs = s.ny.start_secs;
+    }
+    {
+        let r3 .= ui.state_of(sid3);
+        r3.initialized = true;
+        r3.float_val = s.active.from;
+        r3.float_val2 = s.active.target;
+        r3.scroll_x = s.active.velocity;
+        r3.scroll_y = s.active.omega;
+        r3.primary_slide.to = s.active.damping;
+        r3.clock.start_secs = s.active.start_secs;
+    }
+    {
+        let r4 .= ui.state_of(sid4);
+        r4.initialized = true;
+        r4.primary_slide = s.gx;
+        r4.secondary_slide = s.gy;
+        r4.hover_slide = s.glare_alpha;
+    }
+    {
+        let r5 .= ui.state_of(sid5);
+        r5.initialized = true;
+        r5.primary_slide = s.c0_r;
+        r5.secondary_slide = s.c0_g;
+        r5.hover_slide = s.c0_b;
+    }
+    {
+        let r6 .= ui.state_of(sid6);
+        r6.initialized = true;
+        r6.primary_slide = s.c1_r;
+        r6.secondary_slide = s.c1_g;
+        r6.hover_slide = s.c1_b;
+    }
+    el
 }

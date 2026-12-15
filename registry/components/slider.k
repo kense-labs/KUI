@@ -1,5 +1,7 @@
-// Slider — Single and two-ended sliders with independent, non-crossing keyboard stops and elastic overscroll.
-// Source-to-source pure-K port of KUI `registry/src/components/slider.rs` & `family_story/forms.rs`.
+// Slider — Single and two-ended sliders with independent, non-crossing keyboard stops,
+// detent normalization, Shift 10x step, numeric ARIA, direct-touch velocity momentum,
+// grab-offset inversion, RollingValue readouts, and elastic overscroll.
+// Exact 1:1 port of KUI `registry/src/components/slider.rs` & `family_story/forms.rs`.
 
 namespace kui_slider;
 
@@ -16,6 +18,8 @@ import foundation.init;
 import foundation.theme;
 import primitives.control;
 import primitives.family;
+import primitives.direct_touch;
+import primitives.form_chrome;
 
 struct SlideValue {
     low: f64,
@@ -33,21 +37,84 @@ struct Slider {
     prefix: const u8[:] = "",
     suffix: const u8[:] = "",
     width: f32 = 420.0,
+    rolling_readout: kui::RollingValue = kui::RollingValue {},
+    rolling_b0: kui::RollingValue = kui::RollingValue {},
+    rolling_b1: kui::RollingValue = kui::RollingValue {},
+    prev_low: f64 = 50.0,
+    prev_high: f64 = 50.0,
+    vel: kui::VelocityTracker = kui::VelocityTracker {},
+    detents: f64[..64] = [],
+}
+
+fn snap_to_step(min_v: f64, max_v: f64, step: f64, raw: f64) -> f64 {
+    let steps = round((raw - min_v) / step);
+    let snapped = clamp(min_v + steps * step, min_v, max_v);
+    var clean = round(snapped * 100000000.0) / 100000000.0;
+    if abs(clean) < 0.000000005 { clean = 0.0; }
+    clean
+}
+
+fn snap_step(s: const Slider&, raw: f64) -> f64 {
+    snap_to_step(s.min_val, s.max_val, s.step, raw)
+}
+
+fn normalize_detents(min_v: f64, max_v: f64, step: f64, raw: const f64[:]) -> f64[..64] {
+    var out: f64[..64] = [];
+    var i: i64 = 0;
+    while i < raw.len {
+        let v = raw[i];
+        if is_finite(v) && v >= min_v && v <= max_v {
+            let sv = snap_to_step(min_v, max_v, step, v);
+            var dup = false;
+            var j: i64 = 0;
+            while j < out.len {
+                if abs(out[j] - sv) < 0.000001 { dup = true; break; }
+                j += 1;
+            }
+            if !dup && out.len < 64 { out.push(sv); }
+        }
+        i += 1;
+    }
+    // Simple insertion sort so detents are in ascending order
+    var a: i64 = 1;
+    while a < out.len {
+        let key = out[a];
+        var b = a - 1;
+        while b >= 0 && out[b] > key {
+            out[b + 1] = out[b];
+            b -= 1;
+        }
+        out[b + 1] = key;
+        a += 1;
+    }
+    out
 }
 
 fn new(id: const u8[:], label: const u8[:], min_val: f64, max_val: f64, step: f64, val: SlideValue) -> Slider {
-    let lo = min(max_val, max(min_val, val.low));
-    let hi = if val.has_high { min(max_val, max(lo, val.high)) } else { lo };
+    let clean_min = if is_finite(min_val) { min_val } else { 0.0 };
+    let clean_max = if is_finite(max_val) && max_val > clean_min { max_val } else { clean_min + 100.0 };
+    let clean_step = if is_finite(step) && step > 0.0 { step } else { 1.0 };
+    let raw_lo = if is_finite(val.low) { val.low } else { clean_min };
+    let lo = snap_to_step(clean_min, clean_max, clean_step, raw_lo);
+    let raw_hi = if val.has_high && is_finite(val.high) { val.high } else { lo };
+    let hi = if val.has_high { max(lo, snap_to_step(clean_min, clean_max, clean_step, raw_hi)) } else { lo };
     Slider {
         id_str: id,
         label: label,
-        min_val: min_val,
-        max_val: max_val,
-        step: max(0.0001, step),
+        min_val: clean_min,
+        max_val: clean_max,
+        step: clean_step,
         value: SlideValue { low: lo, high: hi, has_high: val.has_high },
         prefix: "",
         suffix: "",
         width: 420.0,
+        rolling_readout: kui::rolling_value_new(),
+        rolling_b0: kui::rolling_value_new(),
+        rolling_b1: kui::rolling_value_new(),
+        prev_low: lo,
+        prev_high: hi,
+        vel: kui::VelocityTracker {},
+        detents: [],
     }
 }
 
@@ -59,64 +126,122 @@ fn with_suffix(s: Slider, suffix: const u8[:]) -> Slider {
     Slider { suffix: suffix, ..s }
 }
 
+fn value(s: const Slider&) -> SlideValue {
+    s.value
+}
+
+fn set_low(s: Slider&, v: f64) -> bool {
+    if !is_finite(v) { return false; }
+    let hi_lim = if s.value.has_high { s.value.high } else { s.max_val };
+    let next = min(hi_lim, max(s.min_val, snap_step(s, v)));
+    if abs(next - s.value.low) > 0.000001 {
+        s.prev_low = s.value.low;
+        s.value.low = next;
+        if !s.value.has_high { s.value.high = next; }
+        return true;
+    }
+    false
+}
+
+fn set_high(s: Slider&, v: f64) -> bool {
+    if !s.value.has_high || !is_finite(v) { return false; }
+    let next = min(s.max_val, max(s.value.low, snap_step(s, v)));
+    if abs(next - s.value.high) > 0.000001 {
+        s.prev_high = s.value.high;
+        s.value.high = next;
+        return true;
+    }
+    false
+}
+
+fn set_detents(s: Slider&, raw_detents: const f64[:]) {
+    s.detents = normalize_detents(s.min_val, s.max_val, s.step, raw_detents);
+}
+
+fn with_detents(s: Slider, raw_detents: const f64[:]) -> Slider {
+    var out = s;
+    out.set_detents(raw_detents);
+    out
+}
+
+// Preserves '-' for negative fractions (-1 < v < 0, e.g. -0.5 -> "-0.5").
 fn format_slider_val(prefix: const u8[:], suffix: const u8[:], v: f64) -> u8[>..] {
     var out: u8[>..] = [];
+    let clean = if is_finite(v) { v } else { 0.0 };
+    let v100 = round(clean * 100.0) as i64;
+    let neg = v100 < 0;
+    let mag100 = if neg { -v100 } else { v100 };
+    let whole = mag100 / 100;
+    let frac = mag100 % 100;
+
+    if neg { out.push('-'); }
     out.append(prefix);
-    let rounded = round(v) as i64;
-    if abs(v - rounded) < 0.001 {
-        let neg = rounded < 0;
-        let mag = if neg { -rounded } else { rounded };
-        if neg { out.push('-'); }
-        let digits = str(mag);
-        if prefix == "$" {
-            for i in 0..digits.len {
-                if i > 0 && ((digits.len - i) % 3) == 0 { out.push(','); }
-                out.push(digits[i]);
-            }
-        } else {
-            out.append(digits);
+    let digits = str(whole);
+    if prefix == "$" {
+        var i: i64 = 0;
+        while i < digits.len {
+            if i > 0 && ((digits.len - i) % 3) == 0 { out.push(','); }
+            out.push(digits[i]);
+            i += 1;
         }
     } else {
-        let v100 = round(v * 100.0) as i64;
-        let whole = v100 / 100;
-        let frac = abs(v100 % 100);
+        out.append(digits);
+    }
+    if frac != 0 {
         if frac % 10 == 0 {
-            format(out, whole, ".", frac / 10);
+            format(out, ".", frac / 10);
         } else if frac < 10 {
-            format(out, whole, ".0", frac);
+            format(out, ".0", frac);
         } else {
-            format(out, whole, ".", frac);
+            format(out, ".", frac);
         }
     }
     out.append(suffix);
     out
 }
 
-fn snap_step(s: const Slider&, raw: f64) -> f64 {
-    let snapped = s.min_val + round((raw - s.min_val) / s.step) * s.step;
-    min(s.max_val, max(s.min_val, snapped))
+fn slider_elastic(outside: f64, rm: bool) -> f64 {
+    if rm { return 0.0; }
+    outside * 0.55 / (1.0 + abs(outside) * 0.55 / 9.0)
 }
 
-fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, bool {
+fn slider_invert_elastic(res: f64) -> f64 {
+    let clamped = clamp(res, -8.5, 8.5);
+    let denom = 0.55 * (1.0 - abs(clamped) / 9.0);
+    if denom <= 0.001 { return clamped / 0.55; }
+    clamped / denom
+}
+
+fn render(s: Slider&, ui: kui_ui::Ui&, detents_in: const f64[:] = []) -> kui_ui::El, bool {
     let p = kui::paint_get();
     let r = kui::surface_radius();
-    let rm = kui::disabled_motion();
+    let rm = kui::disabled_motion() || ui.reduced_motion;
     let base = kui_ui::eid_hash(s.id_str);
     let track_id = kui_ui::eid_child(base, "track");
     let thumb0_id = kui_ui::eid_child(base, "thumb0");
     let thumb1_id = kui_ui::eid_child(base, "thumb1");
     let drag_id = kui_ui::eid_child(base, "drag");
+    let grab_id = kui_ui::eid_child(base, "grab");
     let pos0_id = kui_ui::eid_child(base, "pos0");
     let pos1_id = kui_ui::eid_child(base, "pos1");
 
+    let active_detents: f64[..64] = if detents_in.len > 0 {
+        normalize_detents(s.min_val, s.max_val, s.step, detents_in)
+    } else {
+        normalize_detents(s.min_val, s.max_val, s.step, s.detents)
+    };
+
     let span = max(0.0001, s.max_val - s.min_val);
     let tb = ui.bounds_of(track_id);
-    let rail_w: f32 = if tb.size.width > 24.0 { tb.size.width - 22.0 } else { max(120.0, s.width - 22.0) };
+    let rail_w: f32 = if tb.size.width > 24.0 { tb.size.width - 22.0 } else { max(80.0, s.width - 22.0) };
     let rail_left: f32 = tb.origin.x + 11.0;
 
     // Load drag state: int_val = -1 (none), 0 (low), 1 (high); float_val = last_thumb
     var drag_thumb: i64 = -1;
     var last_thumb: i64 = 0;
+    var grab_offset: f32 = 0.0;
+    var last_ptr_f: f32 = 0.0;
+    var last_vel_f: f32 = 0.0;
     {
         let ds .= ui.state_of(drag_id);
         if !ds.initialized {
@@ -127,41 +252,96 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
         drag_thumb = ds.int_val;
         last_thumb = round(ds.float_val) as i64;
     }
+    {
+        let gs .= ui.state_of(grab_id);
+        grab_offset = gs.float_val;
+        last_ptr_f = gs.float_val2;
+        last_vel_f = gs.scroll_x;
+    }
 
     var changed = false;
     var active_stretch_frac: f32 = -999.0;
+    var released_thumb: i64 = -1;
+    var release_vel: f32 = 0.0;
+    let prev_low_snapshot = s.value.low;
+    let prev_high_snapshot = s.value.high;
 
     let pressing_slider = ui.mouse_down_left && (ui.dragging_eid == track_id || ui.dragging_eid == thumb0_id || ui.dragging_eid == thumb1_id);
     let clicked_slider = ui.was_clicked(track_id) || ui.was_clicked(thumb0_id) || ui.was_clicked(thumb1_id);
 
     if (pressing_slider || clicked_slider) && tb.size.width > 24.0 {
         let raw_f = ((ui.mouse_pos.x - rail_left) / max(1.0, rail_w)) as f64;
-        let raw_v = s.min_val + raw_f * span;
+        let raw_v_initial = s.min_val + raw_f * span;
 
         if drag_thumb < 0 {
             if ui.dragging_eid == thumb1_id && s.value.has_high {
                 drag_thumb = 1;
             } else if ui.dragging_eid == thumb0_id {
                 drag_thumb = 0;
-            } else if s.value.has_high && abs(s.value.high - raw_v) < abs(s.value.low - raw_v) {
+            } else if s.value.has_high && abs(s.value.high - raw_v_initial) < abs(s.value.low - raw_v_initial) {
                 drag_thumb = 1;
             } else {
                 drag_thumb = 0;
             }
             last_thumb = drag_thumb;
+
+            // Focus active thumb on pointer capture (matches Rust slider.rs:216)
+            ui.set_focus(if drag_thumb == 1 { thumb1_id } else { thumb0_id }, false);
+
+            // Compute grab-offset inversion so re-grabbing mid-return from overscroll never jumps!
+            let pid = if drag_thumb == 1 { pos1_id } else { pos0_id };
+            var cur_disp_f: f32 = raw_f as f32;
+            {
+                let ps .= ui.state_of(pid);
+                if ps.initialized {
+                    let pv, _ = ps.primary_slide.value(rm);
+                    cur_disp_f = pv;
+                }
+            }
+            let is_thumb_hit = (drag_thumb == 0 && ui.dragging_eid == thumb0_id)
+                || (drag_thumb == 1 && ui.dragging_eid == thumb1_id);
+            if is_thumb_hit {
+                let is_hi = drag_thumb == 1 && s.value.has_high;
+                let lo_f = (((if is_hi { s.value.low } else { s.min_val }) - s.min_val) / span) as f32;
+                let hi_f = (((if is_hi { s.max_val } else if s.value.has_high { s.value.high } else { s.max_val }) - s.min_val) / span) as f32;
+                let clamped_disp = clamp(cur_disp_f, lo_f, hi_f);
+                let overscroll_px = (cur_disp_f - clamped_disp) * rail_w;
+                let eff_f = if abs(overscroll_px) > 0.01 {
+                    clamped_disp + slider_invert_elastic(overscroll_px) / max(1.0, rail_w)
+                } else {
+                    cur_disp_f
+                };
+                grab_offset = (eff_f - raw_f) as f32;
+            } else {
+                grab_offset = 0.0;
+            }
+            s.vel.begin_drag(raw_f as f32);
+            last_ptr_f = raw_f as f32;
+            last_vel_f = 0.0;
+        } else {
+            s.vel.update_drag(raw_f as f32);
+            let dt_vel = (raw_f as f32) - last_ptr_f;
+            last_ptr_f = raw_f as f32;
+            last_vel_f = if abs(s.vel.velocity) > 0.001 { s.vel.velocity } else { dt_vel * 60.0 };
         }
 
-        // Apply optional detent snapping (within 8px)
+        let eff_f = raw_f + grab_offset;
+        let raw_v = s.min_val + eff_f * span;
+
+        // Only snap to detents when pointer is INSIDE [min_val, max_val] (matches Rust slider.rs!)
         var target_v = raw_v;
-        if detents.len > 0 {
+        if active_detents.len > 0 && raw_v >= s.min_val && raw_v <= s.max_val {
             let tol = span * 8.0 / max(1.0, rail_w);
             var best_d = tol + 1.0;
-            for dv in detents {
+            var di: i64 = 0;
+            while di < active_detents.len {
+                let dv = active_detents[di];
                 let d = abs(dv - raw_v);
                 if d <= tol && d < best_d {
                     best_d = d;
                     target_v = dv;
                 }
+                di += 1;
             }
         }
 
@@ -170,68 +350,107 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
         let stop_hi = if is_high { s.max_val } else if s.value.has_high { s.value.high } else { s.max_val };
         let clamped_stop = min(stop_hi, max(stop_lo, target_v));
 
-        // Elastic overscroll past stop (exact upstream formula: outside * 0.55 / (1 + |outside| * 0.55 / 9))
+        // Elastic overscroll past stop (disabled under reduced motion)
         let outside = (target_v - clamped_stop) / span * rail_w;
-        let resistance = if rm { 0.0 } else { outside * 0.55 / (1.0 + abs(outside) * 0.55 / 9.0) };
-        active_stretch_frac = (((clamped_stop - s.min_val) / span) + resistance / rail_w) as f32;
+        let resistance = slider_elastic(outside, rm);
+        active_stretch_frac = (((clamped_stop - s.min_val) / span) + resistance / max(1.0, rail_w)) as f32;
 
         let snapped = min(stop_hi, max(stop_lo, snap_step(s, target_v)));
         if is_high {
-            if abs(snapped - s.value.high) > 0.0001 {
+            if abs(snapped - s.value.high) > 0.000001 {
                 s.value.high = snapped;
                 changed = true;
             }
         } else {
-            if abs(snapped - s.value.low) > 0.0001 {
+            if abs(snapped - s.value.low) > 0.000001 {
                 s.value.low = snapped;
+                if !s.value.has_high { s.value.high = snapped; }
                 changed = true;
             }
         }
 
         if !pressing_slider {
+            released_thumb = drag_thumb;
+            release_vel = s.vel.end_drag();
+            if abs(release_vel) < 0.001 { release_vel = last_vel_f; }
             drag_thumb = -1;
+            grab_offset = 0.0;
             let ds .= ui.state_of(drag_id);
             ds.clock.restart(rm);
         }
     } else if !ui.mouse_down_left && drag_thumb >= 0 {
+        released_thumb = drag_thumb;
+        release_vel = s.vel.end_drag();
+        if abs(release_vel) < 0.001 { release_vel = last_vel_f; }
+        // Coarse-step flick projection on release
+        if !rm && abs(release_vel) > 0.8 && (s.step / span) >= 0.02 {
+            let is_high = released_thumb == 1 && s.value.has_high;
+            let cur_v = if is_high { s.value.high } else { s.value.low };
+            let stop_lo = if is_high { s.value.low } else { s.min_val };
+            let stop_hi = if is_high { s.max_val } else if s.value.has_high { s.value.high } else { s.max_val };
+            let proj = min(stop_hi, max(stop_lo, snap_step(s, cur_v + release_vel * 0.09 * span)));
+            if is_high {
+                if abs(proj - s.value.high) > 0.000001 { s.value.high = proj; changed = true; }
+            } else {
+                if abs(proj - s.value.low) > 0.000001 {
+                    s.value.low = proj;
+                    if !s.value.has_high { s.value.high = proj; }
+                    changed = true;
+                }
+            }
+        }
         drag_thumb = -1;
+        grab_offset = 0.0;
         let ds .= ui.state_of(drag_id);
         ds.clock.restart(rm);
     }
 
-    // Keyboard support on focused thumbs
+    // Keyboard support on focused thumbs (including Shift = 10x step!)
     let f0 = ui.is_focused(thumb0_id);
     let f1 = s.value.has_high && ui.is_focused(thumb1_id);
     if f0 || f1 {
         let is_high = f1;
-        let cur = if is_high { s.value.high } else { s.value.low };
-        var next = cur;
-        var key_hit = false;
-        if ui.key_pressed_named("Left") || ui.key_pressed_named("Down") {
-            next = cur - s.step;
-            key_hit = true;
-        } else if ui.key_pressed_named("Right") || ui.key_pressed_named("Up") {
-            next = cur + s.step;
-            key_hit = true;
-        } else if ui.key_pressed_named("Home") {
-            next = s.min_val;
-            key_hit = true;
-        } else if ui.key_pressed_named("End") {
-            next = s.max_val;
-            key_hit = true;
-        }
-        if key_hit {
-            let stop_lo = if is_high { s.value.low } else { s.min_val };
-            let stop_hi = if is_high { s.max_val } else if s.value.has_high { s.value.high } else { s.max_val };
-            let snapped = min(stop_hi, max(stop_lo, snap_step(s, next)));
-            if is_high {
-                if abs(snapped - s.value.high) > 0.0001 { s.value.high = snapped; changed = true; }
-            } else {
-                if abs(snapped - s.value.low) > 0.0001 { s.value.low = snapped; changed = true; }
+        var ei: i64 = 0;
+        while ei < ui.events.len {
+            let ev = ui.events[ei];
+            if ev.kind == kui_ui::UiEventKind.KeyDown {
+                let k = ui.event_key_name(ev);
+                let mult: f64 = if ev.shift { 10.0 } else { 1.0 };
+                let cur = if is_high { s.value.high } else { s.value.low };
+                let stop_lo = if is_high { s.value.low } else { s.min_val };
+                let stop_hi = if is_high { s.max_val } else if s.value.has_high { s.value.high } else { s.max_val };
+                var next = cur;
+                var key_hit = false;
+                if k == "Left" || k == "Down" {
+                    next = cur - s.step * mult;
+                    key_hit = true;
+                } else if k == "Right" || k == "Up" {
+                    next = cur + s.step * mult;
+                    key_hit = true;
+                } else if k == "Home" {
+                    next = stop_lo;
+                    key_hit = true;
+                } else if k == "End" {
+                    next = stop_hi;
+                    key_hit = true;
+                }
+                if key_hit {
+                    let snapped = min(stop_hi, max(stop_lo, snap_step(s, next)));
+                    if is_high {
+                        if abs(snapped - s.value.high) > 0.000001 { s.value.high = snapped; changed = true; }
+                    } else {
+                        if abs(snapped - s.value.low) > 0.000001 {
+                            s.value.low = snapped;
+                            if !s.value.has_high { s.value.high = snapped; }
+                            changed = true;
+                        }
+                    }
+                    last_thumb = if is_high { 1 } else { 0 };
+                    let ds .= ui.state_of(drag_id);
+                    ds.clock.restart(rm);
+                }
             }
-            last_thumb = if is_high { 1 } else { 0 };
-            let ds .= ui.state_of(drag_id);
-            ds.clock.restart(rm);
+            ei += 1;
         }
     }
 
@@ -244,6 +463,12 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
         let lt, la = ds.clock.time(0.70, rm);
         linger = lt < 0.70 && la;
         if la { need_anim = true; }
+    }
+    {
+        let gs .= ui.state_of(grab_id);
+        gs.float_val = grab_offset;
+        gs.float_val2 = last_ptr_f;
+        gs.scroll_x = last_vel_f;
     }
 
     let target_f0 = ((s.value.low - s.min_val) / span) as f32;
@@ -260,6 +485,8 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
         }
         if drag_thumb == 0 && active_stretch_frac > -100.0 {
             p0.primary_slide.reset(active_stretch_frac);
+        } else if released_thumb == 0 {
+            p0.primary_slide.release(target_f0, release_vel, 0.26, rm);
         } else {
             p0.primary_slide.duration(target_f0, 0.26, rm);
         }
@@ -283,6 +510,8 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
         }
         if drag_thumb == 1 && active_stretch_frac > -100.0 {
             p1.primary_slide.reset(active_stretch_frac);
+        } else if released_thumb == 1 {
+            p1.primary_slide.release(target_f1, release_vel, 0.26, rm);
         } else {
             p1.primary_slide.duration(target_f1, 0.26, rm);
         }
@@ -325,9 +554,10 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
                 .bg(p.bright)
         );
 
-    // Optional detent ticks
-    for dv in detents {
-        let df = kui_ui::clamp01(((dv - s.min_val) / span) as f32);
+    // Normalized detent ticks
+    var dti: i64 = 0;
+    while dti < active_detents.len {
+        let df = kui_ui::clamp01(((active_detents[dti] - s.min_val) / span) as f32);
         rail = rail.child(
             kui_ui::div(ui)
                 .absolute()
@@ -337,29 +567,46 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
                 .h(9.0)
                 .bg(p.faint)
         );
+        dti += 1;
     }
 
-    // Thumbs + floating value bubbles
+    let dir0: f32 = if s.value.low < prev_low_snapshot || s.value.low < s.prev_low { -1.0 } else { 1.0 };
+    let dir1: f32 = if s.value.high < prev_high_snapshot || s.value.high < s.prev_high { -1.0 } else { 1.0 };
+    let dir_readout: f32 = if s.value.low < prev_low_snapshot || s.value.high < prev_high_snapshot { -1.0 } else { 1.0 };
+    if changed {
+        s.prev_low = prev_low_snapshot;
+        s.prev_high = prev_high_snapshot;
+    }
+
+    // Thumbs + measured floating value bubbles with RollingValue & full numeric ARIA
     let thumb_count: i64 = if s.value.has_high { 2 } else { 1 };
-    for ti in 0..thumb_count {
+    var ti: i64 = 0;
+    while ti < thumb_count {
         let is_high = ti == 1;
         let anchor = if is_high { frac1 } else { frac0 };
         let lift = if is_high { bubble1 } else { bubble0 };
         let active = drag_thumb == ti;
         let val = if is_high { s.value.high } else { s.value.low };
+        let stop_lo = if is_high { s.value.low } else { s.min_val };
+        let stop_hi = if is_high { s.max_val } else if s.value.has_high { s.value.high } else { s.max_val };
         let grow_f: f32 = if active { 0.16 * lift } else { 0.0 };
         let side: f32 = 22.0 * (1.0 + grow_f);
         let tid = if is_high { thumb1_id } else { thumb0_id };
         let val_str = format_slider_val(s.prefix, s.suffix, val);
 
-        if lift > 0.02 {
-            let bw: f32 = max(44.0, (val_str.len as f32) * 8.4 + 16.0);
+        if lift > 0.0 {
+            let bw: f32 = max(36.0, ceil(kui::label_advance(val_str, 14.0)) + 16.0);
             let cx = kui_ui::clampf(anchor * rail_w, bw * 0.5, max(bw * 0.5, rail_w - bw * 0.5));
+            let b_lbl = if is_high {
+                kui::rolling_value_label(s.rolling_b1, ui, val_str, dir1)
+            } else {
+                kui::rolling_value_label(s.rolling_b0, ui, val_str, dir0)
+            };
             rail = rail.child(
                 kui_ui::div(ui)
                     .absolute()
                     .left(cx - bw * 0.5)
-                    .top(-28.0 + (1.0 - lift) * 5.0)
+                    .top(-31.0 + (1.0 - lift) * 5.0)
                     .h(26.0)
                     .w(bw)
                     .flex_row()
@@ -368,7 +615,9 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
                     .rounded(r)
                     .bg(p.bright)
                     .opacity(lift)
-                    .child(kui_ui::text_el(ui, val_str).text_size(13.0).font_medium().text_color(p.inverse).whitespace_nowrap())
+                    .text_size(14.0)
+                    .text_color(p.inverse)
+                    .child(b_lbl)
             );
         }
 
@@ -376,19 +625,25 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
             .id_u64(tid)
             .role(kgpui::Role.Slider)
             .aria_label(s.label)
+            .aria_value(val_str)
+            .aria_numeric_value(val)
+            .aria_min_numeric_value(stop_lo)
+            .aria_max_numeric_value(stop_hi)
+            .aria_numeric_value_step(s.step)
             .tab_index(0)
             .absolute()
-            .top(16.5 - side * 0.5)
+            .top(16.0 - side * 0.5)
             .left(anchor * rail_w - side * 0.5)
             .size(side)
             .rounded_full()
             .bg(p.panel)
             .border_1()
-            .border_color(if active { p.bright } else { p.faint })
+            .border_color(p.faint)
             .shadow_sm()
             .cursor_pointer()
             .focus_ring(p.focus);
         rail = rail.child(thumb);
+        ti += 1;
     }
 
     var readout: u8[>..] = [];
@@ -408,8 +663,14 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
         .items_center()
         .justify_between()
         .gap(12.0)
-        .child(kui_ui::text_el(ui, s.label).text_size(14.0).font_medium().text_color(p.ink))
-        .child(kui_ui::text_el(ui, readout).text_size(14.0).font_mono().text_color(p.secondary).whitespace_nowrap().flex_none());
+        .child(kui_ui::text_el(ui, s.label).text_size(14.0).text_color(p.ink))
+        .child(
+            kui_ui::div(ui)
+                .flex_none()
+                .text_size(14.0)
+                .text_color(p.ink)
+                .child(kui::rolling_value_label(s.rolling_readout, ui, readout, dir_readout))
+        );
 
     let track_wrap = kui_ui::div(ui)
         .id_u64(track_id)
@@ -432,72 +693,46 @@ fn render(s: Slider&, ui: kui_ui::Ui&, detents: const f64[:]) -> kui_ui::El, boo
     return el, changed;
 }
 
+var budget_demos: Slider[24] = [Slider { id_str: "kui-slider-budget", label: "Budget", .. }; 24];
+var volume_demos: Slider[24] = [Slider { id_str: "kui-slider-volume", label: "Volume", .. }; 24];
+var prior_vols: f64[24] = [60.0; 24];
+
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
-    let r = kui::surface_radius();
     let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
-    let w_px: f32 = min(420.0, max(300.0, ui.viewport_w - 48.0));
+    let slot = max(0, min(23, ui.preview_slot));
+    let budget .= budget_demos[slot];
+    let volume .= volume_demos[slot];
 
-    let bud_sid = kui_ui::eid_hash("demo:slider:budget:state");
-    let vol_sid = kui_ui::eid_hash("demo:slider:volume:state");
     let mute_id = kui_ui::eid_hash("demo:slider:mute");
+    let w_px: f32 = min(420.0, max(1.0, ui.viewport_w - 16.0));
 
-    var bud_lo: f64 = 2000.0;
-    var bud_hi: f64 = 8000.0;
-    {
-        let st .= ui.state_of(bud_sid);
-        if !st.initialized {
-            st.initialized = true;
-            st.float_val = 2000.0;
-            st.float_val2 = 8000.0;
-        }
-        bud_lo = st.float_val;
-        bud_hi = st.float_val2;
+    if ui.begin_demo("demo:slider:session") {
+        budget = new("kui-slider-budget", "Budget", 0.0, 10000.0, 250.0, SlideValue { low: 2000.0, high: 8000.0, has_high: true })
+            .with_prefix("$");
+        volume = new("kui-slider-volume", "Volume", 0.0, 100.0, 1.0, SlideValue { low: 60.0, high: 60.0, has_high: false })
+            .with_suffix("%");
+        prior_vols[slot] = 60.0;
     }
 
-    var vol_v: f64 = 60.0;
-    var prior_vol: f64 = 60.0;
-    {
-        let st .= ui.state_of(vol_sid);
-        if !st.initialized {
-            st.initialized = true;
-            st.float_val = 60.0;
-            st.float_val2 = 60.0;
-        }
-        vol_v = st.float_val;
-        prior_vol = st.float_val2;
-    }
+    budget.label = kui::tr(ui, "Budget", "预算");
+    budget.width = w_px;
+    volume.label = kui::tr(ui, "Volume", "音量");
+    volume.width = w_px;
 
     if ui.was_clicked(mute_id) {
-        if vol_v > 0.0 {
-            prior_vol = vol_v;
-            vol_v = 0.0;
+        if volume.value.low > 0.0 {
+            prior_vols[slot] = volume.value.low;
+            let _ = volume.set_low(0.0);
         } else {
-            vol_v = max(1.0, prior_vol);
+            let _ = volume.set_low(max(1.0, prior_vols[slot]));
         }
     }
 
-    var budget = new("kui-slider-budget", kui::tr(ui, "Budget", "预算"), 0.0, 10000.0, 250.0, SlideValue { low: bud_lo, high: bud_hi, has_high: true })
-        .with_prefix("$");
-    budget.width = w_px;
     let empty_detents: f64[0] = [];
     let bud_el, _ = budget.render(ui, empty_detents);
-
-    var volume = new("kui-slider-volume", kui::tr(ui, "Volume", "音量"), 0.0, 100.0, 1.0, SlideValue { low: vol_v, high: vol_v, has_high: false })
-        .with_suffix("%");
-    volume.width = w_px;
     let vol_el, _ = volume.render(ui, empty_detents);
-
-    {
-        let st .= ui.state_of(bud_sid);
-        st.float_val = budget.value.low as f32;
-        st.float_val2 = budget.value.high as f32;
-    }
-    {
-        let st .= ui.state_of(vol_sid);
-        st.float_val = volume.value.low as f32;
-        st.float_val2 = prior_vol as f32;
-    }
+    if volume.value.low > 0.0 { prior_vols[slot] = volume.value.low; }
 
     // Exact 32 shortlisted studio prices from upstream family_story/forms.rs
     let prices: i64[32] = [
@@ -506,9 +741,11 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         7500, 7900, 8000, 8200, 8700, 9300, 10000,
     ];
     var matching: i64 = 0;
-    for pr in prices {
-        let pf = pr as f64;
+    var pi: i64 = 0;
+    while pi < 32 {
+        let pf = prices[pi] as f64;
         if pf >= budget.value.low && pf <= budget.value.high { matching += 1; }
+        pi += 1;
     }
     let studio_note = if zh {
         str("32 家候选工作室中有 ", matching, " 家报价在此范围内")
@@ -516,63 +753,32 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         str(matching, " of 32 shortlisted studios quote in this range")
     };
 
-    let marks: const u8[:][5] = ["0%", "25%", "50%", "75%", "100%"];
+    let marks: (const u8[:])[5] = ["0%", "25%", "50%", "75%", "100%"];
     var mark_row = kui_ui::div(ui).w_full().flex_row().items_center().justify_between();
-    for m in marks {
-        mark_row = mark_row.child(kui_ui::text_el(ui, m).text_size(12.0).text_color(p.faint));
+    var mi: i64 = 0;
+    while mi < 5 {
+        mark_row = mark_row.child(kui_ui::text_el(ui, marks[mi]).text_size(12.0).text_color(p.faint));
+        mi += 1;
     }
 
-    let mute_btn = kui_ui::div(ui)
-        .id_u64(mute_id)
-        .role(kgpui::Role.Button)
-        .aria_label(kui::tr(ui, "Mute / unmute", "静音／恢复"))
-        .tab_index(0)
-        .h(34.0)
-        .px_pad(14.0)
-        .rounded(r)
-        .bg(p.panel)
-        .border_1()
-        .border_color(p.line)
-        .hover_bg(p.hover)
-        .cursor_pointer()
-        .focus_ring(p.focus)
-        .flex_none()
-        .flex_row()
-        .items_center()
-        .justify_center()
-        .child(
-            kui_ui::text_el(ui, kui::tr(ui, "Mute / unmute", "静音／恢复"))
-                .text_size(13.0)
-                .font_medium()
-                .text_color(p.ink)
-                .whitespace_nowrap()
-        );
+    let mute_btn = kui::form_button(ui, mute_id, kui::tr(ui, "Mute / unmute", "静音／恢复"));
 
-    kui_ui::div(ui)
-        .w(w_px)
-        .max_w(420.0)
-        .flex_col()
-        .gap(20.0)
+    kui::form_section(ui, w_px)
+        .gap(16.0)
         .child(
-            kui_ui::div(ui)
+            kui::form_col(ui, 4.0)
                 .w_full()
-                .flex_col()
-                .gap(4.0)
                 .child(bud_el)
-                .child(kui_ui::text_el(ui, studio_note).text_size(12.0).text_color(p.secondary))
+                .child(kui::form_hint(ui, studio_note))
         )
         .child(
-            kui_ui::div(ui)
+            kui::form_col(ui, 2.0)
                 .w_full()
-                .flex_col()
-                .gap(2.0)
                 .child(vol_el)
                 .child(mark_row)
         )
         .child(
-            kui_ui::div(ui)
-                .flex_row()
-                .items_center()
+            kui::form_row(ui, 0.0)
                 .child(mute_btn)
         )
 }

@@ -2373,7 +2373,7 @@ fn handle_interactions(st: DecisionTree&, ui: kui_ui::Ui&, base: u64) {
             Changed => {
                 handled_key = true;
             },
-            None => {},
+            _ => {},
         }
     }
 

@@ -845,7 +845,7 @@ fn update_interactions(card: ApprovalCard&, ui: kui_ui::Ui&, base: u64, rm: bool
                 Changed => {
                     handled_key = true;
                 },
-                None => {},
+                _ => {},
             }
         }
 
