@@ -1,6 +1,6 @@
 # 组件核对范围
 
-[逐项核对表](../COMPONENT-PARITY.md) 记录每个组件对应的 Rust 和 K 入口。143 个组件有布局、动效和交互三类记录，253 个仍需逐项验证。基础包另列，不计入组件数量。
+[逐项核对表](../COMPONENT-PARITY.md) 记录每个组件对应的 Rust 和 K 入口。173 个组件有布局、动效和交互三类记录，223 个仍需逐项验证。基础包另列，不计入组件数量。
 
 ## 源码索引
 
@@ -105,3 +105,4 @@ k run tools/interaction-probe/main.k -- agent-inbox
 
 - [思考过程](../../registry/components/reasoning_block.k) 已按 Rust `ExplanationNote` 与 `ReasoningDemo` 完成 1:1 纯 K 重写，默认从 `Live` 流式状态启动，补齐逐字扫光、`RollingNumber` 秒表、2 行溢出渐变遮罩与异步复制回执，并已计入三项核对完成数。
 - Batch 6（18 个可观测性、检视动效、AI 对话与工作区表单组件：`step-console`、`log-stream`、`packet-dissector`、`inspect-agent-card`、`inspect-composer`、`ai-answer`、`chat-composer`、`cited-answer`、`model-picker`、`thinking-state`、`writing-assistant`、`command-menu`、`integration-picker`、`billing-schedule`、`integration-settings`、`prompt-library`、`stepper-form`、`dropzone`）已完成 1:1 纯 K 重写：116 项新增与全局测试全部通过（0 警告），18/18 独立 `verify-copies.sh` 安装校验通过，并完成 54 张桌面 `1280×760`、手机 `390×760` 及实机点击/输入/浮层/键盘交互截图与 Rust WASM 逐项比对，累计已核对组件推进至 `113 / 396`。
+- Batch 8（30 个智能体系统组件：`agent-timing`、`agent-trail`、`agent-tree`、`agent-workbench`、`approval-card`、`approval-gates`、`autonomy-dial`、`away-summary`、`collaboration-stream`、`commit-trail`、`conflict-radar`、`context-compaction`、`context-map`、`cost-waterfall`、`decision-card`、`decision-tree`、`delegate-board`、`diff-timeline`、`fallback-chain`、`fan-out-grid`、`flow-builder`、`handoff-swimlanes`、`inline-diff`、`judge-bracket`、`memory-graph`、`memory-panel`、`model-router`、`parallel-attempts`、`permission-request`、`plan-vs-actual`）已完成 1:1 纯 K 重写：30 份新增专项回归测试及全局 `all_components_test`/`story_parity_test` 全部通过（0 警告），30/30 独立 `verify-copies.sh` 安装编译校验通过，并完成 90 张桌面 `1280×760`、手机 `390×760` 与实机点击/拖拽/编辑/浮层/键盘交互截图的逐项人工目视比对（顺手修复 `handoff-swimlanes` 门控胶囊 `92px -> 104px` 截断），累计已核对组件推进至 `173 / 396`（剩余 `223` 项）。
