@@ -144,16 +144,26 @@ fn render_circular_pixel_mark(
         .child(grid)
 }
 
-// Trace a left-rounded, right-square capsule path (`top_right = 0, bottom_right = 0`) for seamless fade join.
-fn trace_left_capsule(pb: kui_ui::PathBuilder&, x0: f32, y0: f32, w: f32, h: f32) {
-    let r = min(h * 0.5, w * 0.5);
-    let pi_f = PI as f32;
-    pb.reset();
-    pb.move_to(kui_ui::point(x0 + w, y0));
-    pb.line_to(kui_ui::point(x0 + r, y0));
-    pb.add_arc(x0 + r, y0 + r, r, -pi_f * 0.5, -pi_f * 1.5, 18);
-    pb.line_to(kui_ui::point(x0 + w, y0 + h));
-    pb.close();
+let PP_CAP_TEX_W: i32 = 240;
+let PP_CAP_TEX_H: i32 = 72;
+var pp_cap_tex: u8[69120] = [0; 69120];
+
+fn pp_clamp_u8(v: f32) -> u8 {
+    let c = kui_ui::clamp01(v) * 255.0 + 0.5;
+    if c <= 0.0 { return 0; }
+    if c >= 255.0 { return 255; }
+    c as u8
+}
+
+fn pp_left_capsule_sdf(x: f32, y: f32, h: f32) -> f32 {
+    let r = h * 0.5;
+    let ax = r - x;
+    let ay = abs(y - r);
+    if ax > 0.0 {
+        sqrt(ax * ax + ay * ay) - r
+    } else {
+        ay - r
+    }
 }
 
 // Paint the `68px` capsule card whose right `135px` tail smoothly fades to transparency with ZERO seam.
@@ -165,57 +175,86 @@ fn render_fading_capsule(
     border_col: kgpui::Hsla,
     shadow_col: kgpui::Hsla,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
-    var pb = kui_ui::PathBuilder { .. };
     let r = h * 0.5;
-    let fade_w = min(135.0, w * 0.35);
+    let fade_w = max(1.0, min(135.0, w * 0.35));
     let solid_w = max(r + 8.0, w - fade_w);
+    let out_h = h + 6.0;
+    let aa = max(1.0, max(w / (PP_CAP_TEX_W as f32), out_h / (PP_CAP_TEX_H as f32))) * 0.95;
 
-    // Shadow under solid left capsule (square right edge -> seamless join!)
-    trace_left_capsule(pb, 2.0, 5.0, solid_w - 2.0, h - 2.0);
-    pb.fill_into(dl, shadow_col);
+    let bg_rgba = kui_ui::to_rgba(card_bg);
+    let bd_rgba = kui_ui::to_rgba(border_col);
+    let sh_rgba = kui_ui::to_rgba(shadow_col);
 
-    // Solid left capsule body (square right edge -> seamless join!)
-    trace_left_capsule(pb, 0.0, 0.0, solid_w + 0.4, h);
-    pb.fill_into(dl, card_bg);
+    var py: i32 = 0;
+    while py < PP_CAP_TEX_H {
+        let y = (py + 0.5) * (out_h / (PP_CAP_TEX_H as f32));
+        var px: i32 = 0;
+        while px < PP_CAP_TEX_W {
+            let x = (px + 0.5) * (w / (PP_CAP_TEX_W as f32));
+            let idx = ((py as i64) * (PP_CAP_TEX_W as i64) + (px as i64)) * 4;
+            let fade: f32 = if x <= solid_w {
+                1.0
+            } else {
+                let u = kui_ui::clamp01((x - solid_w) / fade_w);
+                (1.0 - u) * (1.0 - u)
+            };
+            if fade <= 0.002 {
+                pp_cap_tex[idx] = 0;
+                pp_cap_tex[idx + 1] = 0;
+                pp_cap_tex[idx + 2] = 0;
+                pp_cap_tex[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
 
-    // Crisp left + top + bottom border along solid portion
-    pb.reset();
-    pb.move_to(kui_ui::point(solid_w, 0.5));
-    pb.line_to(kui_ui::point(r, 0.5));
-    pb.add_arc(r, r, r - 0.5, -(PI as f32) * 0.5, -(PI as f32) * 1.5, 18);
-    pb.line_to(kui_ui::point(solid_w, h - 0.5));
-    pb.stroke_into(dl, 1.0, border_col);
+            let sh_sd = pp_left_capsule_sdf(x - 1.0, y - 3.5, h);
+            let sh_fall = kui_ui::clamp01(1.0 - max(0.0, sh_sd) / 5.5);
+            let sa0 = sh_rgba.a * sh_fall * sh_fall;
+            var pr = sh_rgba.r * sa0;
+            var pg = sh_rgba.g * sa0;
+            var pb_c = sh_rgba.b * sa0;
+            var pa = sa0;
 
-    // Smooth 24-slice horizontal fade-out tail on the right
-    let slices: i64 = 24;
-    let slice_w = fade_w / slices;
-    for i in 0..slices {
-        let u = (i + 0.5) / (slices as f32);
-        let fade = (1.0 - u) * (1.0 - u);
-        if fade <= 0.004 { continue; }
-        let sx = solid_w + i * slice_w;
-        let sw = slice_w + 0.45;
-        pb.reset();
-        pb.add_rect(sx, 5.0, sw, h - 2.0);
-        pb.fill_into(dl, shadow_col.with_alpha(shadow_col.a * fade));
+            let sd = pp_left_capsule_sdf(x, y, h);
+            let body_cov = kui_ui::clamp01(0.5 - sd / aa);
+            let sa1 = bg_rgba.a * body_cov;
+            if sa1 > 0.0005 {
+                let inv1 = 1.0 - sa1;
+                pr = bg_rgba.r * sa1 + pr * inv1;
+                pg = bg_rgba.g * sa1 + pg * inv1;
+                pb_c = bg_rgba.b * sa1 + pb_c * inv1;
+                pa = sa1 + pa * inv1;
+            }
 
-        pb.reset();
-        pb.add_rect(sx, 0.0, sw, h);
-        pb.fill_into(dl, card_bg.with_alpha(card_bg.a * fade));
+            let bdr_cov = kui_ui::clamp01(1.0 - abs(sd + 0.55) / max(0.75, aa * 0.78)) * body_cov;
+            let sa2 = bd_rgba.a * bdr_cov;
+            if sa2 > 0.0005 {
+                let inv2 = 1.0 - sa2;
+                pr = bd_rgba.r * sa2 + pr * inv2;
+                pg = bd_rgba.g * sa2 + pg * inv2;
+                pb_c = bd_rgba.b * sa2 + pb_c * inv2;
+                pa = sa2 + pa * inv2;
+            }
 
-        pb.reset();
-        pb.move_to(kui_ui::point(sx, 0.5));
-        pb.line_to(kui_ui::point(sx + sw, 0.5));
-        pb.stroke_into(dl, 1.0, border_col.with_alpha(border_col.a * fade));
-
-        pb.reset();
-        pb.move_to(kui_ui::point(sx, h - 0.5));
-        pb.line_to(kui_ui::point(sx + sw, h - 0.5));
-        pb.stroke_into(dl, 1.0, border_col.with_alpha(border_col.a * fade));
+            let out_a = pa * fade;
+            if out_a <= 0.002 {
+                pp_cap_tex[idx] = 0;
+                pp_cap_tex[idx + 1] = 0;
+                pp_cap_tex[idx + 2] = 0;
+                pp_cap_tex[idx + 3] = 0;
+            } else {
+                let inv_pa = 1.0 / max(0.0001, pa);
+                pp_cap_tex[idx] = pp_clamp_u8(pr * inv_pa);
+                pp_cap_tex[idx + 1] = pp_clamp_u8(pg * inv_pa);
+                pp_cap_tex[idx + 2] = pp_clamp_u8(pb_c * inv_pa);
+                pp_cap_tex[idx + 3] = pp_clamp_u8(out_a);
+            }
+            px += 1;
+        }
+        py += 1;
     }
 
-    kui_ui::canvas_el(ui, w, h, dl.vertices).absolute().left(0.0).top(0.0)
+    kui_ui::raster_el(ui, w, out_h, PP_CAP_TEX_W, PP_CAP_TEX_H, pp_cap_tex).absolute().left(0.0).top(0.0)
 }
 
 // ── State & Builders ─────────────────────────────────────────────────────────

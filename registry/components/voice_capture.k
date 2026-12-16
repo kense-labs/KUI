@@ -92,24 +92,30 @@ fn bar_height_px(weight: u8, idx: i64, moving: bool, elapsed_ms: f32, loudness: 
 
 // ── Upstream Vector Panel & Waveform Well ────────────────────────────────────
 
-fn add_left_rounded_rect(pb: kui_ui::PathBuilder&, x: f32, y: f32, w: f32, h: f32, r_in: f32) {
-    let r = min(r_in, min(w * 0.5, h * 0.5));
-    let k = 0.5522848 * r;
-    pb.move_to(kui_ui::point(x + w, y));
-    pb.line_to(kui_ui::point(x + r, y));
-    pb.cubic_to(
-        kui_ui::point(x + r - k, y),
-        kui_ui::point(x, y + r - k),
-        kui_ui::point(x, y + r),
-    );
-    pb.line_to(kui_ui::point(x, y + h - r));
-    pb.cubic_to(
-        kui_ui::point(x, y + h - r + k),
-        kui_ui::point(x + r - k, y + h),
-        kui_ui::point(x + r, y + h),
-    );
-    pb.line_to(kui_ui::point(x + w, y + h));
-    pb.close();
+let VC_PANEL_TEX_W: i32 = 234;
+let VC_PANEL_TEX_H: i32 = 66;
+var vc_panel_tex: u8[61776] = [0; 61776];
+
+let VC_WELL_TEX_W: i32 = 228;
+let VC_WELL_TEX_H: i32 = 44;
+var vc_well_tex: u8[40128] = [0; 40128];
+
+fn vc_clamp_u8(v: f32) -> u8 {
+    let c = kui_ui::clamp01(v) * 255.0 + 0.5;
+    if c <= 0.0 { return 0; }
+    if c >= 255.0 { return 255; }
+    c as u8
+}
+
+fn vc_left_rrect_sdf(x: f32, y: f32, h: f32, r: f32) -> f32 {
+    let hy = max(0.0, h * 0.5 - r);
+    let ax = r - x;
+    let ay = abs(y - h * 0.5) - hy;
+    if ax > 0.0 && ay > 0.0 {
+        sqrt(ax * ax + ay * ay) - r
+    } else {
+        max(ax, ay) - r
+    }
 }
 
 fn render_fading_panel_canvas(
@@ -120,65 +126,89 @@ fn render_fading_panel_canvas(
     border_col: kgpui::Hsla,
     shadow_col: kgpui::Hsla,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
-    var pb = kui_ui::PathBuilder { .. };
     let r = min(20.0, bh * 0.5);
-    let fade_w = min(132.0, bw * 0.34);
+    let fade_w = max(1.0, min(132.0, bw * 0.34));
     let solid_w = max(r + 12.0, bw - fade_w);
+    let out_h = bh + 6.0;
+    let aa = max(1.0, max(bw / (VC_PANEL_TEX_W as f32), out_h / (VC_PANEL_TEX_H as f32))) * 0.95;
 
-    pb.reset();
-    add_left_rounded_rect(pb, 2.0, 6.0, solid_w, max(1.0, bh - 2.0), r);
-    pb.fill_into(dl, shadow_col);
+    let bg_rgba = kui_ui::to_rgba(panel_bg);
+    let bd_rgba = kui_ui::to_rgba(border_col);
+    let sh_rgba = kui_ui::to_rgba(shadow_col);
 
-    pb.reset();
-    add_left_rounded_rect(pb, 0.0, 0.0, solid_w, bh, r);
-    pb.fill_into(dl, panel_bg);
+    var py: i32 = 0;
+    while py < VC_PANEL_TEX_H {
+        let y = (py + 0.5) * (out_h / (VC_PANEL_TEX_H as f32));
+        var px: i32 = 0;
+        while px < VC_PANEL_TEX_W {
+            let x = (px + 0.5) * (bw / (VC_PANEL_TEX_W as f32));
+            let idx = ((py as i64) * (VC_PANEL_TEX_W as i64) + (px as i64)) * 4;
+            let fade: f32 = if x <= solid_w {
+                1.0
+            } else {
+                let u = kui_ui::clamp01((x - solid_w) / fade_w);
+                (1.0 - u) * (1.0 - u)
+            };
+            if fade <= 0.002 {
+                vc_panel_tex[idx] = 0;
+                vc_panel_tex[idx + 1] = 0;
+                vc_panel_tex[idx + 2] = 0;
+                vc_panel_tex[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
 
-    let k = 0.5522848 * r;
-    pb.reset();
-    pb.move_to(kui_ui::point(solid_w, 0.5));
-    pb.line_to(kui_ui::point(r, 0.5));
-    pb.cubic_to(
-        kui_ui::point(r - k, 0.5),
-        kui_ui::point(0.5, r - k),
-        kui_ui::point(0.5, r),
-    );
-    pb.line_to(kui_ui::point(0.5, bh - r));
-    pb.cubic_to(
-        kui_ui::point(0.5, bh - r + k),
-        kui_ui::point(r - k, bh - 0.5),
-        kui_ui::point(r, bh - 0.5),
-    );
-    pb.line_to(kui_ui::point(solid_w, bh - 0.5));
-    pb.stroke_into(dl, 1.0, border_col, false);
+            // Soft drop shadow shifted slightly down
+            let sh_sd = vc_left_rrect_sdf(x - 1.0, y - 3.5, bh, r);
+            let sh_fall = kui_ui::clamp01(1.0 - max(0.0, sh_sd) / 5.5);
+            let sa0 = sh_rgba.a * sh_fall * sh_fall;
+            var pr = sh_rgba.r * sa0;
+            var pg = sh_rgba.g * sa0;
+            var pb_c = sh_rgba.b * sa0;
+            var pa = sa0;
 
-    let slices: i64 = 28;
-    let slice_w = fade_w / slices;
-    for i in 0..slices {
-        let u = (i + 0.5) / slices;
-        let fade = (1.0 - u) * (1.0 - u);
-        if fade <= 0.004 { continue; }
-        let sx = solid_w + i * slice_w;
-        let sw = slice_w + 0.4;
+            // Main rounded-left panel body
+            let sd = vc_left_rrect_sdf(x, y, bh, r);
+            let body_cov = kui_ui::clamp01(0.5 - sd / aa);
+            let sa1 = bg_rgba.a * body_cov;
+            if sa1 > 0.0005 {
+                let inv1 = 1.0 - sa1;
+                pr = bg_rgba.r * sa1 + pr * inv1;
+                pg = bg_rgba.g * sa1 + pg * inv1;
+                pb_c = bg_rgba.b * sa1 + pb_c * inv1;
+                pa = sa1 + pa * inv1;
+            }
 
-        pb.reset();
-        pb.add_rect(sx, 6.0, sw, max(1.0, bh - 2.0));
-        pb.fill_into(dl, shadow_col.opacity(shadow_col.a * fade));
+            // Crisp 1px anti-aliased border on left/top/bottom edge
+            let bdr_cov = kui_ui::clamp01(1.0 - abs(sd + 0.55) / max(0.75, aa * 0.78)) * body_cov;
+            let sa2 = bd_rgba.a * bdr_cov;
+            if sa2 > 0.0005 {
+                let inv2 = 1.0 - sa2;
+                pr = bd_rgba.r * sa2 + pr * inv2;
+                pg = bd_rgba.g * sa2 + pg * inv2;
+                pb_c = bd_rgba.b * sa2 + pb_c * inv2;
+                pa = sa2 + pa * inv2;
+            }
 
-        pb.reset();
-        pb.add_rect(sx, 0.0, sw, bh);
-        pb.fill_into(dl, panel_bg.opacity(panel_bg.a * fade));
-
-        pb.reset();
-        pb.add_rect(sx, 0.0, sw, 1.0);
-        pb.fill_into(dl, border_col.opacity(border_col.a * fade));
-
-        pb.reset();
-        pb.add_rect(sx, bh - 1.0, sw, 1.0);
-        pb.fill_into(dl, border_col.opacity(border_col.a * fade));
+            let out_a = pa * fade;
+            if out_a <= 0.002 {
+                vc_panel_tex[idx] = 0;
+                vc_panel_tex[idx + 1] = 0;
+                vc_panel_tex[idx + 2] = 0;
+                vc_panel_tex[idx + 3] = 0;
+            } else {
+                let inv_pa = 1.0 / max(0.0001, pa);
+                vc_panel_tex[idx] = vc_clamp_u8(pr * inv_pa);
+                vc_panel_tex[idx + 1] = vc_clamp_u8(pg * inv_pa);
+                vc_panel_tex[idx + 2] = vc_clamp_u8(pb_c * inv_pa);
+                vc_panel_tex[idx + 3] = vc_clamp_u8(out_a);
+            }
+            px += 1;
+        }
+        py += 1;
     }
 
-    kui_ui::canvas_el(ui, bw, bh, dl.vertices)
+    kui_ui::raster_el(ui, bw, out_h, VC_PANEL_TEX_W, VC_PANEL_TEX_H, vc_panel_tex)
 }
 
 fn render_well_canvas(
@@ -192,27 +222,46 @@ fn render_well_canvas(
     loudness: f32,
     custom_bars: const u8[:],
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
-    var pb = kui_ui::PathBuilder { .. };
     let r = min(14.0, bh * 0.5);
-    let fade_w = min(126.0, bw * 0.34);
+    let fade_w = max(1.0, min(126.0, bw * 0.34));
     let solid_w = max(r + 8.0, bw - fade_w);
+    let aa = max(1.0, max(bw / (VC_WELL_TEX_W as f32), bh / (VC_WELL_TEX_H as f32))) * 0.95;
+    let wb_rgba = kui_ui::to_rgba(well_bg);
 
-    pb.reset();
-    add_left_rounded_rect(pb, 0.0, 0.0, solid_w, bh, r);
-    pb.fill_into(dl, well_bg);
-
-    let slices: i64 = 20;
-    let slice_w = fade_w / slices;
-    for i in 0..slices {
-        let u = (i + 0.5) / slices;
-        let fade = (1.0 - u) * (1.0 - u);
-        if fade <= 0.005 { continue; }
-        let sx = solid_w + i * slice_w;
-        pb.reset();
-        pb.add_rect(sx, 0.0, slice_w + 0.4, bh);
-        pb.fill_into(dl, well_bg.opacity(well_bg.a * fade));
+    var py: i32 = 0;
+    while py < VC_WELL_TEX_H {
+        let y = (py + 0.5) * (bh / (VC_WELL_TEX_H as f32));
+        var px: i32 = 0;
+        while px < VC_WELL_TEX_W {
+            let x = (px + 0.5) * (bw / (VC_WELL_TEX_W as f32));
+            let idx = ((py as i64) * (VC_WELL_TEX_W as i64) + (px as i64)) * 4;
+            let fade: f32 = if x <= solid_w {
+                1.0
+            } else {
+                let u = kui_ui::clamp01((x - solid_w) / fade_w);
+                (1.0 - u) * (1.0 - u)
+            };
+            let sd = vc_left_rrect_sdf(x, y, bh, r);
+            let cov = kui_ui::clamp01(0.5 - sd / aa);
+            let out_a = wb_rgba.a * cov * fade;
+            if out_a <= 0.002 {
+                vc_well_tex[idx] = 0;
+                vc_well_tex[idx + 1] = 0;
+                vc_well_tex[idx + 2] = 0;
+                vc_well_tex[idx + 3] = 0;
+            } else {
+                vc_well_tex[idx] = vc_clamp_u8(wb_rgba.r);
+                vc_well_tex[idx + 1] = vc_clamp_u8(wb_rgba.g);
+                vc_well_tex[idx + 2] = vc_clamp_u8(wb_rgba.b);
+                vc_well_tex[idx + 3] = vc_clamp_u8(out_a);
+            }
+            px += 1;
+        }
+        py += 1;
     }
+
+    var dl = kui_ui::DrawList { record_vec: true, .. };
+    var pb = kui_ui::PathBuilder { .. };
 
     let bar_w: f32 = 2.0;
     let pitch: f32 = 5.0;
@@ -241,7 +290,13 @@ fn render_well_canvas(
         idx += 1;
     }
 
-    kui_ui::canvas_el(ui, bw, bh, dl.vertices)
+    kui_ui::div(ui)
+        .relative()
+        .w(bw)
+        .h(bh)
+        .flex_none()
+        .child(kui_ui::raster_el(ui, bw, bh, VC_WELL_TEX_W, VC_WELL_TEX_H, vc_well_tex).absolute().left(0.0).top(0.0))
+        .child(kui_ui::canvas_dl_el(ui, bw, bh, dl).absolute().left(0.0).top(0.0))
 }
 
 fn render_kbd_cap(ui: kui_ui::Ui&, label: const u8[:], is_opt: bool, bg: kgpui::Hsla, fg: kgpui::Hsla) -> kui_ui::El {

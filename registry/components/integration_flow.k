@@ -92,7 +92,7 @@ fn render_integration_mark(
     let slack_mono = "<path fill=\"currentColor\" d=\"M5.04 15.17a2.53 2.53 0 0 1-2.52 2.52A2.53 2.53 0 0 1 0 15.17a2.53 2.53 0 0 1 2.52-2.53h2.52zm1.27 0a2.53 2.53 0 0 1 2.53-2.53 2.53 2.53 0 0 1 2.52 2.53v6.31A2.53 2.53 0 0 1 8.84 24a2.53 2.53 0 0 1-2.53-2.52zM8.84 5.04a2.53 2.53 0 0 1-2.53-2.52A2.53 2.53 0 0 1 8.84 0a2.53 2.53 0 0 1 2.52 2.52v2.52zm0 1.27a2.53 2.53 0 0 1 2.52 2.53 2.53 2.53 0 0 1-2.52 2.52H2.52A2.53 2.53 0 0 1 0 8.84a2.53 2.53 0 0 1 2.52-2.53zM18.96 8.84a2.53 2.53 0 0 1 2.52-2.53A2.53 2.53 0 0 1 24 8.84a2.53 2.53 0 0 1-2.52 2.52h-2.52zm-1.27 0a2.53 2.53 0 0 1-2.53 2.52 2.53 2.53 0 0 1-2.52-2.52V2.52A2.53 2.53 0 0 1 15.16 0a2.53 2.53 0 0 1 2.53 2.52zM15.16 18.96a2.53 2.53 0 0 1 2.53 2.52A2.53 2.53 0 0 1 15.16 24a2.53 2.53 0 0 1-2.52-2.52v-2.52zm0-1.27a2.53 2.53 0 0 1-2.52-2.53 2.53 2.53 0 0 1 2.52-2.52h6.32A2.53 2.53 0 0 1 24 15.16a2.53 2.53 0 0 1-2.52 2.53z\"/>";
     let zendesk_svg = "<path fill=\"currentColor\" d=\"M12.914 2.904V16.29L24 2.905H12.914zM0 2.906C0 5.966 2.483 8.45 5.543 8.45s5.542-2.484 5.543-5.544H0zm11.086 4.807L0 21.096h11.086V7.713zm7.37 7.84c-3.063 0-5.542 2.48-5.542 5.543H24c0-3.06-2.48-5.543-5.543-5.543z\"/>";
 
-    let ghost_white = kgpui::white().with_alpha(0.92);
+    let ghost_white = if dark { kgpui::white().with_alpha(0.92) } else { kgpui::black().with_alpha(0.68) };
     let mono_center = if dark { kgpui::white().with_alpha(0.92) } else { kgpui::black().with_alpha(0.86) };
 
     let artwork = kui::pro_app_artwork(key);
@@ -464,19 +464,19 @@ fn render(st: IntegrationFlow&, ui: kui_ui::Ui&, available_width: f32 = 0.0) -> 
     let light_card_top = if dark { kgpui::hsla(240.0 / 360.0, 0.05, 0.145, 0.92) } else { kgpui::white().with_alpha(0.86) };
     let light_card_bot = if dark { kgpui::hsla(240.0 / 360.0, 0.05, 0.12, 0.84) } else { kgpui::white().with_alpha(0.56) };
     let light_card_bdr = if dark { kgpui::white().with_alpha(0.13) } else { kgpui::white().with_alpha(0.50) };
-    let ghost_top = if dark { kgpui::white().with_alpha(0.11) } else { kgpui::white().with_alpha(0.20) };
-    let ghost_bot = if dark { kgpui::white().with_alpha(0.05) } else { kgpui::white().with_alpha(0.10) };
-    let ghost_bdr = if dark { kgpui::white().with_alpha(0.09) } else { kgpui::white().with_alpha(0.20) };
+    let ghost_top = if dark { kgpui::white().with_alpha(0.11) } else { kgpui::white().with_alpha(0.58) };
+    let ghost_bot = if dark { kgpui::white().with_alpha(0.05) } else { kgpui::white().with_alpha(0.36) };
+    let ghost_bdr = if dark { kgpui::white().with_alpha(0.09) } else { kgpui::black().with_alpha(0.09) };
 
     let active_title_c = if dark { kgpui::white().with_alpha(0.93) } else { kgpui::black().with_alpha(0.84) };
     let active_sub_c = if dark { kgpui::white().with_alpha(0.64) } else { kgpui::black().with_alpha(0.45) };
-    let ghost_title_c = kgpui::white().with_alpha(0.86);
-    let ghost_sub_c = kgpui::white().with_alpha(0.54);
+    let ghost_title_c = if dark { kgpui::white().with_alpha(0.86) } else { kgpui::black().with_alpha(0.74) };
+    let ghost_sub_c = if dark { kgpui::white().with_alpha(0.54) } else { kgpui::black().with_alpha(0.50) };
 
     let badge_bg = if dark { kui_ui::rgb(0x27272b) } else { kgpui::white() };
     let badge_bdr = if dark { kgpui::white().with_alpha(0.11) } else { kgpui::black().with_alpha(0.05) };
-    let ghost_badge_bg = if dark { kgpui::hsla(240.0 / 360.0, 0.05, 0.17, 0.52) } else { kgpui::white().with_alpha(0.16) };
-    let ghost_badge_bdr = if dark { kgpui::white().with_alpha(0.12) } else { kgpui::white().with_alpha(0.18) };
+    let ghost_badge_bg = if dark { kgpui::hsla(240.0 / 360.0, 0.05, 0.17, 0.52) } else { kgpui::white().with_alpha(0.66) };
+    let ghost_badge_bdr = if dark { kgpui::white().with_alpha(0.12) } else { kgpui::black().with_alpha(0.08) };
 
     // ── Central Kense `Data Analysis` Hub (`left=137, top=479.4, w=642.6, h=158.6`) ──
     let hub_x = 137.0 * scale;

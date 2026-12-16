@@ -413,12 +413,12 @@ fn is_valid_email(raw: const u8[:]) -> bool {
 
 fn first_name_of(full_name: const u8[:]) -> const u8[:] {
     let trimmed = trim_ws(full_name);
-    if trimmed.len == 0 { return "Alex"; }
+    if trimmed.len == 0 { return "Leon"; }
     var end: i64 = 0;
     while end < trimmed.len && !is_ascii_ws(trimmed[end]) {
         end += 1;
     }
-    if end == 0 { return "Alex"; }
+    if end == 0 { return "Leon"; }
     trimmed[0..end]
 }
 
@@ -638,8 +638,8 @@ fn new(id_name: const u8[:] = "onboarding") -> OnboardingScreen {
         workspace: buf64("Acme"),
         slug: buf64("acme"),
         slug_customized: false,
-        user_name: buf64("Alex Morgan"),
-        user_email: buf80("alex@acme.ai"),
+        user_name: buf64("Leon Zhu"),
+        user_email: buf80("leon@kense.dev"),
         team_size: TeamSize.Small,
         current_step: OnboardingStep.Tools,
         step_states: [
@@ -3220,8 +3220,8 @@ fn render(s: OnboardingScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

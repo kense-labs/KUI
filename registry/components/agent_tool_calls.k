@@ -541,7 +541,7 @@ fn default_calls() -> ToolCallRecord[..32] {
     list.push(make_call("call-04", "slack", "09:19:00", 0, -1, ToolCallStatus.Rejected,
         "channel=\"#general\"  text=\"Heads up: payments are down\"",
         "{\n  \"channel\": \"#general\",\n  \"text\": \"Heads up: payments are down\"\n}",
-        "{\n  \"rejected_by\": \"Alex Morgan\",\n  \"reason\": \"Post to #ops instead of #general\"\n}", "", -1, "run_7d10e4"));
+        "{\n  \"rejected_by\": \"Leon Zhu\",\n  \"reason\": \"Post to #ops instead of #general\"\n}", "", -1, "run_7d10e4"));
     list.push(make_call("call-03", "linear", "08:53:00", 0, 760, ToolCallStatus.Done,
         "title=\"Refund for order 10482 failed twice\"  team=\"Support\"  priority=\"Medium\"",
         "{\n  \"title\": \"Refund for order 10482 failed twice\",\n  \"team\": \"Support\",\n  \"priority\": \"Medium\"\n}",
@@ -681,14 +681,14 @@ fn resolve_call(s: AgentToolCallsScreen&, call_id: const u8[:], approved: bool) 
         s.calls[idx].duration_ms = 240;
         s.calls[idx].has_tokens = true;
         s.calls[idx].tokens = 85;
-        set256(s.calls[idx].output_json, "{\n  \"ok\": true,\n  \"approved_by\": \"Alex Morgan\",\n  \"ts\": \"1763545228.004200\"\n}");
+        set256(s.calls[idx].output_json, "{\n  \"ok\": true,\n  \"approved_by\": \"Leon Zhu\",\n  \"ts\": \"1763545228.004200\"\n}");
     } else {
         s.calls[idx].status = ToolCallStatus.Rejected;
         s.calls[idx].has_dur = false;
         s.calls[idx].duration_ms = 0;
         s.calls[idx].has_tokens = false;
         s.calls[idx].tokens = 0;
-        set256(s.calls[idx].output_json, "{\n  \"ok\": false,\n  \"rejected_by\": \"Alex Morgan\"\n}");
+        set256(s.calls[idx].output_json, "{\n  \"ok\": false,\n  \"rejected_by\": \"Leon Zhu\"\n}");
     }
     s.emit(AgentToolCallsEventKind.Resolve, call_id, SelKind.Call, approved);
     true
@@ -2919,7 +2919,7 @@ fn render(s: AgentToolCallsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     let prev_nav = s.shell.active_nav;
     let ws: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Northwind" };
     let root = s.shell.app_shell_page(
-        ui, page, true, shell_base, ws, "Alex Morgan", "alex@northwind.co",
+        ui, page, true, shell_base, ws, "Leon Zhu", "alex@northwind.co",
         items, groups, dummy_panel.idx, 0.0,
     );
     let nav = s.shell.active_nav;

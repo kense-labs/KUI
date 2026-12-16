@@ -568,7 +568,7 @@ fn new(id: const u8[:] = "agent-chat-rail") -> AgentChatRailScreen {
         id_str: id,
         standalone: false,
         workspace: buf32("Fieldwork"),
-        user_name: buf48("Alex Morgan"),
+        user_name: buf48("Leon Zhu"),
         loading: false,
         empty: false,
         rail_section: RailSection.Chats,

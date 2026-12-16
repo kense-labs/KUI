@@ -772,7 +772,7 @@ fn render_story_with_ticket(tt: TicketTear&, ui: kui_ui::Ui&) -> kui_ui::El {
                         .flex_col()
                         .gap(1.0)
                         .child(kui_ui::text_el(ui, kui::tr(ui, "Guest", "来宾")).text_size(12.0).text_color(p.secondary))
-                        .child(kui_ui::text_el(ui, kui::tr(ui, "Avery Chen", "陈清禾")).text_size(14.0).text_color(p.ink)),
+                        .child(kui_ui::text_el(ui, "Leon Zhu").text_size(14.0).text_color(p.ink)),
                 )
                 .child(
                     kui_ui::div(ui)

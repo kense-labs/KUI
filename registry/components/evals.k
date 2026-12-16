@@ -744,8 +744,8 @@ fn init_screen(s: EvalsScreen&, id: const u8[:], is_standalone: bool) {
         ..
     };
     s.workspace = buf64("Acme");
-    s.user_name = buf64("Alex Morgan");
-    s.user_email = buf128("alex@acme.ai");
+    s.user_name = buf64("Leon Zhu");
+    s.user_email = buf128("leon@kense.dev");
     s.prompt_name = buf64("Support reply prompt");
     s.version = 12;
     s.model = buf64("claude-sonnet-5-5");
@@ -3754,8 +3754,8 @@ fn render(s: EvalsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

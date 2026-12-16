@@ -462,8 +462,8 @@ fn preferences_default() -> PreferenceValues {
 
 fn user_default() -> SettingsPreferencesUser {
     SettingsPreferencesUser {
-        name: buf128("Alex Morgan"),
-        email: buf128("alex@acme.com"),
+        name: buf128("Leon Zhu"),
+        email: buf128("leon@kense.dev"),
     }
 }
 
@@ -3468,8 +3468,8 @@ fn render(s: SettingsPreferencesScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let user_name: const u8[:] = if s.user.name.len > 0 { s.user.name } else { "Alex Morgan" };
-    let user_email: const u8[:] = if s.user.email.len > 0 { s.user.email } else { "alex@acme.com" };
+    let user_name: const u8[:] = if s.user.name.len > 0 { s.user.name } else { "Leon Zhu" };
+    let user_email: const u8[:] = if s.user.email.len > 0 { s.user.email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

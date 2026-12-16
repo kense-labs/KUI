@@ -138,8 +138,8 @@ struct AgentPermissionsScreen {
     id_str: const u8[:] = "agent-permissions",
     shell: kui::AppShell = kui::AppShell {id_str:"permission-shell",preset:kui::AppShellPreset.Agent,workspace_idx:1,active_nav:7,sidebar_width:272.0,panel_width:360.0,side_cards:false},
     workspace: const u8[:] = "Fieldwork",
-    user_name: const u8[:] = "Alex Morgan",
-    email: const u8[:] = "alex@fieldwork.co",
+    user_name: const u8[:] = "Leon Zhu",
+    email: const u8[:] = "leon@kense.dev",
     standalone: bool = false,
     loading: bool = false,
     empty: bool = false,
@@ -197,12 +197,12 @@ fn set_empty(s:AgentPermissionsScreen&,empty:bool) {
 
 fn default_connected_apps() -> ConnectedApp[..64] {
     [
-        app("gmail", "Gmail").with_account("alex@fieldwork.co"),
+        app("gmail", "Gmail").with_account("leon@kense.dev"),
         app("slack", "Slack").with_account("Fieldwork workspace"),
         app("github", "GitHub").with_account("fieldwork-labs"),
         app("drive", "Google Drive").with_account("Shared drive · Clients"),
         app("stripe", "Stripe").with_account("Fieldwork GmbH"),
-        app("calendar", "Google Calendar").with_account("alex@fieldwork.co"),
+        app("calendar", "Google Calendar").with_account("leon@kense.dev"),
         app("web", "Web")
             .with_account("Browser")
             .with_icon(kui::ProIcon.Globe),

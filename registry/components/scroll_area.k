@@ -414,7 +414,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         st.h_area = new("scroll-rooms", 277.0, true, 6.0 * 167.0 + 5.0 * 8.0);
     }
 
-    let initials: const u8[:][12] = ["EC", "MJ", "CN", "DK", "SR", "JB", "OB", "RS", "HW", "MA", "NC", "AM"];
+    let initials: const u8[:][12] = ["EC", "MJ", "CN", "DK", "SR", "JB", "OB", "RS", "HW", "MA", "NC", "LZ"];
     let texts_en: const u8[:][12] = [
         "Emma approved the onboarding update",
         "Marcus merged the checkout fix",

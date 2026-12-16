@@ -296,7 +296,7 @@ fn folder_item(
         name: buf128(name),
         access: access,
         file_count: cnt,
-        owner: buf64("Alex Morgan"),
+        owner: buf64("Leon Zhu"),
         modified: buf48("Today"),
         modified_rank: 1,
         size_kb: def_kb,
@@ -388,19 +388,19 @@ fn default_folders() -> FilesFolderItem[..32] {
     );
     out.push(
         folder_item("hiring", "Hiring", FileAccess.Private, 4)
-            .with_owner("Alex Morgan")
+            .with_owner("Leon Zhu")
             .with_modified("3 days ago", 3)
             .with_size_kb(1640),
     );
     out.push(
         folder_item("q3-campaign", "Q3 Campaign", FileAccess.Shared, 5)
-            .with_owner("Alex Morgan")
+            .with_owner("Leon Zhu")
             .with_modified("2 hours ago", 1)
             .with_size_kb(3180),
     );
     out.push(
         folder_item("research", "Research", FileAccess.Private, 2)
-            .with_owner("Alex Morgan")
+            .with_owner("Leon Zhu")
             .with_modified("Last week", 4)
             .with_size_kb(960),
     );
@@ -420,12 +420,12 @@ fn default_templates() -> FilesTemplateItem[..32] {
             .with_summary("Channel-by-channel Q3 spend tracker with planned, committed, and variance formulas."),
     );
     out.push(
-        template_item("design-book", "Design-Book", FileDocKind.Document, "Alex Morgan", FileAccess.Private)
+        template_item("design-book", "Design-Book", FileDocKind.Document, "Leon Zhu", FileAccess.Private)
             .with_meta("4 days ago", 1120)
             .with_summary("Component review rubric, token naming checklist, and dark-mode contrast sign-off template."),
     );
     out.push(
-        template_item("weekly-report", "Weekly-Report", FileDocKind.Spreadsheet, "Alex Morgan", FileAccess.Private)
+        template_item("weekly-report", "Weekly-Report", FileDocKind.Spreadsheet, "Leon Zhu", FileAccess.Private)
             .with_meta("Last week", 510)
             .with_summary("Weekly KPI rollup covering pipeline velocity, activation rate, and open launch blockers."),
     );
@@ -649,8 +649,8 @@ fn init_screen(s: FilesScreen&, id: const u8[:]) {
     s.shell = sh;
     s.standalone = false;
     s.workspace_name = buf128("Acme");
-    s.user_name = buf128("Alex Morgan");
-    s.user_email = buf128("alex@acme.ai");
+    s.user_name = buf128("Leon Zhu");
+    s.user_email = buf128("leon@kense.dev");
     s.loading = false;
     s.empty = false;
     s.learn_more_open = false;
@@ -699,13 +699,13 @@ fn active_workspace(s: const FilesScreen&) -> const u8[:] {
 fn active_user_name(s: const FilesScreen&) -> const u8[:] {
     let t = trim_ascii(s.user_name);
     if t.len > 0 { return t; }
-    "Alex Morgan"
+    "Leon Zhu"
 }
 
 fn active_user_email(s: const FilesScreen&) -> const u8[:] {
     let t = trim_ascii(s.user_email);
     if t.len > 0 { return t; }
-    "alex@acme.ai"
+    "leon@kense.dev"
 }
 
 // --- Builders, Getters & Mutators (1:1 Rust Parity) ---

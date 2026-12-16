@@ -3766,7 +3766,7 @@ fn render(s: AgentOrchestrationScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     var panel = kui_ui::div(ui);
     let prev_nav = s.shell.active_nav;
     let root = s.shell.app_shell_page(
-        ui, page, true, shell_base, "Northwind", "Alex Morgan", "alex@northwind.ai",
+        ui, page, true, shell_base, "Northwind", "Leon Zhu", "leon@kense.dev",
         items, groups, panel.idx, 0.0,
     );
     let nav = s.shell.active_nav;

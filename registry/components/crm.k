@@ -869,8 +869,8 @@ fn new(id: const u8[:] = "crm") -> CrmScreen {
         ..
     };
     set48(s.workspace, "Acme");
-    set48(s.user_name, "Alex Morgan");
-    set64(s.user_email, "alex@acme.ai");
+    set48(s.user_name, "Leon Zhu");
+    set64(s.user_email, "leon@kense.dev");
     set48(s.saved_view, "Head of Sales");
     ensure_editors(s, kui_ui::eid_hash(id));
     s
@@ -1231,7 +1231,7 @@ fn submit_note(s: CrmScreen&, ui: kui_ui::Ui&) {
     let cidx = find_company_idx(s, s.inspector_id);
     if cidx < 0 { return; }
 
-    let author: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
+    let author: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
     let new_note = note_new(author, note_buf, "Just now");
     // Prepend at index 0 (preserve up to 8 per-company notes)
     if s.companies[cidx].notes.len < 8 {
@@ -3871,8 +3871,8 @@ fn render(s: CrmScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_name: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let u_name: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let u_email: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let u_name: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let u_email: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui, page, true, shell_base, ws_name, u_name, u_email,

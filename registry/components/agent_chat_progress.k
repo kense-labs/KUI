@@ -456,7 +456,7 @@ fn default_turns() -> ChatTurnPart[..20] {
             summary: buf96("Checked the call's people against the team list"),
             duration: buf16("2.6s"),
             status: ToolCallStatus.Success,
-            args: buf256("{\n  \"call\": \"Northwind demo\",\n  \"attendees\": [\"alex@acme.com\", \"jo.lee@gmail.com\", \"maya@northwind.co\"]\n}"),
+            args: buf256("{\n  \"call\": \"Northwind demo\",\n  \"attendees\": [\"leon@kense.dev\", \"jo.lee@gmail.com\", \"maya@northwind.co\"]\n}"),
             result: buf256("{\n  \"unmatched_internal\": \"jo.lee@gmail.com\",\n  \"added_alias\": true\n}"),
         },
     });
@@ -527,8 +527,8 @@ fn new(id: const u8[:] = "agent-chat-progress") -> AgentChatProgressScreen {
         shell: sh,
         standalone: false,
         workspace: buf48("Acme"),
-        user_name: buf48("Alex Morgan"),
-        user_email: buf64("alex@acme.ai"),
+        user_name: buf48("Leon Zhu"),
+        user_email: buf64("leon@kense.dev"),
         loading: false,
         empty: false,
         composer_editor: kui::Editor {

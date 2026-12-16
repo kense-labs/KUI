@@ -795,7 +795,7 @@ fn add_invite(sf: StepperForm&, raw_input: const u8[:]) -> bool {
         let token = lower_trim_buf96(raw_input[start..pos]);
         if token.len == 0 { continue; }
         if !is_valid_email(token) {
-            sf.invite_error = buf96("Enter a valid email like alex@company.com");
+            sf.invite_error = buf96("Enter a valid email like leon@kense.dev");
             sf.invite_error_display = sf.invite_error;
             sf.shake_field = SHAKE_INVITE;
             sf.shake_at = kui_ui::now_secs();

@@ -3568,12 +3568,12 @@ fn render(s: AiChatRevenueScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
     let root = if s.has_custom_nav {
         s.shell.app_shell_page(
-            ui, page, true, shell_base, "Acme", "Alex Morgan", "alex@acme.ai",
+            ui, page, true, shell_base, "Acme", "Leon Zhu", "leon@kense.dev",
             s.custom_nav_items, s.custom_nav_groups, panel.idx, eff_insp_w,
         )
     } else {
         s.shell.app_shell_page(
-            ui, page, true, shell_base, "Acme", "Alex Morgan", "alex@acme.ai",
+            ui, page, true, shell_base, "Acme", "Leon Zhu", "leon@kense.dev",
             default_items, default_groups, panel.idx, eff_insp_w,
         )
     };

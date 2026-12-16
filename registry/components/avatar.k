@@ -262,7 +262,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
 
     // Exact upstream 3-portrait showcase from family_story/insights.rs lines 233-253, 669-688
-    let emma = person_with_art("Emma Collins", 0x7c53b1, 0xe26094, 0xffc46a);
+    let emma = person_with_art("Leon Zhu", 0x7c53b1, 0xe26094, 0xffc46a);
     let marcus = person_with_art("Marcus Johnson", 0x62b39c, 0x65d1c2, 0xf281ba);
     let ava = person_with_art("Ava Mitchell", 0xfa9d6b, 0xe8c956, 0xb8d686);
 
@@ -273,7 +273,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let col_w = min(132.0, max(1.0, ui.viewport_w - 24.0));
     let c0 = kui_ui::div(ui).w(col_w).flex_col().items_center().gap(4.0)
         .child(av0)
-        .child(kui_ui::text_el(ui, "Emma Collins").text_size(13.0).line_height(20.0).font_semibold().text_color(p.ink).whitespace_nowrap())
+        .child(kui_ui::text_el(ui, "Leon Zhu").text_size(13.0).line_height(20.0).font_semibold().text_color(p.ink).whitespace_nowrap())
         .child(kui_ui::text_el(ui, kui::tr(ui, "Small", "小")).text_size(12.0).line_height(17.0).text_color(p.secondary).whitespace_nowrap());
 
     let c1 = kui_ui::div(ui).w(col_w).flex_col().items_center().gap(4.0)

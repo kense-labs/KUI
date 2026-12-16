@@ -68,7 +68,7 @@ enum KanbanStatus {
 
 fn assignee_name(idx: i64) -> const u8[:] {
     match idx {
-        0 => "Alex Morgan",
+        0 => "Leon Zhu",
         1 => "Maya Lin",
         2 => "Sam Rivera",
         3 => "Devon Park",
@@ -298,8 +298,8 @@ struct KanbanScreen {
     id_str: const u8[:],
     workspace: const u8[:] = "Acme",
     shell: kui::AppShell = kui::AppShell { id_str: "kanban-shell", preset: kui::AppShellPreset.Issues, active_nav: 3, sidebar_width: 272.0, has_work_area: false, panel_open: false },
-    user_name: const u8[:] = "Alex Morgan",
-    user_email: const u8[:] = "alex@acme.ai",
+    user_name: const u8[:] = "Leon Zhu",
+    user_email: const u8[:] = "leon@kense.dev",
     standalone: bool = false,
     active_nav: i64 = 3,
     sidebar_open: bool = true,

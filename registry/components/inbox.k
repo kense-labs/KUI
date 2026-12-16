@@ -211,7 +211,7 @@ fn default_inbox_items() -> InboxItem[..32] {
                 fact(
                     "Highlights",
                     "Ingest schema landed, 20k/min load test passed, staging cutover Monday"),
-                fact("From", "alex@fieldwork.co via Gmail"),
+                fact("From", "leon@kense.dev via Gmail"),
             ],
         },
         InboxItem {
@@ -477,7 +477,7 @@ struct AgentInboxScreen {
     id_str: const u8[:] = "inbox",
     shell: kui::AppShell = kui::AppShell { id_str:"inbox-shell",preset:kui::AppShellPreset.Agent,
         active_nav:1,sidebar_width:272.0,panel_width:356.0,side_cards:false },
-    workspace: const u8[:] = "Fieldwork", user_name: const u8[:] = "Alex Morgan", email: const u8[:] = "alex@fieldwork.co",
+    workspace: const u8[:] = "Fieldwork", user_name: const u8[:] = "Leon Zhu", email: const u8[:] = "leon@kense.dev",
     standalone: bool = false, loading: bool = false, empty: bool = false, running: i64 = 3,
     records: InboxItem[..32] = [], tasks: InboxTaskInfo[..16] = [], artifacts: InboxArtifact[..16] = [],
     tab: InboxTab = InboxTab.Open, selected: const u8[:] = "", reading: bool = false,

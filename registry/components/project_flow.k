@@ -506,7 +506,7 @@ fn render_avatar_badge(
         inner = grid;
     } else {
         let m = index % 5;
-        let initials = if m == 0 { "AM" } else if m == 1 { "SL" } else if m == 2 { "PM" } else if m == 3 { "UX" } else { "JD" };
+        let initials = if m == 0 { "LZ" } else if m == 1 { "SL" } else if m == 2 { "PM" } else if m == 3 { "UX" } else { "JD" };
         let fg = if dark {
             if bg_kind == 0 { kui_ui::rgb(0xfbbf24) }
             else if bg_kind == 1 { kui_ui::rgb(0xc4b5fd) }

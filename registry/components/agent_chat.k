@@ -498,8 +498,8 @@ fn new(id: const u8[:] = "agent-chat") -> AgentChatScreen {
         shell: sh,
         standalone: false,
         workspace: buf32("Acme"),
-        user_name: buf40("Alex Morgan"),
-        user_email: buf48("alex@acme.ai"),
+        user_name: buf40("Leon Zhu"),
+        user_email: buf48("leon@kense.dev"),
         loading: false,
         empty: false,
         chat_title: buf64("Generate on-brand creative"),
@@ -4003,8 +4003,8 @@ fn render(s: AgentChatScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     build_nav_groups(ui, s.empty && !s.loading, nav_items, nav_groups);
 
     let ws_name: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let uname: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

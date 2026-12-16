@@ -807,8 +807,8 @@ struct AiChatSpendScreen {
         ..
     },
     workspace: const u8[:] = "Acme",
-    user_name: const u8[:] = "Alex Morgan",
-    email: const u8[:] = "alex@acme.ai",
+    user_name: const u8[:] = "Leon Zhu",
+    email: const u8[:] = "leon@kense.dev",
     standalone: bool = false,
     turns: SpendTurn[..12] = [],
     alt_split_turns: u8[..24][..12] = [],

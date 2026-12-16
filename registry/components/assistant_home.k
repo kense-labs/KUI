@@ -509,8 +509,8 @@ fn new(id: const u8[:] = "assistant-home") -> AssistantHomeScreen {
         shell: sh,
         standalone: false,
         workspace: buf32("Acme"),
-        user_name: buf32("Alex Morgan"),
-        user_email: buf48("alex@acme.ai"),
+        user_name: buf32("Leon Zhu"),
+        user_email: buf48("leon@kense.dev"),
         has_greeting: false,
         greeting: [],
         loading: false,
@@ -2847,8 +2847,8 @@ fn render(s: AssistantHomeScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

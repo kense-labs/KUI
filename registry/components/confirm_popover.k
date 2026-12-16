@@ -604,7 +604,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let opt_id = kui_ui::eid_child(sid, "failure");
 
     let lbl0 = kui::tr(ui, "Remove", "移除");
-    let desc0 = kui::tr(ui, "Remove Jordan’s access to this workspace?", "移除乔丹访问此工作区的权限？");
+    let desc0 = kui::tr(ui, "Remove Leon Zhu’s access to this workspace?", "移除 Leon Zhu 访问此工作区的权限？");
     let lbl1 = kui::tr(ui, "Delete", "删除");
     let desc1 = kui::tr(ui, "This will delete the project and its deployment history.", "这将删除项目及其部署记录。");
 
@@ -741,7 +741,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
                         .flex_1()
                         .min_w_0()
                         .flex_col()
-                        .child(kui_ui::text_el(ui, kui::tr(ui, "Jordan Reyes", "乔丹·雷耶斯")).text_size(14.0).text_color(p.ink))
+                        .child(kui_ui::text_el(ui, "Leon Zhu").text_size(14.0).text_color(p.ink))
                         .child(kui_ui::text_el(ui, "Editor · jordan@example.com").text_size(12.0).text_color(p.secondary).truncate())
                 )
                 .child(el0)

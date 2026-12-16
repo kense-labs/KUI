@@ -37,7 +37,7 @@
   }
 
   const isLocalDevHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const wasmUrl = new URL("./kui_web.wasm?v=wasm3", document.baseURI).href;
+  const wasmUrl = new URL("./kui_web.wasm?v=wasm4", document.baseURI).href;
 
   function makeSessionId() {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -516,7 +516,8 @@
         const [, , , bcA] = parseRgba(op.bc);
         if (maxBw > 0.01 && bcA > 0.001) {
           if (bt === br && br === bb && bb === bl) {
-            roundedRectPath(ctx, op.x + bt * 0.5, op.y + bt * 0.5, Math.max(0, op.w - bt), Math.max(0, op.h - bt), op.r || [0, 0, 0, 0]);
+            const insetR = (op.r || [0, 0, 0, 0]).map((rv) => Math.max(0, (rv || 0) - bt * 0.5));
+            roundedRectPath(ctx, op.x + bt * 0.5, op.y + bt * 0.5, Math.max(0, op.w - bt), Math.max(0, op.h - bt), insetR);
             ctx.strokeStyle = op.bc;
             ctx.lineWidth = bt;
             ctx.stroke();
@@ -655,7 +656,7 @@
         const rawText = op.s || "";
         const hardLines = rawText.split("\n");
         const wrapped = [];
-        const singleLine = op.nw === 1;
+        const singleLine = op.nw === 1 || op.tr === 1;
         const limit = (!singleLine && op.mw > 0 && op.mw < 900000) ? op.mw + 2.0 : 0;
 
         for (const hl of hardLines) {

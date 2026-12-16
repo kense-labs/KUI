@@ -143,7 +143,7 @@ fn default_labels() -> TaskBoardLabel[>..] {
 
 fn default_people() -> TaskBoardPerson[>..] {
     [
-        TaskBoardPerson { id: "alex", name: "Alex Morgan" },
+        TaskBoardPerson { id: "alex", name: "Leon Zhu" },
         TaskBoardPerson { id: "maya", name: "Maya Lin" },
         TaskBoardPerson { id: "sam", name: "Sam Rivera" },
         TaskBoardPerson { id: "devon", name: "Devon Park" },

@@ -288,9 +288,9 @@ fn point_in_bounds(b: kui_ui::Bounds, pt: kgpui::Point) -> bool {
 
 fn profile_default() -> ProfileValues {
     ProfileValues {
-        first_name: buf128("Alex"),
-        last_name: buf128("Morgan"),
-        email: buf128("alex@acme.com"),
+        first_name: buf128("Leon"),
+        last_name: buf128("Zhu"),
+        email: buf128("leon@kense.dev"),
         has_role: false,
         role: [],
         timezone: buf64("Europe/Vienna"),
@@ -363,7 +363,7 @@ fn full_name(pv: ProfileValues) -> u8[..260] {
     let last = trim_ws(pv.last_name);
     var out: u8[..260] = [];
     if first.len == 0 && last.len == 0 {
-        out.append("Alex Morgan");
+        out.append("Leon Zhu");
         return out;
     }
     if first.len > 0 && last.len == 0 {
@@ -389,7 +389,7 @@ fn initials(pv: ProfileValues) -> u8[..4] {
     let init = kui::person_initials(full);
     if init.len == 0 {
         var fallback: u8[..4] = [];
-        fallback.append("AM");
+        fallback.append("LZ");
         return fallback;
     }
     init
@@ -439,7 +439,7 @@ fn new(id: const u8[:] = "settings-profile") -> SettingsProfileScreen {
     var first_ed = kui::Editor {
         id: key(base, "first-name"),
         mode: kui::InputMode.Single,
-        placeholder: "Alex",
+        placeholder: "Leon",
         ..
     };
     first_ed.set_text(init.first_name);
@@ -455,7 +455,7 @@ fn new(id: const u8[:] = "settings-profile") -> SettingsProfileScreen {
     var email_ed = kui::Editor {
         id: key(base, "email-ed"),
         mode: kui::InputMode.Single,
-        placeholder: "alex@acme.com",
+        placeholder: "leon@kense.dev",
         read_only: true,
         disabled: true,
         ..
@@ -1741,7 +1741,7 @@ fn render_page(s: SettingsProfileScreen&, ui: kui_ui::Ui&, base: u64, fallback_w
             })
             .flex_row()
             .items_center()
-            .child(kui::input_line(ui, s.first_ed, "Alex", 13.0, 30.0, p.ink, p.faint, p.accent_soft));
+            .child(kui::input_line(ui, s.first_ed, "Leon", 13.0, 30.0, p.ink, p.faint, p.accent_soft));
         if narrow { fn_box = fn_box.w_full(); } else { fn_box = fn_box.w(240.0).flex_none(); }
 
         let row_first_name = card_row_container(ui, narrow, true, p)
@@ -1852,7 +1852,7 @@ fn render_page(s: SettingsProfileScreen&, ui: kui_ui::Ui&, base: u64, fallback_w
             .border_color(email_border)
             .flex_row()
             .items_center()
-            .child(kui::input_line(ui, s.email_ed, "alex@acme.com", 13.0, 30.0, p.ink, p.faint, p.accent_soft));
+            .child(kui::input_line(ui, s.email_ed, "leon@kense.dev", 13.0, 30.0, p.ink, p.faint, p.accent_soft));
         if narrow {
             email_input_wrap = email_input_wrap.flex_1().min_w_0();
         } else {
@@ -2469,7 +2469,7 @@ fn render(s: SettingsProfileScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
     let saved_full = s.saved.full_name();
-    let saved_email: const u8[:] = if s.saved.email.len > 0 { s.saved.email } else { "alex@acme.com" };
+    let saved_email: const u8[:] = if s.saved.email.len > 0 { s.saved.email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

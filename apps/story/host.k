@@ -185,6 +185,11 @@ fn story_geometry(id: const u8[:], width: f32) -> f32, f32 {
     if id == "gradient-floor" { return 408.0, -1.0; }
     if is_fullbleed_story(id) { return 760.0, -1.0; }
     if id == "social-proof-toast" { return 300.0, -1.0; }
+    if id == "charge-session" { return 700.0, -1.0; }
+    if id == "model-training" { return 670.0, -1.0; }
+    if id == "multi-region-failover" { return 660.0, -1.0; }
+    if id == "image-reveal" { return 630.0, -1.0; }
+    if id == "live-visitors" { return 580.0, -1.0; }
     return 520.0, -1.0;
 }
 
@@ -208,13 +213,17 @@ fn story_min_viewport(story: const u8[:]) -> f32, f32 {
     if story == "trace-waterfall" { return 840.0, 575.0; }
     if story == "model-usage" { return 840.0, 560.0; }
     if story == "cost-waterfall" { return 960.0, 580.0; }
-    if story == "model-training" || story == "agent-metro-map" || story == "agent-crew"
+    if story == "charge-session" { return 840.0, 700.0; }
+    if story == "model-training" { return 840.0, 670.0; }
+    if story == "multi-region-failover" { return 840.0, 660.0; }
+    if story == "image-reveal"
+        || story == "agent-metro-map" || story == "agent-crew"
         || story == "agent-state-machine" || story == "model-picker" || story == "prompt-cache"
         || story == "breakdown-chart" || story == "repo-map" || story == "training-run"
         || story == "mixture-of-experts" || story == "scheduled-runs" || story == "vector-search"
         || story == "agent-recap" || story == "cited-answer" || story == "model-router"
         || story == "agent-handoff" || story == "away-summary" {
-        return 840.0, 620.0;
+        return 840.0, 630.0;
     }
     return 0.0, 0.0;
 }

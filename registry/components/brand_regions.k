@@ -1245,8 +1245,8 @@ fn init_screen(s: BrandRegionsScreen&, id: const u8[:], is_standalone: bool) {
     s.shell.workspace_idx = 2; // Northwind
     s.workspace = buf64("Northwind");
     s.custom_ws = false;
-    s.user_name = buf64("Alex Morgan");
-    s.user_email = buf64("alex@northwind.ai");
+    s.user_name = buf64("Leon Zhu");
+    s.user_email = buf64("leon@kense.dev");
     s.has_brand = false;
     s.brand.resize(0);
     s.regions = default_regions();
@@ -3434,8 +3434,8 @@ fn render(s: BrandRegionsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_arg: const u8[:] = if s.custom_ws && s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname_arg: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_arg: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@northwind.ai" };
+    let uname_arg: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_arg: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

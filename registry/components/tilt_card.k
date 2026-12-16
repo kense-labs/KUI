@@ -271,8 +271,138 @@ fn fill_projected_cell(
     pb.fill_into(dl, col);
 }
 
-// Base card face canvas (painted UNDER typography): dual projected shadow, 135 deg diagonal gradient,
-// 155 deg top-left sheen, contactless waves, and 135 deg metallic gold EMV chip.
+// Smooth anti-aliased RGBA texture cache for TiltCard 3D perspective face (eliminates blocky 10x8 grid banding).
+let TILT_TEX_W: i32 = 220;
+let TILT_TEX_H: i32 = 140;
+var tilt_tex_cache: u8[123200] = [0; 123200];
+
+fn tilt_clamp_u8(v: f32) -> u8 {
+    let clamped = kui_ui::clamp01(v) * 255.0 + 0.5;
+    if clamped <= 0.0 { return 0; }
+    if clamped >= 255.0 { return 255; }
+    clamped as u8
+}
+
+fn fill_tilt_card_raster(
+    s: TiltSurface,
+    c0: kgpui::Hsla,
+    c1: kgpui::Hsla,
+    locked: bool,
+) -> f32, f32, f32, f32 {
+    let p00 = surface_project(s, 0.0, 0.0);
+    let p10 = surface_project(s, 1.0, 0.0);
+    let p11 = surface_project(s, 1.0, 1.0);
+    let p01 = surface_project(s, 0.0, 1.0);
+    let margin_px: f32 = 3.0;
+    let bx0 = min(min(p00.x, p10.x), min(p11.x, p01.x)) - margin_px;
+    let by0 = min(min(p00.y, p10.y), min(p11.y, p01.y)) - margin_px;
+    let bx1 = max(max(p00.x, p10.x), max(p11.x, p01.x)) + margin_px;
+    let by1 = max(max(p00.y, p10.y), max(p11.y, p01.y)) + margin_px;
+    let bw = max(4.0, bx1 - bx0);
+    let bh = max(4.0, by1 - by0);
+
+    let scx = s.ox + s.w * 0.5;
+    let scy = s.oy + s.h * 0.5 - s.lift_px;
+    let P = s.perspective;
+    let p_cy = P * s.cy;
+    let p_cx = P * s.cx;
+    let sy_cx = s.sy * s.cx;
+    let p_sy_sx = P * s.sy * s.sx;
+    let inv_sc = 1.0 / max(0.001, s.scale);
+    let inv_w = 1.0 / max(1.0, s.w);
+    let inv_h = 1.0 / max(1.0, s.h);
+    let rad = min(s.radius, min(s.w, s.h) * 0.5);
+    let hx = s.w * 0.5 - rad;
+    let hy = s.h * 0.5 - rad;
+    let aa = max(1.0, max(bw / (TILT_TEX_W as f32), bh / (TILT_TEX_H as f32))) * 1.1;
+
+    let rg0 = kui_ui::to_rgba(c0);
+    let rg1 = kui_ui::to_rgba(c1);
+    let sheen_rgba = kui_ui::to_rgba(kgpui::hsla(216.0 / 360.0, 1.0, 0.72, 1.0));
+    let sheen_mul: f32 = if locked { 0.22 } else { 0.15 };
+
+    var py: i32 = 0;
+    while py < TILT_TEX_H {
+        let screen_y = by0 + (py + 0.5) * (bh / (TILT_TEX_H as f32));
+        let y_rel = screen_y - scy;
+        let a21 = p_sy_sx - y_rel * sy_cx;
+        let a22 = p_cx + y_rel * s.sx;
+        var px: i32 = 0;
+        while px < TILT_TEX_W {
+            let screen_x = bx0 + (px + 0.5) * (bw / (TILT_TEX_W as f32));
+            let x_rel = screen_x - scx;
+            let a11 = p_cy - x_rel * sy_cx;
+            let a12 = x_rel * s.sx;
+            let det = a11 * a22 - a12 * a21;
+            let idx = ((py as i64) * (TILT_TEX_W as i64) + (px as i64)) * 4;
+            if abs(det) < 0.001 {
+                tilt_tex_cache[idx] = 0;
+                tilt_tex_cache[idx + 1] = 0;
+                tilt_tex_cache[idx + 2] = 0;
+                tilt_tex_cache[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
+            let inv_det = P / det;
+            let x = (x_rel * a22 - y_rel * a12) * inv_det * inv_sc;
+            let y = (a11 * y_rel - a21 * x_rel) * inv_det * inv_sc;
+
+            let ax = abs(x) - hx;
+            let ay = abs(y) - hy;
+            let qx = max(0.0, ax);
+            let qy = max(0.0, ay);
+            let sd = sqrt(qx * qx + qy * qy) + min(0.0, max(ax, ay)) - rad;
+            let cov = kui_ui::clamp01(0.5 - sd / aa);
+            if cov <= 0.001 {
+                tilt_tex_cache[idx] = 0;
+                tilt_tex_cache[idx + 1] = 0;
+                tilt_tex_cache[idx + 2] = 0;
+                tilt_tex_cache[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
+
+            let u = kui_ui::clamp01(x * inv_w + 0.5);
+            let v = kui_ui::clamp01(y * inv_h + 0.5);
+
+            // Smooth 135-deg diagonal finish gradient
+            let diag_t = kui_ui::clamp01(0.5 + (u - 0.5) * 0.7071 + (v - 0.5) * 0.7071);
+            var r = rg0.r + (rg1.r - rg0.r) * diag_t;
+            var g = rg0.g + (rg1.g - rg0.g) * diag_t;
+            var b = rg0.b + (rg1.b - rg0.b) * diag_t;
+
+            // Smooth 155-deg top-left luminous sheen
+            let sheen_t = kui_ui::clamp01(1.0 - (u * 0.4226 + v * 0.9063) * 1.35);
+            if sheen_t > 0.004 {
+                let sa = sheen_t * sheen_t * sheen_mul;
+                let isa = 1.0 - sa;
+                r = r * isa + sheen_rgba.r * sa;
+                g = g * isa + sheen_rgba.g * sa;
+                b = b * isa + sheen_rgba.b * sa;
+            }
+
+            // Subtle crisp specular inner bevel
+            if sd > -1.4 && sd <= 0.0 {
+                let rim = (if locked { 0.24 } else { 0.14 }) * (1.0 - (-sd) / 1.4);
+                let irim = 1.0 - rim;
+                r = r * irim + rim;
+                g = g * irim + rim;
+                b = b * irim + rim;
+            }
+
+            tilt_tex_cache[idx] = tilt_clamp_u8(r);
+            tilt_tex_cache[idx + 1] = tilt_clamp_u8(g);
+            tilt_tex_cache[idx + 2] = tilt_clamp_u8(b);
+            tilt_tex_cache[idx + 3] = tilt_clamp_u8(cov);
+            px += 1;
+        }
+        py += 1;
+    }
+    return bx0, by0, bw, bh;
+}
+
+// Base card face (painted UNDER typography): soft native box_shadow, smooth inverse-homography 3D raster,
+// crisp vector contactless waves, and metallic gold EMV chip.
 fn paint_card_base_canvas(
     ui: kui_ui::Ui&,
     s: TiltSurface,
@@ -286,58 +416,14 @@ fn paint_card_base_canvas(
     locked: bool,
     dark: bool,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
-    var pb = kui_ui::PathBuilder { .. };
-    let ru = min(0.48, s.radius / max(1.0, s.w));
-    let rv = min(0.48, s.radius / max(1.0, s.h));
-
-    // 1. Two projected dynamic shadows (far ambient + near contact)
+    let bx0, by0, bw, bh = fill_tilt_card_raster(s, c0, c1, locked);
     let sh_dx = -nx * 10.0 * shadow_t;
-    let sh_dy = (8.0 + 14.0 * shadow_t) - ny * 7.0 * shadow_t;
-    var sh_far = s;
-    sh_far.ox += sh_dx - 5.0;
-    sh_far.oy += sh_dy - 2.0;
-    sh_far.w += 10.0;
-    sh_far.h += 10.0;
-    pb.reset();
-    add_projected_rrect(pb, sh_far, 0.0, 0.0, 1.0, 1.0, ru, rv, 6);
-    pb.fill_into(dl, kgpui::black().opacity(if dark { 0.34 + 0.14 * shadow_t } else { 0.10 + 0.08 * shadow_t }));
+    let sh_dy = (8.0 + 12.0 * shadow_t) - ny * 6.0 * shadow_t;
+    let sh_alpha = if dark { 0.42 + 0.14 * shadow_t } else { 0.16 + 0.08 * shadow_t };
+    let sh_blur = 22.0 + 10.0 * shadow_t;
 
-    var sh_near = s;
-    sh_near.ox += sh_dx * 0.45;
-    sh_near.oy += 4.0 + 5.0 * shadow_t;
-    pb.reset();
-    add_projected_rrect(pb, sh_near, 0.0, 0.0, 1.0, 1.0, ru, rv, 6);
-    pb.fill_into(dl, kgpui::black().opacity(if dark { 0.42 + 0.12 * shadow_t } else { 0.12 + 0.08 * shadow_t }));
-
-    // 2. True 135-deg diagonal finish gradient across projected rounded card
-    pb.reset();
-    add_projected_rrect(pb, s, 0.0, 0.0, 1.0, 1.0, ru, rv, 8);
-    pb.fill_into(dl, kui_ui::mix_color(c0, c1, 0.5));
-
-    let cols = 10;
-    let rows = 8;
-    for r in 0..rows {
-        let v0 = r / (rows * 1.0);
-        let v1 = (r + 1) / (rows * 1.0);
-        let vm = (v0 + v1) * 0.5;
-        for c in 0..cols {
-            let u0 = c / (cols * 1.0);
-            let u1 = (c + 1) / (cols * 1.0);
-            let um = (u0 + u1) * 0.5;
-            // 135 deg diagonal from top-left (0,0) to bottom-right (1,1)
-            let diag_t = kui_ui::clamp01(0.5 + (um - 0.5) * 0.7071 + (vm - 0.5) * 0.7071);
-            let col = kui_ui::mix_color(c0, c1, diag_t);
-            fill_projected_cell(dl, pb, s, u0, v0, u1, v1, col);
-
-            // 155 deg top-left luminous sheen
-            let sheen_t = kui_ui::clamp01(1.0 - (um * 0.4226 + vm * 0.9063) * 1.35);
-            if sheen_t > 0.02 {
-                let sa = sheen_t * (if locked { 0.20 } else { 0.14 });
-                fill_projected_cell(dl, pb, s, u0, v0, u1, v1, kgpui::hsla(216.0 / 360.0, 1.0, 0.72, sa));
-            }
-        }
-    }
+    var dl = kui_ui::DrawList { record_vec: true, .. };
+    var pb = kui_ui::PathBuilder { .. };
 
     // 3. Contactless wave icon on top-right (viewBox 0..24, 20x20px at (296, 22))
     let icon_u0 = (DEFAULT_WIDTH - 44.0) / DEFAULT_WIDTH;
@@ -360,7 +446,7 @@ fn paint_card_base_canvas(
     }
     pb.stroke_into(dl, 1.75 * s.scale, kgpui::hsla(0.0, 0.0, 1.0, 0.86), true);
 
-    // 4. Gold metallic EMV chip with 135 deg gradient (#f4df9e -> #c79c49) at (24, 78, 40x30)
+    // 4. Gold metallic EMV chip with smooth gradient (#f4df9e -> #c79c49) at (24, 78, 40x30)
     let chip_u0 = 24.0 / DEFAULT_WIDTH;
     let chip_v0 = 78.0 / DEFAULT_HEIGHT;
     let chip_u1 = 64.0 / DEFAULT_WIDTH;
@@ -370,27 +456,10 @@ fn paint_card_base_canvas(
     let gold_hi = kui_ui::rgb(0xf4df9e);
     let gold_lo = kui_ui::rgb(0xc79c49);
     pb.reset();
-    add_projected_rrect(pb, s, chip_u0, chip_v0, chip_u1, chip_v1, chip_ru, chip_rv, 5);
-    pb.fill_into(dl, kui_ui::mix_color(gold_hi, gold_lo, 0.5));
-    // Diagonal metallic sheen bands inside chip
-    for ci in 0..4 {
-        let f0 = (ci as f32) / 4.0;
-        let f1 = ((ci + 1) as f32) / 4.0;
-        let fm = (f0 + f1) * 0.5;
-        let su0 = chip_u0 + (chip_u1 - chip_u0) * (f0 * 0.85 + 0.075);
-        let su1 = chip_u0 + (chip_u1 - chip_u0) * (f1 * 0.85 + 0.075);
-        let sv0 = chip_v0 + (chip_v1 - chip_v0) * 0.08;
-        let sv1 = chip_v0 + (chip_v1 - chip_v0) * 0.92;
-        pb.reset();
-        pb.move_to(surface_project(s, su0, sv0));
-        pb.line_to(surface_project(s, su1, sv0));
-        pb.line_to(surface_project(s, su1, sv1));
-        pb.line_to(surface_project(s, su0, sv1));
-        pb.close();
-        pb.fill_into(dl, kui_ui::mix_color(gold_hi, gold_lo, fm));
-    }
+    add_projected_rrect(pb, s, chip_u0, chip_v0, chip_u1, chip_v1, chip_ru, chip_rv, 6);
+    pb.fill_into(dl, kui_ui::mix_color(gold_hi, gold_lo, 0.42));
     pb.reset();
-    add_projected_rrect(pb, s, chip_u0, chip_v0, chip_u1, chip_v1, chip_ru, chip_rv, 5);
+    add_projected_rrect(pb, s, chip_u0, chip_v0, chip_u1, chip_v1, chip_ru, chip_rv, 6);
     pb.stroke_into(dl, 0.9, kgpui::hsla(38.0 / 360.0, 0.62, 0.24, 0.42), true);
 
     let cu1 = chip_u0 + (chip_u1 - chip_u0) * 0.335;
@@ -408,7 +477,33 @@ fn paint_card_base_canvas(
     }
     pb.stroke_into(dl, 0.85 * s.scale, kgpui::hsla(38.0 / 360.0, 0.58, 0.22, 0.36), true);
 
-    kui_ui::canvas_el(ui, cw, ch, dl.vertices)
+    kui_ui::div(ui)
+        .relative()
+        .w(cw)
+        .h(ch)
+        // Soft native drop shadow underneath projected card
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .left(bx0 + 4.0)
+                .top(by0 + 4.0)
+                .w(max(4.0, bw - 8.0))
+                .h(max(4.0, bh - 8.0))
+                .rounded(s.radius)
+                .shadow(kui_ui::box_shadow(kgpui::black().opacity(sh_alpha), kui_ui::point(sh_dx, sh_dy), sh_blur, -2.0))
+        )
+        // Smooth inverse-homography anti-aliased 3D card face
+        .child(
+            kui_ui::div(ui)
+                .absolute()
+                .left(bx0)
+                .top(by0)
+                .w(bw)
+                .h(bh)
+                .child(kui_ui::raster_el(ui, bw, bh, TILT_TEX_W, TILT_TEX_H, tilt_tex_cache))
+        )
+        // Crisp vector contactless icon + EMV chip
+        .child(kui_ui::canvas_dl_el(ui, cw, ch, dl).absolute().left(0.0).top(0.0))
 }
 
 // Overlay glare + outer rim canvas painted AFTER DOM text (proper specular Z-order!).
@@ -423,42 +518,31 @@ fn paint_card_glare_canvas(
     locked: bool,
     dark: bool,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     let ru = min(0.48, s.radius / max(1.0, s.w));
     let rv = min(0.48, s.radius / max(1.0, s.h));
 
-    // 11-ring radial specular glare clipped to rounded card outline
-    let ga = kui_ui::clamp01(glare_a);
-    if ga > 0.004 {
-        let peak = (if dark { 0.165 } else { 0.215 }) * ga;
-        let aspect = kui_ui::clampf(s.w / max(1.0, s.h), 0.6, 2.2);
-        let steps = 11;
-        for rev_i in 0..steps {
-            let ring = steps - rev_i;
-            let frac = ring / (steps as f32);
-            let gr_u = 0.56 * frac;
-            let gr_v = gr_u * aspect;
-            let ra = peak * (1.0 - frac * 0.72) / (steps * 0.52);
-            if ra <= 0.0015 { continue; }
-            pb.reset();
-            for pi in 0..28 {
-                let ang: f32 = pi * (TAU / 28.0);
-                let cu, cv = surface_clip_rounded(s, gx + gr_u * cos(ang), gy + gr_v * sin(ang));
-                let pt = surface_project(s, cu, cv);
-                if pi == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
-            }
-            pb.close();
-            pb.fill_into(dl, kgpui::white().opacity(ra));
-        }
-    }
-
     // Crisp outer specular hairline border
     pb.reset();
-    add_projected_rrect(pb, s, 0.0, 0.0, 1.0, 1.0, ru, rv, 9);
+    add_projected_rrect(pb, s, 0.0, 0.0, 1.0, 1.0, ru, rv, 10);
     pb.stroke_into(dl, if locked { 1.35 } else { 1.0 }, kgpui::hsla(0.0, 0.0, 1.0, if locked { 0.34 } else { 0.18 }), true);
 
-    kui_ui::canvas_el(ui, cw, ch, dl.vertices)
+    var wrap = kui_ui::div(ui).relative().w(cw).h(ch);
+    let ga = kui_ui::clamp01(glare_a);
+    if ga > 0.004 {
+        let gp = surface_project(s, gx, gy);
+        let peak = (if dark { 0.19 } else { 0.24 }) * ga;
+        let rx = s.w * 0.42;
+        let ry = s.h * 0.56;
+        wrap = wrap.child(
+            kui_ui::radial_glow_el(ui, rx * 2.0, ry * 2.0, kgpui::white().opacity(peak), true)
+                .absolute()
+                .left(gp.x - rx)
+                .top(gp.y - ry)
+        );
+    }
+    wrap.child(kui_ui::canvas_dl_el(ui, cw, ch, dl).absolute().left(0.0).top(0.0))
 }
 
 struct TiltLiveState {
@@ -814,7 +898,7 @@ fn render_showcase(s: TiltLiveState&, ui: kui_ui::Ui&) -> kui_ui::El {
         )
         .child(
             kui_ui::div(ui).absolute().left(pt_mval.x - pad_m).top(pt_mval.y - pad_m)
-                .child(kui_ui::text_el(ui, "Alex Morgan").text_size(13.0 * sc * cur_scale).font_medium().text_color(kgpui::white()).whitespace_nowrap())
+                .child(kui_ui::text_el(ui, "Leon Zhu").text_size(13.0 * sc * cur_scale).font_medium().text_color(kgpui::white()).whitespace_nowrap())
         )
         .child(
             kui_ui::div(ui).absolute().left(pt_slbl.x - pad_m).top(pt_slbl.y - pad_m)

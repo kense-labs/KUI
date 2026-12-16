@@ -1028,7 +1028,7 @@ fn render(s:AgentRunDetailScreen&,ui:kui_ui::Ui&) -> kui_ui::El {
         kui::ShellNavGroup {heading:kui::tr(ui,"Workspace","工作区"),start_idx:6,count:5},
     ];
     let prev = s.shell.active_nav;
-    let root = s.shell.app_shell_page(ui,page,true,shell,"Fieldwork","Alex Morgan","alex@fieldwork.co",items,groups,panel.idx,inspector_w);
+    let root = s.shell.app_shell_page(ui,page,true,shell,"Fieldwork","Leon Zhu","leon@kense.dev",items,groups,panel.idx,inspector_w);
     let nav = s.shell.active_nav;
     if nav != prev || ui.was_clicked(kui_ui::eid_index(shell,100+nav)) {
         let names: const u8[:][11] = ["Thread","Inbox","Agents","Tasks","Memory","Skills","Schedules","Activity","Usage","Permissions","Settings"];

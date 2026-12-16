@@ -1082,7 +1082,7 @@ fn build_demo_data(ui: const kui_ui::Ui&) -> MeetingData {
         kui::tr(ui, "Annual billing launch review", "年度账单上线评审"),
         kui::tr(ui, "Google Meet · Tue, Oct 27 · 10:00–10:42 · 42 min", "Google Meet · 10 月 27 日 · 10:00–10:42 · 42 分钟"),
     );
-    let names: const u8[:][6] = ["Maya", "Alex", "Lin", "Noah", "Sam", "Jo"];
+    let names: const u8[:][6] = ["Maya", "Leon", "Lin", "Noah", "Sam", "Jo"];
     var i: i64 = 0;
     while i < 6 { d.attendees.push(name_buf(names[i])); i += 1; }
 
@@ -1118,8 +1118,8 @@ fn build_demo_data(ui: const kui_ui::Ui&) -> MeetingData {
 
     d.actions.push(meeting_action_new(
         meeting_point_new("checklist", kui::tr(ui, "Prepare and share the rollout checklist.", "准备并分享发布检查清单。"))
-            .with_quote(meeting_quote_new("Alex", "18:32", kui::tr(ui, "I'll send a checklist before end of day.", "我今天结束前发一份检查清单。"))),
-        "Alex", kui::tr(ui, "Today", "今天"), true,
+            .with_quote(meeting_quote_new("Leon", "18:32", kui::tr(ui, "I'll send a checklist before end of day.", "我今天结束前发一份检查清单。"))),
+        "Leon", kui::tr(ui, "Today", "今天"), true,
     ));
     d.actions.push(meeting_action_new(
         meeting_point_new("invoices", kui::tr(ui, "Compare the first five annual invoices against the ledger.", "将首批五张年度账单与台账逐一核对。"))

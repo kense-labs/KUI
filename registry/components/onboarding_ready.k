@@ -535,7 +535,7 @@ fn new(id_name: const u8[:] = "onboarding-ready") -> OnboardingReadyScreen {
         handover_to: buf96("support@northwind.com"),
         show_edit: true,
         show_back: true,
-        email: buf96("alex@northwind.com"),
+        email: buf96("leon@kense.dev"),
         product: buf64("Lumen"),
         layout: kui::AppShellLayout.Inset,
         step: 4,

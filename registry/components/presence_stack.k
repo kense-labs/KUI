@@ -935,7 +935,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     if ui.begin_demo("demo:presence-stack", true) {
         slot.people.resize(0);
-        slot.people.push(with_art(person_new("me", "Alex Chen"), 0xfa9d6b, 0xe8c956, 0xb8d686));
+        slot.people.push(with_art(person_new("me", "Leon Zhu"), 0xfa9d6b, 0xe8c956, 0xb8d686));
         slot.people.push(with_art(with_status(person_new("em", "Emma Lin"), PresenceStatus.Typing), 0x7c53b1, 0xe26094, 0xffc46a));
         slot.people.push(with_art(with_status(person_new("sam", "Sam Park"), PresenceStatus.Idle), 0x62b39c, 0x65d1c2, 0xf281ba));
         slot.people.push(with_art(person_new("lee", "Lee Kim"), 0xa6c0c9, 0xd1cbae, 0xa8b8ae));

@@ -694,7 +694,7 @@ fn new(id_name: const u8[:] = "onboarding-tone") -> OnboardingToneScreen {
         handover: true,
         handover_email: ho_email,
         explicit_handover_email: false,
-        account_email: buf128("alex@northwind.com"),
+        account_email: buf128("leon@kense.dev"),
         product: buf64("Lumen"),
         layout: kui::AppShellLayout.Inset,
         step: 3,

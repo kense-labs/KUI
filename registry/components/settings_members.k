@@ -404,7 +404,7 @@ fn filter_members(
 // Sample workspace members matching the reference Settings / Teams DOM.
 fn default_workspace_members() -> WorkspaceMember[..32] {
     var out: WorkspaceMember[..32] = [];
-    out.push(member_active("alex", "Alex Morgan", "alex@acme.com", MemberRole.Admin, MemberPlan.Business, 0.68, true));
+    out.push(member_active("alex", "Leon Zhu", "leon@kense.dev", MemberRole.Admin, MemberPlan.Business, 0.68, true));
     out.push(member_active("jonas", "Jonas Weber", "jonas@acme.com", MemberRole.Admin, MemberPlan.Business, 0.42, true));
     out.push(member_active("mara", "Mara Klein", "mara@acme.com", MemberRole.Member, MemberPlan.Pro, 0.81, true));
     out.push(member_active("lea", "Lea Braun", "lea@acme.com", MemberRole.Member, MemberPlan.Pro, 0.23, false));
@@ -522,8 +522,8 @@ fn init_screen(s: SettingsMembersScreen&, id: const u8[:]) {
         5,
     );
     s.workspace_name = buf128("Acme");
-    s.user_name = buf128("Alex Morgan");
-    s.user_email = buf128("alex@acme.com");
+    s.user_name = buf128("Leon Zhu");
+    s.user_email = buf128("leon@kense.dev");
     s.standalone = false;
     s.loading = false;
     s.empty = false;
@@ -3254,8 +3254,8 @@ fn render(s: SettingsMembersScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     let ws_str: const u8[:] = active_workspace(s);
-    let uname_str: const u8[:] = if trim_ascii(s.user_name).len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if trim_ascii(s.user_email).len > 0 { s.user_email } else { "alex@acme.com" };
+    let uname_str: const u8[:] = if trim_ascii(s.user_name).len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if trim_ascii(s.user_email).len > 0 { s.user_email } else { "leon@kense.dev" };
 
     // Uses AppShellPreset.Settings directly: < Settings back button, Personal/Workspace groups
     // (General=Building, Members=Users active, Models=Sparkles, Security=KeyLock, Billing=CreditCard),

@@ -247,7 +247,7 @@ fn default_recipients_list() -> RecipientEntry[..16] {
     out.push(RecipientEntry { name: buf64("Mia") });
     out.push(RecipientEntry { name: buf64("Jonas") });
     out.push(RecipientEntry { name: buf64("Sara") });
-    out.push(RecipientEntry { name: buf64("Alex") });
+    out.push(RecipientEntry { name: buf64("Leon") });
     out
 }
 

@@ -474,7 +474,7 @@ fn new(id_name: const u8[:] = "onboarding-website") -> OnboardingWebsiteScreen {
     let base = kui_ui::eid_hash(id_name);
     var s = OnboardingWebsiteScreen {
         id_str: id_name,
-        email: buf128("alex@northwind.com"),
+        email: buf128("leon@kense.dev"),
         product: buf64("Lumen"),
         layout: OnboardingWebsiteLayout.Inset,
         step: 1,

@@ -68,11 +68,11 @@ fn with_undo(it: ActivityItem, u: ActivityUndoSpec) -> ActivityItem { ActivityIt
 fn can_undo(it: const ActivityItem&) -> bool { it.reversible && !it.undone }
 fn default_activity_apps() -> ActivityApp[..32] {
     [
-        app_new("gmail","Gmail").with_account("alex@fieldwork.co"),
+        app_new("gmail","Gmail").with_account("leon@kense.dev"),
         app_new("stripe","Stripe").with_account("Fieldwork EU"),
         app_new("slack","Slack").with_account("fieldwork.slack.com"),
         app_new("github","GitHub").with_account("fieldwork-hq"),
-        app_new("google-calendar","Google Calendar").with_account("alex@fieldwork.co"),
+        app_new("google-calendar","Google Calendar").with_account("leon@kense.dev"),
         app_new("google-drive","Google Drive").with_account("Fieldwork Shared"),
         app_new("linear","Linear").with_account("Fieldwork"),
     ]
@@ -835,7 +835,7 @@ fn render(s: AgentActivityScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
         panel = s.shell.inspector_panel(ui,shell,title,kui::ProIcon.Activity,inner);
     }
     let prev = s.shell.active_nav;
-    let root = s.shell.app_shell_page(ui,page,true,shell,"Fieldwork","Alex Morgan","alex@fieldwork.co",[],[],panel.idx,inspector_w);
+    let root = s.shell.app_shell_page(ui,page,true,shell,"Fieldwork","Leon Zhu","leon@kense.dev",[],[],panel.idx,inspector_w);
     let nav = s.shell.active_nav;
     if nav != prev || ui.was_clicked(kui_ui::eid_index(shell,100+nav)) {
         let names: const u8[:][9] = ["Thread","Inbox","Tasks","Memory","Schedules","Activity","Usage","Permissions","Settings"];

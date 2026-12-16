@@ -231,7 +231,7 @@ fn folder_file_new(
         kind: kind,
         modified: buf32(modified),
         size_kb: 420,
-        owner: buf48("Alex Morgan"),
+        owner: buf48("Leon Zhu"),
         excerpt: buf192("Project reference document synced with folder context."),
     }
 }
@@ -329,7 +329,7 @@ fn preset_files_for_folder(folder_name: const u8[:]) -> FolderFileItem[..32] {
         );
         out.push(
             folder_file_new("type-specimens", "Type-Specimens", FolderFileKind.Pdf, "Last week")
-                .with_details(1920, "Alex Morgan")
+                .with_details(1920, "Leon Zhu")
                 .with_excerpt("Display and body scale pairings with tabular figure rules for financial tables.")
         );
         return out;
@@ -337,17 +337,17 @@ fn preset_files_for_folder(folder_name: const u8[:]) -> FolderFileItem[..32] {
     if trimmed == "Hiring" {
         out.push(
             folder_file_new("role-scorecard", "Role-Scorecard", FolderFileKind.Document, "4 hours ago")
-                .with_details(390, "Alex Morgan")
+                .with_details(390, "Leon Zhu")
                 .with_excerpt("Evaluation rubric for Senior Product Engineer across systems design and craft.")
         );
         out.push(
             folder_file_new("headcount-plan", "Headcount-Plan", FolderFileKind.Spreadsheet, "Yesterday")
-                .with_details(540, "Alex Morgan")
+                .with_details(540, "Leon Zhu")
                 .with_excerpt("Approved Q3–Q4 engineering and design hiring plan by team.")
         );
         out.push(
             folder_file_new("interview-loop", "Interview-Loop", FolderFileKind.Document, "3 days ago")
-                .with_details(310, "Alex Morgan")
+                .with_details(310, "Leon Zhu")
                 .with_excerpt("Structured 4-stage panel schedule with calibration prompts.")
         );
         out.push(
@@ -360,12 +360,12 @@ fn preset_files_for_folder(folder_name: const u8[:]) -> FolderFileItem[..32] {
     if trimmed == "Research" {
         out.push(
             folder_file_new("user-interviews", "User-Interviews", FolderFileKind.Document, "Yesterday")
-                .with_details(610, "Alex Morgan")
+                .with_details(610, "Leon Zhu")
                 .with_excerpt("Synthesis of 14 customer sessions on multi-folder context and template reuse.")
         );
         out.push(
             folder_file_new("survey-synthesis", "Survey-Synthesis", FolderFileKind.Spreadsheet, "5 days ago")
-                .with_details(350, "Alex Morgan")
+                .with_details(350, "Leon Zhu")
                 .with_excerpt("Cohort retention and feature adoption scores across 320 teams.")
         );
         return out;
@@ -373,7 +373,7 @@ fn preset_files_for_folder(folder_name: const u8[:]) -> FolderFileItem[..32] {
     // Default: Q3 Campaign (5 files)
     out.push(
         folder_file_new("campaign-brief", "Campaign-Brief", FolderFileKind.Document, "2 hours ago")
-            .with_details(680, "Alex Morgan")
+            .with_details(680, "Leon Zhu")
             .with_excerpt("Positioning narrative, target enterprise personas, launch milestones, and channel KPIs for Q3.")
     );
     out.push(
@@ -388,12 +388,12 @@ fn preset_files_for_folder(folder_name: const u8[:]) -> FolderFileItem[..32] {
     );
     out.push(
         folder_file_new("ad-copy", "Ad-Copy", FolderFileKind.Document, "3 days ago")
-            .with_details(290, "Alex Morgan")
+            .with_details(290, "Leon Zhu")
             .with_excerpt("Approved headline variants, social proof callouts, and landing page CTAs.")
     );
     out.push(
         folder_file_new("results-q2", "Results-Q2", FolderFileKind.Spreadsheet, "Last week")
-            .with_details(740, "Alex Morgan")
+            .with_details(740, "Leon Zhu")
             .with_excerpt("Baseline Q2 conversion funnel, CAC payback by channel, and attribution lift.")
     );
     out
@@ -554,8 +554,8 @@ fn init_screen(s: FolderScreen&, id: const u8[:] = "folder") {
     s.standalone = false;
     s.folder = buf80("Q3 Campaign");
     s.workspace = buf48("Acme");
-    s.user_name = buf48("Alex Morgan");
-    s.user_email = buf64("alex@acme.ai");
+    s.user_name = buf48("Leon Zhu");
+    s.user_email = buf64("leon@kense.dev");
     s.last_ws_idx = 0;
     s.shared = true;
     s.loading = false;
@@ -3022,8 +3022,8 @@ fn render(s: FolderScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

@@ -1499,7 +1499,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
             ]
         } else {
             [
-                with_channel(with_sender(ticket_new("t1", "SAML SSO redirect loop", "After uploading Okta metadata, users loop back to sign-in."), "Alex Rivera"), "Intercom"),
+                with_channel(with_sender(ticket_new("t1", "SAML SSO redirect loop", "After uploading Okta metadata, users loop back to sign-in."), "Leon Zhu"), "Intercom"),
                 with_channel(with_sender(ticket_new("t2", "Update VAT ID on March invoice", "Could you reissue invoice #4082 with our EU VAT number?"), "Nora Patel"), "Gmail"),
                 with_channel(with_sender(ticket_new("t3", "Enterprise seat expansion & SOC 2", "Looking to grow from 50 to 180 seats and review compliance."), "Samira Chen"), "Slack"),
             ]
@@ -1529,7 +1529,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         if zh { format(subj, "新工单 #", slot.next_sample, "：API 限流咨询"); }
         else { format(subj, "Incoming ticket #", slot.next_sample, ": API rate limit question"); }
         slot.next_sample += 1;
-        let tk = with_channel(with_sender(ticket_new(sid, subj, if zh { "批量导入任务触发了 429 限流。" } else { "Bulk import job hit HTTP 429 rate limit." }), "Jordan"), "Slack");
+        let tk = with_channel(with_sender(ticket_new(sid, subj, if zh { "批量导入任务触发了 429 限流。" } else { "Bulk import job hit HTTP 429 rate limit." }), "Leon Zhu"), "Slack");
         slot.router.set_ticket(tk, rm);
     }
     if ui.was_clicked(fail_id) { slot.fail_next = !slot.fail_next; }

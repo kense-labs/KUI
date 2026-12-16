@@ -336,7 +336,7 @@ fn agent_item(
     set48(a.name, name);
     set96(a.role, role);
     set32(a.model, model);
-    set40(a.owner, "Alex Morgan");
+    set40(a.owner, "Leon Zhu");
     a
 }
 
@@ -481,7 +481,7 @@ fn default_agents() -> AgentItem[..24] {
         .with_last_run("Idle · 2m ago")
         .with_weekly_stats(38, 46.20)
         .with_daily([2, 5, 3, 4, 2, 2, 5, 9, 3, 8, 8, 3, 4, 3])
-        .with_owner("Alex Morgan")
+        .with_owner("Leon Zhu")
         .with_instructions(
             "You work in the Fieldwork monorepo. Keep pull requests small, write tests first and never deploy to production without a person approving it. When a migration touches user data, do a dry run on staging first and post the result.",
         )
@@ -506,7 +506,7 @@ fn default_agents() -> AgentItem[..24] {
         .with_last_run("Idle · 8m ago")
         .with_weekly_stats(64, 22.40)
         .with_daily([5, 8, 6, 9, 4, 3, 7, 11, 9, 12, 8, 10, 7, 7])
-        .with_owner("Alex Morgan")
+        .with_owner("Leon Zhu")
         .with_instructions(
             "Review every pull request opened against main within ten minutes. Point out missing edge-case tests, SQL lock risks and breaking API changes concisely, and approve clean fixes without nitpicking formatting.",
         )
@@ -555,7 +555,7 @@ fn default_agents() -> AgentItem[..24] {
         .with_last_run("Idle · last run 38m ago")
         .with_weekly_stats(112, 9.40)
         .with_daily([12, 15, 14, 16, 11, 13, 15, 18, 16, 14, 19, 15, 16, 14])
-        .with_owner("Alex Morgan")
+        .with_owner("Leon Zhu")
         .with_instructions(
             "Reconcile Stripe payouts with HubSpot deals every morning, refund duplicate webhook captures under €50, and prune merged staging branches older than 14 days.",
         )
@@ -863,7 +863,7 @@ fn submit_new_agent(s: AgentsScreen&, ui: kui_ui::Ui&, base: u64) -> bool {
         .with_last_run("Idle · created just now")
         .with_weekly_stats(0, 0.0)
         .with_daily([0; 14])
-        .with_owner("Alex Morgan")
+        .with_owner("Leon Zhu")
         .with_instructions(inst_buf)
         .with_skills(["Task triage", "Workspace search"])
         .with_apps(["Slack", "Google Drive"]);
@@ -3483,7 +3483,7 @@ fn render(s: AgentsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
     let prev_nav = s.shell.active_nav;
     let root = s.shell.app_shell_page(
-        ui, page, true, shell_base, "Fieldwork", "Alex Morgan", "alex@fieldwork.co",
+        ui, page, true, shell_base, "Fieldwork", "Leon Zhu", "leon@kense.dev",
         items, groups, panel.idx, insp_w,
     );
     let nav = s.shell.active_nav;

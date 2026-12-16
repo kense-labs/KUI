@@ -546,8 +546,8 @@ fn init_screen(s: AnalyticsScreen&, id: const u8[:], is_standalone: bool = false
         .app_shell_with_side_cards(true)
         .app_shell_with_work_area(false, false);
     set64(s.workspace, "Acme");
-    set64(s.user_name, "Alex Morgan");
-    set96(s.user_email, "alex@acme.ai");
+    set64(s.user_name, "Leon Zhu");
+    set96(s.user_email, "leon@kense.dev");
     s.period = AnalyticsPeriod.Last7Days;
     s.period_menu_open = false;
     s.loading = false;
@@ -2950,8 +2950,8 @@ fn render(s: AnalyticsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     let page = s.render_page(ui, base, fallback_w);
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let user_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let email_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@acme.ai" };
+    let user_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let email_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

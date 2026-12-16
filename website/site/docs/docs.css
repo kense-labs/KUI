@@ -855,7 +855,19 @@ html[data-theme="light"] .doc .rust-story.screen-story {
   height:428px;
 }
 .doc .family-story[data-story="charge-session"] {
-  height:520px;
+  height:700px;
+}
+.doc .family-story[data-story="model-training"] {
+  height:670px;
+}
+.doc .family-story[data-story="multi-region-failover"] {
+  height:660px;
+}
+.doc .family-story[data-story="image-reveal"] {
+  height:630px;
+}
+.doc .family-story[data-story="live-visitors"] {
+  height:580px;
 }
 @media (max-width: 620px) {
   .doc .family-story[data-story="charge-session"] { height:780px; }

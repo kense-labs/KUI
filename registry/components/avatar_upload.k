@@ -49,7 +49,7 @@ struct Photo {
 
 struct AvatarUpload {
     id_str: const u8[:],
-    name: const u8[:] = "Jordan Reyes",
+    name: const u8[:] = "Leon Zhu",
     has_current: bool = false,
     current: Photo = Photo {},
     has_draft: bool = false,
@@ -522,7 +522,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     var dk: u8[..48] = [];
     format(dk, "demo:avatar_upload:s", slot);
     if kui_ui::begin_demo(ui, dk, true) {
-        ds.av = new("avatar-upload", "Jordan Reyes");
+        ds.av = new("avatar-upload", "Leon Zhu");
         ds.av.set_photo(0, "studio-1.png", 48000);
         ds.fail_next = false;
         ds.upload_ticket = 0;

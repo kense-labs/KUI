@@ -194,7 +194,7 @@ enum Undo { None, Forgotten, Kept }
 struct AgentMemoryScreen {
     id_str: const u8[:] = "agent-memory",
     shell: kui::AppShell = kui::AppShell {id_str:"memory-shell",preset:kui::AppShellPreset.Agent,active_nav:3,sidebar_width:272.0,panel_width:352.0,side_cards:false},
-    workspace: const u8[:] = "Fieldwork", user_name: const u8[:] = "Alex Morgan", email: const u8[:] = "alex@fieldwork.co",
+    workspace: const u8[:] = "Fieldwork", user_name: const u8[:] = "Leon Zhu", email: const u8[:] = "leon@kense.dev",
     inbox_count: i64 = 5,
     standalone: bool = false, loading: bool = false, empty: bool = false,
     tab: MemoryTab = MemoryTab.Saved, projects: const u8[:][..32] = [], memories: AgentMemoryItem[..64] = [],

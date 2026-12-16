@@ -331,7 +331,7 @@ fn render(s: UserMenu&, ui: kui_ui::Ui&, links: const kui::MenuItem[:]) -> kui_u
 }
 
 struct Preview {
-    menu: UserMenu = UserMenu {id_str:"account-menu",account:Account {name:"Emma Collins",email:"emma@example.com",plan:"Pro"}},
+    menu: UserMenu = UserMenu {id_str:"account-menu",account:Account {name:"Leon Zhu",email:"leon@kense.dev",plan:"Pro"}},
     host: i64 = -1,
     note: i64 = 0,
 }
@@ -343,7 +343,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let compact = if ui.account_compact < 0 { ui.viewport_w < 640.0 } else { ui.account_compact == 1 };
     if ui.begin_demo("account-menu:demo",true) {
         preview = Preview {};
-        var control = new("account-menu",account_new("Emma Collins","emma@example.com","Pro")).show_name().with_align(kui::MenuAlign.Center).with_panel_width(248.0).with_sign_out_shortcut("⇧ ⌘ Q");
+        var control = new("account-menu",account_new("Leon Zhu","leon@kense.dev","Pro")).show_name().with_align(kui::MenuAlign.Center).with_panel_width(248.0).with_sign_out_shortcut("⇧ ⌘ Q");
         control.portrait = 0;
         if !compact { control = control.initially_open(); }
         preview.host = ui.account_appearance;

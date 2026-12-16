@@ -2646,7 +2646,7 @@ fn render(s: AgentTasksScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     let prev_nav = s.shell.active_nav;
     let ws_name: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Fieldwork" };
     let root = s.shell.app_shell_page(
-        ui, page, true, shell_base, ws_name, "Alex Morgan", "alex@fieldwork.co",
+        ui, page, true, shell_base, ws_name, "Leon Zhu", "leon@kense.dev",
         items, groups, panel.idx, insp_w,
     );
     let nav = s.shell.active_nav;

@@ -393,7 +393,7 @@ struct WorkflowBuilderScreen {
     workspace: const u8[:] = "Northwind",
     project: const u8[:] = "Customer onboarding",
     branch: const u8[:] = "Main",
-    user_name: const u8[:] = "Alex Morgan",
+    user_name: const u8[:] = "Leon Zhu",
     user_email: const u8[:] = "alex@northwind.co",
     standalone: bool = false,
     empty: bool = false,

@@ -53,6 +53,27 @@ fn scene_mask_alpha(sx: f32, sy: f32) -> f32 {
     max(0.0, min(1.0, mx * my))
 }
 
+let MM_PLATE_W: i32 = 220;
+let MM_PLATE_H: i32 = 196;
+var mm_plate_tex: u8[172480] = [0; 172480];
+
+fn mm_clamp_u8(v: f32) -> u8 {
+    let c = kui_ui::clamp01(v) * 255.0 + 0.5;
+    if c <= 0.0 { return 0; }
+    if c >= 255.0 { return 255; }
+    c as u8
+}
+
+fn mm_tl_corner_sdf(x: f32, y: f32, left: f32, top: f32, r: f32) -> f32 {
+    let ax = left + r - x;
+    let ay = top + r - y;
+    if ax > 0.0 && ay > 0.0 {
+        sqrt(ax * ax + ay * ay) - r
+    } else {
+        max(ax, ay) - r
+    }
+}
+
 fn active_walk_index(selected: i64, walk: i64, row_count: i64, hold_ms: i64, elapsed_ms: i64) -> i64 {
     if row_count <= 0 { return 0; }
     let base = if selected >= row_count { row_count - 1 } else { selected };
@@ -381,7 +402,7 @@ fn render(st: ModelMenu&, ui: kui_ui::Ui&) -> kui_ui::El {
     let rows_top: f32 = card_top + (12.0 + header_shift) * sc;
     let row_h_px = row_h * sc;
 
-    // ── Alpha-masked Vector Canvas Plate (true transparent edge dissolve — no opaque fade_bg overlay!) ──
+    // ── Smooth Anti-Aliased Alpha-Masked Plate (true transparent edge dissolve — zero grid banding!) ──
     let card_c = if dark { kui_ui::rgb(0x141416) } else { kgpui::white() };
     let bdr_c = if dark { kgpui::white().with_alpha(0.09) } else { kgpui::black().with_alpha(0.08) };
     let pick_rgb = if dark { kui_ui::rgb(0xcc5a8e) } else { kui_ui::rgb(0xe8368c) };
@@ -390,92 +411,120 @@ fn render(st: ModelMenu&, ui: kui_ui::Ui&) -> kui_ui::El {
     let pick_a60: f32 = if dark { 0.065 } else { 0.035 };
     let pick_line_a: f32 = if dark { 0.28 } else { 0.20 };
 
-    var dl = kui_ui::DrawList { .. };
-    var pb = kui_ui::PathBuilder { .. };
-
-    // Paint card body & subtle shadow in an alpha-masked grid so right & bottom fade cleanly to transparent
-    let g_cols: i64 = 16;
-    let g_rows: i64 = 12;
-    let cell_w = card_w / g_cols;
-    let cell_h = (scene_h - card_top) / g_rows;
-    for gr in 0..g_rows {
-        let cy0 = card_top + gr * cell_h;
-        let cy_mid = (cy0 + cell_h * 0.5) / sc;
-        for gc in 0..g_cols {
-            let cx0 = card_left + gc * cell_w;
-            let cx_mid = (cx0 + cell_w * 0.5) / sc;
-            let ma = scene_mask_alpha(cx_mid, cy_mid);
-            if ma <= 0.008 { continue; }
-            let is_tl = gc == 0 && gr == 0;
-            // Subtle drop shadow under cell
-            pb.reset();
-            pb.add_rect(cx0 - 2.0, cy0 + 4.0, cell_w + 0.6, cell_h + 0.6);
-            pb.fill_into(dl, kgpui::black().with_alpha((if dark { 0.18 } else { 0.038 }) * ma));
-            // Card fill cell
-            pb.reset();
-            if is_tl {
-                pb.add_rounded_rect(cx0, cy0, cell_w + 0.6, cell_h + 0.6, 10.0 * sc, 10.0 * sc);
-            } else {
-                pb.add_rect(cx0, cy0, cell_w + 0.6, cell_h + 0.6);
-            }
-            pb.fill_into(dl, card_c.with_alpha(ma));
-        }
-    }
-
-    // Gliding warm rose highlight band (multiplied by true scene_mask_alpha)
     let b_top = rows_top + band_y * sc;
     let b_bot = b_top + row_h_px;
-    let slices: i64 = 18;
-    let band_w = card_w * 0.92;
-    let sw = band_w / slices;
-    for k in 0..slices {
-        let u: f32 = (k + 0.5) / slices * 0.92;
-        let sx = card_left + k * sw;
-        let ma = scene_mask_alpha((sx + sw * 0.5) / sc, (b_top + row_h_px * 0.5) / sc);
-        if ma <= 0.008 { continue; }
-        let fill_a: f32 = (if u <= 0.62 {
-            pick_a0 + (pick_a60 - pick_a0) * (u / 0.62)
-        } else {
-            pick_a60 * (1.0 - (u - 0.62) / 0.30)
-        }) * ma;
-        let line_fade: f32 = (if u <= 0.58 {
-            1.0 - 0.25 * (u / 0.58)
-        } else {
-            0.75 * max(0.0, 1.0 - (u - 0.58) / 0.34)
-        }) * ma;
-        pb.reset();
-        pb.add_rect(sx, b_top, sw + 0.4, row_h_px);
-        pb.fill_into(dl, pick_rgb.with_alpha(fill_a));
+    let card_r = 10.0 * sc;
+    let aa = max(1.0, max(scene_w / (MM_PLATE_W as f32), scene_h / (MM_PLATE_H as f32))) * 0.92;
+    let card_rgba = kui_ui::to_rgba(card_c);
+    let bdr_rgba = kui_ui::to_rgba(bdr_c);
+    let pick_rgba = kui_ui::to_rgba(pick_rgb);
+    let line_rgba = kui_ui::to_rgba(pick_line_rgb);
+    let sh_alpha_base: f32 = if dark { 0.24 } else { 0.055 };
+    let inv_sc = 1.0 / max(0.001, sc);
+    let inv_card_w = 1.0 / max(1.0, card_w);
 
-        pb.reset();
-        pb.move_to(kui_ui::point(sx, b_top + 0.5));
-        pb.line_to(kui_ui::point(sx + sw + 0.4, b_top + 0.5));
-        pb.stroke_into(dl, 1.0, pick_line_rgb.with_alpha(pick_line_a * line_fade));
+    var py: i32 = 0;
+    while py < MM_PLATE_H {
+        let y = (py + 0.5) * (scene_h / (MM_PLATE_H as f32));
+        let sy_norm = y * inv_sc;
+        let my_m = 1.0 - mm_smoothstep(340.0 * 0.56, 340.0 * 0.95, sy_norm);
+        var px: i32 = 0;
+        while px < MM_PLATE_W {
+            let x = (px + 0.5) * (scene_w / (MM_PLATE_W as f32));
+            let idx = ((py as i64) * (MM_PLATE_W as i64) + (px as i64)) * 4;
+            let mx_m = 1.0 - mm_smoothstep(384.0 - 62.0, 384.0 - 4.0, x * inv_sc);
+            let ma = kui_ui::clamp01(mx_m * my_m);
+            if ma <= 0.002 {
+                mm_plate_tex[idx] = 0;
+                mm_plate_tex[idx + 1] = 0;
+                mm_plate_tex[idx + 2] = 0;
+                mm_plate_tex[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
 
-        pb.reset();
-        pb.move_to(kui_ui::point(sx, b_bot - 0.5));
-        pb.line_to(kui_ui::point(sx + sw + 0.4, b_bot - 0.5));
-        pb.stroke_into(dl, 1.0, pick_line_rgb.with_alpha(pick_line_a * line_fade));
-    }
+            // Soft outer drop shadow on top-left corner & edge
+            let sh_sd = mm_tl_corner_sdf(x + 1.5, y - 3.5, card_left, card_top, card_r);
+            let sh_fall = kui_ui::clamp01(1.0 - max(0.0, sh_sd) / 7.5);
+            let sa0 = sh_alpha_base * sh_fall * sh_fall;
+            var pr: f32 = 0.0;
+            var pg: f32 = 0.0;
+            var pb_c: f32 = 0.0;
+            var pa: f32 = sa0;
 
-    // Alpha-masked top & left card border segments
-    for gc in 0..g_cols {
-        let x0 = card_left + gc * cell_w;
-        let ma = scene_mask_alpha((x0 + cell_w * 0.5) / sc, card_top / sc);
-        if ma <= 0.008 { continue; }
-        pb.reset();
-        pb.move_to(kui_ui::point(x0, card_top + 0.5));
-        pb.line_to(kui_ui::point(x0 + cell_w + 0.4, card_top + 0.5));
-        pb.stroke_into(dl, 1.0, bdr_c.with_alpha(bdr_c.a * ma));
-    }
-    for gr in 0..g_rows {
-        let y0 = card_top + gr * cell_h;
-        let ma = scene_mask_alpha(card_left / sc, (y0 + cell_h * 0.5) / sc);
-        if ma <= 0.008 { continue; }
-        pb.reset();
-        pb.move_to(kui_ui::point(card_left + 0.5, y0));
-        pb.line_to(kui_ui::point(card_left + 0.5, y0 + cell_h + 0.4));
-        pb.stroke_into(dl, 1.0, bdr_c.with_alpha(bdr_c.a * ma));
+            // Card fill body
+            let sd = mm_tl_corner_sdf(x, y, card_left, card_top, card_r);
+            let body_cov = kui_ui::clamp01(0.5 - sd / aa);
+            if body_cov > 0.001 {
+                let inv1 = 1.0 - body_cov;
+                pr = card_rgba.r * body_cov + pr * inv1;
+                pg = card_rgba.g * body_cov + pg * inv1;
+                pb_c = card_rgba.b * body_cov + pb_c * inv1;
+                pa = body_cov + pa * inv1;
+
+                // Gliding warm-rose highlight band & hairlines
+                if y >= b_top - aa * 2.0 && y <= b_bot + aa * 2.0 && x >= card_left {
+                    let u = (x - card_left) * inv_card_w;
+                    let fill_a: f32 = if u <= 0.62 {
+                        pick_a0 + (pick_a60 - pick_a0) * (u / 0.62)
+                    } else {
+                        pick_a60 * kui_ui::clamp01(1.0 - (u - 0.62) / 0.30)
+                    };
+                    let v_cov = kui_ui::clamp01(0.5 - max(b_top - y, y - b_bot) / aa);
+                    let sa_b = fill_a * v_cov * body_cov;
+                    if sa_b > 0.0005 {
+                        let inv_b = 1.0 - sa_b;
+                        pr = pick_rgba.r * sa_b + pr * inv_b;
+                        pg = pick_rgba.g * sa_b + pg * inv_b;
+                        pb_c = pick_rgba.b * sa_b + pb_c * inv_b;
+                        pa = sa_b + pa * inv_b;
+                    }
+
+                    let line_fade: f32 = if u <= 0.58 {
+                        1.0 - 0.25 * (u / 0.58)
+                    } else {
+                        0.75 * kui_ui::clamp01(1.0 - (u - 0.58) / 0.34)
+                    };
+                    let hl_top = kui_ui::clamp01(1.0 - abs(y - (b_top + 0.5)) / max(0.75, aa * 0.72));
+                    let hl_bot = kui_ui::clamp01(1.0 - abs(y - (b_bot - 0.5)) / max(0.75, aa * 0.72));
+                    let sa_l = pick_line_a * line_fade * max(hl_top, hl_bot) * body_cov;
+                    if sa_l > 0.0005 {
+                        let inv_l = 1.0 - sa_l;
+                        pr = line_rgba.r * sa_l + pr * inv_l;
+                        pg = line_rgba.g * sa_l + pg * inv_l;
+                        pb_c = line_rgba.b * sa_l + pb_c * inv_l;
+                        pa = sa_l + pa * inv_l;
+                    }
+                }
+
+                // Crisp 1px top & left card border
+                let bdr_cov = kui_ui::clamp01(1.0 - abs(sd + 0.55) / max(0.75, aa * 0.75)) * body_cov;
+                let sa2 = bdr_rgba.a * bdr_cov;
+                if sa2 > 0.0005 {
+                    let inv2 = 1.0 - sa2;
+                    pr = bdr_rgba.r * sa2 + pr * inv2;
+                    pg = bdr_rgba.g * sa2 + pg * inv2;
+                    pb_c = bdr_rgba.b * sa2 + pb_c * inv2;
+                    pa = sa2 + pa * inv2;
+                }
+            }
+
+            let out_a = pa * ma;
+            if out_a <= 0.002 {
+                mm_plate_tex[idx] = 0;
+                mm_plate_tex[idx + 1] = 0;
+                mm_plate_tex[idx + 2] = 0;
+                mm_plate_tex[idx + 3] = 0;
+            } else {
+                let inv_pa = 1.0 / max(0.0001, pa);
+                mm_plate_tex[idx] = mm_clamp_u8(pr * inv_pa);
+                mm_plate_tex[idx + 1] = mm_clamp_u8(pg * inv_pa);
+                mm_plate_tex[idx + 2] = mm_clamp_u8(pb_c * inv_pa);
+                mm_plate_tex[idx + 3] = mm_clamp_u8(out_a);
+            }
+            px += 1;
+        }
+        py += 1;
     }
 
     // ── Header + Model Rows ──
@@ -574,7 +623,7 @@ fn render(st: ModelMenu&, ui: kui_ui::Ui&) -> kui_ui::El {
         .h(scene_h)
         .flex_none()
         .overflow_hidden()
-        .child(kui_ui::canvas_el(ui, scene_w, scene_h, dl.vertices).absolute().left(0.0).top(0.0));
+        .child(kui_ui::raster_el(ui, scene_w, scene_h, MM_PLATE_W, MM_PLATE_H, mm_plate_tex).absolute().left(0.0).top(0.0));
 
     if st.has_title {
         scene = scene.child(

@@ -534,7 +534,7 @@ fn new(id_name: const u8[:] = "onboarding-brand") -> OnboardingBrandScreen {
     var s = OnboardingBrandScreen {
         id_str: id_name,
         domain: buf128("northwind.com"),
-        email: buf128("alex@northwind.com"),
+        email: buf128("leon@kense.dev"),
         product: buf64("Lumen"),
         layout: kui::AppShellLayout.Inset,
         step: 2,

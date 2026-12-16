@@ -1908,7 +1908,7 @@ fn build_demo_cards(ui: const kui_ui::Ui&) -> WalletStackCard[>..] {
     var list: WalletStackCard[>..] = [];
     list.resize(4, WalletStackCard {});
 
-    var c0 = make_card("debit", "Fieldnote", t_loc(ui, "Everyday debit", "日常借记卡"), "4821", "Jordan Hayes", 3248.60, t_loc(ui, "Available", "可用余额"));
+    var c0 = make_card("debit", "Fieldnote", t_loc(ui, "Everyday debit", "日常借记卡"), "4821", "Leon Zhu", 3248.60, t_loc(ui, "Available", "可用余额"));
     c0 = card_with_variant(c0, WalletVariant.Metal);
     c0 = card_with_expiration(c0, "09/29");
     card_push_txn(c0, make_avatar_transaction(
@@ -1919,7 +1919,7 @@ fn build_demo_cards(ui: const kui_ui::Ui&) -> WalletStackCard[>..] {
     card_push_txn(c0, make_transaction("payroll", "Brightline Studio", t_loc(ui, "Payroll · Sep 18", "工资 · 9月18日"), 2860.00, kui::Glyph.Download));
     list[0] = c0;
 
-    var c1 = make_card("credit", "Meridian", t_loc(ui, "Reserve credit", "储备信用卡"), "0917", "Jordan Hayes", 1286.44, t_loc(ui, "Spent in September", "9月消费"));
+    var c1 = make_card("credit", "Meridian", t_loc(ui, "Reserve credit", "储备信用卡"), "0917", "Leon Zhu", 1286.44, t_loc(ui, "Spent in September", "9月消费"));
     c1 = card_with_variant(c1, WalletVariant.Black);
     c1 = card_with_expiration(c1, "03/28");
     card_push_txn(c1, make_transaction("dining", "Alder & Pine", t_loc(ui, "Dining · Sep 20", "餐饮 · 9月20日"), -142.80, kui::Glyph.Bag));
@@ -1930,7 +1930,7 @@ fn build_demo_cards(ui: const kui_ui::Ui&) -> WalletStackCard[>..] {
     ));
     list[1] = c1;
 
-    var c2 = make_card("travel", "Tidewater", t_loc(ui, "Transit pass", "交通卡"), "3306", "Jordan Hayes", 42.25, t_loc(ui, "Pass balance", "交通卡余额"));
+    var c2 = make_card("travel", "Tidewater", t_loc(ui, "Transit pass", "交通卡"), "3306", "Leon Zhu", 42.25, t_loc(ui, "Pass balance", "交通卡余额"));
     c2 = card_with_variant(c2, WalletVariant.Glass);
     c2 = card_with_expiration(c2, "11/27");
     card_push_txn(c2, make_transaction("ferry", "Harbor line", t_loc(ui, "Ferry · Today, 7:52 AM", "渡轮 · 今天 07:52"), -3.25, kui::Glyph.Globe));
@@ -1938,7 +1938,7 @@ fn build_demo_cards(ui: const kui_ui::Ui&) -> WalletStackCard[>..] {
     card_push_txn(c2, make_transaction("topup", "Auto top up", t_loc(ui, "From Fieldnote · Sep 15", "来自 Fieldnote · 9月15日"), 40.00, kui::Glyph.Plus));
     list[2] = c2;
 
-    var c3 = make_card("coffee", "Common Ground", t_loc(ui, "Coffee club", "咖啡会员卡"), "7730", "Jordan Hayes", 18.40, t_loc(ui, "Prepaid", "预付余额"));
+    var c3 = make_card("coffee", "Common Ground", t_loc(ui, "Coffee club", "咖啡会员卡"), "7730", "Leon Zhu", 18.40, t_loc(ui, "Prepaid", "预付余额"));
     c3 = card_with_variant(c3, WalletVariant.Color);
     c3 = card_with_tint(c3, 0x00503b);
     c3 = card_with_expiration(c3, "06/28");
@@ -1962,7 +1962,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         st = new("wallet-demo");
         st.initialized = true;
     }
-    st.label = t_loc(ui, "Jordan’s cards", "乔丹的钱包");
+    st.label = t_loc(ui, "Leon Zhu’s cards", "Leon Zhu 的钱包");
     let demo_cards = build_demo_cards(ui);
     st.set_cards(demo_cards);
 

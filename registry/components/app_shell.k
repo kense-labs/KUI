@@ -343,8 +343,8 @@ fn workspace_letter(idx: i64) -> const u8[:] {
 
 fn preset_user_email(preset: AppShellPreset) -> const u8[:] {
     match preset {
-        Agent => "alex@fieldwork.co",
-        _ => "alex@acme.ai",
+        Agent => "leon@kense.dev",
+        _ => "leon@kense.dev",
     }
 }
 
@@ -801,7 +801,7 @@ fn render_work_tab_body(sh: AppShell&, ui: kui_ui::Ui&, base: u64, slot: i64, p:
                             .child(kui_ui::text_el(ui, "linear.app").text_size(11.5).text_color(p.muted))
                     )
             )
-            .child(kui_ui::text_el(ui, "Owner: Alex Morgan · Target window: Thursday 09:00 UTC").text_size(12.0).line_height(18.0).text_color(p.text));
+            .child(kui_ui::text_el(ui, "Owner: Leon Zhu · Target window: Thursday 09:00 UTC").text_size(12.0).line_height(18.0).text_color(p.text));
         for ci in 0..4 {
             let cid = kui_ui::eid_index(base, 500 + ci);
             if ui.was_clicked(cid) {
@@ -1188,7 +1188,7 @@ fn inspector_panel(sh: AppShell&, ui: kui_ui::Ui&, base: u64, title: const u8[:]
 }
 
 fn app_shell_page(sh: AppShell&, ui: kui_ui::Ui&, page: kui_ui::El, bound: bool, base: u64,
-                  workspace: const u8[:] = "Acme", user: const u8[:] = "Alex Morgan", email: const u8[:] = "alex@acme.ai",
+                  workspace: const u8[:] = "Acme", user: const u8[:] = "Leon Zhu", email: const u8[:] = "leon@kense.dev",
                   items: const ShellNavItem[:] = [], groups: const ShellNavGroup[:] = [],
                   inspector_idx: i32 = -1, inspector_w: f32 = 0.0) -> kui_ui::El {
     let p = pro_palette();

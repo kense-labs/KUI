@@ -256,7 +256,7 @@ struct AgentInboxBoardScreen {
     standalone: bool = false, loading: bool = false, empty: bool = false,
     shell: kui::AppShell = kui::AppShell {id_str:"board-shell",preset:kui::AppShellPreset.Agent,
         active_nav:1,sidebar_width:272.0,panel_width:240.0,side_cards:false},
-    workspace: const u8[:] = "Fieldwork", user_name: const u8[:] = "Alex Morgan", email: const u8[:] = "alex@fieldwork.co",
+    workspace: const u8[:] = "Fieldwork", user_name: const u8[:] = "Leon Zhu", email: const u8[:] = "leon@kense.dev",
     tasks: BoardTask[..64] = [], agents: BoardAgent[..32] = [],
     view_mode: BoardViewMode = BoardViewMode.Board,
     scope: BoardScope = BoardScope.All,

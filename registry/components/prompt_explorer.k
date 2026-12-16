@@ -828,8 +828,8 @@ fn init_screen(s: PromptExplorerScreen&, id_str: const u8[:], is_standalone: boo
     s.shell.has_work_area = false;
     s.shell.panel_open = false;
     s.workspace = buf64("Northwind");
-    s.user_name = buf64("Alex Morgan");
-    s.user_email = buf128("alex@northwind.ai");
+    s.user_name = buf64("Leon Zhu");
+    s.user_email = buf128("leon@kense.dev");
     s.has_custom_title = false;
     s.custom_title.resize(0);
     s.prompts = default_prompt_catalog();
@@ -2927,8 +2927,8 @@ fn render(s: PromptExplorerScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Northwind" };
-    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "alex@northwind.ai" };
+    let uname_str: const u8[:] = if s.user_name.len > 0 { s.user_name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if s.user_email.len > 0 { s.user_email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,

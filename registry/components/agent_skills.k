@@ -3433,7 +3433,7 @@ fn render(s: AgentSkillsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
     let prev_nav = s.shell.active_nav;
     let root = s.shell.app_shell_page(
-        ui, page, true, shell_base, "Fieldwork", "Alex Morgan", "alex@fieldwork.co",
+        ui, page, true, shell_base, "Fieldwork", "Leon Zhu", "leon@kense.dev",
         items, groups, panel.idx, eff_insp_w,
     );
     let nav = s.shell.active_nav;

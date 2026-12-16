@@ -188,7 +188,7 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
         .flex_row().items_center()
         .child(
             kui_ui::div(ui).flex_1().min_w(0.0).flex_col()
-                .child(kui_ui::text_el(ui, kui::tr(ui, "Emma Collins", "艾玛·柯林斯")).text_size(14.0).text_color(p.ink))
+                .child(kui_ui::text_el(ui, "Leon Zhu").text_size(14.0).text_color(p.ink))
                 .child(kui_ui::text_el(ui, kui::tr(ui, "Design lead at KUI", "KUI 设计负责人")).text_size(13.0).text_color(p.secondary))
         )
         .child(el0);
@@ -219,9 +219,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let note_txt: const u8[:] = if !show_note {
         ""
     } else if note_code == 1 {
-        kui::tr(ui, "You’re following Emma Collins", "已关注艾玛·柯林斯")
+        kui::tr(ui, "You’re following Leon Zhu", "已关注 Leon Zhu")
     } else if note_code == 2 {
-        kui::tr(ui, "Unfollowed Emma Collins", "已取消关注")
+        kui::tr(ui, "Unfollowed Leon Zhu", "已取消关注")
     } else if note_code == 3 {
         kui::tr(ui, "Added to your library", "已加入资料库")
     } else if note_code == 4 {

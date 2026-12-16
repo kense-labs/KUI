@@ -358,8 +358,8 @@ struct SettingsPrivacyUser {
 
 fn user_default() -> SettingsPrivacyUser {
     SettingsPrivacyUser {
-        name: buf128("Alex Morgan"),
-        email: buf128("alex@acme.com"),
+        name: buf128("Leon Zhu"),
+        email: buf128("leon@kense.dev"),
     }
 }
 
@@ -2666,7 +2666,7 @@ fn render_page(s: SettingsPrivacyScreen&, ui: kui_ui::Ui&, base: u64, page_w: f3
         // Fold 2: Export requested banner
         let export_fold_amt = kui::pro_phase(ui, key(base, "export-banner-phase"), s.export_banner_open, 0.22, 0.16);
         if export_fold_amt > 0.001 {
-            let export_email: const u8[:] = if s.user.email.len > 0 { s.user.email } else { "alex@acme.com" };
+            let export_email: const u8[:] = if s.user.email.len > 0 { s.user.email } else { "leon@kense.dev" };
             let banner_msg = str(
                 kui::tr(
                     ui,
@@ -3025,8 +3025,8 @@ fn render(s: SettingsPrivacyScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     ];
 
     let ws_str: const u8[:] = if s.workspace.len > 0 { s.workspace } else { "Acme" };
-    let uname_str: const u8[:] = if s.user.name.len > 0 { s.user.name } else { "Alex Morgan" };
-    let uemail_str: const u8[:] = if s.user.email.len > 0 { s.user.email } else { "alex@acme.com" };
+    let uname_str: const u8[:] = if s.user.name.len > 0 { s.user.name } else { "Leon Zhu" };
+    let uemail_str: const u8[:] = if s.user.email.len > 0 { s.user.email } else { "leon@kense.dev" };
 
     let root = s.shell.app_shell_page(
         ui,
