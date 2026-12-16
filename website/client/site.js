@@ -1784,6 +1784,17 @@ function initProductDocs() {
   const root = document.querySelector("[data-kpd-root]");
   if (!root) return;
 
+  // 0. Mobile collapsible product-docs sidebar
+  const kpdAside = root.querySelector("[data-kpd-aside]");
+  const kpdToggle = root.querySelector("[data-kpd-aside-toggle]");
+  if (kpdAside && kpdToggle) {
+    kpdToggle.addEventListener("click", () => {
+      const open = kpdAside.getAttribute("data-open") !== "true";
+      kpdAside.setAttribute("data-open", open ? "true" : "false");
+      kpdToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+
   // 1. Interactive Underline Tabs (supports nested tabs + optional synced groups)
   const activateTab = (tabRoot, idx, broadcast = true) => {
     const list = tabRoot.querySelector(":scope > .kpd-tab-list");
@@ -2086,12 +2097,38 @@ function armProductIntros() {
 // Main Boot Sequence (1:1 mirrors KUI lib.rs start() + company.rs init())
 // =========================================================================
 
+function initMobileDocsSidebar() {
+  const aside = document.querySelector("[data-docs-sidebar]");
+  if (!aside) return;
+  const toggle = aside.querySelector("[data-docs-mobile-toggle]");
+  const search = aside.querySelector("[data-sidebar-search]");
+  const setOpen = (open) => {
+    aside.setAttribute("data-mobile-open", open ? "true" : "false");
+    toggle?.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  toggle?.addEventListener("click", () => {
+    setOpen(aside.getAttribute("data-mobile-open") !== "true");
+  });
+  search?.addEventListener("focus", () => {
+    if (window.matchMedia("(max-width: 900px)").matches) setOpen(true);
+  });
+  search?.addEventListener("input", () => {
+    if (window.matchMedia("(max-width: 900px)").matches) setOpen(true);
+  });
+  aside.addEventListener("click", (e) => {
+    if (e.target?.closest?.("a[data-nav-item]") && window.matchMedia("(max-width: 900px)").matches) {
+      setOpen(false);
+    }
+  });
+}
+
 export default function init() {
   initStoryPaintHandshake();
   armProductIntros();
   initShell();
   initCompanyNav();
   initDocsSidebar();
+  initMobileDocsSidebar();
   initDocsStage(document);
   initProductDocs();
 

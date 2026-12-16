@@ -1019,10 +1019,14 @@ fn pd_render_single_page(
     out.append("<div class=\"kpd-layout\">\n");
 
     // --- 1. Left Sticky Multi-Group Sidebar ---
-    out.append(str("  <aside class=\"kpd-aside\" aria-label=\"", tr(en, "Documentation navigation", "文档导航"), "\">\n"));
+    out.append(str("  <aside class=\"kpd-aside\" data-kpd-aside aria-label=\"", tr(en, "Documentation navigation", "文档导航"), "\">\n"));
     out.append(str(
         "    <div class=\"kpd-aside-prod\"><span class=\"kpd-aside-emblem\">", brand_emblem(pid, 20),
-        "</span><span class=\"kpd-aside-name\">", esc(prod_name), "</span></div>\n"
+        "</span><span class=\"kpd-aside-name\">", esc(prod_name),
+        "</span><button type=\"button\" class=\"kpd-aside-toggle\" data-kpd-aside-toggle aria-expanded=\"false\"><span>",
+        tr(en, "Menu", "目录"),
+        "</span><svg width=\"13\" height=\"13\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 6 4 4 4-4\"/></svg></button></div>\n",
+        "    <div class=\"kpd-aside-body\" data-kpd-aside-body>\n"
     ));
 
     if groups {
@@ -1070,7 +1074,7 @@ fn pd_render_single_page(
     }
     out.append(str("<a href=\"", esc(md_href), "\" target=\"_blank\" rel=\"noreferrer\">Markdown (.md) ↗</a>"));
     out.append(str("<a href=\"", prefix, "/docs/\">← ", tr(en, "All 7 Products", "返回全部 7 款产品"), "</a>"));
-    out.append("</div>\n  </aside>\n");
+    out.append("</div>\n    </div>\n  </aside>\n");
 
     // --- 2. Center Editorial Article ---
     out.append("  <main class=\"kpd-main\"><article class=\"kpd-article\">\n");

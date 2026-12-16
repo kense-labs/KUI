@@ -462,7 +462,9 @@ fn docs_sidebar(db: const DocsDb&, current: const u8[:], en: bool) -> u8[>..] {
         "<aside class=\"aside\" data-docs-sidebar aria-label=\"", tr(en, "Library", "组件库"),
         "\"><div class=\"panel\"><div class=\"top\"><label class=\"search\"><span class=\"search-icon\">",
         docs_icon("search", 15), "</span>", search,
-        "<kbd data-search-kbd aria-hidden=\"true\">/</kbd></label><span class=\"sr-only\" data-search-status role=\"status\"></span></div><div class=\"scroll\" data-nav-scroll><div class=\"content\" data-nav-root><div class=\"pill\" data-nav-pill data-hidden=\"1\" aria-hidden=\"true\"></div>",
+        "<kbd data-search-kbd aria-hidden=\"true\">/</kbd></label><button type=\"button\" class=\"aside-mobile-toggle\" data-docs-mobile-toggle aria-expanded=\"false\"><span>",
+        tr(en, "Menu", "目录"),
+        "</span><svg width=\"13\" height=\"13\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 6 4 4 4-4\"/></svg></button><span class=\"sr-only\" data-search-status role=\"status\"></span></div><div class=\"scroll\" data-nav-scroll><div class=\"content\" data-nav-root><div class=\"pill\" data-nav-pill data-hidden=\"1\" aria-hidden=\"true\"></div>",
         guides, components, screens,
         "<p class=\"empty\" data-empty hidden>", docs_label(db, "sidebar.empty", en), "</p></div></div></div></aside>"
     )

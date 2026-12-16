@@ -446,6 +446,20 @@ html[data-theme="dark"] .kwork-live-bezel {
   border-radius: 9px;
 }
 
+@media (max-width: 760px) {
+  .kwork-live-slot {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .kwork-gpui-shell {
+    min-width: 760px;
+  }
+  .kwork-gpui-shell .kense-gpui-frame {
+    height: 540px;
+    min-height: 540px;
+  }
+}
+
 /* Shared Section Rhythm & Typography */
 .kwork-section {
   padding: clamp(64px, 7vw, 100px) 0;

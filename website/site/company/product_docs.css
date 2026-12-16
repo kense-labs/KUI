@@ -140,6 +140,26 @@
   margin-bottom: 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
+.kpd-aside-toggle {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font: 500 12.5px/1 var(--font);
+  cursor: pointer;
+  flex: none;
+}
+.kpd-aside-toggle svg {
+  transition: transform 0.18s ease;
+}
+.kpd-aside[data-open="true"] .kpd-aside-toggle svg {
+  transform: rotate(180deg);
+}
 .kpd-aside-emblem {
   display: inline-flex;
   align-items: center;
@@ -631,15 +651,17 @@ html[data-theme="light"] .kpd-nav-item a[aria-current="page"] {
    9. Clean Rounded Code Blocks (Compact & Titled)
    ------------------------------------------------------------------------- */
 .kpd-code-block {
+  --kpd-code-bg: color-mix(in oklab, var(--ink) 2.2%, var(--bg));
   position: relative;
   margin: 12px 0 18px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
-  background: color-mix(in oklab, var(--ink) 2.2%, var(--bg));
+  background: var(--kpd-code-bg);
   overflow: hidden;
 }
 html[data-theme="dark"] .kpd-code-block {
-  background: #0a0b0e;
+  --kpd-code-bg: #0a0b0e;
+  background: var(--kpd-code-bg);
   border-color: rgb(255 255 255 / 0.085);
 }
 .kpd-code-head {
@@ -697,11 +719,16 @@ html[data-theme="dark"] .kpd-code-head {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  border: 1px solid transparent;
-  background: color-mix(in oklab, var(--surface-muted) 80%, transparent);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
   color: var(--muted);
+  box-shadow: -14px 0 14px -2px var(--kpd-code-bg);
   cursor: pointer;
   transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+}
+html[data-theme="dark"] .kpd-copy-icon-btn {
+  background: #14161b;
+  border-color: rgb(255 255 255 / 0.12);
 }
 .kpd-copy-icon-btn:hover {
   color: var(--ink);
@@ -724,7 +751,7 @@ html[data-theme="dark"] .kpd-code-head {
   tab-size: 2;
 }
 .kpd-code-block--compact pre {
-  padding-right: 48px;
+  padding-right: 54px;
 }
 .kpd-code-block pre code {
   display: block;
@@ -1158,16 +1185,46 @@ a.kpd-card:hover {
 }
 @media (max-width: 900px) {
   .kpd-layout { grid-template-columns: minmax(0, 1fr); }
+  .kpd-subbar-inner { gap: 10px; }
+  .kpd-subbar-tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent);
+  }
   .kpd-aside {
     position: static;
     height: auto;
     border-bottom: 1px solid var(--border-subtle);
-    padding: 16px;
+    padding: 10px 16px;
   }
+  .kpd-aside-prod {
+    padding: 2px 0;
+    margin-bottom: 0;
+    border-bottom: 0;
+  }
+  .kpd-aside[data-open="true"] .kpd-aside-prod {
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .kpd-aside-toggle { display: inline-flex; }
+  .kpd-aside-body { display: none; }
+  .kpd-aside[data-open="true"] .kpd-aside-body { display: block; padding-bottom: 8px; }
+  .kpd-main { padding: 24px 18px 64px; }
   .kpd-search-trigger { min-width: 0; }
   .kpd-search-trigger span { display: none; }
   .kpd-title-row { flex-direction: column; }
   .kpd-cards,
   .kpd-pager,
   .kense-docs-paths { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .kpd-search-trigger {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .kpd-search-trigger kbd { display: none; }
 }
