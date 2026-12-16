@@ -870,14 +870,16 @@ struct TldrDemoSlot {
     sim_emitted: i64 = 0,
 }
 
-var demo_slots: TldrDemoSlot[24] = [TldrDemoSlot {}; 24];
+var demo_slots: TldrDemoSlot[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let rad = kui::surface_radius();
     let rm = kui::disabled_motion() || ui.reduced_motion;
     let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
-    let slot .= demo_slots[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while demo_slots.len <= _slot_idx { demo_slots.push(TldrDemoSlot {}); }
+    let slot .= demo_slots[_slot_idx];
 
     if ui.begin_demo("demo:tldr-toggle", true) {
         let paras: TldrParagraph[3] = if zh {

@@ -1075,7 +1075,7 @@ fn render(st: MeetingSummary&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(footer)
 }
 
-var preview_states: MeetingSummary[24] = [MeetingSummary { .. }; 24];
+var preview_states: MeetingSummary[>..] = [];
 
 fn build_demo_data(ui: const kui_ui::Ui&) -> MeetingData {
     var d = meeting_data_new(
@@ -1140,7 +1140,9 @@ fn build_demo_data(ui: const kui_ui::Ui&) -> MeetingData {
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let g_demo .= preview_states[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while preview_states.len <= _slot_idx { preview_states.push(MeetingSummary { .. }); }
+    let g_demo .= preview_states[_slot_idx];
     let p = kui::paint_get();
     let r = kui::surface_radius();
     let now = kui_ui::now_secs();

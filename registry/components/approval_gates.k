@@ -3205,7 +3205,7 @@ fn render(ui: kui_ui::Ui&, ag: ApprovalGates&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (`previews[16]` + `begin_demo`) ---
 
-var previews: ApprovalGates[16] = [ApprovalGates {}; 16];
+var previews: ApprovalGates[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("approval-gates"); }
@@ -3214,7 +3214,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let st .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(ApprovalGates {}); }
+    let st .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         st = new(sid);

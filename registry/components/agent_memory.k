@@ -1023,9 +1023,11 @@ fn render(s: AgentMemoryScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
     root
 }
-var previews: AgentMemoryScreen[24] = [AgentMemoryScreen {};24];
+var previews: AgentMemoryScreen[>..] = [];
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let s .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentMemoryScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-memory:preview") { s = new(); }
     s.render(ui)
 }

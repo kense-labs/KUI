@@ -60,7 +60,7 @@ fn main() {
         exit(1);
     }
 
-    let required: (const u8[:])[44] = [
+    let required: (const u8[:])[45] = [
         "index.html",
         "en/index.html",
         "docs/index.html",
@@ -98,6 +98,7 @@ fn main() {
         "r/_preview_hashes.json",
         "stories/v/kui-k/index.html",
         "stories/v/kui-k/preview.js",
+        "stories/v/kui-k/kui_web.wasm",
         "stories/v/kui-k/fonts/KUIStorySans.ttf",
         "stories/v/kui-k/frames/gallery.light.json",
         "stories/v/kui-k/frames/gallery.dark.json",

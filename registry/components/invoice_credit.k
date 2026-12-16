@@ -257,7 +257,8 @@ fn append_addon_line(st: InvoiceCreditBlock&) -> bool {
     let id = str("addon-",st.addon_count);
     let names: const u8[:][4] = ["Dedicated SSO & SCIM add-on","Priority SLA support","Webhook burst overage (per 10k)","Warehouse sync connector"];
     let rates: f64[4] = [240.0,350.0,18.0,190.0];
-    st.push_line(line(id,names[n],if n == 2 { 6.0 } else { 1.0 },rates[n],0.2,"Add-ons"));
+    let addon = line(id,names[n],if n == 2 { 6.0 } else { 1.0 },rates[n],0.2,"Add-ons");
+    st.push_line(addon);
     st.notify(4);
     true
 }
@@ -744,10 +745,12 @@ fn render(st: InvoiceCreditBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: InvoiceCreditBlock[24] = [InvoiceCreditBlock { id_str: "invoice-credit", seller: default_seller(), buyer: default_buyer(), .. }; 24];
+var previews: InvoiceCreditBlock[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(InvoiceCreditBlock { id_str: "invoice-credit", seller: default_seller(), buyer: default_buyer(), .. }); }
+    let st .= previews[_slot_idx];
     if kui_ui::begin_demo(ui,"demo:invoice-credit:session") { st = new(); }
     st.render(ui)
 }

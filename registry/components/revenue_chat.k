@@ -1216,10 +1216,12 @@ fn render(st: RevenueChatBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: RevenueChatBlock[24] = [RevenueChatBlock { id_str: "revenue-chat", .. };24];
+var previews: RevenueChatBlock[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(RevenueChatBlock { id_str: "revenue-chat", .. }); }
+    let st .= previews[_slot_idx];
     if kui_ui::begin_demo(ui,"demo:revenue-chat:session") { st = new(); }
     st.render(ui)
 }

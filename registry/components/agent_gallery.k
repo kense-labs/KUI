@@ -941,10 +941,12 @@ fn render(st: AgentGalleryBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: AgentGalleryBlock[24] = [AgentGalleryBlock { id_str: "agent-gallery" }; 24];
+var previews: AgentGalleryBlock[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentGalleryBlock { id_str: "agent-gallery" }); }
+    let st .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, "demo:agent-gallery:session") { st = new(); }
     st.render(ui)
 }

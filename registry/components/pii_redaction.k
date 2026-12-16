@@ -1714,7 +1714,7 @@ struct PiiDemo {
     reply_sent: i64 = 0,
 }
 
-var demo_slots: PiiDemo[24] = [PiiDemo {}; 24];
+var demo_slots: PiiDemo[>..] = [];
 
 fn demo_source_text(zh: bool) -> const u8[:] {
     loc(
@@ -1767,7 +1767,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let rm = is_rm(ui);
     let p = kui::paint_get();
     let rad = kui::surface_radius();
-    let st .= demo_slots[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while demo_slots.len <= _slot_idx { demo_slots.push(PiiDemo {}); }
+    let st .= demo_slots[_slot_idx];
 
     if ui.begin_demo("demo:pii-redaction", true) {
         var v = new(zh).with_id("pii-redaction-demo").with_model("Claude Sonnet 5.5").with_reply();

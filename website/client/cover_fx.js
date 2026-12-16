@@ -150,6 +150,22 @@ function paintKuiFrame(canvas, frame, isDark) {
           if (br > 0.01) { ctx.beginPath(); ctx.lineWidth = br; ctx.moveTo(op.x + op.w - br * 0.5, op.y); ctx.lineTo(op.x + op.w - br * 0.5, op.y + op.h); ctx.stroke(); }
         }
       }
+    } else if (op.k === "tb") {
+      const bin = atob(op.d || "");
+      const u8 = new Uint8Array(bin.length);
+      for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+      const pts = new Int16Array(u8.buffer, u8.byteOffset, u8.byteLength >> 1);
+      if (pts.length >= 6) {
+        ctx.beginPath();
+        for (let j = 0; j + 5 < pts.length; j += 6) {
+          ctx.moveTo(pts[j] * 0.125, pts[j + 1] * 0.125);
+          ctx.lineTo(pts[j + 2] * 0.125, pts[j + 3] * 0.125);
+          ctx.lineTo(pts[j + 4] * 0.125, pts[j + 5] * 0.125);
+          ctx.closePath();
+        }
+        ctx.fillStyle = op.c;
+        ctx.fill();
+      }
     } else if (op.k === "tr") {
       const v = op.v || [];
       let j = 0;
@@ -246,7 +262,7 @@ export function initCoverAffectUi() {
 
   // 1. Live Pure-K Canvas2D Showcase Thumbnails (polite sequential fetch queue + static fallback)
   const frameCache = new Map();
-  let staticOnly = false;
+  let staticOnly = !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
   let queueChain = Promise.resolve();
 
   function getEnv() {

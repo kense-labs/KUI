@@ -3904,11 +3904,13 @@ fn render(s: CrmScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (previews[16] + begin_demo) ---
 
-var previews: CrmScreen[16] = [CrmScreen {}; 16];
+var previews: CrmScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(CrmScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("crm:preview") {
         clear_undo_session(s.undo_session);
         s = new("crm");

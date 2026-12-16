@@ -3338,11 +3338,13 @@ fn render(s: SettingsModelsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo ---
 
-var previews: SettingsModelsScreen[16] = [SettingsModelsScreen {}; 16];
+var previews: SettingsModelsScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(SettingsModelsScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("settings-models:preview") {
         init_screen(s, "settings-models");
     }

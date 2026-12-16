@@ -2932,10 +2932,12 @@ fn render(s: AgentToolCallsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: AgentToolCallsScreen[24] = [AgentToolCallsScreen {}; 24];
+var previews: AgentToolCallsScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let s .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentToolCallsScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-tool-calls:preview") {
         s = new("agent-tool-calls");
     }

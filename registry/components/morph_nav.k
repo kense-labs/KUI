@@ -1131,10 +1131,12 @@ fn build_demo_nav(ui: const kui_ui::Ui&) -> MorphNav {
     nav
 }
 
-var preview_states: MorphNav[24] = [MorphNav {}; 24];
+var preview_states: MorphNav[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let nav .= preview_states[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while preview_states.len <= _slot_idx { preview_states.push(MorphNav {}); }
+    let nav .= preview_states[_slot_idx];
     if kui_ui::begin_demo(ui, "demo:morph_nav:session", true) || !nav.initialized {
         nav = build_demo_nav(ui);
     }

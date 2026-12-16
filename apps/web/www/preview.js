@@ -1,6 +1,7 @@
-// KUI Live Interactive Canvas2D Client for Pure-K KUI Engine (`kui-web-server`).
-// Connects live to `POST /api/story` with real mouse, wheel, keyboard, resize, theme, accent & locale
-// events — falling back cleanly to pre-exported `./frames/<story>.<theme>.json` on static hosting.
+// KUI Live Interactive Canvas2D Client for Pure-K KUI Engine (`kui-web-server` & `kui_web.wasm`).
+// Runs the exact pure-K KUI engine live in-browser via WebAssembly (`./kui_web.wasm`) on static
+// hosting (GitHub Pages) or via `POST /api/story` on local dev servers, painting pre-exported
+// Frame-0 `./frames/<story>.<theme>.json` immediately while the shared WASM module loads.
 
 (() => {
   const canvas = document.getElementById("kui-canvas");
@@ -35,14 +36,196 @@
     };
   }
 
+  const isLocalDevHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const wasmUrl = new URL("./kui_web.wasm?v=wasm1", document.baseURI).href;
+
+  function makeSessionId() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID().replace(/-/g, "").slice(0, 20);
+    }
+    return Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2, 8) + Date.now().toString(36);
+  }
+
+  function getSharedWasmScope() {
+    try {
+      if (window.top && window.top.location.origin === location.origin) return window.top;
+    } catch (_) {}
+    return window;
+  }
+
+  function getReadyWasmHost() {
+    const scope = getSharedWasmScope();
+    const rt = scope.__kuiWasmRuntime;
+    if (rt && rt.url === wasmUrl && rt.ready) return rt.ready;
+    return null;
+  }
+
+  function createWasmRuntime(url, g) {
+    const decoder = new g.TextDecoder("utf-8");
+    const encoder = new g.TextEncoder();
+    let mem = null;
+    const baseWasi = {
+      args_sizes_get(argcPtr, argvBufSizePtr) {
+        const dv = new g.DataView(mem.buffer);
+        dv.setUint32(argcPtr, 0, true);
+        dv.setUint32(argvBufSizePtr, 0, true);
+        return 0;
+      },
+      args_get() { return 0; },
+      environ_sizes_get(cntPtr, sizePtr) {
+        const dv = new g.DataView(mem.buffer);
+        dv.setUint32(cntPtr, 0, true);
+        dv.setUint32(sizePtr, 0, true);
+        return 0;
+      },
+      environ_get() { return 0; },
+      clock_res_get(_id, outPtr) {
+        new g.DataView(mem.buffer).setBigUint64(outPtr, 1000000n, true);
+        return 0;
+      },
+      clock_time_get(id, _precision, outPtr) {
+        const dv = new g.DataView(mem.buffer);
+        const ns = id === 0
+          ? BigInt(Date.now()) * 1000000n
+          : BigInt(Math.max(0, Math.round(g.performance.now() * 1e6)));
+        dv.setBigUint64(outPtr, ns, true);
+        return 0;
+      },
+      random_get(bufPtr, bufLen) {
+        const out = new g.Uint8Array(mem.buffer, bufPtr, bufLen);
+        if (g.crypto && g.crypto.getRandomValues) {
+          for (let off = 0; off < bufLen; off += 65536) {
+            g.crypto.getRandomValues(out.subarray(off, Math.min(bufLen, off + 65536)));
+          }
+        } else {
+          for (let i = 0; i < bufLen; i++) out[i] = (Math.random() * 256) | 0;
+        }
+        return 0;
+      },
+      fd_close() { return 0; },
+      fd_fdstat_get(_fd, statPtr) {
+        const dv = new g.DataView(mem.buffer);
+        dv.setUint8(statPtr, 2); // CHARACTER_DEVICE
+        dv.setUint16(statPtr + 2, 0, true);
+        dv.setBigUint64(statPtr + 8, 0n, true);
+        dv.setBigUint64(statPtr + 16, 0n, true);
+        return 0;
+      },
+      fd_fdstat_set_flags() { return 0; },
+      fd_prestat_get() { return 8; }, // EBADF -> stop scanning preopens
+      fd_prestat_dir_name() { return 8; },
+      path_open() { return 8; },
+      fd_seek(_fd, _off, _whence, newOffPtr) {
+        new g.DataView(mem.buffer).setBigUint64(newOffPtr, 0n, true);
+        return 0;
+      },
+      fd_tell(_fd, outPtr) {
+        new g.DataView(mem.buffer).setBigUint64(outPtr, 0n, true);
+        return 0;
+      },
+      fd_sync() { return 0; },
+      fd_datasync() { return 0; },
+      fd_read(_fd, _iovs, _iovsLen, nreadPtr) {
+        new g.DataView(mem.buffer).setUint32(nreadPtr, 0, true);
+        return 0;
+      },
+      fd_write(fd, iovsPtr, iovsLen, nwrittenPtr) {
+        const dv = new g.DataView(mem.buffer);
+        let total = 0;
+        let errTxt = "";
+        for (let i = 0; i < iovsLen; i++) {
+          const ptr = dv.getUint32(iovsPtr + i * 8, true);
+          const len = dv.getUint32(iovsPtr + i * 8 + 4, true);
+          total += len;
+          if (fd === 2 && len > 0) {
+            errTxt += decoder.decode(new g.Uint8Array(mem.buffer, ptr, len));
+          }
+        }
+        if (errTxt) g.console.warn("[kui_web.wasm]", errTxt.trimEnd());
+        dv.setUint32(nwrittenPtr, total, true);
+        return 0;
+      },
+      poll_oneoff(_inPtr, _outPtr, _nsub, neventsPtr) {
+        new g.DataView(mem.buffer).setUint32(neventsPtr, 0, true);
+        return 0;
+      },
+      sched_yield() { return 0; },
+      proc_exit(code) {
+        throw new Error(`kui_web.wasm proc_exit(${code})`);
+      },
+    };
+    const wasi = new Proxy(baseWasi, {
+      get(target, prop) {
+        if (prop in target) return target[prop];
+        return () => 52; // ENOSYS
+      },
+    });
+
+    const load = async () => {
+      const imports = { wasi_snapshot_preview1: wasi };
+      let instantiated;
+      const resp = await g.fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
+      const ct = (resp.headers.get("content-type") || "").toLowerCase();
+      if (typeof g.WebAssembly.instantiateStreaming === "function" && ct.includes("application/wasm")) {
+        try {
+          instantiated = await g.WebAssembly.instantiateStreaming(resp, imports);
+        } catch (_) {
+          const fallbackResp = await g.fetch(url);
+          if (!fallbackResp.ok) throw new Error(`HTTP ${fallbackResp.status}`);
+          instantiated = await g.WebAssembly.instantiate(await fallbackResp.arrayBuffer(), imports);
+        }
+      } else {
+        instantiated = await g.WebAssembly.instantiate(await resp.arrayBuffer(), imports);
+      }
+      const inst = instantiated.instance;
+      const ex = inst.exports;
+      mem = ex.memory;
+      if (typeof ex._start === "function") ex._start();
+      const outLenPtr = ex.malloc(8);
+      return {
+        step(payload) {
+          const reqBytes = encoder.encode(JSON.stringify(payload));
+          const reqPtr = ex.kui_wasm_req_buf(reqBytes.length, outLenPtr);
+          new g.Uint8Array(mem.buffer, reqPtr, reqBytes.length).set(reqBytes);
+          const resLen = ex.kui_wasm_step(reqBytes.length);
+          const resPtr = ex.kui_wasm_res_buf(outLenPtr);
+          const outText = decoder.decode(new g.Uint8Array(mem.buffer, resPtr, resLen));
+          return JSON.parse(outText);
+        },
+      };
+    };
+
+    const rt = { url, ready: null, failed: false, promise: null };
+    rt.promise = load().then((host) => {
+      rt.ready = host;
+      return host;
+    }).catch((err) => {
+      rt.failed = true;
+      throw err;
+    });
+    return rt;
+  }
+
+  function ensureWasmHost() {
+    const scope = getSharedWasmScope();
+    if (!scope.__kuiWasmRuntime || scope.__kuiWasmRuntime.url !== wasmUrl || scope.__kuiWasmRuntime.failed) {
+      scope.__kuiWasmRuntime = createWasmRuntime(wasmUrl, scope);
+    }
+    return scope.__kuiWasmRuntime.promise;
+  }
+
   const state = {
-    sid: Math.random().toString(36).slice(2) + Date.now().toString(36),
+    sid: makeSessionId(),
     story: params.get("story") || "gallery",
     theme: params.get("theme") ? (params.get("theme") === "dark" ? "dark" : "light") : (storedTheme === "dark" ? "dark" : "light"),
     accent: params.get("accent") || storedAccent || "neutral",
     lang: params.get("lang") === "en" ? "en" : (params.get("lang") === "zh" ? "zh" : "zh"),
     motion: params.get("motion") || (matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "on"),
     frame: null,
+    transport: isLocalDevHost ? "http" : "wasm",
+    wasmBooted: false,
+    wasmWaiting: false,
     liveOk: true,
     staticHost: false,
     transientErrs: 0,
@@ -54,6 +237,7 @@
     paintedNotified: false,
     animating: false,
     animRaf: 0,
+    moveRaf: 0,
     visible: true,
     dragging: false,
     transform: { ox: 0, oy: 0, scale: 1 },
@@ -333,6 +517,30 @@
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(raster, op.x, op.y, op.w, op.h);
         ctx.restore();
+      } else if (op.k === "tb") {
+        const bin = atob(op.d || "");
+        const u8 = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+        const pts = new Int16Array(u8.buffer, u8.byteOffset, u8.byteLength >> 1);
+        const triCount = (pts.length / 6) | 0;
+        if (triCount > 0) {
+          ctx.beginPath();
+          for (let j = 0; j + 5 < pts.length; j += 6) {
+            ctx.moveTo(pts[j] * 0.125, pts[j + 1] * 0.125);
+            ctx.lineTo(pts[j + 2] * 0.125, pts[j + 3] * 0.125);
+            ctx.lineTo(pts[j + 4] * 0.125, pts[j + 5] * 0.125);
+            ctx.closePath();
+          }
+          ctx.fillStyle = op.c;
+          ctx.fill();
+          const [, , , a] = parseRgba(op.c);
+          if (a >= 0.99 && triCount > 1) {
+            ctx.strokeStyle = op.c;
+            ctx.lineWidth = 0.35;
+            ctx.lineJoin = "round";
+            ctx.stroke();
+          }
+        }
       } else if (op.k === "tr") {
         const v = op.v || [];
         if (v.length >= 18 && hasPerVertexGradient(v) && drawGouraudTris(v, frame.w, frame.h, dpr, scale)) {
@@ -454,10 +662,10 @@
 
   let mobileIds;
   let staticRequest = 0;
-  async function loadStaticFallback() {
+  async function loadStaticFallback(clearEvents = true) {
     applyThemeAttr();
     const request = ++staticRequest;
-    state.pendingEvents.length = 0;
+    if (clearEvents) state.pendingEvents.length = 0;
     const id = state.story.replace(/^theme-switch:reveal$/, "theme-switch")
       .replace(/^theme-switch:(rise|eclipse|split)$/, "theme-switch-$1");
     try {
@@ -471,15 +679,33 @@
       const resp = await fetch(`./frames/${encodeURIComponent(id)}${suffix}.${state.theme}.json`);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const frame = await resp.json();
-      if (request !== staticRequest || state.pendingReload) return;
+      if (request !== staticRequest || state.wasmBooted) return;
       state.frame = frame;
       statusEl.classList.add("hidden");
       renderFrame();
     } catch (_) {
-      if (request !== staticRequest) return;
+      if (request !== staticRequest || state.wasmBooted) return;
       statusEl.textContent = `KUI · ${state.story} (${state.theme})`;
       statusEl.classList.remove("hidden");
     }
+  }
+
+  function startWasmBoot() {
+    if (state.wasmWaiting) return;
+    state.wasmWaiting = true;
+    ensureWasmHost().then(() => {
+      state.wasmWaiting = false;
+      state.staticHost = false;
+      state.pendingReload = true;
+      flushLive();
+    }).catch((err) => {
+      state.wasmWaiting = false;
+      state.staticHost = true;
+      state.liveOk = false;
+      state.animating = false;
+      console.warn("[kui-preview] WASM runtime unavailable, using static frames:", err);
+      if (!state.frame) loadStaticFallback(true);
+    });
   }
 
   async function flushLive() {
@@ -487,55 +713,83 @@
     if (state.staticHost) {
       if (state.pendingReload) {
         state.pendingReload = false;
-        await loadStaticFallback();
+        await loadStaticFallback(true);
       }
       return;
+    }
+
+    if (state.transport === "wasm") {
+      const wasmHost = getReadyWasmHost();
+      if (!wasmHost) {
+        startWasmBoot();
+        if (!state.frame || state.pendingReload) {
+          state.pendingReload = false;
+          await loadStaticFallback(false);
+        }
+        return;
+      }
     }
 
     state.inFlight = true;
     const requestedStory = state.story;
     const requestedTheme = state.theme;
     const events = state.pendingEvents.splice(0, state.pendingEvents.length);
-    const reset = state.pendingReset;
+    const reset = state.pendingReset || (state.transport === "wasm" && !state.wasmBooted);
     state.pendingReset = false;
     state.pendingReload = false;
 
     const rect = canvas.getBoundingClientRect();
     const w = Math.max(320, Math.round(rect.width || 960));
     const h = Math.max(220, Math.round(rect.height || 540));
+    const payload = {
+      sid: state.sid,
+      embedded: window.parent !== window,
+      themeHost,
+      ...accountHost(),
+      intentDark: (iconIntent || state.theme) === "dark",
+      story: state.story,
+      w,
+      h,
+      dark: state.theme === "dark",
+      systemDark: matchMedia("(prefers-color-scheme: dark)").matches,
+      zh: state.lang === "zh",
+      accent: state.accent,
+      motion: state.motion,
+      reset,
+      events,
+    };
 
     try {
       applyThemeAttr();
-      const resp = await fetch("/api/story", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sid: state.sid,
-          embedded: window.parent !== window,
-          themeHost,
-          ...accountHost(),
-          intentDark: (iconIntent || state.theme) === "dark",
-          story: state.story,
-          w,
-          h,
-          dark: state.theme === "dark",
-          systemDark: matchMedia("(prefers-color-scheme: dark)").matches,
-          zh: state.lang === "zh",
-          accent: state.accent,
-          motion: state.motion,
-          reset,
-          events,
-        }),
-      });
-      if ([404, 405, 501].includes(resp.status)) {
-        state.staticHost = true;
-        state.liveOk = false;
-        state.animating = false;
-        await loadStaticFallback();
-        return;
+      let data;
+      if (state.transport === "wasm") {
+        const wasmHost = getReadyWasmHost();
+        if (!wasmHost) {
+          if (events.length) state.pendingEvents.unshift(...events);
+          state.pendingReload = true;
+          startWasmBoot();
+          return;
+        }
+        data = wasmHost.step(payload);
+        state.wasmBooted = true;
+      } else {
+        const resp = await fetch("/api/story", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if ([404, 405, 501].includes(resp.status)) {
+          state.transport = "wasm";
+          state.wasmBooted = false;
+          if (events.length) state.pendingEvents.unshift(...events);
+          state.pendingReload = true;
+          if (!state.frame) loadStaticFallback(false);
+          startWasmBoot();
+          return;
+        }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        data = await resp.json();
       }
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
       if (requestedStory !== state.story || state.pendingReset || requestedTheme !== state.theme) return;
       if (typeof data.leave === "boolean" && window.parent !== window) {
         window.parent.postMessage({ type: "kui:story-leave", back: data.leave }, location.origin);
@@ -572,12 +826,20 @@
         renderFrame();
         syncInput(data.editor);
       }
-    } catch (_) {
+    } catch (err) {
       state.transientErrs += 1;
       state.animating = false;
-      // Preserve live interactivity across transient network/server glitches!
+      if (state.transport === "http" && state.transientErrs >= 2 && !state.frame) {
+        state.transport = "wasm";
+        state.wasmBooted = false;
+        if (events.length) state.pendingEvents.unshift(...events);
+        loadStaticFallback(false);
+        startWasmBoot();
+        return;
+      }
+      // Preserve live interactivity across transient glitches!
       if (!state.frame) {
-        await loadStaticFallback();
+        await loadStaticFallback(false);
       }
       if (state.transientErrs <= 3) {
         clearTimeout(state.retryTimer);
@@ -585,11 +847,13 @@
           state.pendingReload = true;
           flushLive();
         }, 120 * state.transientErrs);
+      } else if (state.transport === "wasm") {
+        console.warn("[kui-preview] WASM step failed:", err);
       }
     } finally {
       state.inFlight = false;
       if (state.pendingReload || (!state.staticHost && (state.pendingEvents.length > 0 || state.pendingReset))) {
-        flushLive();
+        if (state.transport !== "wasm" || getReadyWasmHost()) flushLive();
       } else if (!state.staticHost && state.animating && state.visible && !document.hidden) {
         cancelAnimationFrame(state.animRaf);
         state.animRaf = requestAnimationFrame(() => {
@@ -611,11 +875,31 @@
         last.x = ev.x;
         last.y = ev.y;
         last.time = ev.time;
-        flushLive();
+        if (state.transport === "wasm" && !state.moveRaf) {
+          state.moveRaf = requestAnimationFrame(() => {
+            state.moveRaf = 0;
+            flushLive();
+          });
+        } else if (state.transport !== "wasm") {
+          flushLive();
+        }
         return;
       }
     }
     state.pendingEvents.push(ev);
+    if (ev.type === "mousemove" && state.transport === "wasm") {
+      if (!state.moveRaf) {
+        state.moveRaf = requestAnimationFrame(() => {
+          state.moveRaf = 0;
+          flushLive();
+        });
+      }
+      return;
+    }
+    if (state.moveRaf) {
+      cancelAnimationFrame(state.moveRaf);
+      state.moveRaf = 0;
+    }
     flushLive();
   }
 
@@ -909,6 +1193,12 @@
     reset: resetStory,
     replay: resetStory,
     painted: false,
+    runtime: () => ({
+      transport: state.transport,
+      wasmBooted: state.wasmBooted,
+      staticHost: state.staticHost,
+      animating: state.animating,
+    }),
   };
 
   window.addEventListener("message", (ev) => {

@@ -1030,13 +1030,15 @@ struct DemoSlot {
     lang_zh: bool = false,
 }
 
-var demo_slots: DemoSlot[24] = [DemoSlot {}; 24];
+var demo_slots: DemoSlot[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let p = kui::paint_get();
     let is_zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
     let slot_idx = if ui.preview_slot >= 0 && ui.preview_slot < 24 { ui.preview_slot } else { 0 };
-    let slot .= demo_slots[slot_idx];
+    let _slot_idx = slot_idx;
+    while demo_slots.len <= _slot_idx { demo_slots.push(DemoSlot {}); }
+    let slot .= demo_slots[_slot_idx];
     let sid = kui_ui::eid_hash("demo:expanding-search");
 
     var need_init = false;

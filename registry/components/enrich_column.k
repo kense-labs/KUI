@@ -917,12 +917,14 @@ struct EnrichDemoSlot {
     failed_once: bool = false,
 }
 
-var demo_slots: EnrichDemoSlot[24] = [EnrichDemoSlot {}; 24];
+var demo_slots: EnrichDemoSlot[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let rm = kui::disabled_motion() || ui.reduced_motion;
     let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
-    let slot .= demo_slots[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while demo_slots.len <= _slot_idx { demo_slots.push(EnrichDemoSlot {}); }
+    let slot .= demo_slots[_slot_idx];
 
     if ui.begin_demo("demo:enrich-column", true) {
         let rows: EnrichRow[5] = [

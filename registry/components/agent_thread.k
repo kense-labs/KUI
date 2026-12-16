@@ -4643,10 +4643,12 @@ fn render(s: AgentThreadScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: AgentThreadScreen[24] = [AgentThreadScreen {}; 24];
+var previews: AgentThreadScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let s .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentThreadScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-thread:preview") {
         s = new("agent-thread");
     }

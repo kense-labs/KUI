@@ -2673,11 +2673,13 @@ fn render(s: SettingsNotificationsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo ---
 
-var previews: SettingsNotificationsScreen[16] = [SettingsNotificationsScreen {}; 16];
+var previews: SettingsNotificationsScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(SettingsNotificationsScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("settings-notifications:preview") {
         init_screen(s, "settings-notifications");
     }

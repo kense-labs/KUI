@@ -3778,10 +3778,12 @@ fn render(s: AgentOrchestrationScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: AgentOrchestrationScreen[24] = [AgentOrchestrationScreen {}; 24];
+var previews: AgentOrchestrationScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let s .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentOrchestrationScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-orchestration:preview") {
         s = new("agent-orchestration");
     }

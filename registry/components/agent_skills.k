@@ -3449,10 +3449,12 @@ fn render(s: AgentSkillsScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: AgentSkillsScreen[24] = [AgentSkillsScreen {}; 24];
+var previews: AgentSkillsScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let s .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentSkillsScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-skills:preview") {
         s = new("agent-skills");
     }

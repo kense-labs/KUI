@@ -3493,11 +3493,13 @@ fn render(s: SettingsPreferencesScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo ---
 
-var previews: SettingsPreferencesScreen[16] = [SettingsPreferencesScreen {}; 16];
+var previews: SettingsPreferencesScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(SettingsPreferencesScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("settings-preferences:preview") {
         init_screen(s, "settings-preferences");
     }

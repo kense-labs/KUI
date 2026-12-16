@@ -1609,10 +1609,12 @@ fn render(st: WorkflowBuilderScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: WorkflowBuilderScreen[24] = [WorkflowBuilderScreen {id_str:"wf-demo"};24];
+var previews: WorkflowBuilderScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(WorkflowBuilderScreen {id_str:"wf-demo"}); }
+    let st .= previews[_slot_idx];
     if ui.begin_demo("workflow-builder:state") { st = new("wf-demo"); }
     st.render(ui)
 }

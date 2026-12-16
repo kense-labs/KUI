@@ -2338,7 +2338,7 @@ fn render(s: PromptLibrary&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (previews[16] + per-slot unique editor IDs) ---
 
-var previews: PromptLibrary[16] = [PromptLibrary {}; 16];
+var previews: PromptLibrary[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("prompt-library"); }
@@ -2347,7 +2347,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let lib .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(PromptLibrary {}); }
+    let lib .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, str("demo:prompt_library:session:", slot)) {
         let sid = preview_slot_id(slot);
         init_prompt_library(lib, sid);

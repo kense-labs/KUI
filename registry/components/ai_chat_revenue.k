@@ -3591,11 +3591,13 @@ fn render(s: AiChatRevenueScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 }
 
 // Session-isolated demo previews (supports concurrent preview slots 0..23).
-var previews: AiChatRevenueScreen[24] = [AiChatRevenueScreen {}; 24];
+var previews: AiChatRevenueScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 24 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(AiChatRevenueScreen {}); }
+    let s .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, "ai-chat-revenue:preview") {
         s = new("ai-chat-revenue");
     }

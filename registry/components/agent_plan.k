@@ -440,10 +440,12 @@ fn render(st:TaskPlan&, ui:kui_ui::Ui&) -> kui_ui::El {
     card
 }
 
-var previews: TaskPlan[24] = [TaskPlan {};24];
+var previews: TaskPlan[>..] = [];
 
 fn demo(ui:kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(TaskPlan {}); }
+    let st .= previews[_slot_idx];
     let sid = kui_ui::eid_hash("demo:agent-plan");
     if ui.begin_demo("agent-plan:preview",true) {
         st = new("agent-plan",kui::tr(ui,"Add rate limiting to the public API","为公开 API 添加限流"));

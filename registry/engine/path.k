@@ -68,13 +68,15 @@ fn quad_to(pb: PathBuilder&, ctrl: kgpui::Point, to: kgpui::Point) {
     let p0 = pb.cur;
     // For n equal intervals the maximum chord error of a quadratic is
     // |P0 - 2P1 + P2| / (4*n*n). Small outlines need very few segments.
-    var steps: i64 = 14;
-    if pb.quad_tolerance > 0.0 {
-        let dx = p0.x - 2.0*ctrl.x + to.x;
-        let dy = p0.y - 2.0*ctrl.y + to.y;
-        let segments = sqrt(sqrt(dx*dx + dy*dy) / (4.0 * pb.quad_tolerance));
-        steps = min(64, max(1, ceil(segments) as i64));
-    }
+    let dx = p0.x - 2.0 * ctrl.x + to.x;
+    let dy = p0.y - 2.0 * ctrl.y + to.y;
+    let tol = if pb.quad_tolerance > 0.0 { pb.quad_tolerance } else { 0.18 };
+    let segments = sqrt(sqrt(dx * dx + dy * dy) / (4.0 * tol));
+    let steps = if pb.quad_tolerance > 0.0 {
+        min(64, max(1, ceil(segments) as i64))
+    } else {
+        min(14, max(2, ceil(segments) as i64))
+    };
     for i in 1..steps + 1 {
         let t = (i as f32) / steps;
         let inv = 1.0 - t;
@@ -87,7 +89,14 @@ fn quad_to(pb: PathBuilder&, ctrl: kgpui::Point, to: kgpui::Point) {
 fn cubic_to(pb: PathBuilder&, c1: kgpui::Point, c2: kgpui::Point, to: kgpui::Point) {
     if !pb.has_cur { pb.move_to(kgpui::Point { .. }); }
     let p0 = pb.cur;
-    let steps = 20;
+    // Wang's formula: chord error <= (3/4) * max(|p0 - 2c1 + c2|, |c1 - 2c2 + to|) / n^2.
+    let d1x = p0.x - 2.0 * c1.x + c2.x;
+    let d1y = p0.y - 2.0 * c1.y + c2.y;
+    let d2x = c1.x - 2.0 * c2.x + to.x;
+    let d2y = c1.y - 2.0 * c2.y + to.y;
+    let max_d = sqrt(max(d1x * d1x + d1y * d1y, d2x * d2x + d2y * d2y));
+    let tol = if pb.quad_tolerance > 0.0 { pb.quad_tolerance } else { 0.18 };
+    let steps = min(20, max(2, ceil(sqrt(0.75 * max_d / tol)) as i64));
     for i in 1..steps + 1 {
         let t = (i as f32) / steps;
         let inv = 1.0 - t;

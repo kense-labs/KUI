@@ -1670,7 +1670,7 @@ fn render(ed: RichTextEditor&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var preview_states: RichTextEditor[8] = [RichTextEditor { id_str: "rich-text-editor", .. }; 8];
+var preview_states: RichTextEditor[>..] = [];
 
 fn demo_markdown(zh: bool) -> const u8[:] {
     if zh {
@@ -1682,7 +1682,9 @@ fn demo_markdown(zh: bool) -> const u8[:] {
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = clamp(ui.preview_slot, 0, 23) % 8;
     let zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;
-    let g_rte .= preview_states[slot];
+    let _slot_idx = slot;
+    while preview_states.len <= _slot_idx { preview_states.push(RichTextEditor { id_str: "rich-text-editor", .. }); }
+    let g_rte .= preview_states[_slot_idx];
     var dk: u8[..48] = [];
     format(dk, "demo:rich_text_editor:s", slot);
     if kui_ui::begin_demo(ui, dk, true) {

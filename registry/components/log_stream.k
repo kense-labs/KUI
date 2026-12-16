@@ -1324,11 +1324,13 @@ fn init_demo_log_stream(ls: LogStream&) {
     copy_entries(ls.entries, demo_entries);
 }
 
-var previews: LogStream[16] = [LogStream { .. }; 16];
+var previews: LogStream[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let ls .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(LogStream { .. }); }
+    let ls .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, "log-stream:preview") {
         init_demo_log_stream(ls);
     }

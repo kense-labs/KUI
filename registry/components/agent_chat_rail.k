@@ -4582,11 +4582,13 @@ fn render(s: AgentChatRailScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 }
 
 // Session-isolated demo previews (zero bitpacking loss, safe multi-preview isolation).
-var previews: AgentChatRailScreen[16] = [AgentChatRailScreen {}; 16];
+var previews: AgentChatRailScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(AgentChatRailScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-chat-rail:preview") {
         s = new("agent-chat-rail");
     }

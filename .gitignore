@@ -6,6 +6,7 @@
 
 # Generated previews and the assembled documentation site.
 /apps/web/www/frames/
+/apps/web/www/kui_web.wasm
 /website/public/preview/frames/
 /website/dist/
 

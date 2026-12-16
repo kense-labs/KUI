@@ -4116,7 +4116,7 @@ fn render(ac: AgentCursors&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (previews[16] + begin_demo) ---
 
-var previews: AgentCursors[16] = [AgentCursors {}; 16];
+var previews: AgentCursors[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("agent-cursors"); }
@@ -4125,7 +4125,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let ac .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(AgentCursors {}); }
+    let ac .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         init_agent_cursors(ac, sid);

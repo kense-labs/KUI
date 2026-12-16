@@ -676,10 +676,12 @@ fn render(st: KpiBoardBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: KpiBoardBlock[24] = [KpiBoardBlock { id_str: "kpi-board" }; 24];
+var previews: KpiBoardBlock[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(KpiBoardBlock { id_str: "kpi-board" }); }
+    let st .= previews[_slot_idx];
     if kui_ui::begin_demo(ui,"demo:kpi-board:session") { st = new(); }
     st.render(ui)
 }

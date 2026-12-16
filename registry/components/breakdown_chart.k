@@ -2995,11 +2995,13 @@ fn render(bc: BreakdownChart&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo ---
 
-var previews: BreakdownChart[16] = [BreakdownChart {}; 16];
+var previews: BreakdownChart[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let bc .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(BreakdownChart {}); }
+    let bc .= previews[_slot_idx];
     if ui.begin_demo(PREVIEW_DEMO_KEYS[slot]) {
         init_chart(bc, "breakdown-chart");
     }

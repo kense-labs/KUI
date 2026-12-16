@@ -673,10 +673,12 @@ fn render(st: TaskBoardBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var boards: TaskBoardBlock[24] = [TaskBoardBlock { id_str: "task-board" }; 24];
+var boards: TaskBoardBlock[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= boards[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while boards.len <= _slot_idx { boards.push(TaskBoardBlock { id_str: "task-board" }); }
+    let st .= boards[_slot_idx];
     if kui_ui::begin_demo(ui, "demo:task-board:session") { st = new(); }
     st.render(ui)
 }

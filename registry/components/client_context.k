@@ -1142,10 +1142,12 @@ fn render(st: ClientContextBlock&, ui: kui_ui::Ui&) -> kui_ui::El {
     root
 }
 
-var previews: ClientContextBlock[24] = [ClientContextBlock { id_str: "client-context", .. }; 24];
+var previews: ClientContextBlock[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let st .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(ClientContextBlock { id_str: "client-context", .. }); }
+    let st .= previews[_slot_idx];
     if kui_ui::begin_demo(ui,"demo:client-context:session") { st = new(); }
     st.render(ui)
 }

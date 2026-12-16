@@ -3376,11 +3376,13 @@ fn render(s: AgentSchedulesScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Live Demo Entrypoint ---
 
-var previews: AgentSchedulesScreen[24] = [AgentSchedulesScreen {}; 24];
+var previews: AgentSchedulesScreen[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 24 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(AgentSchedulesScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-schedules:preview") {
         s = new("agent-schedules");
     }

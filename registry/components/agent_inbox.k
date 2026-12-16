@@ -728,9 +728,11 @@ fn render(ui: kui_ui::Ui&, ai: AgentInbox&) -> kui_ui::El {
     }
     root_el
 }
-var previews: AgentInbox[24] = [AgentInbox {};24];
+var previews: AgentInbox[>..] = [];
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let ai .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentInbox {}); }
+    let ai .= previews[_slot_idx];
     if ui.begin_demo("agent-inbox:preview") { ai = new(); }
     render(ui,ai)
 }

@@ -508,7 +508,7 @@ struct DemoState {
     opened_url: u8[..256] = [],
 }
 
-var preview_states: DemoState[24] = [DemoState {}; 24];
+var preview_states: DemoState[>..] = [];
 
 fn sample_sources(ui: const kui_ui::Ui&, dst: Citation[..32]&) {
     dst.resize(7, Citation {});
@@ -565,7 +565,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     var dk: u8[..48] = [];
     format(dk, "demo:source_cards:s", slot);
     let reset = kui_ui::begin_demo(ui, dk, true);
-    let ds .= preview_states[slot];
+    let _slot_idx = slot;
+    while preview_states.len <= _slot_idx { preview_states.push(DemoState {}); }
+    let ds .= preview_states[_slot_idx];
     let rm = kui::disabled_motion() || ui.reduced_motion;
     let p = kui::paint_get();
     let r_surf = kui::surface_radius();

@@ -1328,7 +1328,7 @@ fn render(st: AiWorkflow&, ui: kui_ui::Ui&) -> kui_ui::El {
     card.child(footer)
 }
 
-var preview_states: AiWorkflow[24] = [AiWorkflow { .. }; 24];
+var preview_states: AiWorkflow[>..] = [];
 
 fn build_demo_steps(ui: const kui_ui::Ui&) -> WorkflowStep[..24] {
     var out: WorkflowStep[..24] = [];
@@ -1426,7 +1426,9 @@ fn build_demo_workflow(ui: const kui_ui::Ui&, is_zh: bool) -> AiWorkflow {
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let g_demo .= preview_states[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while preview_states.len <= _slot_idx { preview_states.push(AiWorkflow { .. }); }
+    let g_demo .= preview_states[_slot_idx];
     let p = kui::paint_get();
     let r = kui::surface_radius();
     let now = kui_ui::now_secs();

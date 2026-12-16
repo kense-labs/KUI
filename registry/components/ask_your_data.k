@@ -2459,7 +2459,7 @@ struct AskDemo {
     sql_sent_lines: i64 = 0,
 }
 
-var demo_slots: AskDemo[24] = [AskDemo {}; 24];
+var demo_slots: AskDemo[>..] = [];
 
 fn demo_question(zh: bool, s: i64) -> const u8[:] {
     match s {
@@ -2631,7 +2631,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let rm = is_rm(ui);
     let p = kui::paint_get();
     let rad = kui::surface_radius();
-    let st .= demo_slots[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while demo_slots.len <= _slot_idx { demo_slots.push(AskDemo {}); }
+    let st .= demo_slots[_slot_idx];
 
     if ui.begin_demo("demo:ask-your-data", true) {
         let sugs: AskSuggestion[3] = [

@@ -2775,7 +2775,7 @@ fn render(cp: CommentsPanel&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (previews[16] + per-slot unique editor ID) ---
 
-var previews: CommentsPanel[16] = [CommentsPanel {}; 16];
+var previews: CommentsPanel[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("comments-panel"); }
@@ -2784,7 +2784,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let cp .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(CommentsPanel {}); }
+    let cp .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         cp = new(sid);

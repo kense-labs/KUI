@@ -6,6 +6,7 @@
 namespace kui_ui;
 
 import std;
+import math;
 import json;
 import base64;
 import kgpui;
@@ -23,6 +24,36 @@ fn emit_rgba_json(out: u8[>..]&, c: kgpui::Hsla) {
     let g = (clamp01(rg.g) * 255.0 + 0.5) as! i64;
     let b = (clamp01(rg.b) * 255.0 + 0.5) as! i64;
     format(out, "\"rgba(", r, ",", g, ",", b, ",", rg.a, ")\"");
+}
+
+fn emit_v_rgba_json(out: u8[>..]&, r: f32, g: f32, b: f32, a: f32) {
+    let ri = (clamp01(r) * 255.0 + 0.5) as! i64;
+    let gi = (clamp01(g) * 255.0 + 0.5) as! i64;
+    let bi = (clamp01(b) * 255.0 + 0.5) as! i64;
+    let a1000 = (clamp01(a) * 1000.0 + 0.5) as! i64;
+    if a1000 >= 1000 {
+        format(out, "\"rgba(", ri, ",", gi, ",", bi, ",1)\"");
+    } else if a1000 <= 0 {
+        format(out, "\"rgba(", ri, ",", gi, ",", bi, ",0)\"");
+    } else {
+        let d0 = a1000 / 100;
+        let d1 = (a1000 / 10) % 10;
+        let d2 = a1000 % 10;
+        format(out, "\"rgba(", ri, ",", gi, ",", bi, ",0.", d0, d1, d2, ")\"");
+    }
+}
+
+fn same_v_color(a: PathVertex, b: PathVertex) -> bool {
+    abs(a.r - b.r) <= 0.004 && abs(a.g - b.g) <= 0.004 && abs(a.b - b.b) <= 0.004 && abs(a.a - b.a) <= 0.004
+}
+
+fn push_i16_le(buf: u8[>..]&, v: f32) {
+    var q = round(v * 8.0) as! i64;
+    if q < -32768 { q = -32768; }
+    if q > 32767 { q = 32767; }
+    let u = q as! u32;
+    buf.push((u & 255) as! u8);
+    buf.push(((u >> 8) & 255) as! u8);
 }
 
 // Emit official `kgpui.browser` wire protocol directly from `kg_scene`.
@@ -102,13 +133,58 @@ fn drawlist_to_json(dl: const DrawList&, out: u8[>..]&) {
             },
             TriRange => {
                 let tr = dl.tri_ranges[op.index];
-                out.append("{\"k\":\"tr\",\"v\":[");
-                for k in 0..tr.vertex_count {
-                    if k > 0 { out.push(','); }
-                    let v = dl.vertices[(tr.first_vertex + k) as i64];
-                    format(out, v.x, ",", v.y, ",", v.r, ",", v.g, ",", v.b, ",", v.a);
+                let vc = tr.vertex_count as i64;
+                var can_pack = vc >= 3 && (vc % 3) == 0;
+                var vi: i64 = 0;
+                while can_pack && vi + 2 < vc {
+                    let base_i: i64 = tr.first_vertex;
+                    let v0 = dl.vertices[base_i + vi];
+                    let v1 = dl.vertices[base_i + vi + 1];
+                    let v2 = dl.vertices[base_i + vi + 2];
+                    if !same_v_color(v0, v1) || !same_v_color(v0, v2) ||
+                       abs(v0.x) > 4000.0 || abs(v0.y) > 4000.0 ||
+                       abs(v1.x) > 4000.0 || abs(v1.y) > 4000.0 ||
+                       abs(v2.x) > 4000.0 || abs(v2.y) > 4000.0 {
+                        can_pack = false;
+                        break;
+                    }
+                    vi += 3;
                 }
-                out.append("]}");
+                if can_pack {
+                    var raw: u8[>..] = [];
+                    var k: i64 = 0;
+                    var emitted_run = false;
+                    let base_i: i64 = tr.first_vertex;
+                    while k + 2 < vc {
+                        let base_v = dl.vertices[base_i + k];
+                        raw.resize(0);
+                        while k + 2 < vc {
+                            let v0 = dl.vertices[base_i + k];
+                            if raw.len > 0 && !same_v_color(base_v, v0) { break; }
+                            let v1 = dl.vertices[base_i + k + 1];
+                            let v2 = dl.vertices[base_i + k + 2];
+                            push_i16_le(raw, v0.x); push_i16_le(raw, v0.y);
+                            push_i16_le(raw, v1.x); push_i16_le(raw, v1.y);
+                            push_i16_le(raw, v2.x); push_i16_le(raw, v2.y);
+                            k += 3;
+                        }
+                        if emitted_run { out.push(','); }
+                        emitted_run = true;
+                        out.append("{\"k\":\"tb\",\"c\":");
+                        emit_v_rgba_json(out, base_v.r, base_v.g, base_v.b, base_v.a);
+                        out.append(",\"d\":\"");
+                        base64::encode(out, raw);
+                        out.append("\"}");
+                    }
+                } else {
+                    out.append("{\"k\":\"tr\",\"v\":[");
+                    for k in 0..tr.vertex_count {
+                        if k > 0 { out.push(','); }
+                        let v = dl.vertices[(tr.first_vertex + k) as i64];
+                        format(out, v.x, ",", v.y, ",", v.r, ",", v.g, ",", v.b, ",", v.a);
+                    }
+                    out.append("]}");
+                }
             },
             Text => {
                 let t = dl.texts[op.index];

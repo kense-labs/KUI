@@ -2757,11 +2757,13 @@ fn render(s: AiAnswer&, ui: kui_ui::Ui&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (NO leaked global singleton) ---
 
-var previews: AiAnswer[16] = [AiAnswer {}; 16];
+var previews: AiAnswer[>..] = [];
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let s .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(AiAnswer {}); }
+    let s .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, "demo:ai-answer:session") {
         init_answer(s, "ai-answer");
     }

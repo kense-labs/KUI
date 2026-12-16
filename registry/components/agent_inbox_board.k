@@ -950,9 +950,11 @@ fn render(s: AgentInboxBoardScreen&, ui: kui_ui::Ui&) -> kui_ui::El {
     }
     root
 }
-var previews: AgentInboxBoardScreen[24] = [AgentInboxBoardScreen {};24];
+var previews: AgentInboxBoardScreen[>..] = [];
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let s .= previews[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while previews.len <= _slot_idx { previews.push(AgentInboxBoardScreen {}); }
+    let s .= previews[_slot_idx];
     if ui.begin_demo("agent-inbox-board:preview") { s = new(); }
     s.render(ui)
 }

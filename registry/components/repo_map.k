@@ -2573,7 +2573,7 @@ fn render(ui: kui_ui::Ui&, m: RepoMap&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (`previews[16]` + `begin_demo`) ---
 
-var previews: RepoMap[16] = [RepoMap {}; 16];
+var previews: RepoMap[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("repo-map"); }
@@ -2584,7 +2584,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let inst .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(RepoMap {}); }
+    let inst .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         inst = map_new(sid);
@@ -2595,7 +2597,9 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 // Backwards-compatible functional entry point.
 fn render_repo_map(ui: kui_ui::Ui&, id_name: const u8[:]) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let inst .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(RepoMap {}); }
+    let inst .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, id_name) {
         inst = map_new(id_name);
     }

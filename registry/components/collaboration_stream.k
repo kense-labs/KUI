@@ -3735,7 +3735,7 @@ fn render(ui: kui_ui::Ui&, cs: CollaborationStream&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (`previews[16]` + `begin_demo`) ---
 
-var previews: CollaborationStream[16] = [CollaborationStream {}; 16];
+var previews: CollaborationStream[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("collaboration-stream"); }
@@ -3744,7 +3744,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let cs .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(CollaborationStream {}); }
+    let cs .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         cs = new(sid);

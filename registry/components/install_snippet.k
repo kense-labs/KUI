@@ -909,7 +909,7 @@ fn render(st: InstallSnippet&, ui: kui_ui::Ui&) -> kui_ui::El {
     card.child(kui_ui::div(ui).role(kgpui::Role.TabPanel).w_full().child(step_list))
 }
 
-var preview_states: InstallSnippet[24] = [InstallSnippet {}; 24];
+var preview_states: InstallSnippet[>..] = [];
 
 fn demo_make_fw(
     ui: const kui_ui::Ui&,
@@ -1000,7 +1000,9 @@ fn build_demo_snippet(ui: const kui_ui::Ui&, is_zh: bool) -> InstallSnippet {
 }
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
-    let g_demo .= preview_states[ui.preview_slot];
+    let _slot_idx = ui.preview_slot;
+    while preview_states.len <= _slot_idx { preview_states.push(InstallSnippet {}); }
+    let g_demo .= preview_states[_slot_idx];
     let now = kui_ui::now_secs();
     let rm = kui::disabled_motion() || ui.reduced_motion;
     let is_zh = ui.chinese || kui::ui_language() == kui::UiLanguage.Chinese;

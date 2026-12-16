@@ -2342,7 +2342,7 @@ fn render(ui: kui_ui::Ui&, g: FanOutGrid&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (`previews[16]` + `begin_demo`) ---
 
-var previews: FanOutGrid[16] = [FanOutGrid {}; 16];
+var previews: FanOutGrid[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("fan-out-grid"); }
@@ -2351,7 +2351,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let grid .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(FanOutGrid {}); }
+    let grid .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         grid = new(sid);

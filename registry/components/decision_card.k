@@ -3018,7 +3018,7 @@ fn render(ui: kui_ui::Ui&, st: DecisionCard&) -> kui_ui::El {
 
 // --- Session-Isolated Preview Demo (`previews[16]` + `begin_demo`) ---
 
-var previews: DecisionCard[16] = [DecisionCard {}; 16];
+var previews: DecisionCard[>..] = [];
 
 fn preview_slot_id(slot: i64) -> u8[..48] {
     if slot == 0 { return buf48("decision-card"); }
@@ -3027,7 +3027,9 @@ fn preview_slot_id(slot: i64) -> u8[..48] {
 
 fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
     let slot = if ui.preview_slot >= 0 && ui.preview_slot < 16 { ui.preview_slot } else { 0 };
-    let card .= previews[slot];
+    let _slot_idx = slot;
+    while previews.len <= _slot_idx { previews.push(DecisionCard {}); }
+    let card .= previews[_slot_idx];
     if kui_ui::begin_demo(ui, PREVIEW_DEMO_KEYS[slot]) {
         let sid = preview_slot_id(slot);
         card = new(sid);
