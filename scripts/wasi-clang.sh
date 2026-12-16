@@ -17,7 +17,7 @@ for arg in "$@"; do
     is_compile=1
   fi
   if [ "$arg" = "-O2" ] || [ "$arg" = "-O3" ]; then
-    args+=("-Os")
+    args+=("-Os" "-fno-inline-functions")
   else
     args+=("$arg")
   fi

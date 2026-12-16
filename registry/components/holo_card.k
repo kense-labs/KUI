@@ -25,6 +25,28 @@ let PERSPECTIVE: f32 = 900.0;
 let CARD_W: f32 = 290.0;
 let CARD_H: f32 = 406.0;
 let MAX_TILT_DEG: f32 = 14.0;
+let HOLO_TEX_W: i32 = 168;
+let HOLO_TEX_H: i32 = 236;
+
+// Cached RGBA8 buffer for the 3D-projected holographic card face so resting frames do zero pixel work.
+var holo_tex_cache: u8[>..] = [];
+var holo_cache_valid: bool = false;
+var holo_cache_back: bool = false;
+var holo_cache_yaw: f32 = 0.0;
+var holo_cache_pitch: f32 = 0.0;
+var holo_cache_lx: f32 = 0.0;
+var holo_cache_ly: f32 = 0.0;
+var holo_cache_tx: f32 = 0.0;
+var holo_cache_sweep: f32 = 0.0;
+var holo_cache_int: f32 = 0.0;
+var holo_cache_rt: bool = false;
+var holo_cache_w: f32 = 0.0;
+var holo_cache_h: f32 = 0.0;
+var holo_cache_r: f32 = 0.0;
+var holo_cache_bx0: f32 = 0.0;
+var holo_cache_by0: f32 = 0.0;
+var holo_cache_bw: f32 = 0.0;
+var holo_cache_bh: f32 = 0.0;
 
 fn is_reduced(ui: const kui_ui::Ui&) -> bool {
     kui::disabled_motion() || ui.reduced_motion
@@ -158,67 +180,286 @@ fn trace_card_outline(pb: kui_ui::PathBuilder&, surf: HoloSurface) {
     pb.close();
 }
 
-fn fill_projected_band(
-    dl: kui_ui::DrawList&,
-    pb: kui_ui::PathBuilder&,
-    surf: HoloSurface,
-    u0: f32,
-    v0: f32,
-    u1: f32,
-    v1: f32,
-    col: kgpui::Hsla,
-) {
-    let cu0, cv0 = clip_uv(surf, u0, v0);
-    let cu1, cv1 = clip_uv(surf, u1, v0);
-    let cu2, cv2 = clip_uv(surf, u1, v1);
-    let cu3, cv3 = clip_uv(surf, u0, v1);
-    pb.reset();
-    pb.move_to(project(surf, cu0, cv0));
-    pb.line_to(project(surf, cu1, cv1));
-    pb.line_to(project(surf, cu2, cv2));
-    pb.line_to(project(surf, cu3, cv3));
-    pb.close();
-    pb.fill_into(dl, col);
+fn holo_clamp_u8(v: f32) -> u8 {
+    let r = round(v * 255.0);
+    if r <= 0.0 { return 0; }
+    if r >= 255.0 { return 255; }
+    r as u8
 }
 
-// Fill an angled linear gradient across the 3D-projected rounded card surface.
-fn fill_projected_angled_gradient(
-    dl: kui_ui::DrawList&,
-    pb: kui_ui::PathBuilder&,
+// Compute tight projected bounding box of the 3D card surface in local canvas coordinates.
+fn projected_rect(surf: HoloSurface) -> f32, f32, f32, f32 {
+    let p0 = project(surf, 0.0, 0.0);
+    let p1 = project(surf, 1.0, 0.0);
+    let p2 = project(surf, 0.0, 1.0);
+    let p3 = project(surf, 1.0, 1.0);
+    let min_x = min(min(p0.x, p1.x), min(p2.x, p3.x));
+    let max_x = max(max(p0.x, p1.x), max(p2.x, p3.x));
+    let min_y = min(min(p0.y, p1.y), min(p2.y, p3.y));
+    let max_y = max(max(p0.y, p1.y), max(p2.y, p3.y));
+    return min_x, min_y, max(1.0, max_x - min_x), max(1.0, max_y - min_y);
+}
+
+// Rasterize the smooth 3D-projected card face (front/back gradients, rainbow foil,
+// silky radial specular gleam, and exact rounded-rect SDF anti-aliasing with zero corner bleed).
+fn ensure_holo_raster(
     surf: HoloSurface,
-    angle_deg: f32,
-    c0: kgpui::Hsla,
-    c1: kgpui::Hsla,
-    steps: i64,
-) {
-    let rad = radians(angle_deg);
-    let dx = sin(rad);
-    let dy = -cos(rad);
-    let cols = steps;
-    let rows = steps;
-    var r: i64 = 0;
-    while r < rows {
-        let v0 = r / (rows * 1.0);
-        let v1 = (r + 1) / (rows * 1.0);
-        let vm = (v0 + v1) * 0.5;
-        var c: i64 = 0;
-        while c < cols {
-            let u0 = c / (cols * 1.0);
-            let u1 = (c + 1) / (cols * 1.0);
-            let um = (u0 + u1) * 0.5;
-            let t = kui_ui::clamp01(0.5 + (um - 0.5) * dx + (vm - 0.5) * dy);
-            let col = kui_ui::mix_color(c0, c1, t);
-            if col.a > 0.003 {
-                fill_projected_band(dl, pb, surf, u0, v0, u1, v1, col);
-            }
-            c += 1;
-        }
-        r += 1;
+    yaw: f32,
+    pitch: f32,
+    back_visible: bool,
+    light_x: f32,
+    light_y: f32,
+    tilt_x: f32,
+    sweep: f32,
+    intensity: f32,
+    reduced_transparency: bool,
+) -> f32, f32, f32, f32 {
+    let p_min_x, p_min_y, p_w, p_h = projected_rect(surf);
+    let bx0 = p_min_x - 2.0;
+    let by0 = p_min_y - 2.0;
+    let bw = p_w + 4.0;
+    let bh = p_h + 4.0;
+
+    if holo_cache_valid
+        && holo_cache_back == back_visible
+        && holo_cache_rt == reduced_transparency
+        && abs(holo_cache_yaw - yaw) < 0.0005
+        && abs(holo_cache_pitch - pitch) < 0.0005
+        && abs(holo_cache_lx - light_x) < 0.0005
+        && abs(holo_cache_ly - light_y) < 0.0005
+        && abs(holo_cache_tx - tilt_x) < 0.0005
+        && abs(holo_cache_sweep - sweep) < 0.0005
+        && abs(holo_cache_int - intensity) < 0.0005
+        && abs(holo_cache_w - surf.w) < 0.05
+        && abs(holo_cache_h - surf.h) < 0.05
+        && abs(holo_cache_r - surf.radius) < 0.05
+    {
+        return bx0, by0, bw, bh;
     }
+
+    let tw = HOLO_TEX_W;
+    let th = HOLO_TEX_H;
+    let total = (tw as i64) * th * 4;
+    holo_tex_cache.resize(total, 0);
+
+    let scx = surf.pad_x + surf.w * 0.5;
+    let scy = surf.pad_y + surf.h * 0.5 - surf.lift;
+    let sy = surf.sin_y;
+    let cy = surf.cos_y;
+    let sx = surf.sin_x;
+    let cx = surf.cos_x;
+    let P = PERSPECTIVE;
+    let W = max(1.0, surf.w);
+    let H = max(1.0, surf.h);
+    let inv_w = 1.0 / W;
+    let inv_h = 1.0 / H;
+    let rad = min(surf.radius, min(W, H) * 0.5);
+    let hx = W * 0.5 - rad;
+    let hy = H * 0.5 - rad;
+    let aa = max(1.0, max(bw / tw, bh / th)) * 1.05;
+
+    // Precompute gradient directions (exact CSS/GPUI linear_gradient angle convention)
+    let deg119: f32 = 119.0;
+    let r119 = radians(deg119);
+    let dx119 = sin(r119);
+    let dy119 = -cos(r119);
+    let inv_l119 = 1.0 / max(1.0, abs(dx119) * W + abs(dy119) * H);
+
+    let deg145: f32 = 145.0;
+    let r145 = radians(deg145);
+    let dx145 = sin(r145);
+    let dy145 = -cos(r145);
+    let inv_l145 = 1.0 / max(1.0, abs(dx145) * W + abs(dy145) * H);
+
+    let deg20: f32 = 20.0;
+    let r20 = radians(deg20);
+    let dx20 = sin(r20);
+    let dy20 = -cos(r20);
+    let inv_l20 = 1.0 / max(1.0, abs(dx20) * W + abs(dy20) * H);
+
+    // Precompute holographic foil & specular parameters
+    let shine = min(1.0, 0.35 + 0.44 * (abs(light_x) + abs(light_y)) + sweep * 0.45) * intensity;
+    let light_u = kui_ui::clamp01(0.5 + light_x * 0.48 + sweep * tilt_x * 0.14);
+    let light_v = kui_ui::clamp01(0.5 + light_y * 0.48);
+    let do_foil = intensity > 0.0 && !reduced_transparency;
+
+    let deg_f: f32 = 118.0 + light_x * 30.0;
+    let rf = radians(deg_f);
+    let dxf = sin(rf);
+    let dyf = -cos(rf);
+    let inv_lf = 1.0 / max(1.0, abs(dxf) * W + abs(dyf) * H);
+    let hue_raw = 0.78 + light_x * 0.22 + light_y * 0.16 + sweep * 0.33;
+    let hue = hue_raw - floor(hue_raw);
+    let hue2 = (hue + 0.43) - floor(hue + 0.43);
+    let fc0 = kui_ui::to_rgba(kui_ui::hsla(hue, 0.62, 0.77, 0.18 * shine));
+    let fc1 = kui_ui::to_rgba(kui_ui::hsla(hue2, 0.64, 0.74, 0.22 * shine));
+
+    let p_cy = P * cy;
+    let p_cx = P * cx;
+    let sy_cx = sy * cx;
+    let p_sy_sx = P * sy * sx;
+
+    var py: i32 = 0;
+    while py < th {
+        let screen_y = by0 + (py + 0.5) * (bh / th);
+        let y_rel = screen_y - scy;
+        let a21 = p_sy_sx - y_rel * sy_cx;
+        let a22 = p_cx + y_rel * sx;
+        var px: i32 = 0;
+        while px < tw {
+            let screen_x = bx0 + (px + 0.5) * (bw / tw);
+            let x_rel = screen_x - scx;
+            let a11 = p_cy - x_rel * sy_cx;
+            let a12 = x_rel * sx;
+            let det = a11 * a22 - a12 * a21;
+            let idx = ((py as i64) * tw + px) * 4;
+            if abs(det) < 0.001 {
+                holo_tex_cache[idx] = 0;
+                holo_tex_cache[idx + 1] = 0;
+                holo_tex_cache[idx + 2] = 0;
+                holo_tex_cache[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
+            let inv_det = P / det;
+            let x = (x_rel * a22 - y_rel * a12) * inv_det;
+            let y = (a11 * y_rel - a21 * x_rel) * inv_det;
+
+            // Exact rounded-rectangle SDF in card pixel coordinates
+            let ax = abs(x) - hx;
+            let ay = abs(y) - hy;
+            let qx = max(0.0, ax);
+            let qy = max(0.0, ay);
+            let sd = sqrt(qx * qx + qy * qy) + min(0.0, max(ax, ay)) - rad;
+            let cov = kui_ui::clamp01(0.5 - sd / aa);
+            if cov <= 0.001 {
+                holo_tex_cache[idx] = 0;
+                holo_tex_cache[idx + 1] = 0;
+                holo_tex_cache[idx + 2] = 0;
+                holo_tex_cache[idx + 3] = 0;
+                px += 1;
+                continue;
+            }
+
+            let u = kui_ui::clamp01(x * inv_w + 0.5);
+            let v = kui_ui::clamp01(y * inv_h + 0.5);
+            var r: f32 = 0.0;
+            var g: f32 = 0.0;
+            var b: f32 = 0.0;
+
+            if !back_visible {
+                // Layer 1: 90 deg green (#7adf8f) -> sage (#9ab9b1)
+                r = 0.47843 + (0.60392 - 0.47843) * u;
+                g = 0.87451 + (0.72549 - 0.87451) * u;
+                b = 0.56078 + (0.69412 - 0.56078) * u;
+
+                // Layer 2: 119 deg magenta wash (#e270dc, 0 @ 0.34 -> 1 @ 0.78)
+                let g119 = 0.5 + (x * dx119 + y * dy119) * inv_l119;
+                let ma = kui_ui::clamp01((g119 - 0.34) / 0.44);
+                if ma > 0.001 {
+                    let ima = 1.0 - ma;
+                    r = r * ima + 0.88627 * ma;
+                    g = g * ima + 0.43922 * ma;
+                    b = b * ima + 0.86275 * ma;
+                }
+
+                // Layer 3: 180 deg dark bottom vignette (#111111 @ 0 at 0.35 -> #101011 @ 1 at 0.67)
+                let da = kui_ui::clamp01((v - 0.35) / 0.32);
+                if da > 0.001 {
+                    let ida = 1.0 - da;
+                    r = r * ida + 0.06275 * da;
+                    g = g * ida + 0.06275 * da;
+                    b = b * ida + 0.06667 * da;
+                }
+            } else {
+                // Back Layer 1: 145 deg obsidian (#141414 -> #0e0f10)
+                let t145 = kui_ui::clamp01(0.5 + (x * dx145 + y * dy145) * inv_l145);
+                r = 0.07843 + (0.05490 - 0.07843) * t145;
+                g = 0.07843 + (0.05882 - 0.07843) * t145;
+                b = 0.07843 + (0.06275 - 0.07843) * t145;
+
+                // Back Layer 2: 20 deg subtle sage wash (#52704f @ 0.10 -> 0 @ 0.62)
+                let g20 = 0.5 + (x * dx20 + y * dy20) * inv_l20;
+                let sa = 0.10 * (1.0 - kui_ui::clamp01(g20 / 0.62));
+                if sa > 0.0005 {
+                    let isa = 1.0 - sa;
+                    r = r * isa + 0.32157 * sa;
+                    g = g * isa + 0.43922 * sa;
+                    b = b * isa + 0.30980 * sa;
+                }
+            }
+
+            // Holographic rainbow foil wash (118 + 30*light_x deg)
+            if do_foil {
+                let tf = kui_ui::clamp01(0.5 + (x * dxf + y * dyf) * inv_lf);
+                let inv_tf = 1.0 - tf;
+                let fa = fc0.a * inv_tf + fc1.a * tf;
+                if fa > 0.0005 {
+                    let fr = (fc0.r * fc0.a * inv_tf + fc1.r * fc1.a * tf) / fa;
+                    let fg = (fc0.g * fc0.a * inv_tf + fc1.g * fc1.a * tf) / fa;
+                    let fb = (fc0.b * fc0.a * inv_tf + fc1.b * fc1.a * tf) / fa;
+                    let ifa = 1.0 - fa;
+                    r = r * ifa + fr * fa;
+                    g = g * ifa + fg * fa;
+                    b = b * ifa + fb * fa;
+                }
+            }
+
+            // Smooth elliptical specular gleam matching Rust's 7 concentric shine ovals
+            if intensity > 0.0 {
+                let du = u - light_u;
+                let dv = (v - light_v) / 0.78;
+                let ed = sqrt(du * du + dv * dv) / 0.532;
+                if ed < 1.0 {
+                    let fall = 1.0 - ed;
+                    let ga = shine * 0.125 * fall * (0.65 + 0.35 * fall);
+                    let iga = 1.0 - ga;
+                    r = r * iga + ga;
+                    g = g * iga + ga;
+                    b = b * iga + ga;
+                }
+            }
+
+            // Crisp hairline inner rim for subtle edge definition on dark surfaces
+            if sd > -1.35 && sd <= 0.0 {
+                let rim = 0.09 * (1.0 - (-sd) / 1.35);
+                let irim = 1.0 - rim;
+                r = r * irim + rim;
+                g = g * irim + rim;
+                b = b * irim + rim;
+            }
+
+            holo_tex_cache[idx] = holo_clamp_u8(r);
+            holo_tex_cache[idx + 1] = holo_clamp_u8(g);
+            holo_tex_cache[idx + 2] = holo_clamp_u8(b);
+            holo_tex_cache[idx + 3] = holo_clamp_u8(cov);
+            px += 1;
+        }
+        py += 1;
+    }
+
+    holo_cache_valid = true;
+    holo_cache_back = back_visible;
+    holo_cache_yaw = yaw;
+    holo_cache_pitch = pitch;
+    holo_cache_lx = light_x;
+    holo_cache_ly = light_y;
+    holo_cache_tx = tilt_x;
+    holo_cache_sweep = sweep;
+    holo_cache_int = intensity;
+    holo_cache_rt = reduced_transparency;
+    holo_cache_w = surf.w;
+    holo_cache_h = surf.h;
+    holo_cache_r = surf.radius;
+    holo_cache_bx0 = bx0;
+    holo_cache_by0 = by0;
+    holo_cache_bw = bw;
+    holo_cache_bh = bh;
+    return bx0, by0, bw, bh;
 }
 
-// Render the 3D-projected front or back card face + shadow + iridescent foil + 126 glitter flecks + specular gleam.
-fn render_holo_canvas(
+// Crisp vector overlay: Pro pill capsule, 1px divider, 126 glitter flecks, and 2px focus ring.
+fn render_holo_overlay(
     ui: kui_ui::Ui&,
     surf: HoloSurface,
     total_w: f32,
@@ -235,63 +476,10 @@ fn render_holo_canvas(
     show_focus_ring: bool,
     focus_col: kgpui::Hsla,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
-    let p = kui::paint_get();
 
-    // 1. Soft multi-ring perspective drop shadow shifting opposite to tilt
-    let sh_dx = -tilt_x * 12.0;
-    let sh_dy = 13.0 - tilt_y * 10.0 + surf.lift;
-    for si in 0..5 {
-        let frac = (5 - si) as f32;
-        let expand = frac * 4.2;
-        let alpha = 0.025 + (si as f32) * 0.028;
-        var sh_surf = surf;
-        sh_surf.pad_x += sh_dx - expand;
-        sh_surf.pad_y += sh_dy - expand;
-        sh_surf.w += expand * 2.0;
-        sh_surf.h += expand * 2.0;
-        pb.reset();
-        trace_card_outline(pb, sh_surf);
-        pb.fill_into(dl, kgpui::black().opacity(alpha));
-    }
-
-    // Solid panel base under translucent washes
-    pb.reset();
-    trace_card_outline(pb, surf);
-    pb.fill_into(dl, p.panel);
-
-    // 2. Base face fill (exact upstream extra_story/holo_card.rs artwork)
     if !back_visible {
-        pb.reset();
-        trace_card_outline(pb, surf);
-        pb.fill_into(dl, kui_ui::rgb(0x88cba0));
-
-        let cols = 10;
-        let c_left = kui_ui::rgb(0x7adf8f);
-        let c_right = kui_ui::rgb(0x9ab9b1);
-        for ci in 0..cols {
-            let u0 = (ci as f32) / cols;
-            let u1 = ((ci + 1) as f32) / cols;
-            let col = kui_ui::mix_color(c_left, c_right, (u0 + u1) * 0.5);
-            fill_projected_band(dl, pb, surf, u0, 0.0, u1, 0.72, col);
-        }
-
-        // 119 deg magenta iridescent wash (#e270dc ramping cleanly to 1.0 across top-right)
-        let mag = kui_ui::rgb(0xe270dc);
-        fill_projected_angled_gradient(dl, pb, surf, 119.0, mag.opacity(0.0), mag.opacity(0.92), 6);
-
-        // Dark bottom vignette (#111111 @ 0.0 at v=0.35 -> #101011 @ 1.0 at v=0.67..1.0)
-        let dark_base = kui_ui::rgb(0x101011);
-        let v_steps = 12;
-        for vi in 0..v_steps {
-            let v0 = 0.34 + ((vi as f32) / v_steps) * 0.66;
-            let v1 = 0.34 + (((vi + 1) as f32) / v_steps) * 0.66;
-            let vm = (v0 + v1) * 0.5;
-            let a = kui_ui::clamp01((vm - 0.35) / 0.32);
-            fill_projected_band(dl, pb, surf, 0.0, v0, 1.0, v1, dark_base.opacity(a));
-        }
-
         // "Pro" pill capsule (32 points, top-right)
         pb.reset();
         for pi in 0..32 {
@@ -311,68 +499,29 @@ fn render_holo_canvas(
         pb.line_to(project(surf, 20.0 / CARD_W, 335.5 / CARD_H));
         pb.close();
         pb.fill_into(dl, kgpui::white().opacity(0.15));
-    } else {
-        // Back face: 145 deg obsidian (#141414 -> #0e0f10) + 20 deg subtle sage tint (#52704f @ 0.10)
-        fill_projected_angled_gradient(dl, pb, surf, 145.0, kui_ui::rgb(0x141414), kui_ui::rgb(0x0e0f10), 6);
-        fill_projected_angled_gradient(dl, pb, surf, 20.0, kui_ui::rgb(0x52704f).opacity(0.10), kui_ui::rgb(0x52704f).opacity(0.0), 6);
     }
 
-    // 3. Holographic Illumination: 118+30x deg rainbow foil + 126 glitter flecks + 7 concentric specular ovals
-    if intensity > 0.0 {
+    // 126 holographic diamond glitter flecks near light center (cx, cy)
+    if intensity > 0.0 && !reduced_motion && !reduced_transparency {
         let shine = min(1.0, 0.35 + 0.44 * (abs(light_x) + abs(light_y)) + sweep * 0.45) * intensity;
         let cx = kui_ui::clamp01(0.5 + light_x * 0.48 + sweep * tilt_x * 0.14);
         let cy = kui_ui::clamp01(0.5 + light_y * 0.48);
-
-        if !reduced_transparency {
-            let hue_raw = 0.78 + light_x * 0.22 + light_y * 0.16 + sweep * 0.33;
-            let hue = hue_raw - floor(hue_raw);
-            let hue2 = (hue + 0.43) - floor(hue + 0.43);
-            fill_projected_angled_gradient(
-                dl,
-                pb,
-                surf,
-                118.0 + light_x * 30.0,
-                kui_ui::hsla(hue, 0.62, 0.77, 0.18 * shine),
-                kui_ui::hsla(hue2, 0.64, 0.74, 0.22 * shine),
-                6,
-            );
-        }
-
-        // 126 holographic diamond glitter flecks near light center (cx, cy)
-        if !reduced_motion && !reduced_transparency {
-            let fl_col = kgpui::white().opacity(shine * 0.42);
-            for i in 0..126 {
-                let u = ((i * 69 + 17) % 131) / 131.0 - tilt_x * 0.02;
-                let v = ((i * 41 + 39) % 137) / 137.0 - tilt_y * 0.02;
-                let dist = sqrt((u - cx) * (u - cx) + (v - cy) * (v - cy));
-                if dist < 0.33 && u > 0.025 && u < 0.975 && v > 0.025 && v < 0.975 {
-                    let ctr = project(surf, u, v);
-                    let rad = (1.0 - dist / 0.33) * (0.55 + (i % 3) * 0.22);
-                    pb.reset();
-                    pb.move_to(kgpui::Point { x: ctr.x - rad, y: ctr.y });
-                    pb.line_to(kgpui::Point { x: ctr.x, y: ctr.y - rad });
-                    pb.line_to(kgpui::Point { x: ctr.x + rad, y: ctr.y });
-                    pb.line_to(kgpui::Point { x: ctr.x, y: ctr.y + rad });
-                    pb.close();
-                    pb.fill_into(dl, fl_col);
-                }
+        let fl_col = kgpui::white().opacity(shine * 0.42);
+        for i in 0..126 {
+            let u = ((i * 69 + 17) % 131) / 131.0 - tilt_x * 0.02;
+            let v = ((i * 41 + 39) % 137) / 137.0 - tilt_y * 0.02;
+            let dist = sqrt((u - cx) * (u - cx) + (v - cy) * (v - cy));
+            if dist < 0.33 && u > 0.025 && u < 0.975 && v > 0.025 && v < 0.975 {
+                let ctr = project(surf, u, v);
+                let rad = (1.0 - dist / 0.33) * (0.55 + (i % 3) * 0.22);
+                pb.reset();
+                pb.move_to(kgpui::Point { x: ctr.x - rad, y: ctr.y });
+                pb.line_to(kgpui::Point { x: ctr.x, y: ctr.y - rad });
+                pb.line_to(kgpui::Point { x: ctr.x + rad, y: ctr.y });
+                pb.line_to(kgpui::Point { x: ctr.x, y: ctr.y + rad });
+                pb.close();
+                pb.fill_into(dl, fl_col);
             }
-        }
-
-        // 7 concentric specular gleam ovals (0.019 opacity matching holo_card.rs)
-        let gleam_col = kgpui::white().opacity(shine * 0.019);
-        for gi in 0..7 {
-            let ring = (7 - gi) as f32;
-            let rad = ring * 0.076;
-            pb.reset();
-            for j in 0..24 {
-                let ang = ((j as f32) / 24.0) * TAU;
-                let cu, cv = clip_uv(surf, cx + rad * cos(ang), cy + rad * sin(ang) * 0.78);
-                let pt = project(surf, cu, cv);
-                if j == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
-            }
-            pb.close();
-            pb.fill_into(dl, gleam_col);
         }
     }
 
@@ -383,7 +532,7 @@ fn render_holo_canvas(
         pb.stroke_into(dl, 2.0, focus_col, true);
     }
 
-    kui_ui::canvas_el(ui, total_w, total_h, dl.vertices)
+    kui_ui::canvas_dl_el(ui, total_w, total_h, dl)
 }
 
 struct State {
@@ -615,7 +764,15 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     // Canvas is centered over card_eid with (-pad_x, -pad_y) overflow so hitbox matches exact w_px x h_px
     let surf = holo_surface(w_px, h_px, pad_x, pad_y, radius, yaw, pitch, lift);
     let focus_vis = ui.is_focus_visible(card_eid);
-    let face_canvas = render_holo_canvas(
+    let p_min_x, p_min_y, p_w, p_h = projected_rect(surf);
+    let sh = kui_ui::box_shadow(
+        kgpui::black().opacity(0.24),
+        kui_ui::point(-tx * 12.0, 13.0 - ty * 10.0 + lift),
+        25.0,
+        0.0,
+    );
+    let visible_face = abs(cos(yaw)) > 0.025;
+    let face_overlay = render_holo_overlay(
         ui,
         surf,
         total_w,
@@ -663,12 +820,47 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
         .child(
             kui_ui::div(ui)
                 .absolute()
-                .left(-pad_x)
-                .top(-pad_y)
-                .w(total_w)
-                .h(total_h)
-                .child(face_canvas),
+                .left(p_min_x - pad_x)
+                .top(p_min_y - pad_y)
+                .w(p_w)
+                .h(p_h)
+                .rounded(radius)
+                .shadow(sh),
         );
+
+    if visible_face {
+        let bx0, by0, bw, bh = ensure_holo_raster(
+            surf,
+            yaw,
+            pitch,
+            back_visible,
+            lx,
+            ly,
+            tx,
+            sweep,
+            st.intensity,
+            st.reduced_transparency,
+        );
+        root = root.child(
+            kui_ui::div(ui)
+                .absolute()
+                .left(bx0 - pad_x)
+                .top(by0 - pad_y)
+                .w(bw)
+                .h(bh)
+                .child(kui_ui::raster_el(ui, bw, bh, HOLO_TEX_W, HOLO_TEX_H, holo_tex_cache)),
+        );
+    }
+
+    root = root.child(
+        kui_ui::div(ui)
+            .absolute()
+            .left(-pad_x)
+            .top(-pad_y)
+            .w(total_w)
+            .h(total_h)
+            .child(face_overlay),
+    );
 
     if st.has_back {
         root = root
@@ -681,7 +873,7 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
     if face_vis > 0.02 {
         if !back_visible {
             let p_mark = project(surf, 20.0 / CARD_W, 20.0 / CARD_H);
-            let p_pro = project(surf, 236.0 / CARD_W, 22.0 / CARD_H);
+            let p_pro = project(surf, 250.5 / CARD_W, 32.0 / CARD_H);
             let p_name = project(surf, 20.0 / CARD_W, 266.0 / CARD_H);
             let p_role = project(surf, 20.0 / CARD_W, 301.0 / CARD_H);
             let p_m1 = project(surf, 20.0 / CARD_W, 348.0 / CARD_H);
@@ -699,10 +891,10 @@ fn render(st: State&, ui: kui_ui::Ui&) -> kui_ui::El {
                 .child(
                     kui_ui::div(ui)
                         .absolute()
-                        .left(p_pro.x - pad_x)
-                        .top(p_pro.y - pad_y)
-                        .w(30.0 * scale)
-                        .h(20.0 * scale)
+                        .left(p_pro.x - pad_x - 19.5 * scale)
+                        .top(p_pro.y - pad_y - 10.5 * scale)
+                        .w(39.0 * scale)
+                        .h(21.0 * scale)
                         .flex_row()
                         .items_center()
                         .justify_center()

@@ -30,8 +30,8 @@ let MARGIN: f32 = 12.0;
 let CARD_FAN: f32 = 0.24;
 let OPEN_SCALE: f32 = 0.88;
 let SHADOW_GUTTER: f32 = 76.0;
-let TEX_CARD_W: i32 = 96;
-let TEX_CARD_H: i32 = 60;
+let TEX_CARD_W: i32 = 192;
+let TEX_CARD_H: i32 = 121;
 let TEX_LIGHT_SZ: i32 = 64;
 let MAX_CARD_TXNS: i64 = 8;
 
@@ -654,7 +654,7 @@ fn format_txn_amount(val: f64, code: const u8[:], locale: const u8[:]) -> u8[>..
 // Rotated Glyph.Arrow (PI radians = left arrow) for the Back ("All cards") pill.
 fn render_back_arrow(ui: kui_ui::Ui&, side: f32, color: kgpui::Hsla) -> kui_ui::El {
     let sc = side / 16.0;
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     pb.move_to(kgpui::Point { x: 13.0 * sc, y: 8.0 * sc });
     pb.line_to(kgpui::Point { x: 3.5 * sc, y: 8.0 * sc });
@@ -662,7 +662,7 @@ fn render_back_arrow(ui: kui_ui::Ui&, side: f32, color: kgpui::Hsla) -> kui_ui::
     pb.line_to(kgpui::Point { x: 3.5 * sc, y: 8.0 * sc });
     pb.line_to(kgpui::Point { x: 7.5 * sc, y: 12.0 * sc });
     pb.stroke_into(dl, max(1.1, 1.45 * sc), color, true);
-    kui_ui::canvas_el(ui, side, side, dl.vertices)
+    kui_ui::canvas_dl_el(ui, side, side, dl)
 }
 
 // Vector chrome over card finish: chip traces, contactless bezier waves, masked dots, orbit mark, border.
@@ -673,7 +673,7 @@ fn render_card_chrome(
     h_px: f32,
     radius: f32,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     let s = w_px / CARD_BASE_W;
     let gold = card.variant == WalletVariant.Metal;
@@ -742,7 +742,7 @@ fn render_card_chrome(
     pb.add_rounded_rect(0.5, 0.5, max(1.0, w_px - 1.0), max(1.0, h_px - 1.0), radius, radius);
     pb.stroke_into(dl, 1.0, kgpui::white().opacity(if gold { 0.27 } else { 0.15 }), true);
 
-    kui_ui::canvas_el(ui, w_px, h_px, dl.vertices)
+    kui_ui::canvas_dl_el(ui, w_px, h_px, dl)
 }
 
 enum DragAxis {
@@ -1968,7 +1968,8 @@ fn demo(ui: kui_ui::Ui&) -> kui_ui::El {
 
     kui_ui::div(ui)
         .w_full()
-        .min_h(542.0)
+        .h_full()
+        .min_h(456.0)
         .px_pad(12.0)
         .flex_col()
         .items_center()

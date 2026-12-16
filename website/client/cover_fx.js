@@ -37,6 +37,27 @@ function parseRgba(str) {
   return m[1].split(",").map((s) => parseFloat(s.trim()));
 }
 
+const coverRasterCache = new Map();
+function getCoverRaster(op) {
+  const key = `${op.cols}x${op.rows}:${op.data}`;
+  let c = coverRasterCache.get(key);
+  if (c) return c;
+  c = document.createElement("canvas");
+  c.width = op.cols;
+  c.height = op.rows;
+  const pctx = c.getContext("2d");
+  const src = atob(op.data);
+  const image = pctx.createImageData(op.cols, op.rows);
+  for (let j = 0; j < src.length; ++j) image.data[j] = src.charCodeAt(j);
+  pctx.putImageData(image, 0, 0);
+  coverRasterCache.set(key, c);
+  if (coverRasterCache.size > 64) {
+    const oldest = coverRasterCache.keys().next().value;
+    if (oldest !== undefined && oldest !== key) coverRasterCache.delete(oldest);
+  }
+  return c;
+}
+
 function paintKuiFrame(canvas, frame, isDark) {
   if (!canvas || !frame) return;
   const ctx = canvas.getContext("2d");
@@ -149,6 +170,16 @@ function paintKuiFrame(canvas, frame, isDark) {
           if (bl > 0.01) { ctx.beginPath(); ctx.lineWidth = bl; ctx.moveTo(op.x + bl * 0.5, op.y); ctx.lineTo(op.x + bl * 0.5, op.y + op.h); ctx.stroke(); }
           if (br > 0.01) { ctx.beginPath(); ctx.lineWidth = br; ctx.moveTo(op.x + op.w - br * 0.5, op.y); ctx.lineTo(op.x + op.w - br * 0.5, op.y + op.h); ctx.stroke(); }
         }
+      }
+    } else if (op.k === "rgba") {
+      if (op.cols > 0 && op.rows > 0 && op.data) {
+        const tex = getCoverRaster(op);
+        ctx.save();
+        ctx.globalAlpha *= op.alpha ?? 1;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(tex, op.x, op.y, op.w, op.h);
+        ctx.restore();
       }
     } else if (op.k === "vp" || op.k === "vpf") {
       let pts = null;

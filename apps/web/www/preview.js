@@ -37,7 +37,7 @@
   }
 
   const isLocalDevHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const wasmUrl = new URL("./kui_web.wasm?v=wasm2", document.baseURI).href;
+  const wasmUrl = new URL("./kui_web.wasm?v=wasm3", document.baseURI).href;
 
   function makeSessionId() {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -376,8 +376,33 @@
     } catch (_) {}
   }
 
-  const raster = document.createElement("canvas");
-  const pixels = raster.getContext("2d");
+  // Per-texture offscreen <canvas> LRU cache so WebKit/Safari GPU 2D canvas
+  // never aliases backing stores across multiple "rgba" ops in the same frame.
+  const rasterCache = new Map();
+  const RASTER_CACHE_LIMIT = 48;
+  function getRasterCanvas(op) {
+    const key = `${op.cols}x${op.rows}:${op.data}`;
+    let entry = rasterCache.get(key);
+    if (entry) {
+      rasterCache.delete(key);
+      rasterCache.set(key, entry);
+      return entry;
+    }
+    const c = document.createElement("canvas");
+    c.width = op.cols;
+    c.height = op.rows;
+    const pctx = c.getContext("2d");
+    const src = atob(op.data);
+    const image = pctx.createImageData(op.cols, op.rows);
+    for (let j = 0; j < src.length; ++j) image.data[j] = src.charCodeAt(j);
+    pctx.putImageData(image, 0, 0);
+    rasterCache.set(key, c);
+    if (rasterCache.size > RASTER_CACHE_LIMIT) {
+      const oldest = rasterCache.keys().next().value;
+      if (oldest !== undefined && oldest !== key) rasterCache.delete(oldest);
+    }
+    return c;
+  }
   function renderFrame() {
     const frame = state.frame;
     if (!frame) return;
@@ -504,19 +529,15 @@
           }
         }
       } else if (op.k === "rgba") {
-        if (raster.width !== op.cols || raster.height !== op.rows) {
-          raster.width = op.cols;
-          raster.height = op.rows;
+        if (op.cols > 0 && op.rows > 0 && op.data) {
+          const tex = getRasterCanvas(op);
+          ctx.save();
+          ctx.globalAlpha *= op.alpha;
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(tex, op.x, op.y, op.w, op.h);
+          ctx.restore();
         }
-        const src = atob(op.data);
-        const image = pixels.createImageData(op.cols, op.rows);
-        for (let j = 0; j < src.length; ++j) image.data[j] = src.charCodeAt(j);
-        pixels.putImageData(image, 0, 0);
-        ctx.save();
-        ctx.globalAlpha *= op.alpha;
-        ctx.imageSmoothingEnabled = true;
-        ctx.drawImage(raster, op.x, op.y, op.w, op.h);
-        ctx.restore();
       } else if (op.k === "vp" || op.k === "vpf") {
         let pts = null;
         let qScale = 1.0;
