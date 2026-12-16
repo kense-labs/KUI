@@ -1,0 +1,420 @@
+<main class="kgame-page" id="top"><section class="kgame-hero" data-kgame-hero aria-labelledby="kgame-hero-title">
+  <canvas class="kgame-aurora-canvas" data-kgame-aurora aria-hidden="true"></canvas>
+  <div class="kense-shell kgame-hero-inner">
+    <a class="kgame-release-link" href="https://github.com/kense-labs/kgame/releases/latest" target="_blank" rel="noreferrer" data-kgame-dl="release">
+      <span class="kgame-release-dot" aria-hidden="true"></span>
+      <span>KGame <strong data-kgame-release-version>v0.4.2</strong> · macOS Apple Silicon · MIT</span>
+      <span aria-hidden="true">↗</span>
+    </a>
+    <h1 class="kgame-hero-title" id="kgame-hero-title">
+      <span>Make and playtest games with AI agents</span>
+      <button type="button" class="kgame-reel" data-kgame-reel aria-label="Cycle KGame capabilities"><span class="kgame-reel-aperture"><span class="kgame-reel-ticket" data-kgame-slot="0" style="opacity:1;transform:translate3d(0,0%,0) scale(1) rotateX(0deg)">5 playable KX prototypes</span><span class="kgame-reel-ticket" data-kgame-slot="1" style="opacity:0;transform:translate3d(0,105%,0) scale(0.92) rotateX(-14deg)">60 2D &amp; 3D genres</span><span class="kgame-reel-ticket" data-kgame-slot="2" style="opacity:0;transform:translate3d(0,105%,0) scale(0.92) rotateX(-14deg)">4-pane Studio agent board</span><span class="kgame-reel-ticket" data-kgame-slot="3" style="opacity:0;transform:translate3d(0,105%,0) scale(0.92) rotateX(-14deg)">KRun automated playtests</span></span></button>
+    </h1>
+    <p class="kgame-hero-lead">A native macOS workspace built with pure K and KGPUI. Start with a playable game, change a rule, then try another round — powered by KX simulation and local KRun/knix execution, with agents to design levels, tune feel, and run regression tests.</p>
+    <div class="kgame-cta-row">
+      <a id="kgame-hero-download" class="kgame-download-btn interactive" href="https://github.com/kense-labs/kgame/releases/download/v0.4.2/Kgame-Installer-0.4.2-darwin-arm64.dmg" data-kgame-heat data-kgame-dl="macos-arm64">
+        <canvas class="kgame-heat-canvas" aria-hidden="true"></canvas>
+        <span class="kgame-dl-os-icons" aria-hidden="true">
+          <span class="kgame-dl-os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.365 12.71c-.022-2.31 1.886-3.423 1.972-3.477-1.074-1.57-2.744-1.786-3.338-1.81-1.42-.144-2.773.837-3.494.837-.72 0-1.835-.816-3.016-.794-1.551.023-2.982.902-3.78 2.288-1.613 2.797-.412 6.94 1.158 9.21.768 1.11 1.682 2.357 2.882 2.313 1.157-.046 1.594-.748 2.993-.748 1.398 0 1.792.748 3.015.725 1.246-.023 2.034-1.132 2.798-2.246.883-1.29 1.247-2.54 1.269-2.605-.028-.012-2.436-.935-2.459-3.693ZM14.07 5.915c.636-.77 1.065-1.84.948-2.915-.917.037-2.027.611-2.685 1.381-.589.682-1.105 1.773-.966 2.823 1.023.08 2.067-.52 2.703-1.289Z"/></svg></span>
+        </span>
+        <span class="kgame-dl-label">Download for macOS</span>
+        <span class="kgame-dl-arrow" aria-hidden="true"><span class="kense-icon kense-icon-download" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg></span></span>
+      </a>
+      <a class="kgame-secondary-btn interactive" href="/en/kgame/download/">
+        <span>Downloads &amp; CLI</span>
+        <span class="kense-action-content"><span class="kense-action-label"></span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span>
+      </a>
+      <a class="kgame-secondary-btn interactive" href="/en/docs/kgame/">
+        <span>Read Docs</span>
+      </a>
+    </div>
+  </div>
+</section><section class="kgame-showcase-section" id="showcase" aria-label="KGame native player and Studio screenshots">
+  <div class="kense-shell">
+    <div class="kgame-showcase-root kense-reveal" data-kgame-showcase>
+      <div class="kgame-showcase-tabs" role="tablist" aria-label="Switch native macOS screenshots">
+        <button type="button" class="kgame-shot-tab is-active" role="tab" aria-selected="true" tabindex="0" data-kgame-shot-tab="tide">Tide Courier <code>tide</code></button>
+        <button type="button" class="kgame-shot-tab" role="tab" aria-selected="false" tabindex="-1" data-kgame-shot-tab="duel">Pulse Duel <code>duel</code></button>
+        <button type="button" class="kgame-shot-tab" role="tab" aria-selected="false" tabindex="-1" data-kgame-shot-tab="frontier">Windward Isles <code>frontier · 3D</code></button>
+        <button type="button" class="kgame-shot-tab" role="tab" aria-selected="false" tabindex="-1" data-kgame-shot-tab="studio">Studio Task Board <code>Studio</code></button>
+      </div>
+
+      <div class="kgame-live-bezel">
+        <div class="kgame-beam-border" aria-hidden="true"></div>
+        <div class="kgame-showcase-stage">
+          <div class="kgame-shot-panel is-active" role="tabpanel" data-kgame-shot-panel="tide">
+            <div class="kgame-shot-media">
+              <img src="/assets/kgame/tide.jpg" width="1404" height="945" alt="Tide Courier running in the native macOS player with a sailboat, glowing buoy, and jellyfish">
+            </div>
+            <div class="kgame-shot-bar">
+              <div class="kgame-shot-info">
+                <strong>Tide Courier · 2D Core Graphics Native Window</strong>
+                <p>Deliver five letters around reefs and jellyfish in 75 seconds. Edit <code>game.json</code> for rules and time limits, or <code>game.k</code> for physics and scoring.</p>
+              </div>
+              <div class="kgame-shot-keys" aria-label="Controls">
+                <span class="kgame-kbd-chip"><b>WASD</b> Steer</span>
+                <span class="kgame-kbd-chip"><b>Space</b> Boost</span>
+                <span class="kgame-kbd-chip"><b>P / R</b> Pause &amp; Restart</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kgame-shot-panel" role="tabpanel" data-kgame-shot-panel="duel" hidden>
+            <div class="kgame-shot-media">
+              <img src="/assets/kgame/duel.jpg" width="1404" height="945" loading="lazy" alt="Pulse Duel 2D fighting prototype captured in the native macOS player">
+            </div>
+            <div class="kgame-shot-bar">
+              <div class="kgame-shot-info">
+                <strong>Pulse Duel · 2D Fighting Arena</strong>
+                <p>Move, jump, block, and land five hits before your opponent. Deterministic 50 ms KX simulation executed locally via KRun.</p>
+              </div>
+              <div class="kgame-shot-keys" aria-label="Controls">
+                <span class="kgame-kbd-chip"><b>↑ / ↓</b> Jump / Block</span>
+                <span class="kgame-kbd-chip"><b>Space</b> Punch</span>
+                <span class="kgame-kbd-chip"><b>50 ms</b> KX ticks</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kgame-shot-panel" role="tabpanel" data-kgame-shot-panel="frontier" hidden>
+            <div class="kgame-shot-media">
+              <img src="/assets/kgame/frontier.jpg" width="1404" height="945" loading="lazy" alt="Windward Isles 3D SceneKit open-world prototype captured in the native macOS player">
+            </div>
+            <div class="kgame-shot-bar">
+              <div class="kgame-shot-info">
+                <strong>Windward Isles · 3D SceneKit Open World</strong>
+                <p>Explore a 3D landscape and travel to five landmarks in any order. Rendered natively with SceneKit and interpolated guest state.</p>
+              </div>
+              <div class="kgame-shot-keys" aria-label="Controls">
+                <span class="kgame-kbd-chip"><b>← →</b> Turn</span>
+                <span class="kgame-kbd-chip"><b>↑ ↓</b> Walk</span>
+                <span class="kgame-kbd-chip"><b>Space</b> Jump</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kgame-shot-panel" role="tabpanel" data-kgame-shot-panel="studio" hidden>
+            <div class="kgame-shot-media">
+              <img src="/assets/kgame/studio.jpg" width="1600" height="925" loading="lazy" alt="KGame Studio task board comparing four game projects and active agent branches">
+            </div>
+            <div class="kgame-shot-bar">
+              <div class="kgame-shot-info">
+                <strong>Studio Task Board · 1, 2, or 4 Multi-Agent Panels</strong>
+                <p>Track playtests, level design, animation, and art branches side by side. Inspect tool calls and retry failed tasks in linked chats.</p>
+              </div>
+              <div class="kgame-shot-keys" aria-label="Board views">
+                <span class="kgame-kbd-chip"><b>Studio</b> 4-pane</span>
+                <span class="kgame-kbd-chip"><b>Status</b> Approvals</span>
+                <span class="kgame-kbd-chip"><b>Team</b> Batches</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kgame-template-strip" aria-label="Five playable templates">
+        <article class="kgame-tpl-card">
+          <div class="kgame-tpl-head"><strong>Tide Courier</strong><code>tide</code></div>
+          <p>Steer around reefs and jellyfish to deliver five letters.</p>
+          <div class="kgame-tpl-foot"><span>2D Core Graphics</span><span>Space · Boost</span></div>
+        </article>
+        <article class="kgame-tpl-card">
+          <div class="kgame-tpl-head"><strong>Orbit Collector</strong><code>orbit</code></div>
+          <p>Use momentum to collect five star cores while dodging satellites.</p>
+          <div class="kgame-tpl-foot"><span>2D Core Graphics</span><span>Space · Brake</span></div>
+        </article>
+        <article class="kgame-tpl-card">
+          <div class="kgame-tpl-head"><strong>Sprout Steps</strong><code>sprout</code></div>
+          <p>Climb the canopy and collect five flowers without hitting beetles.</p>
+          <div class="kgame-tpl-foot"><span>2D Core Graphics</span><span>Space · Jump</span></div>
+        </article>
+        <article class="kgame-tpl-card">
+          <div class="kgame-tpl-head"><strong>Pulse Duel</strong><code>duel</code></div>
+          <p>Move, jump, and block in a 2D arena; land five hits first.</p>
+          <div class="kgame-tpl-foot"><span>2D Core Graphics</span><span>Space · Punch</span></div>
+        </article>
+        <article class="kgame-tpl-card">
+          <div class="kgame-tpl-head"><strong>Windward Isles</strong><code>frontier</code></div>
+          <p>Explore a 3D landscape and visit five landmarks in any order.</p>
+          <div class="kgame-tpl-foot"><span>3D SceneKit</span><span>Space · Jump</span></div>
+        </article>
+      </div>
+    </div>
+  </div>
+</section><section class="kgame-section" id="workflow" aria-labelledby="kgame-workflow-title">
+  <div class="kense-shell">
+    <div class="kgame-section-head kense-reveal">
+      <h2 id="kgame-workflow-title">Brief, build, playtest, and verify in one native window</h2>
+      <p>The release app bundles the native player, KRun, knix, and precompiled games — create and play offline with zero browser or Python setup.</p>
+    </div>
+
+    <div class="kgame-theater kense-reveal" data-kgame-factory data-active-stage="genre">
+      <div class="kgame-stage-rail" role="tablist" aria-label="KGame four-stage game creation workflow">
+        <button type="button" class="kgame-stage-btn is-active" role="tab" aria-selected="true" tabindex="0" aria-controls="kgame-stage-genre" data-kgame-stage-btn="genre">
+          <div class="kgame-stage-btn-top">
+            <span class="kgame-stage-num">01</span>
+            <strong>60 2D &amp; 3D genres</strong>
+          </div>
+          <p>Pick a genre or hybrid pitch to generate GAME_BRIEF.md and an agent draft</p>
+          <span class="kgame-stage-bar" aria-hidden="true"><i data-kgame-stage-fill="genre"></i></span>
+        </button>
+        <button type="button" class="kgame-stage-btn" role="tab" aria-selected="false" tabindex="-1" aria-controls="kgame-stage-studio" data-kgame-stage-btn="studio">
+          <div class="kgame-stage-btn-top">
+            <span class="kgame-stage-num">02</span>
+            <strong>Multi-agent Studio</strong>
+          </div>
+          <p>Delegate level design, animation, and QA across isolated Git worktrees</p>
+          <span class="kgame-stage-bar" aria-hidden="true"><i data-kgame-stage-fill="studio"></i></span>
+        </button>
+        <button type="button" class="kgame-stage-btn" role="tab" aria-selected="false" tabindex="-1" aria-controls="kgame-stage-play" data-kgame-stage-btn="play">
+          <div class="kgame-stage-btn-top">
+            <span class="kgame-stage-num">03</span>
+            <strong>Native KX + KRun Play</strong>
+          </div>
+          <p>Tweak game.json or game.k and click Play in a standalone macOS window</p>
+          <span class="kgame-stage-bar" aria-hidden="true"><i data-kgame-stage-fill="play"></i></span>
+        </button>
+        <button type="button" class="kgame-stage-btn" role="tab" aria-selected="false" tabindex="-1" aria-controls="kgame-stage-auto" data-kgame-stage-btn="auto">
+          <div class="kgame-stage-btn-top">
+            <span class="kgame-stage-num">04</span>
+            <strong>Automations &amp; Voice</strong>
+          </div>
+          <p>Run offline smoke &amp; deterministic replay checks, or steer agents by voice</p>
+          <span class="kgame-stage-bar" aria-hidden="true"><i data-kgame-stage-fill="auto"></i></span>
+        </button>
+      </div>
+
+      <div class="kgame-stage-viewport">
+        <!-- Stage 01 -->
+        <div class="kgame-stage-scene is-active" role="tabpanel" id="kgame-stage-genre" data-kgame-stage-panel="genre">
+          <div class="kgame-scene-head">
+            <span class="kgame-scene-label">Customize → Game development → Create by genre</span>
+            <span class="kgame-scene-meta">60 genres · 2D / 3D</span>
+          </div>
+          <p class="kgame-scene-quote">“Farm a floating island by day and defend the harvest with cards by night.”</p>
+          <div class="kgame-plan-list">
+            <div class="kgame-plan-row"><span class="kgame-dot-ok"></span><span>Selects playable base: <code>frontier</code> (3D island) + card defense loop</span><code>GAME_BRIEF.md</code></div>
+            <div class="kgame-plan-row"><span class="kgame-dot-ok"></span><span>Drafts mechanics, controls, and testable acceptance criteria</span><code>0.3s</code></div>
+            <div class="kgame-plan-row"><span class="kgame-dot-live"></span><span>Editable prompt ready for your configured model</span><span class="kgame-scene-action">Review &amp; send →</span></div>
+          </div>
+        </div>
+
+        <!-- Stage 02 -->
+        <div class="kgame-stage-scene" role="tabpanel" id="kgame-stage-studio" data-kgame-stage-panel="studio" hidden>
+          <div class="kgame-scene-head">
+            <span class="kgame-scene-label">Task board · Studio multi-pane</span>
+            <span class="kgame-scene-meta">1 / 2 / 4 panels · Git worktrees</span>
+          </div>
+          <div class="kgame-swarm-layout">
+            <div class="kgame-swarm-hub">
+              <span class="kgame-swarm-ring" aria-hidden="true"></span>
+              <span class="kgame-swarm-mark"><img src="/assets/kgame/kgame-icon.svg" width="24" height="24" alt=""></span>
+              <strong>Studio</strong>
+              <small>Valley Camp · Playtest</small>
+            </div>
+            <svg class="kgame-swarm-wires" viewBox="0 0 96 200" fill="none" aria-hidden="true">
+              <path class="kgame-wire-base" d="M2 100C42 100 44 30 94 30M2 100H94M2 100C42 100 44 170 94 170"/>
+              <path class="kgame-wire-pulse" d="M2 100C42 100 44 30 94 30" pathLength="1"/>
+              <path class="kgame-wire-pulse kgame-wire-pulse--d1" d="M2 100H94" pathLength="1"/>
+              <path class="kgame-wire-pulse kgame-wire-pulse--d2" d="M2 100C42 100 44 170 94 170" pathLength="1"/>
+            </svg>
+            <div class="kgame-swarm-rows">
+              <div class="kgame-worker-row">
+                <div class="kgame-worker-top"><strong>Level Design</strong><span>Done · level/gate</span></div>
+                <p>Tune spacing between the first stone gate and torch</p>
+                <div class="kgame-meter"><i style="--w-fill:100%"></i></div>
+              </div>
+              <div class="kgame-worker-row">
+                <div class="kgame-worker-top"><strong>Animation</strong><span>Done · motion/landing</span></div>
+                <p>Smooth glide-to-landing transition and recovery curve</p>
+                <div class="kgame-meter"><i style="--w-fill:92%"></i></div>
+              </div>
+              <div class="kgame-worker-row">
+                <div class="kgame-worker-top"><strong>Playtest QA</strong><span>Reproducing · test/camera</span></div>
+                <p>Capture minimal input trace for post-jump camera drift</p>
+                <div class="kgame-meter"><i style="--w-fill:76%"></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage 03 -->
+        <div class="kgame-stage-scene" role="tabpanel" id="kgame-stage-play" data-kgame-stage-panel="play" hidden>
+          <div class="kgame-scene-head">
+            <span class="kgame-scene-label">kgame-player · KRun + knix</span>
+            <span class="kgame-scene-meta">KX 50 ms tick · zero browser needed</span>
+          </div>
+          <div class="kgame-diff-meta">
+            <code>tide/game.json &amp; game.k</code>
+            <span class="kgame-diff-delta"><b class="plus">+4</b> <b class="minus">-1</b></span>
+          </div>
+          <div class="kgame-diff-stream">
+            <div class="kgame-dline"><span>04</span><code>  "title": "Tide Courier",</code></div>
+            <div class="kgame-dline kgame-dline--del"><span>05</span><code>- "seconds": 75,</code></div>
+            <div class="kgame-dline kgame-dline--add"><span>05</span><code>+ "seconds": 90,</code></div>
+            <div class="kgame-dline"><span>06</span><code>  "renderer": "core-graphics-2d",</code></div>
+            <div class="kgame-dline kgame-dline--add"><span>07</span><code>+ "boost_impulse": 1.24</code></div>
+          </div>
+          <div class="kgame-diff-foot">
+            <span>Save and click Play — switching windows pauses, R restarts</span>
+            <span class="kgame-scene-action">Play →</span>
+          </div>
+        </div>
+
+        <!-- Stage 04 -->
+        <div class="kgame-stage-scene" role="tabpanel" id="kgame-stage-auto" data-kgame-stage-panel="auto" hidden>
+          <div class="kgame-scene-head">
+            <span class="kgame-scene-label">Automations · Local KRun + Agent Checks</span>
+            <span class="kgame-scene-meta">⇧⌘Space dictation &amp; live voice steering</span>
+          </div>
+          <div class="kgame-auto-list">
+            <div class="kgame-auto-row"><strong>Game smoke test</strong><span>Start the game and confirm movement on the first tick</span><code>Local KRun · Offline</code></div>
+            <div class="kgame-auto-row"><strong>Gameplay regression</strong><span>Check movement, restart, deterministic replay, and timeout</span><code>Local KRun · Offline</code></div>
+            <div class="kgame-auto-row"><strong>Reproduce a bug</strong><span>Find the shortest input sequence that triggers a failure</span><code>Configured agent</code></div>
+            <div class="kgame-auto-row"><strong>Gameplay edge cases</strong><span>Test collisions, simultaneous input, pause, and final-frame end</span><code>Configured agent</code></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section><section class="kgame-section" id="studio" aria-labelledby="kgame-studio-title">
+  <div class="kense-shell">
+    <div class="kgame-section-head kense-reveal">
+      <h2 id="kgame-studio-title">Eight bundled game skills, plus your favorite models</h2>
+      <p>Install skills individually under Customize → Game development and load them into chat. Connect any model API, Ollama, Claude Code, Codex, or Grok.</p>
+    </div>
+
+    <div class="kgame-agent-matrix kense-reveal" data-kgame-spotlight-group>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">01 · Core Loop</span></div><h3>Gameplay</h3><code>gameplay</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">02 · Pacing</span></div><h3>Level Design</h3><code>level-design</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">03 · Feel</span></div><h3>Animation</h3><code>animation</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">04 · Input &amp; HUD</span></div><h3>Controls &amp; UI</h3><code>controls-ui</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">05 · Audio</span></div><h3>Sound</h3><code>sound</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">06 · NPC &amp; Boss</span></div><h3>Game AI</h3><code>game-ai</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">07 · Frame Budget</span></div><h3>Performance</h3><code>performance</code></div></div>
+      <div class="kgame-agent-cell" data-kgame-spot><div class="kgame-agent-cell-inner"><div class="kgame-agent-top"><span class="kgame-agent-role">08 · Verification</span></div><h3>Cross-Platform QA</h3><code>playtest-qa</code></div></div>
+    </div>
+
+    <div class="kgame-genre-band kense-reveal">
+      <div class="kgame-genre-copy">
+        <h3>60 built-in genres — or pitch any hybrid idea</h3>
+        <p>Open Customize → Game development → Create by genre, pick 2D or 3D, and generate a <code>GAME_BRIEF.md</code> with acceptance criteria and an editable agent task.</p>
+      </div>
+      <div class="kgame-genre-tags" aria-label="Featured genres">
+        <span>Fighting</span><span>3D Open World</span><span>Deck Building</span><span>Farming</span><span>Strategy</span><span>RPG</span><span>Platformer</span><span>Rhythm</span><span>Interactive Fiction</span><span>Co-op</span>
+      </div>
+    </div>
+
+    <div class="kgame-pillars-grid kense-reveal" data-kgame-spotlight-group>
+      <article class="kgame-pillar-card" data-kgame-tilt data-kgame-spot>
+        <div class="kgame-pillar-surface" data-kgame-tilt-surface>
+          <div class="kgame-pillar-metrics" aria-hidden="true">
+            <span><strong>0</strong><small>MB Electron</small></span>
+            <span class="kgame-metric-sep">/</span>
+            <span><strong>0</strong><small>Rust</small></span>
+          </div>
+          <h3>Pure K + KGPUI Native Metal</h3>
+          <p>Both the studio shell and native player run directly on K, KGPUI, Metal, Core Graphics, and SceneKit — no Electron, no bundled Chromium.</p>
+        </div>
+      </article>
+
+      <article class="kgame-pillar-card" data-kgame-tilt data-kgame-spot>
+        <div class="kgame-pillar-surface" data-kgame-tilt-surface>
+          <h3>KX 50 ms Simulation + KRun</h3>
+          <p>Game physics and rules execute inside KRun + knix Linux guests for exact deterministic replay and offline regression checks.</p>
+        </div>
+      </article>
+
+      <article class="kgame-pillar-card" data-kgame-tilt data-kgame-spot>
+        <div class="kgame-pillar-surface" data-kgame-tilt-surface>
+          <h3>On-Device Speech &amp; Live Voice Steering</h3>
+          <p>Press ⇧⌘Space to dictate drafts on your Mac, or start a Voice chat call to steer Codex live and interrupt tasks hands-free.</p>
+        </div>
+      </article>
+
+      <article class="kgame-pillar-card" data-kgame-tilt data-kgame-spot>
+        <div class="kgame-pillar-surface" data-kgame-tilt-surface>
+          <h3>BYO Models &amp; Isolated Git Worktrees</h3>
+          <p>Connect API keys, Ollama, Claude Code, Codex, or Grok (including <code>/plan</code> and <code>/orch --backend grok</code>) with worktree isolation and side-by-side diffs.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section><section class="kgame-section" id="cli" aria-labelledby="kgame-oss-title">
+  <div class="kense-shell">
+    <div class="kgame-oss-grid kense-reveal">
+      <div class="kgame-oss-copy">
+        <h2 id="kgame-oss-title">Native desktop and headless CLI, MIT open source</h2>
+        <p>Design and play visually on macOS, or scaffold projects and run deterministic KRun smoke and regression checks from Terminal and CI.</p>
+        <div class="kgame-oss-links">
+          <a class="kense-pill kense-pill--outline" href="https://github.com/kense-labs/kgame" target="_blank" rel="noreferrer"><span class="kense-action-content"><span class="kense-action-label">kense-labs/kgame</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
+          <a class="kense-pill kense-pill--ghost" href="/en/docs/kgame/">Read Docs →</a>
+        </div>
+      </div>
+      <div class="kgame-terminal-card" data-kgame-terminal>
+        <div class="kgame-terminal-head">
+          <div class="kgame-window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="kgame-term-tabs" role="tablist" aria-label="CLI and build modes">
+            <button type="button" class="kgame-term-tab is-active" role="tab" aria-selected="true" data-kgame-term-tab="cli" data-term-copy="kgame=/Applications/kgame.app/Contents/MacOS/Kgame
+&quot;$kgame&quot; --cli game list
+project=$(&quot;$kgame&quot; --cli game new tide .)
+&quot;$kgame&quot; --cli game check &quot;$project&quot;
+&quot;$kgame&quot; --cli game regression &quot;$project&quot;">kgame CLI</button>
+            <button type="button" class="kgame-term-tab" role="tab" aria-selected="false" data-kgame-term-tab="portable" data-term-copy="python3 run.py --open
+python3 run.py --check
+python3 run.py --regression">Portable Tests</button>
+            <button type="button" class="kgame-term-tab" role="tab" aria-selected="false" data-kgame-term-tab="source" data-term-copy="git clone https://github.com/kense-labs/kgame.git
+cd kgame
+make run">From Source</button>
+          </div>
+          <button type="button" data-kui-control="button" data-variant="secondary" style="--kui-height:44px;--kui-radius:8px" class="kgame-terminal-copy" data-kgame-term-copy data-copy="kgame=/Applications/kgame.app/Contents/MacOS/Kgame
+&quot;$kgame&quot; --cli game list
+project=$(&quot;$kgame&quot; --cli game new tide .)
+&quot;$kgame&quot; --cli game check &quot;$project&quot;
+&quot;$kgame&quot; --cli game regression &quot;$project&quot;" data-kind="command" data-spring-copy aria-label="Copy command"><span class="kense-copy-mark"><span class="kense-icon kense-icon-copy" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span><span class="kense-icon kense-icon-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7.5"/></svg></span></span><span>Copy</span></button>
+        </div>
+        <div class="kgame-term-panes">
+          <pre class="kgame-terminal-body is-active" data-kgame-term-pane="cli"><code><span class="comment"># List templates, scaffold Tide Courier, and run smoke + regression checks</span>
+<span class="prompt">$</span> kgame=/Applications/kgame.app/Contents/MacOS/Kgame
+<span class="prompt">$</span> "$kgame" --cli game list
+<span class="prompt">$</span> project=$("$kgame" --cli game new tide .)
+<span class="prompt">$</span> "$kgame" --cli game check "$project"
+<span class="prompt">$</span> "$kgame" --cli game regression "$project"<span class="kgame-cursor" aria-hidden="true"></span></code></pre>
+          <pre class="kgame-terminal-body" data-kgame-term-pane="portable" hidden><code><span class="comment"># Launch the native macOS player or run cross-platform headless tests</span>
+<span class="prompt">$</span> python3 run.py --open
+<span class="prompt">$</span> python3 run.py --check
+<span class="prompt">$</span> python3 run.py --regression<span class="kgame-cursor" aria-hidden="true"></span></code></pre>
+          <pre class="kgame-terminal-body" data-kgame-term-pane="source" hidden><code><span class="comment"># Build and run KGame from source with the K compiler</span>
+<span class="prompt">$</span> git clone https://github.com/kense-labs/kgame.git
+<span class="prompt">$</span> cd kgame
+<span class="prompt">$</span> make run<span class="kgame-cursor" aria-hidden="true"></span></code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section><section class="kgame-section kgame-closing" id="download" aria-labelledby="kgame-closing-title">
+  <div class="kense-shell">
+    <div class="kgame-closing-card kense-reveal">
+      <canvas class="kgame-dot-field" data-kgame-dots aria-hidden="true"></canvas>
+      <div class="kgame-closing-content">
+        <div class="kgame-closing-emblem" aria-hidden="true"><img src="/assets/kgame/kgame-icon.svg" width="44" height="44" alt=""></div>
+        <h2 id="kgame-closing-title">Start with a playable game, ship your own world</h2>
+        <p>Free and MIT open source. Bundles the native macOS player, KRun, knix, and five playable templates that work offline.</p>
+        <div class="kgame-cta-row">
+          <a class="kgame-download-btn interactive" href="https://github.com/kense-labs/kgame/releases/download/v0.4.2/Kgame-Installer-0.4.2-darwin-arm64.dmg" data-kgame-heat data-kgame-dl="macos-arm64">
+            <canvas class="kgame-heat-canvas" aria-hidden="true"></canvas>
+            <span class="kgame-dl-os-icons" aria-hidden="true">
+              <span class="kgame-dl-os"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.365 12.71c-.022-2.31 1.886-3.423 1.972-3.477-1.074-1.57-2.744-1.786-3.338-1.81-1.42-.144-2.773.837-3.494.837-.72 0-1.835-.816-3.016-.794-1.551.023-2.982.902-3.78 2.288-1.613 2.797-.412 6.94 1.158 9.21.768 1.11 1.682 2.357 2.882 2.313 1.157-.046 1.594-.748 2.993-.748 1.398 0 1.792.748 3.015.725 1.246-.023 2.034-1.132 2.798-2.246.883-1.29 1.247-2.54 1.269-2.605-.028-.012-2.436-.935-2.459-3.693ZM14.07 5.915c.636-.77 1.065-1.84.948-2.915-.917.037-2.027.611-2.685 1.381-.589.682-1.105 1.773-.966 2.823 1.023.08 2.067-.52 2.703-1.289Z"/></svg></span>
+            </span>
+            <span class="kgame-dl-label">Download Apple Silicon</span>
+            <span class="kgame-dl-arrow" aria-hidden="true"><span class="kense-icon kense-icon-download" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg></span></span>
+          </a>
+          <a class="kgame-secondary-btn interactive" href="/en/kgame/download/">
+            <span>All downloads &amp; starters</span>
+            <span class="kense-action-content"><span class="kense-action-label"></span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section></main>

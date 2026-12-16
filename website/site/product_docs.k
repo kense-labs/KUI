@@ -31,7 +31,7 @@ fn product_tab_list() -> ProductTabMeta[7] {
         ProductTabMeta { id: "kfik",    name_zh: "Kfik",    name_en: "Kfik",       ver: "v1.1.1" },
         ProductTabMeta { id: "klang",   name_zh: "K 语言",  name_en: "K Language", ver: "v0.8.1" },
         ProductTabMeta { id: "kstudio", name_zh: "KStudio", name_en: "KStudio",    ver: "v1.150" },
-        ProductTabMeta { id: "kwork",   name_zh: "KWork",   name_en: "KWork",      ver: "v0.1.5" },
+        ProductTabMeta { id: "kgame",   name_zh: "KGame",   name_en: "KGame",      ver: "v0.4.2" },
         ProductTabMeta { id: "krun",    name_zh: "KRun",    name_en: "KRun",       ver: "v1.5.0" },
         ProductTabMeta { id: "kui",     name_zh: "KUI",     name_en: "KUI",        ver: "KGPUI v1.1.2" },
     ]
@@ -933,7 +933,7 @@ fn pd_search_modal(en: bool) -> u8[>..] {
         "<dialog class=\"kpd-search-modal\" id=\"kpd-search-modal\" data-kpd-search-modal data-lang=\"", lang,
         "\" aria-label=\"", tr(en, "Search documentation", "搜索全站文档"), "\"><div class=\"kpd-sm-box\"><div class=\"kpd-sm-head\">",
         "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>",
-        "<input type=\"search\" data-kpd-modal-input placeholder=\"", tr(en, "Search KStack, Kfik, K, KStudio, KWork, KRun, KUI…", "搜索 KStack、Kfik、K 语言、KStudio、KWork、KRun、KUI 文档与命令…"),
+        "<input type=\"search\" data-kpd-modal-input placeholder=\"", tr(en, "Search KStack, Kfik, K, KStudio, KGame, KRun, KUI…", "搜索 KStack、Kfik、K 语言、KStudio、KGame、KRun、KUI 文档与命令…"),
         "\" autocomplete=\"off\" spellcheck=\"false\"><kbd>ESC</kbd></div>",
         "<div class=\"kpd-sm-results\" data-kpd-modal-results role=\"listbox\"></div>",
         "<div class=\"kpd-sm-foot\"><span><kbd>↑</kbd><kbd>↓</kbd> ", tr(en, "Navigate", "选择"),
@@ -1064,8 +1064,9 @@ fn pd_render_single_page(
     } else if pid == "kui" {
         out.append(str("<a href=\"", prefix, "/kui/\">", tr(en, "KUI Website →", "KUI 官网 →"), "</a>"));
         out.append(str("<a href=\"", prefix, "/kui/components/button/\">", tr(en, "396 Interactive Components →", "396 个实时组件画廊 →"), "</a>"));
-    } else if pid == "kwork" {
-        out.append(str("<a href=\"", prefix, "/kwork/\">", tr(en, "KWork Website →", "KWork 官网 →"), "</a>"));
+    } else if pid == "kgame" {
+        out.append(str("<a href=\"", prefix, "/kgame/\">", tr(en, "KGame Website →", "KGame 官网 →"), "</a>"));
+        out.append(str("<a href=\"", prefix, "/kgame/download/\">", tr(en, "Download macOS App →", "下载 macOS 客户端 →"), "</a>"));
     } else if pid == "kfik" {
         out.append(str("<a href=\"https://kense-labs.github.io/kfik/\">", tr(en, "Kfik Website ↗", "Kfik 官网 ↗"), "</a>"));
     }
@@ -1102,7 +1103,7 @@ fn pd_render_single_page(
     out.append(str("<a class=\"kpd-cp-item\" role=\"menuitem\" href=\"", esc(md_href), "\" target=\"_blank\" rel=\"noreferrer\"><strong>", tr(en, "View Markdown (.md)", "查看 Markdown 原文"), "</strong><span>", esc(md_href), "</span></a>"));
     out.append("<button type=\"button\" class=\"kpd-cp-item\" role=\"menuitem\" data-copy=\"");
     kui_syntax::escape_html(agent_prompt, out);
-    out.append(str("\" data-kind=\"prompt\"><strong>", tr(en, "Copy coding-agent prompt", "复制 Agent 引用提示词"), "</strong><span>", tr(en, "Reference this doc directly in KWork / Claude", "让编程 Agent 直接按本页规范执行"), "</span></button>"));
+    out.append(str("\" data-kind=\"prompt\"><strong>", tr(en, "Copy coding-agent prompt", "复制 Agent 引用提示词"), "</strong><span>", tr(en, "Reference this doc directly in KGame / Claude", "让编程 Agent 直接按本页规范执行"), "</span></button>"));
     out.append("</div></div></div>\n");
     out.append("      <p class=\"kpd-lead\">");
     pd_render_inline(lead, prefix, out);

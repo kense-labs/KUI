@@ -18,8 +18,8 @@ fn silhouette_paths(kind: const u8[:]) -> const u8[:] {
     if kind == "kfik" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.54\" d=\"M9 17 24 9l4.2 6.8L17.5 22v20l10.7 6.2L24 55 9 47Z\"/><path fill=\"currentColor\" fill-opacity=\"0.9\" d=\"M55 17 40 9l-4.2 6.8L46.5 22v20l-10.7 6.2L40 55l15-8Z\"/><path fill=\"currentColor\" d=\"m32 21 10.5 11L32 43 21.5 32Z\"/>";
     }
-    if kind == "kwork" {
-        return "<path fill=\"currentColor\" fill-opacity=\"0.52\" fill-rule=\"evenodd\" d=\"M16 9h32a6 6 0 0 1 6 6v22H10V15a6 6 0 0 1 6-6Zm4 9h11v4.5H20V18Zm0 8h20v4.5H20V26Z\"/><path fill=\"currentColor\" fill-opacity=\"0.9\" d=\"M10 40h44l5 11.5A3.5 3.5 0 0 1 55.8 56H8.2A3.5 3.5 0 0 1 5 51.5Z\"/>";
+    if kind == "kgame" {
+        return "<path fill=\"currentColor\" fill-opacity=\"0.88\" fill-rule=\"evenodd\" d=\"M18 16h28c7.2 0 12 5.4 12 12.6v9.8c0 5.4-4 9.6-9.2 9.6-3.1 0-5.8-1.5-7.6-4l-2.6-3.5H25.4L22.8 44c-1.8 2.5-4.5 4-7.6 4C10 48 6 43.8 6 38.4v-9.8C6 21.4 10.8 16 18 16Zm2 8.5v4.5h-4.5v4H20v4.5h4V33h4.5v-4H24v-4.5h-4Zm24 2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Zm-6 5.2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z\"/>";
     }
     if kind == "klang" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.9\" d=\"M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v40a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3Z\"/><path fill=\"currentColor\" fill-opacity=\"0.54\" d=\"M23 29.5 40.5 9H52.5L33.5 31.5H23Z\"/><path fill=\"currentColor\" fill-opacity=\"0.88\" d=\"M32.5 29.5 53.5 55H40.5L23 34V29.5Z\"/>";
@@ -55,8 +55,8 @@ fn detail_paths(kind: const u8[:]) -> const u8[:] {
     if kind == "kfik" {
         return "<path fill=\"#6EE7B7\" d=\"M9 17 24 9l4.2 6.8L17.5 22v10H9Z\"/><path fill=\"#10B981\" d=\"M9 32h8.5v10l10.7 6.2L24 55 9 47Z\"/><path fill=\"#34D399\" d=\"M55 17 40 9l-4.2 6.8L46.5 22v10H55Z\"/><path fill=\"#047857\" d=\"M55 32h-8.5v10l-10.7 6.2L40 55l15-8Z\"/><path fill=\"#059669\" d=\"m32 21 10.5 11L32 43 21.5 32Z\"/><path fill=\"#A7F3D0\" d=\"m32 21 10.5 11H21.5Z\"/><path fill=\"#ECFDF5\" d=\"m32 26.8 5.2 5.2-5.2 5.2-5.2-5.2Z\"/>";
     }
-    if kind == "kwork" {
-        return "<path fill=\"#FBBF24\" d=\"M16 9h32a6 6 0 0 1 6 6v23H10V15a6 6 0 0 1 6-6Z\"/><path fill=\"#FDE68A\" d=\"M16 9h32a6 6 0 0 1 6 6v5H10v-5a6 6 0 0 1 6-6Z\"/><path fill=\"#B45309\" d=\"M10 36h44v4H10Z\"/><path fill=\"#D97706\" d=\"M10 39h44l5.2 11.8A3.4 3.4 0 0 1 56 55.6H8a3.4 3.4 0 0 1-3.2-4.8Z\"/><path fill=\"#78350F\" d=\"m19 20 6.5 5-6.5 5v-3.4l3.2-1.6-3.2-1.6Zm9.5 6.8h15v3.4h-15Z\"/><rect x=\"24\" y=\"45.5\" width=\"16\" height=\"4\" rx=\"2\" fill=\"#FEF3C7\"/>";
+    if kind == "kgame" {
+        return "<path fill=\"#312E81\" d=\"M18 18h28c7.2 0 12 5.4 12 12.6v9.4c0 5.4-4 9.6-9.2 9.6-3.1 0-5.8-1.5-7.6-4l-2.6-3.6H25.4l-2.6 3.6c-1.8 2.5-4.5 4-7.6 4C10 49.6 6 45.4 6 40v-9.4C6 23.4 10.8 18 18 18Z\"/><path fill=\"#495DFC\" d=\"M18 14h28c7.2 0 12 5.2 12 12.2v8.8c0 5.2-4 9.2-9.2 9.2-3.1 0-5.8-1.4-7.6-3.8l-2.6-3.4H25.4l-2.6 3.4c-1.8 2.4-4.5 3.8-7.6 3.8C10 44.2 6 40.2 6 35v-8.8C6 19.2 10.8 14 18 14Z\"/><path fill=\"#818CF8\" d=\"M18 14h28c5.6 0 9.8 3.2 11.3 8H6.7C8.2 17.2 12.4 14 18 14Z\" opacity=\"0.55\"/><path fill=\"#EEF2FF\" d=\"M19.5 22h4v4.5H28v4h-4.5V35h-4v-4.5H15v-4h4.5V22Z\"/><circle cx=\"44.5\" cy=\"26\" r=\"2.8\" fill=\"#EEF2FF\"/><circle cx=\"38.5\" cy=\"31.5\" r=\"2.8\" fill=\"#A5B4FC\"/>";
     }
     if kind == "klang" {
         return "<path fill=\"var(--klang-stem, #18181B)\" d=\"M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v40a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3Z\"/><path fill=\"var(--klang-cap, #52525B)\" d=\"M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v8H11Z\"/><path fill=\"var(--klang-wing-top, #3F3F46)\" d=\"M23 29.5 40.5 9H52.5L33.5 31.5H23Z\"/><path fill=\"var(--klang-wing-bot, #09090B)\" d=\"M32.5 29.5 53.5 55H40.5L23 34V29.5Z\"/><path fill=\"var(--klang-fold, #000000)\" d=\"m32.5 29.5 6.8 8.2-9.5 1.8L23 34Z\"/><path fill=\"var(--klang-spark, #FFFFFF)\" d=\"m27.5 27.2 4.8 4.8-4.8 4.8-4.8-4.8Z\"/>";

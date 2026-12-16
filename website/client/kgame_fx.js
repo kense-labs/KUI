@@ -1,4 +1,4 @@
-// Exact 1:1 WebGL & FX port of KUI website/client/src/kwork/fx.rs + kwork.rs
+// KGame WebGL, Interactive Showcase, Pipeline Theater & Release Sync Runtime.
 
 const TAU = Math.PI * 2;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -30,8 +30,8 @@ void main(){
   float silk=sin((p.x+q.x*0.45)*4.4-t*0.9)*0.5+0.5;
   float mist=pow(silk,2.0)*fbm(p*1.6+q*1.15+vec2(0.0,-t*0.3));
   float ptrGlow=exp(-dot(p-ptr,p-ptr)*2.6)*0.28;
-  vec3 baseCol=mix(vec3(0.42,0.45,0.50),vec3(0.68,0.71,0.77),u_dark);
-  vec3 rimCol=mix(vec3(0.16,0.18,0.21),vec3(0.97,0.98,1.0),u_dark);
+  vec3 baseCol=mix(vec3(0.32,0.39,0.76),vec3(0.45,0.54,0.96),u_dark);
+  vec3 rimCol=mix(vec3(0.14,0.18,0.32),vec3(0.95,0.97,1.0),u_dark);
   vec3 col=mix(baseCol,rimCol,clamp(crest*0.68+ptrGlow*0.3,0.0,0.88));
   float energy=crest*0.48+mist*scatter*0.52+ptrGlow*0.28;
   float radialMask=smoothstep(1.28,0.16,length(p*vec2(0.72,1.1)));
@@ -39,7 +39,7 @@ void main(){
   gl_FragColor=vec4(col*alpha,alpha);
 }`;
 
-const KWORK_HEAT_FRAG = `
+const KGAME_HEAT_FRAG = `
 precision mediump float;
 varying vec2 v_uv;
 uniform vec2 u_res, u_pointer;
@@ -48,7 +48,7 @@ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){float v=0.0,a=0.54;mat2 r=mat2(0.82,-0.57,0.57,0.82);for(int i=0;i<4;i++){v+=a*noise(p);p=r*p*1.88+8.17;a*=0.5;}return v;}
 vec3 palette(float h){
-  vec3 c0=vec3(0.068,0.070,0.076),c1=vec3(0.115,0.120,0.132),c2=vec3(0.185,0.194,0.214),c3=vec3(0.300,0.314,0.345),c4=vec3(0.450,0.470,0.510);
+  vec3 c0=vec3(0.068,0.074,0.110),c1=vec3(0.118,0.138,0.235),c2=vec3(0.205,0.245,0.440),c3=vec3(0.305,0.380,0.680),c4=vec3(0.470,0.550,0.880);
   vec3 col=mix(c0,c1,smoothstep(0.08,0.36,h));col=mix(col,c2,smoothstep(0.32,0.60,h));col=mix(col,c3,smoothstep(0.56,0.82,h));
   return mix(col,c4,smoothstep(0.78,0.98,h));
 }
@@ -84,10 +84,10 @@ function buildQuad(gl, fragSrc) {
   return { prog, aPos: Math.max(0, gl.getAttribLocation(prog, "a_pos")) };
 }
 
-function initKworkAurora() {
-  const canvas = document.querySelector("[data-kwork-aurora]");
+function initKgameAurora() {
+  const canvas = document.querySelector("[data-kgame-aurora]");
   if (!canvas) return;
-  const hero = canvas.closest("[data-kwork-hero]") || canvas.parentElement;
+  const hero = canvas.closest("[data-kgame-hero]") || canvas.parentElement;
   const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
   if (!gl) return;
   const q = buildQuad(gl, AURORA_FRAG);
@@ -134,13 +134,13 @@ function initKworkAurora() {
   requestAnimationFrame(tick);
 }
 
-function initKworkHeatButtons() {
-  document.querySelectorAll("[data-kwork-heat]").forEach((target) => {
+function initKgameHeatButtons() {
+  document.querySelectorAll("[data-kgame-heat]").forEach((target) => {
     const canvas = target.querySelector("canvas");
     if (!canvas) return;
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
     if (!gl) return;
-    const q = buildQuad(gl, KWORK_HEAT_FRAG);
+    const q = buildQuad(gl, KGAME_HEAT_FRAG);
     if (!q) return;
     const uRes = gl.getUniformLocation(q.prog, "u_res");
     const uPtr = gl.getUniformLocation(q.prog, "u_pointer");
@@ -183,8 +183,8 @@ function initKworkHeatButtons() {
   });
 }
 
-function initKworkDotField() {
-  document.querySelectorAll("[data-kwork-dots]").forEach((canvas) => {
+function initKgameDotField() {
+  document.querySelectorAll("[data-kgame-dots]").forEach((canvas) => {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     canvas.style.opacity = "0.75";
@@ -212,11 +212,42 @@ function initKworkDotField() {
   });
 }
 
-function initKworkFactoryAndSpotlights() {
+function initKgameHeroReel() {
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  document.querySelectorAll("[data-kgame-reel]").forEach((btn) => {
+    const slots = [...btn.querySelectorAll("[data-kgame-slot]")];
+    if (slots.length < 2) return;
+    let cur = 0;
+    const apply = (next) => {
+      const prev = cur;
+      cur = next % slots.length;
+      slots.forEach((el, i) => {
+        el.style.transition = reduced ? "none" : "opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.56s cubic-bezier(0.22,1,0.36,1)";
+        if (i === cur) {
+          el.style.opacity = "1";
+          el.style.transform = "translate3d(0,0%,0) scale(1) rotateX(0deg)";
+        } else if (i === prev) {
+          el.style.opacity = "0";
+          el.style.transform = "translate3d(0,-105%,0) scale(0.92) rotateX(14deg)";
+        } else {
+          el.style.transition = "none";
+          el.style.opacity = "0";
+          el.style.transform = "translate3d(0,105%,0) scale(0.92) rotateX(-14deg)";
+        }
+      });
+    };
+    btn.addEventListener("click", () => apply(cur + 1));
+    if (!reduced) {
+      setInterval(() => { if (!document.hidden) apply(cur + 1); }, 3100);
+    }
+  });
+}
+
+function initKgameShowcaseAndTheater() {
   // Spotlight groups
-  document.querySelectorAll("[data-kwork-spotlight-group]").forEach((group) => {
+  document.querySelectorAll("[data-kgame-spotlight-group]").forEach((group) => {
     group.addEventListener("pointermove", (e) => {
-      group.querySelectorAll("[data-kwork-spot]").forEach((card) => {
+      group.querySelectorAll("[data-kgame-spot]").forEach((card) => {
         const r = card.getBoundingClientRect();
         card.style.setProperty("--spot-x", `${(e.clientX - r.left).toFixed(1)}px`);
         card.style.setProperty("--spot-y", `${(e.clientY - r.top).toFixed(1)}px`);
@@ -224,33 +255,103 @@ function initKworkFactoryAndSpotlights() {
     });
   });
 
-  // Factory pipeline auto-advance + animated fill bar
-  document.querySelectorAll("[data-kwork-factory]").forEach((root) => {
-    const btns = [...root.querySelectorAll("[data-kwork-stage-btn]")];
-    const panels = [...root.querySelectorAll("[data-kwork-stage-panel]")];
+  // Real-screenshot interactive showcase theater
+  document.querySelectorAll("[data-kgame-showcase]").forEach((root) => {
+    const tabs = [...root.querySelectorAll("[data-kgame-shot-tab]")];
+    const panels = [...root.querySelectorAll("[data-kgame-shot-panel]")];
+    if (!tabs.length) return;
+    let idx = 0, paused = false;
+
+    const activate = (i, focusTab = false) => {
+      idx = i % tabs.length;
+      const key = tabs[idx].dataset.kgameShotTab;
+      tabs.forEach((b, k) => {
+        const active = k === idx;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+        b.setAttribute("tabindex", active ? "0" : "-1");
+      });
+      if (focusTab) tabs[idx].focus();
+      panels.forEach((p) => {
+        const active = p.dataset.kgameShotPanel === key;
+        p.hidden = !active;
+        p.classList.toggle("is-active", active);
+      });
+    };
+
+    tabs.forEach((b, k) => {
+      b.addEventListener("click", () => { paused = true; activate(k); });
+      b.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") { e.preventDefault(); paused = true; activate(k + 1, true); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); paused = true; activate(k - 1 + tabs.length, true); }
+      });
+    });
+    activate(0);
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      setInterval(() => { if (!paused && !document.hidden) activate(idx + 1); }, 5600);
+    }
+  });
+
+  // 4-stage game creation pipeline
+  document.querySelectorAll("[data-kgame-factory]").forEach((root) => {
+    const btns = [...root.querySelectorAll("[data-kgame-stage-btn]")];
+    const panels = [...root.querySelectorAll("[data-kgame-stage-panel]")];
     if (!btns.length) return;
     let idx = 0, paused = false;
 
     function select(i) {
       idx = i % btns.length;
-      const st = btns[idx].dataset.kworkStageBtn;
+      const st = btns[idx].dataset.kgameStageBtn;
       root.dataset.activeStage = st;
       btns.forEach((b, k) => {
-        b.setAttribute("aria-selected", k === idx ? "true" : "false");
-        const fill = b.querySelector("[data-kwork-stage-fill]");
-        if (fill) fill.style.transform = k < idx ? "scaleX(1)" : k === idx ? "scaleX(0.55)" : "scaleX(0)";
+        const active = k === idx;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+        b.setAttribute("tabindex", active ? "0" : "-1");
+        const fill = b.querySelector("[data-kgame-stage-fill]");
+        if (fill) fill.style.transform = k < idx ? "scaleX(1)" : active ? "scaleX(0.55)" : "scaleX(0)";
       });
-      panels.forEach((p) => { p.hidden = p.dataset.kworkStagePanel !== st; });
+      panels.forEach((p) => {
+        const active = p.dataset.kgameStagePanel === st;
+        p.hidden = !active;
+        p.classList.toggle("is-active", active);
+      });
     }
     btns.forEach((b, k) => b.addEventListener("click", () => { paused = true; select(k); }));
     select(0);
-    setInterval(() => { if (!paused && !document.hidden) select(idx + 1); }, 3800);
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+      setInterval(() => { if (!paused && !document.hidden) select(idx + 1); }, 4200);
+    }
   });
 }
 
-export function initKworkFx() {
-  initKworkAurora();
-  initKworkHeatButtons();
-  initKworkDotField();
-  initKworkFactoryAndSpotlights();
+function syncLatestKgameRelease() {
+  const versionEls = document.querySelectorAll("[data-kgame-release-version]");
+  const dmgLinks = document.querySelectorAll('[data-kgame-dl="macos-arm64"]');
+  const startersLinks = document.querySelectorAll('[data-kgame-dl="starters"]');
+  const releaseLinks = document.querySelectorAll('[data-kgame-dl="release"]');
+  if (!versionEls.length && !dmgLinks.length) return;
+
+  fetch("https://api.github.com/repos/kense-labs/kgame/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rel) => {
+      if (!rel || !rel.tag_name) return;
+      versionEls.forEach((el) => { el.textContent = rel.tag_name; });
+      if (rel.html_url) releaseLinks.forEach((a) => { a.href = rel.html_url; });
+      const assets = Array.isArray(rel.assets) ? rel.assets : [];
+      const dmg = assets.find((a) => /Kgame-Installer-.*darwin-arm64\.dmg$/i.test(a.name || ""));
+      const starters = assets.find((a) => /Kgame-.*starters\.zip$/i.test(a.name || ""));
+      if (dmg?.browser_download_url) dmgLinks.forEach((a) => { a.href = dmg.browser_download_url; });
+      if (starters?.browser_download_url) startersLinks.forEach((a) => { a.href = starters.browser_download_url; });
+    })
+    .catch(() => {});
+}
+
+export function initKgameFx() {
+  initKgameAurora();
+  initKgameHeatButtons();
+  initKgameDotField();
+  initKgameHeroReel();
+  initKgameShowcaseAndTheater();
+  syncLatestKgameRelease();
 }

@@ -36,8 +36,8 @@
         {
           "type": "p",
           "text": {
-            "zh": "K 的长期目标是成为操作系统组件、云推理网关、AI 基础设施与原生 GPU 桌面软件（如 [KUI + KGPUI]({prefix}/docs/kui/) 与 [Kar CLI]({prefix}/docs/kwork/)）的首选系统语言。编译器通过 3 阶段字节级一致自举，受四操作系统 **99.07%** 联合测试覆盖率门禁守护。",
-            "en": "K targets OS components, cloud AI infrastructure, and native GPU apps (including [KUI + KGPUI]({prefix}/docs/kui/) and [Kar CLI]({prefix}/docs/kwork/)). Its self-hosted compiler verifies a 3-stage byte-identical fixed point under a unified 4-OS **99.07%** test coverage gate."
+            "zh": "K 的长期目标是成为操作系统组件、云推理网关、AI 基础设施与原生 GPU 桌面软件（如 [KUI + KGPUI]({prefix}/docs/kui/) 与 [KGame 游戏工作台]({prefix}/docs/kgame/)）的首选系统语言。编译器通过 3 阶段字节级一致自举，受四操作系统 **99.07%** 联合测试覆盖率门禁守护。",
+            "en": "K targets OS components, cloud AI infrastructure, and native GPU apps (including [KUI + KGPUI]({prefix}/docs/kui/) and [KGame Studio]({prefix}/docs/kgame/)). Its self-hosted compiler verifies a 3-stage byte-identical fixed point under a unified 4-OS **99.07%** test coverage gate."
           }
         },
         {
@@ -181,7 +181,7 @@
               "blocks": [
                 {
                   "type": "p",
-                  "text": { "zh": "生态已涵盖 [KGPUI v1.1.2 & KUI]({prefix}/docs/kui/)（397 组件跨端 UI）、[Kar v0.2.0]({prefix}/docs/kwork/)、KBoot、K3s、KNix、KPM、KTUI、KAct 以及可选纯 K 微内核 Cordis（`extensions/cordis/`）。", "en": "Ships with [KGPUI v1.1.2 & KUI]({prefix}/docs/kui/), [Kar v0.2.0]({prefix}/docs/kwork/), KBoot, K3s, KNix, KPM, KTUI, KAct, and the optional pure-K Cordis microkernel (`extensions/cordis/`)." }
+                  "text": { "zh": "生态已涵盖 [KGPUI v1.1.2 & KUI]({prefix}/docs/kui/)（397 组件跨端 UI）、[KGame]({prefix}/docs/kgame/)、KX、KBoot、K3s、KNix、KPM、KTUI、KAct 以及可选纯 K 微内核 Cordis（`extensions/cordis/`）。", "en": "Ships with [KGPUI v1.1.2 & KUI]({prefix}/docs/kui/), [KGame]({prefix}/docs/kgame/), KX, KBoot, K3s, KNix, KPM, KTUI, KAct, and the optional pure-K Cordis microkernel (`extensions/cordis/`)." }
                 }
               ]
             }

@@ -1057,7 +1057,7 @@ export function initKenseGuide() {
   const trailCanvas = root.querySelector("[data-guide-trail]");
   const trailCtx = trailCanvas?.getContext("2d") || null;
   const familyBerths = [...root.querySelectorAll("[data-family-berth]")];
-  const gpuiSlot = root.querySelector(".kense-exp-stage, [data-kwork-live-stage]");
+  const gpuiSlot = root.querySelector(".kense-exp-stage, [data-kgame-live-stage]");
   const header = document.querySelector("header.topbar");
 
   const anchors = [];

@@ -572,7 +572,7 @@ fn export_solids_bin(out: u8[>..]&) {
     write_mesh_part(out, mb);
     mb_clear(mb); mb_kui_eyes(mb, 0.36, 0.024, OBSIDIAN); write_mesh_part(out, mb);
 
-    // === Scene 2: Agent (KWork Folio Dock + 3 Staggered Task Cards + Verified Medallion) ===
+    // === Scene 2: Agent (KGame Studio Dock + 3 Staggered Task Cards + Verified Medallion) ===
     write_scene_hdr(out, 5, 0, 0.0, -0.48, 0.398, 1.24, 0.36);
     mb_clear(mb); mb_ground_shadow(mb, -1.34, 2.50, 1.25); write_mesh_part(out, mb);
     // part 0: dock

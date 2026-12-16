@@ -16,7 +16,7 @@
 .kpd-shell[data-product="kfik"]    { --kpd-accent: #10b981; }
 .kpd-shell[data-product="klang"]   { --kpd-accent: #d97757; }
 .kpd-shell[data-product="kstudio"] { --kpd-accent: #14b8a6; }
-.kpd-shell[data-product="kwork"]   { --kpd-accent: #f59e0b; }
+.kpd-shell[data-product="kgame"]   { --kpd-accent: #495dfc; }
 .kpd-shell[data-product="krun"]    { --kpd-accent: #f43f5e; }
 .kpd-shell[data-product="kui"]     { --kpd-accent: #3b82f6; }
 

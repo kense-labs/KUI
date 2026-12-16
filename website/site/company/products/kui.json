@@ -104,7 +104,7 @@
               "blocks": [
                 {
                   "type": "p",
-                  "text": { "zh": "将以下提示词发给 KWork、Claude Code、Codex 或 Antigravity，即可让 Agent 按准确 API 自动选用并集成 KUI 纯 K 组件（详见 [AI 接入指南]({prefix}/kui/ai/)）：", "en": "Paste this prompt into KWork, Claude Code, Codex, or Antigravity so your agent reads exact KUI APIs (see [AI Guide]({prefix}/kui/ai/)):" }
+                  "text": { "zh": "将以下提示词发给 KGame、Claude Code、Codex 或 Antigravity，即可让 Agent 按准确 API 自动选用并集成 KUI 纯 K 组件（详见 [AI 接入指南]({prefix}/kui/ai/)）：", "en": "Paste this prompt into KGame, Claude Code, Codex, or Antigravity so your agent reads exact KUI APIs (see [AI Guide]({prefix}/kui/ai/)):" }
                 },
                 {
                   "type": "code",

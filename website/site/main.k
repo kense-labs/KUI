@@ -1,4 +1,4 @@
-// Generate the complete bilingual Kense, KWork, and KUI documentation site + SPA fragments in pure K.
+// Generate the complete bilingual Kense, KGame, and KUI documentation site + SPA fragments in pure K.
 // Exact 1:1 port of KUI website/site/src/main.rs.
 
 import std;
@@ -18,7 +18,7 @@ import .shell;
 import .cover;
 import .company;
 import .product_docs;
-import .kwork;
+import .kgame;
 import .docs;
 import .solids_mesh;
 
@@ -175,7 +175,7 @@ fn main() {
         "site.js",
         "solids.js",
         "company_fx.js",
-        "kwork_fx.js",
+        "kgame_fx.js",
         "cover_fx.js",
         "intro_nav.js",
     ];
@@ -205,7 +205,7 @@ fn main() {
         "cover/cover.css",
         "company/company.css",
         "company/product_docs.css",
-        "kwork/kwork.css",
+        "kgame/kgame.css",
     ];
     for cf in css_files {
         if css.len > 0 { css.push('\n'); }
@@ -237,7 +237,7 @@ fn main() {
     let locales: bool[2] = [false, true];
     var total_pages: i64 = 0;
     var docs_llms_md: u8[>..] = [];
-    docs_llms_md.append("# Kense Product Documentation Index\n\n> Complete bilingual documentation for KStack, Kfik, K Language, KStudio, KWork, KRun, and KUI.\n> Each page is available as clean Markdown at the URLs below (English mirror under `/en/docs/...`).\n");
+    docs_llms_md.append("# Kense Product Documentation Index\n\n> Complete bilingual documentation for KStack, Kfik, K Language, KStudio, KGame, KRun, and KUI.\n> Each page is available as clean Markdown at the URLs below (English mirror under `/en/docs/...`).\n");
 
     for en in locales {
         let lang = if en { "en" } else { "zh" };
@@ -282,8 +282,8 @@ fn main() {
             base, "", kui_site::company_page(site_root, en, gpui_base),
             "Kense",
             kui_site::tr(en,
-                "Kense builds K, KStack, Kfik, KRun, KStudio, KWork, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, hardware microVM sandbox, native K IDE, coding-agent desktop, and cross-platform KGPUI interfaces.",
-                "Kense 开发 K 语言、KStack、Kfik、KRun、KStudio、KWork 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、硬件微虚拟机沙箱、原生代码编辑器、桌面 Agent 工作台及跨端 KGPUI 组件库。"
+                "Kense builds K, KStack, Kfik, KRun, KStudio, KGame, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, hardware microVM sandbox, native K IDE, AI game creation studio, and cross-platform KGPUI interfaces.",
+                "Kense 开发 K 语言、KStack、Kfik、KRun、KStudio、KGame 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、硬件微虚拟机沙箱、原生代码编辑器、AI 游戏创作工作台及跨端 KGPUI 组件库。"
             ),
             en, kui_site::SiteKind.Company, appearance_js, stamp, includes
         );
@@ -294,15 +294,15 @@ fn main() {
             base, "docs", kui_site::company_docs_hub(site_root, en),
             kui_site::tr(en, "Docs · Kense", "文档 · Kense"),
             kui_site::tr(en,
-                "Product documentation for KStack, KStudio, KWork, KUI, K, KRun, and Kfik.",
-                "Kense 产品文档中心：KStack、KStudio、KWork、KUI、K 语言、KRun 与 Kfik 功能说明与文档入口。"
+                "Product documentation for KStack, KStudio, KGame, KUI, K, KRun, and Kfik.",
+                "Kense 产品文档中心：KStack、KStudio、KGame、KUI、K 语言、KRun 与 Kfik 功能说明与文档入口。"
             ),
             en, kui_site::SiteKind.Company, appearance_js, stamp, includes
         );
         total_pages += 1;
 
         // Multi-page editorial documentation books for all 7 products (HTML + raw .md + Cmd+K index)
-        let product_doc_ids: (const u8[:])[7] = ["kstack", "kfik", "klang", "kstudio", "kwork", "krun", "kui"];
+        let product_doc_ids: (const u8[:])[7] = ["kstack", "kfik", "klang", "kstudio", "kgame", "krun", "kui"];
         var search_json: u8[>..] = [];
         search_json.push('[');
         var search_count: i64 = 0;
@@ -316,26 +316,26 @@ fn main() {
         search_json.push(']');
         put_file(kui_catalog::path_join(assets, str("docs-search-", lang, ".json")), search_json);
 
-        // KWork product & download (/kwork/, /kwork/download/)
+        // KGame product & download (/kgame/, /kgame/download/)
         write_route_page(
-            base, "kwork", kui_site::kwork_page(site_root, en, gpui_base),
-            kui_site::tr(en, "KWork — The native desktop for coding agents", "KWork — 面向编程智能体的原生桌面工作台"),
+            base, "kgame", kui_site::kgame_page(site_root, en, gpui_base),
+            kui_site::tr(en, "KGame — Native macOS studio for making games with AI agents", "KGame — 原生 macOS AI 游戏创作工作台"),
             kui_site::tr(en,
-                "KWork is a native desktop workbench for coding agents with BYO CLI subscriptions, side-by-side Git diffs, offline Whisper voice dictation, and embedded Office editors.",
-                "KWork 是基于 KUI 构建的原生编程智能体桌面工作台，支持复用现有订阅、同屏 Git Diff 审查、离线 Whisper 语音听写与内嵌原生 Office 套件。"
+                "Create and playtest 2D and 3D games with AI agents, KX simulation, and KRun. Ships five playable templates, 60 genres, 4-pane Studio board, and automated gameplay tests.",
+                "纯 K 与 KGPUI 打造的原生 macOS 游戏创作工作台，内置五款开箱即玩 KX 原型、60 种 2D/3D 类型、工作室四分屏智能体看板与 KRun 自动化试玩回归。"
             ),
-            en, kui_site::SiteKind.Kwork, appearance_js, stamp, includes
+            en, kui_site::SiteKind.Kgame, appearance_js, stamp, includes
         );
         total_pages += 1;
 
         write_route_page(
-            base, "kwork/download", kui_site::kwork_download_page(site_root, en),
-            kui_site::tr(en, "Download KWork · macOS & CLI", "下载 KWork · macOS 与命令行"),
+            base, "kgame/download", kui_site::kgame_download_page(site_root, en),
+            kui_site::tr(en, "Download KGame · macOS & Starters", "下载 KGame · macOS 与独立模板包"),
             kui_site::tr(en,
-                "Download KWork native desktop installer for macOS or install the Kar CLI.",
-                "下载 KWork macOS 原生桌面安装包，或安装 Kar 命令行工具。"
+                "Download the KGame macOS Apple Silicon DMG installer or standalone starter games archive.",
+                "下载 KGame macOS Apple Silicon 原生安装包或独立游戏模板包。"
             ),
-            en, kui_site::SiteKind.Kwork, appearance_js, stamp, includes
+            en, kui_site::SiteKind.Kgame, appearance_js, stamp, includes
         );
         total_pages += 1;
 
@@ -377,11 +377,17 @@ fn main() {
             total_pages += 1;
         }
 
-        // Legacy & convenience redirects (unifies /kui/docs/* -> /docs/kui/* single source of truth)
+        // Legacy & convenience redirects (unifies /kui/docs/* -> /docs/kui/* and /kwork/* -> /kgame/*)
         let prefix = if en { "/en" } else { "" };
-        let redir_from: (const u8[:])[8] = ["kui/docs", "kui/docs/installation", "docs/installation", "library", "components", "kui/components", "components/button", "ai"];
-        let redir_to: (const u8[:])[8] = ["docs/kui", "docs/kui/quickstart", "docs/kui/quickstart", "kui/library", "kui/library", "kui/library", "kui/components/button", "kui/ai"];
-        for ri in 0..8 {
+        let redir_from: (const u8[:])[11] = [
+            "kui/docs", "kui/docs/installation", "docs/installation", "library", "components",
+            "kui/components", "components/button", "ai", "kwork", "kwork/download", "docs/kwork"
+        ];
+        let redir_to: (const u8[:])[11] = [
+            "docs/kui", "docs/kui/quickstart", "docs/kui/quickstart", "kui/library", "kui/library",
+            "kui/library", "kui/components/button", "kui/ai", "kgame", "kgame/download", "docs/kgame"
+        ];
+        for ri in 0..11 {
             let href = str(prefix, "/", redir_to[ri], "/");
             let rhtml = str("<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=\"0;url=", href, "\"><link rel=canonical href=\"", href, "\"><a href=\"", href, "\">KUI</a>");
             put_file(kui_catalog::path_join(base, str(redir_from[ri], "/index.html")), rhtml);
@@ -397,5 +403,5 @@ fn main() {
     put_file(kui_catalog::path_join(out, ".nojekyll"), "");
     put_file(kui_catalog::path_join(out, "site-release.txt"), stamp);
 
-    write_stdout(str("ok: generated exact 1:1 Kense + KWork + KUI bilingual site (", total_pages, " pages, ", db.entries.len, " docs entries, css=", css_file, ")\n"));
+    write_stdout(str("ok: generated exact 1:1 Kense + KGame + KUI bilingual site (", total_pages, " pages, ", db.entries.len, " docs entries, css=", css_file, ")\n"));
 }

@@ -1,0 +1,383 @@
+{
+  "id": "kgame",
+  "name": { "zh": "KGame", "en": "KGame" },
+  "tagline": { "zh": "原生 macOS 游戏创作工作台，和 AI 智能体一起设计、制作与试玩 2D/3D 游戏", "en": "Native macOS Studio for Making and Playtesting 2D/3D Games with AI Agents" },
+  "version": "v0.4.2",
+  "repo": "https://github.com/kense-labs/kgame",
+  "homeUrl": "{prefix}/kgame/",
+  "groups": [
+    {
+      "id": "getting-started",
+      "title": { "zh": "入门", "en": "Getting started" },
+      "pages": ["overview", "quickstart"]
+    },
+    {
+      "id": "concepts",
+      "title": { "zh": "核心架构", "en": "Core architecture" },
+      "pages": ["architecture"]
+    },
+    {
+      "id": "reference",
+      "title": { "zh": "参考与排障", "en": "Reference & operations" },
+      "pages": ["reference", "troubleshooting"]
+    }
+  ],
+  "pages": [
+    {
+      "slug": "overview",
+      "group": "getting-started",
+      "navTitle": { "zh": "概述", "en": "Overview" },
+      "title": { "zh": "概述", "en": "Overview" },
+      "lead": {
+        "zh": "KGame 是纯 **K + KGPUI** 构建的原生 macOS 游戏创作工作台：先在独立原生窗口试玩五款开箱即用原型，改一条规则再试试手感；游戏逻辑由 **KX** 每 50 ms 步进模拟，本机经 **KRun + knix** 离线运行。",
+        "en": "KGame is a native macOS game creation workspace built with pure **K + KGPUI**. Start from five playable templates in a standalone window, tweak a rule, and try another round — powered by 50 ms **KX** simulation and local **KRun + knix** execution."
+      },
+      "blocks": [
+        {
+          "type": "p",
+          "text": {
+            "zh": "你可以自己修改 `game.json` 与 `game.k`，也可以在「工作室」任务看板中通过 1 / 2 / 4 分屏协同多个 AI 智能体（支持模型 API、Ollama、Claude Code、Codex 与 Grok）完成关卡设计、角色动画、音效与自动化试玩回归。",
+            "en": "Edit `game.json` and `game.k` directly, or coordinate AI agents across 1, 2, or 4 Studio panels (using model APIs, Ollama, Claude Code, Codex, or Grok) for level design, animation, sound, and automated playtesting."
+          }
+        },
+        {
+          "type": "callout",
+          "kind": "note",
+          "text": {
+            "zh": "开源与离线特性：KGame 采用 **MIT** 许可证。发布版 DMG 已内置原生播放器（Core Graphics 2D / SceneKit 3D）、**KRun**、**knix** 与预编译游戏，无需 Python、浏览器或模型账号即可完全离线创建与试玩。",
+            "en": "Open source & offline-ready: KGame is **MIT**-licensed. The release DMG bundles the native player (Core Graphics 2D / SceneKit 3D), **KRun**, **knix**, and precompiled games so you can create and play templates offline with no Python, browser, or model account."
+          }
+        },
+        {
+          "type": "h2",
+          "id": "get-started",
+          "text": { "zh": "安装方式", "en": "Install KGame" }
+        },
+        {
+          "type": "tabs",
+          "items": [
+            {
+              "label": { "zh": "macOS 安装包（推荐）", "en": "macOS Installer (Recommended)" },
+              "blocks": [
+                {
+                  "type": "p",
+                  "text": { "zh": "在运行 **macOS 13 或更高版本的 Apple 芯片 Mac** 上下载最新 DMG（或前往 [下载页]({prefix}/kgame/download/)），挂载后将 **kgame** 拖入「应用程序」。", "en": "On **macOS 13 or later with Apple silicon**, download the latest DMG from the [Download page]({prefix}/kgame/download/) or [GitHub Releases ↗](https://github.com/kense-labs/kgame/releases/latest) and drag **kgame** into **Applications**." }
+                }
+              ]
+            },
+            {
+              "label": { "zh": "便携模板包（跨平台回归）", "en": "Standalone Starters (Cross-Platform)" },
+              "blocks": [
+                {
+                  "type": "p",
+                  "text": { "zh": "从 [GitHub Releases ↗](https://github.com/kense-labs/kgame/releases/latest) 下载 `Kgame-*-starters.zip`（含 ARM64 与 x86-64 双架构 Linux 游戏二进制），配合 Python 3 与对应平台的 [KRun + knix]({prefix}/docs/krun/) 即可在 macOS、Linux 或 Windows x64 运行无界面回归测试。", "en": "Extract `Kgame-*-starters.zip` from [GitHub Releases ↗](https://github.com/kense-labs/kgame/releases/latest) (includes ARM64 & x86-64 Linux game binaries) to run headless tests on macOS, Linux, or Windows x64 with Python 3 and [KRun + knix]({prefix}/docs/krun/)." }
+                }
+              ]
+            },
+            {
+              "label": { "zh": "从源码运行", "en": "Build from Source" },
+              "blocks": [
+                {
+                  "type": "code",
+                  "lang": "bash",
+                  "code": {
+                    "zh": "git clone https://github.com/kense-labs/kgame.git\ncd kgame\nmake run",
+                    "en": "git clone https://github.com/kense-labs/kgame.git\ncd kgame\nmake run"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "h2",
+          "id": "five-templates",
+          "text": { "zh": "五款开箱即玩原型", "en": "Five playable templates" }
+        },
+        {
+          "type": "table",
+          "headers": [
+            { "zh": "游戏模板", "en": "Template" },
+            { "zh": "核心目标", "en": "Objective" },
+            { "zh": "空格动作", "en": "Space" },
+            { "zh": "原生渲染器", "en": "Renderer" }
+          ],
+          "rows": [
+            [{ "zh": "潮汐邮差 · `tide`", "en": "Tide Courier · `tide`" }, { "zh": "绕过岛礁和水母，75 秒内送达五封信", "en": "Steer around reefs and jellyfish to deliver five letters" }, { "zh": "加速", "en": "Boost" }, { "zh": "Core Graphics 2D", "en": "Core Graphics 2D" }],
+            [{ "zh": "星轨采集 · `orbit`", "en": "Orbit Collector · `orbit`" }, { "zh": "借惯性避开卫星，收集五枚星核", "en": "Use momentum to collect five star cores while dodging satellites" }, { "zh": "制动", "en": "Brake" }, { "zh": "Core Graphics 2D", "en": "Core Graphics 2D" }],
+            [{ "zh": "芽芽跳台 · `sprout`", "en": "Sprout Steps · `sprout`" }, { "zh": "跳上树冠，避开甲虫，摘下五朵花", "en": "Climb the canopy and collect five flowers without hitting beetles" }, { "zh": "跳跃", "en": "Jump" }, { "zh": "Core Graphics 2D", "en": "Core Graphics 2D" }],
+            [{ "zh": "流光对决 · `duel`", "en": "Pulse Duel · `duel`" }, { "zh": "2D 格斗，上跳下挡，在对手之前命中五次", "en": "Move, jump, and block in a 2D arena; land five hits first" }, { "zh": "出拳", "en": "Punch" }, { "zh": "Core Graphics 2D", "en": "Core Graphics 2D" }],
+            [{ "zh": "风屿寻踪 · `frontier`", "en": "Windward Isles · `frontier`" }, { "zh": "3D 开放世界，自选路线点亮五座地标", "en": "Explore a 3D landscape and visit five landmarks in any order" }, { "zh": "跳跃", "en": "Jump" }, { "zh": "SceneKit 3D", "en": "SceneKit 3D" }]
+          ]
+        },
+        {
+          "type": "h2",
+          "id": "capabilities",
+          "text": { "zh": "核心能力一览", "en": "What you can do" }
+        },
+        {
+          "type": "accordions",
+          "items": [
+            {
+              "icon": "sparkles",
+              "title": { "zh": "60 种 2D / 3D 游戏类型与组合创意立项", "en": "60 2D & 3D genres plus hybrid game pitches" },
+              "blocks": [
+                {
+                  "type": "p",
+                  "text": { "zh": "在「自定义 → 游戏制作 → 按类型创建」选择 2D 或 3D 类型，或搜索组合创意（例如「在浮岛上经营农场，夜晚用卡牌守护作物」）。KGame 自动标明可玩原型、生成包含机制与验收条件的 `GAME_BRIEF.md`，并起草可编辑的智能体任务。", "en": "Open **Customize → Game development → Create by genre**, pick 2D or 3D, or enter a hybrid idea. KGame selects the playable base, generates `GAME_BRIEF.md` with mechanics and acceptance criteria, and drafts an editable prompt." }
+                }
+              ]
+            },
+            {
+              "icon": "layers",
+              "title": { "zh": "工作室任务看板（1 / 2 / 4 分屏）与八项游戏技能", "en": "Studio task board (1 / 2 / 4 panes) & eight game skills" },
+              "blocks": [
+                {
+                  "type": "p",
+                  "text": { "zh": "从侧栏进入「任务看板」，在「工作室」并排跟踪项目或会话及其分派分支，查看工具调用与耗时；在「自定义 → 游戏制作」按需安装玩法、关卡、动画、操作、音效、游戏 AI、性能与跨平台测试八项游戏技能。", "en": "Compare up to four projects or delegated agent branches side by side in **Studio**, inspect tool calls and elapsed time, and install eight focused game skills (gameplay, level design, animation, controls, sound, game AI, performance, cross-platform QA)." }
+                }
+              ]
+            },
+            {
+              "icon": "shield",
+              "title": { "zh": "本地 KRun 离线自动化试玩与智能体 Bug 复现", "en": "Offline KRun playtest automations & agent bug reproduction" },
+              "blocks": [
+                {
+                  "type": "p",
+                  "text": { "zh": "侧栏「自动化」内置四类模板：**游戏启动测试**与**玩法回归测试**直接经本机 KRun 离线执行；**复现游戏 Bug**与**排查玩法边界**由已配置智能体分析变更并定位最短复现步骤。", "en": "Open **Automations** for four ready-to-run templates: offline **Game smoke test** and **Gameplay regression** via local KRun, plus agent-driven **Reproduce a bug** and **Gameplay edge cases**." }
+                }
+              ]
+            },
+            {
+              "icon": "git",
+              "title": { "zh": "多模型接入、Git Worktree 隔离与实时语音指挥", "en": "Multi-model support, Git worktrees & live voice steering" },
+              "blocks": [
+                {
+                  "type": "p",
+                  "text": { "zh": "在「设置 → 模型」连接模型 API、Ollama、Claude Code、Codex 或 Grok；使用 `/plan` 先看只读方案，用 `/orch --backend grok` 在独立 Git Worktree 并发执行；按 **⇧⌘Space** 离线听写草稿，或开启「语音聊天」在任务执行中随时插话或喊停。", "en": "Connect model APIs, Ollama, Claude Code, Codex, or Grok in **Settings → Models**. Review changes with `/plan`, parallelize across isolated Git worktrees via `/orch --backend grok`, dictate with **⇧⌘Space**, or steer active tasks hands-free via **Voice chat**." }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "quickstart",
+      "group": "getting-started",
+      "navTitle": { "zh": "快速入门", "en": "Quickstart" },
+      "title": { "zh": "快速入门", "en": "Quickstart" },
+      "lead": {
+        "zh": "5 分钟安装 KGame、创建第一款可玩游戏模板、修改规则并体验原生窗口试玩与命令行回归检查。",
+        "en": "Install KGame, create your first playable game template, tweak a rule, and run native play + CLI regression checks in 5 minutes."
+      },
+      "blocks": [
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": { "zh": "安装 KGame.app（macOS 13+ Apple Silicon）", "en": "Install KGame.app (macOS 13+ Apple silicon)" },
+              "blocks": [
+                { "type": "p", "text": { "zh": "前往 [下载页]({prefix}/kgame/download/) 获取最新 `Kgame-Installer-*-darwin-arm64.dmg`，挂载磁盘映像并将 **kgame** 拖入「应用程序」。", "en": "Download `Kgame-Installer-*-darwin-arm64.dmg` from the [Download page]({prefix}/kgame/download/), mount the disk image, and drag **kgame** into **Applications**." } }
+              ]
+            },
+            {
+              "title": { "zh": "按 ⌘O 打开目录并创建模板", "en": "Open a folder (⌘O) and scaffold a template" },
+              "blocks": [
+                { "type": "p", "text": { "zh": "按 **⌘O** 选择一个工作文件夹，进入「自定义 → 游戏制作」，在《潮汐邮差》等五款模板中点击「创建」。KGame 会在新子目录中展开模板，不会改动已有项目。", "en": "Press **⌘O** to open a folder, go to **Customize → Game development**, and choose **Create** on a template such as Tide Courier. KGame creates a new subfolder and leaves existing projects untouched." } }
+              ]
+            },
+            {
+              "title": { "zh": "点击「运行游戏」原生试玩", "en": "Click Play in the standalone macOS window" },
+              "blocks": [
+                { "type": "p", "text": { "zh": "点击标题栏「运行游戏」，在弹出的独立游戏窗口按**回车**开始，用 **WASD** 或方向键移动，按**空格**触发动作，按 **P** 暂停/继续、**R** 重开。切到其他窗口会自动暂停。", "en": "Click **Play**. Press **Return** to start, move with **WASD** or arrow keys, press **Space** for the action, **P** to pause/resume, and **R** to restart. Switching windows pauses automatically." } }
+              ]
+            },
+            {
+              "title": { "zh": "修改 `game.json` 或让智能体优化关卡", "en": "Edit `game.json` or ask an agent to tune the game" },
+              "blocks": [
+                { "type": "p", "text": { "zh": "关闭游戏窗口，把《潮汐邮差》`game.json` 里的 `seconds` 从 `75` 改成 `90`，保存后再点「运行游戏」立即生效。也可在对话中输入 `/plan 让第一次投递更容易，保留最后一个浮标的位置` 体验智能体规划与改码。", "en": "Close the game window, change `seconds` in `game.json` from `75` to `90`, save, and click **Play** again. Or try `/plan Make the first delivery easier without moving the last buoy` in chat." } }
+              ]
+            },
+            {
+              "title": { "zh": "在终端运行启动与玩法回归检查", "en": "Run CLI smoke and regression checks" },
+              "blocks": [
+                {
+                  "type": "code",
+                  "lang": "bash",
+                  "code": {
+                    "zh": "kgame=/Applications/kgame.app/Contents/MacOS/Kgame\nproject=$(\"$kgame\" --cli game new tide .)\n\"$kgame\" --cli game check \"$project\"\n\"$kgame\" --cli game regression \"$project\"",
+                    "en": "kgame=/Applications/kgame.app/Contents/MacOS/Kgame\nproject=$(\"$kgame\" --cli game new tide .)\n\"$kgame\" --cli game check \"$project\"\n\"$kgame\" --cli game regression \"$project\""
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "architecture",
+      "group": "concepts",
+      "navTitle": { "zh": "架构与原生播放器", "en": "Architecture & native player" },
+      "title": { "zh": "架构与原生播放器", "en": "Architecture & native player" },
+      "lead": {
+        "zh": "KGame 全栈基于纯 K + KGPUI + Metal 构建，无 Rust、无 Electron、无内嵌 Chromium；游戏逻辑经 KX + KRun + knix 确定性执行，由原生播放器独立窗口渲染。",
+        "en": "KGame runs on pure K + KGPUI + Metal with zero Rust, Electron, or bundled Chromium. Gameplay runs deterministically via KX + KRun + knix and renders in a standalone native player."
+      },
+      "blocks": [
+        {
+          "type": "diagram",
+          "title": { "zh": "KGame 原生创作与试玩执行闭环", "en": "KGame Native Creation & Play Execution Loop" },
+          "steps": [
+            { "label": { "zh": "KGPUI 工作室", "en": "KGPUI Studio" }, "sub": { "zh": "Pure K · Metal · 4 分屏看板", "en": "Pure K · Metal · 4-pane Board" }, "accent": true },
+            { "label": { "zh": "kgame-player", "en": "kgame-player" }, "sub": { "zh": "AppKit · Core Graphics / SceneKit", "en": "AppKit · Core Graphics / SceneKit" } },
+            { "label": { "zh": "KRun + knix", "en": "KRun + knix" }, "sub": { "zh": "Linux Guest · 50 ms KX Tick", "en": "Linux Guest · 50 ms KX Tick" } },
+            { "label": { "zh": "自动化回归", "en": "Automations" }, "sub": { "zh": "确定性回放 · Git Worktree Diff", "en": "Deterministic Replay · Worktree Diff" } }
+          ]
+        },
+        {
+          "type": "h2",
+          "id": "native-player",
+          "text": { "zh": "独立原生播放器（kgame-player）", "en": "Standalone native player (kgame-player)" }
+        },
+        {
+          "type": "p",
+          "text": { "zh": "点击「运行游戏」时，工作台以项目目录为唯一参数启动 `Contents/Helpers/kgame-player` 独立进程，不执行项目内 Python 脚本，也不开启任何 HTTP 端口或浏览器：", "en": "Clicking **Play** launches `Contents/Helpers/kgame-player` in its own macOS process with only the project path — no project Python script, terminal, browser, or HTTP listener is started:" }
+        },
+        {
+          "type": "table",
+          "headers": [
+            { "zh": "组件", "en": "Component" },
+            { "zh": "职责", "en": "Responsibility" }
+          ],
+          "rows": [
+            [{ "zh": "`PlayWindow.swift`", "en": "`PlayWindow.swift`" }, { "zh": "管理 AppKit 窗口、按键输入、帧时钟与失焦自动暂停", "en": "Owns the AppKit window, input handling, frame clock, and focus-loss auto-pause" }],
+            [{ "zh": "`PlayRuntime.swift`", "en": "`PlayRuntime.swift`" }, { "zh": "读取 `game.json` 并按源码与编译摘要匹配预编译或缓存的 Linux Guest", "en": "Reads `game.json` and resolves the Linux guest matching architecture, KX sources, and digest" }],
+            [{ "zh": "KRun + knix + KX", "en": "KRun + knix + KX" }, { "zh": "每 50 ms 推进模拟步进，单次请求返回有界的 `state` / `goal` / `objects` / `end` 快照", "en": "Advances KX in 50 ms ticks inside KRun/knix, validating bounded `state`, `goal`, `objects`, and `end` snapshots" }],
+            [{ "zh": "`Play2D` & `PlayFrontier`", "en": "`Play2D` & `PlayFrontier`" }, { "zh": "四款 2D 原型使用 Core Graphics 绘制，《风屿寻踪》使用 SceneKit 3D 插值渲染", "en": "Core Graphics renders the four 2D templates; SceneKit renders Windward Isles in 3D with position interpolation" }]
+          ]
+        },
+        {
+          "type": "h2",
+          "id": "studio-board",
+          "text": { "zh": "工作室任务看板与多窗格工作区", "en": "Studio task board & pane workspace" }
+        },
+        {
+          "type": "p",
+          "text": { "zh": "`src/crew.k` 统一索引 Kar 会话、实时流、审批、Git Worktree 与 `/orch` 编排批次；工作区支持 Chat、Terminal（每标签最多 32 个非阻塞 zsh PTY 分屏）、Diff、Editor 与按需加载的 WKWebView Browser 五类窗格，所有布局原子持久化在 `~/.kwrok/state.json`。", "en": "`src/crew.k` indexes Kar sessions, streams, approvals, Git worktrees, and orchestration batches. The binary-tree workspace hosts Chat, Terminal (up to 32 zsh PTY splits per tab), Diff, Editor, and on-demand WKWebView Browser panes, persisted atomically in `~/.kwrok/state.json`." }
+        }
+      ]
+    },
+    {
+      "slug": "reference",
+      "group": "reference",
+      "navTitle": { "zh": "命令与技能参考", "en": "CLI & skills reference" },
+      "title": { "zh": "命令与技能参考", "en": "CLI & skills reference" },
+      "lead": {
+        "zh": "KGame 命令行子命令、便携 `run.py` 选项、内置自动化模板与快捷键速查。",
+        "en": "Complete reference for KGame CLI subcommands, portable `run.py` flags, automation templates, and keyboard shortcuts."
+      },
+      "blocks": [
+        {
+          "type": "h2",
+          "id": "cli-commands",
+          "text": { "zh": "KGame 命令行", "en": "KGame CLI" }
+        },
+        {
+          "type": "code",
+          "lang": "bash",
+          "code": {
+            "zh": "kgame=/Applications/kgame.app/Contents/MacOS/Kgame\n\"$kgame\" --cli game list                 # 列出五款开箱即玩模板\n\"$kgame\" --cli game genres               # 列出全部 60 种 2D/3D 游戏类型\n\"$kgame\" --cli game new 3d-farming .     # 按类型创建含 GAME_BRIEF.md 的项目\nproject=$(\"$kgame\" --cli game new tide .) # 创建《潮汐邮差》模板并输出路径\n\"$kgame\" --cli game check \"$project\"      # 运行启动烟雾测试\n\"$kgame\" --cli game regression \"$project\" # 运行确定性玩法回归测试\n\n# 直接在 macOS 启动原生游戏播放器\n/Applications/kgame.app/Contents/Helpers/kgame-player \"$project\"",
+            "en": "kgame=/Applications/kgame.app/Contents/MacOS/Kgame\n\"$kgame\" --cli game list                 # List the five playable templates\n\"$kgame\" --cli game genres               # List all 60 2D & 3D game genres\n\"$kgame\" --cli game new 3d-farming .     # Scaffold a genre brief + base\nproject=$(\"$kgame\" --cli game new tide .) # Create Tide Courier and print path\n\"$kgame\" --cli game check \"$project\"      # Run startup smoke check\n\"$kgame\" --cli game regression \"$project\" # Run deterministic gameplay regression\n\n# Launch the native macOS player directly\n/Applications/kgame.app/Contents/Helpers/kgame-player \"$project\""
+          }
+        },
+        {
+          "type": "h2",
+          "id": "portable-runner",
+          "text": { "zh": "模板目录 `run.py` 参数", "en": "Starter `run.py` options" }
+        },
+        {
+          "type": "table",
+          "headers": [
+            { "zh": "命令", "en": "Command" },
+            { "zh": "作用", "en": "Behavior" }
+          ],
+          "rows": [
+            [{ "zh": "`python3 run.py --open`", "en": "`python3 run.py --open`" }, { "zh": "定位并拉起已安装的 macOS 原生播放器窗口", "en": "Locate and launch the installed macOS native player" }],
+            [{ "zh": "`python3 run.py --check`", "en": "`python3 run.py --check`" }, { "zh": "通过 KRun 运行无界面启动测试（支持 macOS / Linux / Windows x64）", "en": "Run headless startup smoke test via KRun (macOS / Linux / Windows x64)" }],
+            [{ "zh": "`python3 run.py --regression`", "en": "`python3 run.py --regression`" }, { "zh": "运行移动、重开、相同输入回放与超时判负回归", "en": "Verify movement, restart, deterministic replay, and timeout loss" }],
+            [{ "zh": "`python3 run.py --port 0`", "en": "`python3 run.py --port 0`" }, { "zh": "单独启动可选网页导出与触控预览服务（与 `--open` 分开使用）", "en": "Serve optional legacy web export & touch controls on loopback (separate from `--open`)" }]
+          ]
+        },
+        {
+          "type": "h2",
+          "id": "shortcuts",
+          "text": { "zh": "常用快捷键与斜杠命令", "en": "Shortcuts & slash commands" }
+        },
+        {
+          "type": "table",
+          "headers": [
+            { "zh": "快捷键 / 命令", "en": "Shortcut / Command" },
+            { "zh": "说明", "en": "Action" }
+          ],
+          "rows": [
+            [{ "zh": "**⌘O**", "en": "**⌘O**" }, { "zh": "打开游戏项目目录", "en": "Open a game project folder" }],
+            [{ "zh": "**⇧⌘Space**", "en": "**⇧⌘Space**" }, { "zh": "本机离线语音听写到草稿框", "en": "Dictate a draft locally on your Mac" }],
+            [{ "zh": "**Return / WASD / Space / P / R**", "en": "**Return / WASD / Space / P / R**" }, { "zh": "游戏窗口内开始、移动、动作、暂停与重开", "en": "Start, move, action, pause, and restart in the game player" }],
+            [{ "zh": "`/plan <目标>`", "en": "`/plan <goal>`" }, { "zh": "生成只读修改方案，审阅后再落地并查看「更改」", "en": "Draft a read-only plan before applying edits and reviewing Changes" }],
+            [{ "zh": "`/orch --backend grok <任务>`", "en": "`/orch --backend grok <task>`" }, { "zh": "在独立 Git Worktree 调度并行任务，配合 `/orch status` 跟踪", "en": "Run parallel workers in isolated Git worktrees; track with `/orch status`" }]
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "troubleshooting",
+      "group": "reference",
+      "navTitle": { "zh": "升级、重编译与隐私", "en": "Upgrades, rebuilds & privacy" },
+      "title": { "zh": "升级、重编译与隐私", "en": "Upgrades, rebuilds & privacy" },
+      "lead": {
+        "zh": "从 0.3.3 升级迁移、修改 `game.k` 后配置 Zig 重编译，以及本地数据存储与隐私边界说明。",
+        "en": "Upgrading from 0.3.3, setting up Zig to rebuild edited `game.k` files, and local data / privacy details."
+      },
+      "blocks": [
+        {
+          "type": "h2",
+          "id": "upgrade-033",
+          "text": { "zh": "从 0.3.3 升级到 KGame 0.4.x", "en": "Upgrading from 0.3.3 to KGame 0.4.x" }
+        },
+        {
+          "type": "callout",
+          "kind": "warning",
+          "text": { "zh": "应用标识已切换为 `kgame`，旧版内置更新器无法自动覆盖安装。请先保存草稿、结束运行中的任务并退出旧版，再手动将新版 DMG 中的 **kgame** 拖入「应用程序」一次。后续更新可在「设置 → 常规」中直接完成。", "en": "Because the application identifier changed to `kgame`, the 0.3.3 updater cannot install 0.4.x automatically. Save drafts, quit the old app, and drag **kgame** into Applications once; subsequent updates work via **Settings → General**." }
+        },
+        {
+          "type": "h2",
+          "id": "rebuild-zig",
+          "text": { "zh": "修改 `game.k` 后重新编译游戏", "en": "Rebuilding games after editing `game.k`" }
+        },
+        {
+          "type": "p",
+          "text": { "zh": "五款内置模板已随应用附带预编译 Linux Guest，开箱即可运行。若你修改了 `game.k` 的物理或玩法源码需要重编译，请安装 [K 编译器]({prefix}/docs/klang/) 与 [Zig ↗](https://ziglang.org/download/)。原生播放器也支持独立私有 Zig 目录：将发行包解压到 `~/Library/Application Support/kgame/Toolchains/zig/`，确保 `zig` 可执行文件与 `lib` 目录同级。", "en": "Prebuilt Linux guests ship inside the app for all five templates. When you edit `game.k`, install the [K compiler]({prefix}/docs/klang/) and [Zig ↗](https://ziglang.org/download/). The native player also accepts a private Zig install at `~/Library/Application Support/kgame/Toolchains/zig/zig` alongside its `lib` folder." }
+        },
+        {
+          "type": "h2",
+          "id": "privacy-paths",
+          "text": { "zh": "本地数据目录与隐私边界", "en": "Local storage paths & privacy" }
+        },
+        {
+          "type": "table",
+          "headers": [
+            { "zh": "路径 / 能力", "en": "Path / Feature" },
+            { "zh": "说明", "en": "Details" }
+          ],
+          "rows": [
+            [{ "zh": "`~/.kwrok/`", "en": "`~/.kwrok/`" }, { "zh": "保留工作区布局（`state.json`）、模型端点（`providers.json`）与偏好（`preferences.json`）", "en": "Stores workspace layout (`state.json`), provider config (`providers.json`), and preferences (`preferences.json`)" }],
+            [{ "zh": "`~/.kar-k/k-v1/`", "en": "`~/.kar-k/k-v1/`" }, { "zh": "保留本地 Kar 对话历史与智能体任务记录", "en": "Retains local Kar conversation history and delegated task records" }],
+            [{ "zh": "语音识别", "en": "Speech recognition" }, { "zh": "语音转文字在本机 Mac 完成；仅在你发送消息时向所选模型服务商提交文本与上下文", "en": "Transcription runs locally on your Mac; only sent messages and tool context go to your chosen model provider" }]
+          ]
+        }
+      ]
+    }
+  ]
+}

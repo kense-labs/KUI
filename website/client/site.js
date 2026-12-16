@@ -1,9 +1,9 @@
-// Complete KUI / Kense / KWork Client Runtime (ES Module).
-// Exact 1:1 port of KUI website/client/src/{lib,shell,docs,navigation,cover,company,kwork}.rs.
+// Complete KUI / Kense / KGame Client Runtime (ES Module).
+// Exact 1:1 port of KUI website/client/src/{lib,shell,docs,navigation,cover,company,kgame}.rs.
 
 import { initSolids } from "./solids.js";
 import { initKenseGuide, initCompanyAmbient } from "./company_fx.js";
-import { initKworkFx } from "./kwork_fx.js";
+import { initKgameFx } from "./kgame_fx.js";
 import { initCoverAffectUi } from "./cover_fx.js";
 import { initCompanyNav, initCompanyIntro, initCoverIntro } from "./intro_nav.js";
 
@@ -1487,12 +1487,12 @@ function initCoverLiveTabs() {
 }
 
 // =========================================================================
-// Company & KWork Interactive Tabs, Scroll Reveals, Parallax, Copy Springs & 3D Tilt
+// Company & KGame Interactive Tabs, Scroll Reveals, Parallax, Copy Springs & 3D Tilt
 // =========================================================================
 
-function initCompanyAndKworkControls() {
+function initCompanyAndKgameControls() {
   const reducedMq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const pageRoot = document.querySelector(".kense-home, .kwork-page") || document.documentElement;
+  const pageRoot = document.querySelector(".kense-home, .kgame-page") || document.documentElement;
 
   // Scroll reveal + stagger + flow activation (exact port of workbench.rs & kwork.rs)
   const reveals = [...document.querySelectorAll(".kense-reveal")];
@@ -1689,73 +1689,30 @@ function initCompanyAndKworkControls() {
     window.addEventListener("resize", syncInd);
   });
 
-  // KWork Office tabs & Terminal tabs — exact CSS-var indicator + keyboard nav
-  document.querySelectorAll("[data-kwork-office-tabs]").forEach((bar) => {
-    const tabs = [...bar.querySelectorAll("[data-kwork-office-tab]")];
-    const scope = bar.closest("section") || document;
-    const panels = [...scope.querySelectorAll("[data-kwork-office-panel]")];
-    const order = tabs.map((t) => t.dataset.kworkOfficeTab);
-
-    const syncOfficeInd = () => {
-      const b = bar.querySelector(".kwork-office-tab.is-active") || tabs[0];
-      if (!b) return;
-      const br = bar.getBoundingClientRect(), ar = b.getBoundingClientRect();
-      if (br.width > 0 && ar.width > 0) {
-        const x = Math.max(0, ar.left - br.left - (bar.clientLeft || 1));
-        bar.style.setProperty("--office-x", `${x.toFixed(1)}px`);
-        bar.style.setProperty("--office-w", `${ar.width.toFixed(1)}px`);
-        bar.setAttribute("data-indicator-ready", "");
-      }
-    };
-    const activateOffice = (k, focusTab, animate) => {
-      const b = tabs.find((t) => t.dataset.kworkOfficeTab === k);
-      if (!b) return;
-      if (animate) bar.setAttribute("data-indicator-animate", "");
-      tabs.forEach((t) => {
-        const act = t === b;
-        t.classList.toggle("is-active", act);
-        t.setAttribute("aria-selected", act ? "true" : "false");
-        t.setAttribute("tabindex", act ? "0" : "-1");
-      });
-      if (focusTab) b.focus();
-      panels.forEach((p) => {
-        const act = p.dataset.kworkOfficePanel === k;
-        p.hidden = !act;
-        p.classList.toggle("is-active", act);
-      });
-      syncOfficeInd();
-    };
-    tabs.forEach((b) => {
-      b.addEventListener("click", () => activateOffice(b.dataset.kworkOfficeTab, false, true));
-      b.addEventListener("keydown", (e) => {
-        if (e.defaultPrevented || e.isComposing) return;
-        const cur = order.indexOf(b.dataset.kworkOfficeTab);
-        let next = -1;
-        if (e.key === "ArrowRight") next = (cur + 1) % order.length;
-        else if (e.key === "ArrowLeft") next = (cur + order.length - 1) % order.length;
-        else if (e.key === "Home") next = 0;
-        else if (e.key === "End") next = order.length - 1;
-        if (next >= 0) { e.preventDefault(); activateOffice(order[next], true, true); }
-      });
-    });
-    syncOfficeInd();
-    requestAnimationFrame(syncOfficeInd);
-    document.fonts?.ready?.then(syncOfficeInd);
-    if ("ResizeObserver" in window) new ResizeObserver(syncOfficeInd).observe(bar);
-    window.addEventListener("resize", syncOfficeInd);
-  });
-
-  document.querySelectorAll("[data-kwork-term-tab]").forEach((btn) => {
+  // KGame Terminal tabs + live copy button sync
+  document.querySelectorAll("[data-kgame-term-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const term = btn.closest("[data-kwork-terminal]") || document;
-      const k = btn.dataset.kworkTermTab;
-      term.querySelectorAll("[data-kwork-term-tab]").forEach((b) => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
-      term.querySelectorAll("[data-kwork-term-pane]").forEach((p) => { p.hidden = p.dataset.kworkTermPane !== k; });
+      const term = btn.closest("[data-kgame-terminal]") || document;
+      const k = btn.dataset.kgameTermTab;
+      term.querySelectorAll("[data-kgame-term-tab]").forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      term.querySelectorAll("[data-kgame-term-pane]").forEach((p) => {
+        const active = p.dataset.kgameTermPane === k;
+        p.hidden = !active;
+        p.classList.toggle("is-active", active);
+      });
+      const copyBtn = term.querySelector("[data-kgame-term-copy]");
+      if (copyBtn && btn.dataset.termCopy) {
+        copyBtn.setAttribute("data-copy", btn.dataset.termCopy);
+      }
     });
   });
 
   // Subtle 3D tilt hover on non-solid cards
-  document.querySelectorAll("[data-kense-tilt], [data-kwork-tilt]").forEach((card) => {
+  document.querySelectorAll("[data-kense-tilt], [data-kgame-tilt]").forEach((card) => {
     card.addEventListener("pointermove", (e) => {
       const r = card.getBoundingClientRect();
       const px = (e.clientX - r.left) / r.width - 0.5;
@@ -2140,7 +2097,7 @@ export default function init() {
 
   // Kense Company home page (exact boot order of company.rs: intro + controls + guide immediately, ambient after intro)
   if (document.querySelector(".kense-home")) {
-    initCompanyAndKworkControls();
+    initCompanyAndKgameControls();
     const introPlaying = initCompanyIntro();
     initKenseGuide();
     let booted = false;
@@ -2156,12 +2113,12 @@ export default function init() {
       bootAmbient();
     }
   } else {
-    initCompanyAndKworkControls();
+    initCompanyAndKgameControls();
   }
 
-  // KWork page
-  if (document.querySelector(".kwork-page") || document.querySelector("[data-kwork-aurora]") || document.querySelector("[data-kwork-factory]")) {
-    initKworkFx();
+  // KGame page
+  if (document.querySelector(".kgame-page") || document.querySelector("[data-kgame-aurora]") || document.querySelector("[data-kgame-factory]") || document.querySelector("[data-kgame-showcase]")) {
+    initKgameFx();
   }
 
   syncAllPreviewIframes();

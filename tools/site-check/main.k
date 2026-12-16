@@ -73,16 +73,16 @@ fn main() {
         "en/docs/klang/index.html",
         "docs/kstudio/index.html",
         "en/docs/kstudio/index.html",
-        "docs/kwork/index.html",
-        "en/docs/kwork/index.html",
+        "docs/kgame/index.html",
+        "en/docs/kgame/index.html",
         "docs/krun/index.html",
         "en/docs/krun/index.html",
         "docs/kui/index.html",
         "en/docs/kui/index.html",
-        "kwork/index.html",
-        "en/kwork/index.html",
-        "kwork/download/index.html",
-        "en/kwork/download/index.html",
+        "kgame/index.html",
+        "en/kgame/index.html",
+        "kgame/download/index.html",
+        "en/kgame/download/index.html",
         "kui/index.html",
         "en/kui/index.html",
         "kui/library/index.html",
@@ -317,7 +317,7 @@ fn main() {
     let _ = check_nonempty_file(kui_catalog::path_join(dist, "docs/llms.txt"));
     let _ = check_nonempty_file(kui_catalog::path_join(dist, "assets/docs-search-zh.json"));
     let _ = check_nonempty_file(kui_catalog::path_join(dist, "assets/docs-search-en.json"));
-    let pdocs: (const u8[:])[7] = ["kstack", "kfik", "klang", "kstudio", "kwork", "krun", "kui"];
+    let pdocs: (const u8[:])[7] = ["kstack", "kfik", "klang", "kstudio", "kgame", "krun", "kui"];
     let pslugs: (const u8[:])[5] = ["overview", "quickstart", "architecture", "reference", "troubleshooting"];
     for pid in pdocs {
         for slug in pslugs {

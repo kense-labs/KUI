@@ -337,7 +337,7 @@ fn render_bento_agent_card(en: bool) -> u8[>..] {
 
 fn render_bento_orbit_card(en: bool) -> u8[>..] {
     let title = tr(en, "Connect in one line, any AI client", "一行索引接入任意 AI 编码客户端");
-    let desc = tr(en, "KWork, KStudio, Claude Code, Cursor, and Codex — zero keys needed.", "支持 KWork、KStudio、Claude Code、Cursor 与 Codex，无需配置密钥。");
+    let desc = tr(en, "KGame, KStudio, Claude Code, Cursor, and Codex — zero keys needed.", "支持 KGame、KStudio、Claude Code、Cursor 与 Codex，无需配置密钥。");
     str(
         "<article class=\"af-bento-card af-bento-card--orbit\">",
         "<div class=\"af-bento-visual af-vis-orbit\" aria-hidden=\"true\">",
@@ -345,7 +345,7 @@ fn render_bento_orbit_card(en: bool) -> u8[>..] {
         "<div class=\"af-orbit-ring af-orbit-ring--2\"></div>",
         "<div class=\"af-orbit-ring af-orbit-ring--3\"></div>",
         "<div class=\"af-orbit-core\">KUI</div>",
-        "<span class=\"af-orbit-node af-orbit-n1\">KWork</span>",
+        "<span class=\"af-orbit-node af-orbit-n1\">KGame</span>",
         "<span class=\"af-orbit-node af-orbit-n2\">Claude</span>",
         "<span class=\"af-orbit-node af-orbit-n3\">Cursor</span>",
         "<span class=\"af-orbit-node af-orbit-n4\">Codex</span>",
@@ -449,7 +449,7 @@ fn render_faq_items(en: bool, count: i64) -> u8[>..] {
     let q2 = tr(en, "How do I install a component?", "如何将组件安装到我的项目？");
     let a2 = tr(en, "Run kui init once in your K workspace, then run kui add <name> (for example kui add approval-card). You can also declare kui and kgpui ^1.1.2 in k.kcl and write import kui; directly.", "在 K 工程目录执行一次 kui init，随后运行 kui add <组件名>（例如 kui add approval-card）即可复制源码；也可以直接在 k.kcl 中引入 kui 与 kgpui ^1.1.2 后使用 import kui;。");
 
-    let q3 = tr(en, "Does it work with KWork, Claude Code, Cursor, or Codex?", "能配合 KWork、Claude Code、Cursor 或 Codex 使用吗？");
+    let q3 = tr(en, "Does it work with KGame, Claude Code, Cursor, or Codex?", "能配合 KGame、Claude Code、Cursor 或 Codex 使用吗？");
     let a3 = tr(en, "Yes. Point your coding agent to /llms.txt or any /md/<component>.md spec. Agents can search all components, inspect props, and run kui add cleanly without keys.", "可以。直接让编程智能体读取 /llms.txt 或任意组件的 /md/<id>.md 规格文件，即可自动选型、查看 API 并通过 kui add 安装源码，无需额外密钥。");
 
     let q4 = tr(en, "Does it support light and dark mode and custom accents?", "支持深浅双主题与自定义主色吗？");

@@ -1,4 +1,4 @@
-// Bilingual Kense, KUI, and KWork site navigation and appearance controls.
+// Bilingual Kense, KUI, and KGame site navigation and appearance controls.
 // Exact 1:1 port of KUI website/site/src/shell.rs + shell/palette.rs.
 
 namespace kui_site;
@@ -12,7 +12,7 @@ import .brand_marks;
 enum SiteKind {
     Company,
     Kui,
-    Kwork,
+    Kgame,
 }
 
 struct PalettePreset {
@@ -167,7 +167,7 @@ fn company_mega_menus(en: bool, prefix: const u8[:]) -> u8[>..] {
 
     var out: u8[>..] = [];
     out.append(str("<div class=\"kense-mega-panel\" id=\"kense-mega-products\" data-kense-mega=\"products\" role=\"region\" aria-label=\"", tr(en, "Kense products", "Kense 核心产品"), "\" inert aria-hidden=\"true\">\n"));
-    out.append(str("  <div class=\"kense-mega-head\"><a class=\"kense-mega-overview\" href=\"", prefix, "/#products\"><span>", tr(en, "Browse KStack, Kfik, KStudio, KWork, KRun, KUI, and K", "查看 KStack、Kfik、KStudio、KWork、KRun、KUI 与 K 语言七款核心产品"), "</span><span aria-hidden=\"true\">→</span></a></div>\n"));
+    out.append(str("  <div class=\"kense-mega-head\"><a class=\"kense-mega-overview\" href=\"", prefix, "/#products\"><span>", tr(en, "Browse KStack, Kfik, KStudio, KGame, KRun, KUI, and K", "查看 KStack、Kfik、KStudio、KGame、KRun、KUI 与 K 语言七款核心产品"), "</span><span aria-hidden=\"true\">→</span></a></div>\n"));
     out.append("  <div class=\"kense-mega-grid\">\n");
 
     // Col 1
@@ -184,9 +184,9 @@ fn company_mega_menus(en: bool, prefix: const u8[:]) -> u8[>..] {
     out.append("    <div class=\"kense-mega-col\" data-mega-col><div class=\"kense-mega-highlight\" aria-hidden=\"true\"></div><div class=\"kense-mega-list\">");
     out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"", prefix, "/#products-kstudio\" data-mega-entry>", brand_mega_logo("kstudio"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KStudio</span><span class=\"kense-mega-desc\">", tr(en, "Native GPUI desktop code editor & K Language IDE", "原生桌面代码编辑器与 K 语言 IDE"), "</span></div></a>"));
     out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", prefix, "/docs/kstudio/\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "KStudio docs, IDEA keys & releases", "KStudio 完整文档、快捷键与下载"), "</span></a></div>"));
-    out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"", prefix, "/kwork/\" data-mega-entry>", brand_mega_logo("kwork"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KWork</span><span class=\"kense-mega-desc\">", tr(en, "Native desktop for coding agents, Git diffs & Office", "面向编程智能体的原生桌面工作台，集成 Git Diff、离线语音与 Office"), "</span></div></a>"));
-    out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", prefix, "/docs/kwork/\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "KWork & Kar docs", "KWork 与 Kar 文档"), "</span></a><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", prefix, "/kwork/download/\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "Download for macOS & Kar CLI", "下载 macOS 客户端与 Kar CLI"), "</span></a></div>"));
-    out.append(str("</div><p class=\"kense-mega-label\">", tr(en, "IDE & Agent Desktop", "编辑器与工作台"), "</p></div>\n"));
+    out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"", prefix, "/kgame/\" data-mega-entry>", brand_mega_logo("kgame"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KGame</span><span class=\"kense-mega-desc\">", tr(en, "Native macOS studio for making & playtesting 2D/3D games with AI agents", "原生 macOS 游戏创作工作台，和 AI 智能体一起制作与试玩 2D/3D 游戏"), "</span></div></a>"));
+    out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", prefix, "/docs/kgame/\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "KGame docs, KX & CLI", "KGame 文档、模板与命令行"), "</span></a><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", prefix, "/kgame/download/\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "Download for macOS & Starters", "下载 macOS 客户端与模板包"), "</span></a></div>"));
+    out.append(str("</div><p class=\"kense-mega-label\">", tr(en, "IDE & Game Studio", "编辑器与游戏工作台"), "</p></div>\n"));
 
     // Col 3
     out.append("    <div class=\"kense-mega-col\" data-mega-col><div class=\"kense-mega-highlight\" aria-hidden=\"true\"></div><div class=\"kense-mega-list\">");
@@ -216,7 +216,7 @@ fn company_mega_menus(en: bool, prefix: const u8[:]) -> u8[>..] {
     out.append("    <div class=\"kense-mega-col\" data-mega-col><div class=\"kense-mega-highlight\" aria-hidden=\"true\"></div><div class=\"kense-mega-list\">");
     out.append(str("<a class=\"kense-mega-item\" href=\"", prefix, "/docs/krun/\" data-mega-entry>", brand_mega_logo("krun"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">", tr(en, "KRun MicroVM Docs", "KRun 微虚拟机文档"), "</span><span class=\"kense-mega-desc\">", tr(en, "WHP/HVF/KVM benchmarks, E2B drop-in & 10 TLA+ / 33 Kani", "四端真实硬件基准、E2B 兼容层与 10 TLA+ / 33 Kani 验证"), "</span></div></a>"));
     out.append(str("<a class=\"kense-mega-item\" href=\"", prefix, "/docs/kfik/\" data-mega-entry>", brand_mega_logo("kfik"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">", tr(en, "Kfik Gateway Docs", "Kfik 网关文档"), "</span><span class=\"kense-mega-desc\">", tr(en, "ACL routing, Kense Keys, MCP/A2A, witness & age recovery", "ACL 路由、Kense Key、MCP/A2A、审计见证与隔离恢复"), "</span></div></a>"));
-    out.append(str("<a class=\"kense-mega-item\" href=\"", prefix, "/docs/kstudio/\" data-mega-entry>", brand_mega_logo("kstudio"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">", tr(en, "KStudio & KWork Docs", "KStudio 编辑器文档"), "</span><span class=\"kense-mega-desc\">", tr(en, "k lsp, KCL IntelliSense, IDEA shortcuts & quality gates", "k lsp 自动发现、KCL 智能感知、IDEA 快捷键与验证门禁"), "</span></div></a>"));
+    out.append(str("<a class=\"kense-mega-item\" href=\"", prefix, "/docs/kgame/\" data-mega-entry>", brand_mega_logo("kgame"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">", tr(en, "KGame Studio Docs", "KGame 游戏工作台文档"), "</span><span class=\"kense-mega-desc\">", tr(en, "5 KX templates, 60 genres, Studio board & automated playtests", "五款 KX 模板、60 种类型、工作室看板与自动化试玩回归"), "</span></div></a>"));
     out.append(str("</div><p class=\"kense-mega-label\">", tr(en, "Platform & IDE Docs", "平台与工具文档"), "</p></div>\n"));
     out.append("  </div>\n</div>");
     out
@@ -225,7 +225,7 @@ fn company_mega_menus(en: bool, prefix: const u8[:]) -> u8[>..] {
 fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
     let prefix = shell_path(en);
     let prod_btn = ctrl_button(
-        str("class=\"company-nav-trigger\" data-kense-menu-toggle=\"products\" aria-expanded=\"false\" aria-controls=\"kense-mega-products\" data-kense-hint=\"", tr(en, "Browse KStack, Kfik, KStudio, KWork, KRun, KUI, and K", "查看 KStack、Kfik、KStudio、KWork、KRun、KUI 与 K 语言"), "\""),
+        str("class=\"company-nav-trigger\" data-kense-menu-toggle=\"products\" aria-expanded=\"false\" aria-controls=\"kense-mega-products\" data-kense-hint=\"", tr(en, "Browse KStack, Kfik, KStudio, KGame, KRun, KUI, and K", "查看 KStack、Kfik、KStudio、KGame、KRun、KUI 与 K 语言"), "\""),
         str("<span>", tr(en, "Products", "产品"), "</span>", shell_icon("chevron", 13))
     );
     let dev_btn = ctrl_button(
@@ -242,20 +242,21 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
                 "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar company\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"Kense\">", shell_mark(), "<span class=\"wordmark\">Kense</span></a>",
                 "</div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn, dev_btn,
                 "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#experience\" data-kense-hint=\"", tr(en, "Try the live KUI panel in your browser", "在网页里直接点按体验实时面板"), "\">", tr(en, "Live Demo", "体验"), "</a>",
-                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#architecture\" data-kense-hint=\"", tr(en, "See how KStack, Kfik, KStudio, KWork, KRun, KUI, and K work together", "查看七款核心产品如何分工配合"), "\">", tr(en, "Architecture", "架构"), "</a>",
+                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#architecture\" data-kense-hint=\"", tr(en, "See how KStack, Kfik, KStudio, KGame, KRun, KUI, and K work together", "查看七款核心产品如何分工配合"), "\">", tr(en, "Architecture", "架构"), "</a>",
                 "<a class=\"company-nav-link\" href=\"", prefix, "/docs/\">", tr(en, "Docs", "文档"), "</a>", menus,
                 "</nav><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
         },
-        Kwork => {
-            let dl_href = str(prefix, "/kwork/download/");
+        Kgame => {
+            let dl_href = str(prefix, "/kgame/download/");
             let dl_text = tr(en, "Download", "下载");
             return str(
-                "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar product landing\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><div class=\"brand-split\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"", tr(en, "Kense home", "返回 Kense 首页"), "\">", shell_mark(), "</a><a class=\"brand-product wordmark\" href=\"", prefix, "/kwork/\">KWork</a></div></div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn, dev_btn,
-                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/kwork/#live\">", tr(en, "Workbench", "工作台"), "</a>",
-                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/kwork/#workflow\">", tr(en, "Workflow", "工作流"), "</a>",
+                "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar product landing\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><div class=\"brand-split\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"", tr(en, "Kense home", "返回 Kense 首页"), "\">", shell_mark(), "</a><a class=\"brand-product wordmark\" href=\"", prefix, "/kgame/\">KGame</a></div></div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn, dev_btn,
+                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/kgame/#showcase\">", tr(en, "Showcase", "试玩展示"), "</a>",
+                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/kgame/#workflow\">", tr(en, "Workflow", "创作流程"), "</a>",
+                "<a class=\"company-nav-link\" data-nav=\"docs\" href=\"", prefix, "/docs/kgame/\">", tr(en, "Docs", "文档"), "</a>",
                 "<a class=\"company-nav-link\" data-nav=\"download\" href=\"", dl_href, "\">", dl_text, "</a>", menus,
-                "</nav><div class=\"actions\">", tb, "<a class=\"cta cta-solid\" href=\"", dl_href, "\">", shell_icon("download", 14), "<span>", dl_text, "</span></a><a class=\"cta\" href=\"https://github.com/kense-labs/kwork\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
+                "</nav><div class=\"actions\">", tb, "<a class=\"cta cta-solid\" href=\"", dl_href, "\">", shell_icon("download", 14), "<span>", dl_text, "</span></a><a class=\"cta\" href=\"https://github.com/kense-labs/kgame\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
         },
         Kui => {
@@ -281,18 +282,18 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
             let count = kui_catalog::item_count() - 1;
             let comp = if en { str(count, " Components") } else { str(count, " 个组件画廊") };
             return str(
-                "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/\">", shell_mark(), "<span>Kense</span></a><p class=\"footer-company-tagline\">", tr(en, "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, desktop agents, and cross-platform UI.", "做系统编程语言、算力调度、AI 流量网关、微虚拟机沙箱、桌面 Agent 与跨端 UI 软件。"), "</p></div>",
-                "<div class=\"footer-company-col\"><h2>", tr(en, "Core Products", "核心产品"), "</h2><ul><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"", prefix, "/#products-kstudio\">KStudio</a></li><li><a href=\"", prefix, "/kwork/\">KWork</a></li><li><a href=\"", prefix, "/kui/\">KUI</a></li></ul></div>",
+                "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/\">", shell_mark(), "<span>Kense</span></a><p class=\"footer-company-tagline\">", tr(en, "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, AI game studio, and cross-platform UI.", "做系统编程语言、算力调度、AI 流量网关、微虚拟机沙箱、AI 游戏工作台与跨端 UI 软件。"), "</p></div>",
+                "<div class=\"footer-company-col\"><h2>", tr(en, "Core Products", "核心产品"), "</h2><ul><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"", prefix, "/#products-kstudio\">KStudio</a></li><li><a href=\"", prefix, "/kgame/\">KGame</a></li><li><a href=\"", prefix, "/kui/\">KUI</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Systems & Runtime", "语言、网关与沙箱"), "</h2><ul><li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言"), "</a></li><li><a href=\"", prefix, "/#products-krun\">KRun</a></li><li><a href=\"https://kense-labs.github.io/kfik/\">Kfik</a></li><li><a href=\"", prefix, "/docs/\">", tr(en, "Documentation Hub", "产品文档中心"), "</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "KUI & Developers", "界面与开发者"), "</h2><ul><li><a href=\"", prefix, "/kui/components/button/\">", comp, "</a></li><li><a href=\"", prefix, "/docs/kui/quickstart/\">", tr(en, "KUI Installation", "KUI 安装指南"), "</a></li><li><a href=\"", prefix, "/kui/ai/\">", tr(en, "Coding-Agent Guide", "Agent 接入说明"), "</a></li><li><a href=\"/llms.txt\">llms.txt</a></li></ul></div>",
                 "</div><div class=\"footer-company-legal\"><span>© Kense</span><a href=\"", prefix, "/docs/\">", tr(en, "Documentation", "产品文档中心"), "</a></div></div></footer>"
             );
         },
-        Kwork => {
+        Kgame => {
             return str(
-                "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/kwork/\">", shell_mark(), "<span>KWork</span></a><p class=\"footer-company-tagline\">", tr(en, "Native desktop workbench for coding agents, unified Git diffs, offline Whisper dictation, and embedded Office.", "基于 KUI 构建的原生编程智能体工作台，集同屏 Git Diff、离线语音听写与原生 Office 套件于一体。"), "</p></div>",
-                "<div class=\"footer-company-col\"><h2>KWork</h2><ul><li><a href=\"", prefix, "/docs/kwork/\">", tr(en, "KWork Docs", "KWork 文档"), "</a></li><li><a href=\"", prefix, "/kwork/download/\">", tr(en, "Download App", "下载客户端"), "</a></li><li><a href=\"", prefix, "/kwork/#live\">", tr(en, "Live Workbench", "实时工作台"), "</a></li><li><a href=\"https://github.com/kense-labs/kwork/releases\" target=\"_blank\" rel=\"noreferrer\">", tr(en, "GitHub Releases", "版本发布记录"), "</a></li></ul></div>",
-                "<div class=\"footer-company-col\"><h2>", tr(en, "Open Source", "开源仓库"), "</h2><ul><li><a href=\"https://github.com/kense-labs/kwork\" target=\"_blank\" rel=\"noreferrer\">kense-labs/kwork</a></li><li><a href=\"https://github.com/kense-labs/Kar\" target=\"_blank\" rel=\"noreferrer\">kense-labs/Kar</a></li><li><a href=\"", prefix, "/kui/\">KUI</a></li><li><a href=\"/assets/kwork/LICENSE-ACP\">", tr(en, "Agent Icon Notices", "智能体图标声明"), "</a></li></ul></div>",
+                "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/kgame/\">", shell_mark(), "<span>KGame</span></a><p class=\"footer-company-tagline\">", tr(en, "Native macOS studio for creating and playtesting 2D/3D games with AI agents, KX simulation, and KRun.", "纯 K 与 KGPUI 构建的原生 macOS 游戏创作工作台，结合 AI 智能体、KX 模拟与 KRun 本地运行。"), "</p></div>",
+                "<div class=\"footer-company-col\"><h2>KGame</h2><ul><li><a href=\"", prefix, "/docs/kgame/\">", tr(en, "KGame Docs", "KGame 文档"), "</a></li><li><a href=\"", prefix, "/kgame/download/\">", tr(en, "Download App", "下载客户端"), "</a></li><li><a href=\"", prefix, "/kgame/#showcase\">", tr(en, "Playable Showcase", "原生试玩展示"), "</a></li><li><a href=\"https://github.com/kense-labs/kgame/releases\" target=\"_blank\" rel=\"noreferrer\">", tr(en, "GitHub Releases", "版本发布记录"), "</a></li></ul></div>",
+                "<div class=\"footer-company-col\"><h2>", tr(en, "Open Source", "开源仓库"), "</h2><ul><li><a href=\"https://github.com/kense-labs/kgame\" target=\"_blank\" rel=\"noreferrer\">kense-labs/kgame</a></li><li><a href=\"https://github.com/kense-labs/kx\" target=\"_blank\" rel=\"noreferrer\">kense-labs/kx</a></li><li><a href=\"https://github.com/kense-labs/krun\" target=\"_blank\" rel=\"noreferrer\">kense-labs/krun</a></li><li><a href=\"", prefix, "/kui/\">KUI</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>Kense</h2><ul><li><a href=\"", prefix, "/\">", tr(en, "Kense Home", "Kense 官网首页"), "</a></li><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"", prefix, "/#products-kstudio\">KStudio</a></li><li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言"), "</a></li></ul></div>",
                 "</div><div class=\"footer-company-legal\"><span>© Kense · MIT</span><a href=\"", prefix, "/\">", tr(en, "Kense Home", "Kense 官网首页"), "</a></div></div></footer>"
             );
@@ -322,7 +323,7 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
                 "<div class=\"footer-kui-col\"><h2>", tr(en, "Kense", "Kense 生态"), "</h2><ul>",
                 "<li><a href=\"", prefix, "/\">", tr(en, "Kense Home", "Kense 官网"), "</a></li>",
                 "<li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言"), "</a></li>",
-                "<li><a href=\"", prefix, "/kwork/\">KWork</a></li>",
+                "<li><a href=\"", prefix, "/kgame/\">KGame</a></li>",
                 "<li><a href=\"", prefix, "/docs/kstudio/\">KStudio</a></li>",
                 "<li><a href=\"", prefix, "/docs/\">", tr(en, "All Product Docs", "全部产品文档"), "</a></li>",
                 "</ul></div>",
@@ -360,7 +361,7 @@ fn shell_wrap(
     appearance_js: const u8[:],
 ) -> u8[>..] {
     let kui_landing = kind == SiteKind.Kui && title == "KUI";
-    let landing = kui_landing || kind == SiteKind.Kwork;
+    let landing = kui_landing || kind == SiteKind.Kgame;
     let esc_desc = esc(description);
     let esc_canon = esc(canonical);
     let esc_title = esc(title);

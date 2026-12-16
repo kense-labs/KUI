@@ -591,10 +591,10 @@ html[lang^="en"] .kense-home {
 }
 
 :is(
-    [data-domain="kwork"],
-    [data-belt-item="kwork"],
-    [data-hint-domain="kwork"],
-    [data-pop-domain="kwork"]
+    [data-domain="kgame"],
+    [data-belt-item="kgame"],
+    [data-hint-domain="kgame"],
+    [data-pop-domain="kgame"]
   ) {
   --domain-bg: #f1ecfe;
   --domain-ink: #3c168a;
@@ -687,10 +687,10 @@ html[data-theme="dark"]
 
 html[data-theme="dark"]
   :is(
-    [data-domain="kwork"],
-    [data-belt-item="kwork"],
-    [data-hint-domain="kwork"],
-    [data-pop-domain="kwork"]
+    [data-domain="kgame"],
+    [data-belt-item="kgame"],
+    [data-hint-domain="kgame"],
+    [data-pop-domain="kgame"]
   ) {
   --domain-bg: #251b3d;
   --domain-ink: #d0bcff;
