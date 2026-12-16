@@ -29,8 +29,8 @@
       "navTitle": { "zh": "概述", "en": "Overview" },
       "title": { "zh": "概述", "en": "Overview" },
       "lead": {
-        "zh": "KUI 是 **100% 使用 K 语言（`k v0.4.1`）**并基于官方 **`kense-labs/KGPUI v1.1.2`** 构建的跨端 GPU 原生界面组件库：同一份组件源码覆盖 macOS Metal、Windows Direct3D 12、Linux Vulkan 原生桌面与浏览器实时交互预览，内置 **397 个组件**、**37 大分类**与 **46 套完整整屏模板**。",
-        "en": "KUI is a cross-platform GPU-native UI library written **100% in pure K (`k v0.4.1`)** on top of official **`kense-labs/KGPUI v1.1.2`**. One K codebase ships to macOS Metal, Windows Direct3D 12, Linux Vulkan, and live browser previews with **397 controls**, **37 categories**, and **46 full-screen templates**."
+        "zh": "KUI 是 **100% 使用 K 语言（`k v0.8.1`）**并基于官方 **`kense-labs/KGPUI v1.1.2`** 构建的跨端 GPU 原生界面组件库：同一份组件源码覆盖 macOS Metal、Windows Direct3D 12、Linux Vulkan 原生桌面与浏览器实时交互预览，内置 **397 个组件**、**37 大分类**与 **46 套完整整屏模板**。",
+        "en": "KUI is a cross-platform GPU-native UI library written **100% in pure K (`k v0.8.1`)** on top of official **`kense-labs/KGPUI v1.1.2`**. One K codebase ships to macOS Metal, Windows Direct3D 12, Linux Vulkan, and live browser previews with **397 controls**, **37 categories**, and **46 full-screen templates**."
       },
       "blocks": [
         {
@@ -61,7 +61,7 @@
               "blocks": [
                 {
                   "type": "p",
-                  "text": { "zh": "像 shadcn 一样把官方 `k.kcl (`kense-labs/KGPUI`)`、主题令牌与所需组件源码直接拷贝进你的 K 工程，拥有 100% 代码控制权并自动解析组件间依赖：", "en": "Copy official `k.kcl (`kense-labs/KGPUI`)`, theme tokens, and selected components directly into your repository with automatic dependency resolution and full code ownership:" }
+                  "text": { "zh": "像 shadcn 一样通过 `k.kcl` 引入官方 `kense-labs/KGPUI` 并将主题令牌与所需组件源码直接拷贝进你的 K 工程，拥有 100% 代码控制权并自动解析组件间依赖：", "en": "Declare official `kense-labs/KGPUI` in `k.kcl` and copy theme tokens and selected components directly into your repository with automatic dependency resolution and full code ownership:" }
                 },
                 {
                   "type": "code",
@@ -73,7 +73,7 @@
                 },
                 {
                   "type": "p",
-                  "text": { "zh": "查看完整主题配置与自定义说明，请访问 [KUI 安装详解 →]({prefix}/kui/docs/installation/) 或继续阅读 [快速入门 →]({prefix}/docs/kui/quickstart/)。", "en": "See [KUI Installation Guide →]({prefix}/kui/docs/installation/) or continue to [Quickstart →]({prefix}/docs/kui/quickstart/)." }
+                  "text": { "zh": "继续阅读 [快速入门与安装详解 →]({prefix}/docs/kui/quickstart/) 或查看 [KGPUI 架构说明 →]({prefix}/docs/kui/architecture/)。", "en": "Continue to [Quickstart & Installation →]({prefix}/docs/kui/quickstart/) or read [KGPUI Architecture →]({prefix}/docs/kui/architecture/)." }
                 }
               ]
             },
@@ -85,8 +85,8 @@
                   "lang": "toml",
                   "title": { "zh": "k.kcl", "en": "k.kcl" },
                   "code": {
-                    "zh": "dependencies {\n    kgpui = { path = \"k.kcl (`kense-labs/KGPUI`)\" }\n    kui   = { path = \"registry\" }\n}",
-                    "en": "dependencies {\n    kgpui = { path = \"k.kcl (`kense-labs/KGPUI`)\" }\n    kui   = { path = \"registry\" }\n}"
+                    "zh": "dependencies {\n    kgpui = { git = \"https://github.com/kense-labs/KGPUI\", tag = \"v1.1.2\" }\n    kui   = { path = \"registry\" }\n}",
+                    "en": "dependencies {\n    kgpui = { git = \"https://github.com/kense-labs/KGPUI\", tag = \"v1.1.2\" }\n    kui   = { path = \"registry\" }\n}"
                   }
                 },
                 {

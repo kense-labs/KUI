@@ -2,7 +2,7 @@
   "id": "klang",
   "name": { "zh": "K 语言", "en": "K Language" },
   "tagline": { "zh": "100% 自举、全仓零 C++ 的内存安全系统编程语言", "en": "100% Self-Hosted, Zero-C++ Memory-Safe Systems Language" },
-  "version": "v0.4.1",
+  "version": "v0.8.1",
   "repo": "https://github.com/kense-labs/klang",
   "homeUrl": "https://kense-labs.github.io/klang/",
   "groups": [

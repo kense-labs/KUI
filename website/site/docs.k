@@ -346,12 +346,16 @@ fn docs_description(db: const DocsDb&, section: const u8[:], en: bool) -> u8[>..
 }
 
 fn docs_route(section: const u8[:], en: bool) -> u8[>..] {
+    let site_prefix = if en { "/en" } else { "" };
     let prefix = if en { "/en/kui" } else { "/kui" };
-    if section == "library" || section == "docs" || section == "ai" {
-        return str(prefix, "/", section, "/");
+    if section == "docs" {
+        return str(site_prefix, "/docs/kui/");
     }
     if section == "installation" {
-        return str(prefix, "/docs/installation/");
+        return str(site_prefix, "/docs/kui/quickstart/");
+    }
+    if section == "library" || section == "ai" {
+        return str(prefix, "/", section, "/");
     }
     str(prefix, "/components/", section, "/")
 }

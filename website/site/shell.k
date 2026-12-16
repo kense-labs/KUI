@@ -264,7 +264,7 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
                 "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar ", cls, "\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><div class=\"brand-split\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"", tr(en, "Kense home", "返回 Kense 首页"), "\">", shell_mark(), "</a><a class=\"brand-product wordmark\" href=\"", prefix, "/kui/\">KUI</a></div></div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn, dev_btn,
                 "<a class=\"company-nav-link\" data-nav=\"library\" href=\"", prefix, "/kui/library/\">", tr(en, "Library", "组件总览"), "</a>",
                 "<a class=\"company-nav-link\" data-nav=\"components\" href=\"", prefix, "/kui/components/button/\">", tr(en, "Components", "组件"), "</a>",
-                "<a class=\"company-nav-link\" data-nav=\"docs\" href=\"", prefix, "/kui/docs/\">", tr(en, "Docs", "文档"), "</a>",
+                "<a class=\"company-nav-link\" data-nav=\"docs\" href=\"", prefix, "/docs/kui/\">", tr(en, "Docs", "文档"), "</a>",
                 "<a class=\"company-nav-link\" href=\"", prefix, "/kui/ai/\">", tr(en, "AI guide", "AI 接入"), "</a>", menus,
                 "</nav><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs/KUI\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
@@ -284,14 +284,14 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
                 "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/\">", shell_mark(), "<span>Kense</span></a><p class=\"footer-company-tagline\">", tr(en, "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, desktop agents, and cross-platform UI.", "做系统编程语言、算力调度、AI 流量网关、微虚拟机沙箱、桌面 Agent 与跨端 UI 软件。"), "</p></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Core Products", "核心产品"), "</h2><ul><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"", prefix, "/#products-kstudio\">KStudio</a></li><li><a href=\"", prefix, "/kwork/\">KWork</a></li><li><a href=\"", prefix, "/kui/\">KUI</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Systems & Runtime", "语言、网关与沙箱"), "</h2><ul><li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言"), "</a></li><li><a href=\"", prefix, "/#products-krun\">KRun</a></li><li><a href=\"https://kense-labs.github.io/kfik/\">Kfik</a></li><li><a href=\"", prefix, "/docs/\">", tr(en, "Documentation Hub", "产品文档中心"), "</a></li></ul></div>",
-                "<div class=\"footer-company-col\"><h2>", tr(en, "KUI & Developers", "界面与开发者"), "</h2><ul><li><a href=\"", prefix, "/kui/components/button/\">", comp, "</a></li><li><a href=\"", prefix, "/kui/docs/installation/\">", tr(en, "KUI Installation", "KUI 安装指南"), "</a></li><li><a href=\"", prefix, "/kui/ai/\">", tr(en, "Coding-Agent Guide", "Agent 接入说明"), "</a></li><li><a href=\"/llms.txt\">llms.txt</a></li></ul></div>",
+                "<div class=\"footer-company-col\"><h2>", tr(en, "KUI & Developers", "界面与开发者"), "</h2><ul><li><a href=\"", prefix, "/kui/components/button/\">", comp, "</a></li><li><a href=\"", prefix, "/docs/kui/quickstart/\">", tr(en, "KUI Installation", "KUI 安装指南"), "</a></li><li><a href=\"", prefix, "/kui/ai/\">", tr(en, "Coding-Agent Guide", "Agent 接入说明"), "</a></li><li><a href=\"/llms.txt\">llms.txt</a></li></ul></div>",
                 "</div><div class=\"footer-company-legal\"><span>© Kense</span><a href=\"", prefix, "/docs/\">", tr(en, "Documentation", "产品文档中心"), "</a></div></div></footer>"
             );
         },
         Kwork => {
             return str(
                 "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/kwork/\">", shell_mark(), "<span>KWork</span></a><p class=\"footer-company-tagline\">", tr(en, "Native desktop workbench for coding agents, unified Git diffs, offline Whisper dictation, and embedded Office.", "基于 KUI 构建的原生编程智能体工作台，集同屏 Git Diff、离线语音听写与原生 Office 套件于一体。"), "</p></div>",
-                "<div class=\"footer-company-col\"><h2>KWork</h2><ul><li><a href=\"", prefix, "/kwork/download/\">", tr(en, "Download App", "下载客户端"), "</a></li><li><a href=\"", prefix, "/kwork/#live\">", tr(en, "Live Workbench", "实时工作台"), "</a></li><li><a href=\"", prefix, "/kwork/#harnesses\">", tr(en, "Supported Agents", "支持的编程智能体"), "</a></li><li><a href=\"https://github.com/kense-labs/kwork/releases\" target=\"_blank\" rel=\"noreferrer\">", tr(en, "GitHub Releases", "版本发布记录"), "</a></li></ul></div>",
+                "<div class=\"footer-company-col\"><h2>KWork</h2><ul><li><a href=\"", prefix, "/docs/kwork/\">", tr(en, "KWork Docs", "KWork 文档"), "</a></li><li><a href=\"", prefix, "/kwork/download/\">", tr(en, "Download App", "下载客户端"), "</a></li><li><a href=\"", prefix, "/kwork/#live\">", tr(en, "Live Workbench", "实时工作台"), "</a></li><li><a href=\"https://github.com/kense-labs/kwork/releases\" target=\"_blank\" rel=\"noreferrer\">", tr(en, "GitHub Releases", "版本发布记录"), "</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Open Source", "开源仓库"), "</h2><ul><li><a href=\"https://github.com/kense-labs/kwork\" target=\"_blank\" rel=\"noreferrer\">kense-labs/kwork</a></li><li><a href=\"https://github.com/kense-labs/Kar\" target=\"_blank\" rel=\"noreferrer\">kense-labs/Kar</a></li><li><a href=\"", prefix, "/kui/\">KUI</a></li><li><a href=\"/assets/kwork/LICENSE-ACP\">", tr(en, "Agent Icon Notices", "智能体图标声明"), "</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>Kense</h2><ul><li><a href=\"", prefix, "/\">", tr(en, "Kense Home", "Kense 官网首页"), "</a></li><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"", prefix, "/#products-kstudio\">KStudio</a></li><li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言"), "</a></li></ul></div>",
                 "</div><div class=\"footer-company-legal\"><span>© Kense · MIT</span><a href=\"", prefix, "/\">", tr(en, "Kense Home", "Kense 官网首页"), "</a></div></div></footer>"
@@ -313,10 +313,10 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
                 "<li><a href=\"", prefix, "/kui/components/glow-keyboard/\">", tr(en, "Illustrations & Motion", "插画与动效"), "</a></li>",
                 "</ul></div>",
                 "<div class=\"footer-kui-col\"><h2>", tr(en, "Docs", "文档"), "</h2><ul>",
-                "<li><a href=\"", prefix, "/kui/docs/\">", tr(en, "Introduction", "组件库介绍"), "</a></li>",
-                "<li><a href=\"", prefix, "/kui/docs/installation/\">", tr(en, "Installation & CLI", "安装与 CLI"), "</a></li>",
+                "<li><a href=\"", prefix, "/docs/kui/\">", tr(en, "Overview", "KUI 概览"), "</a></li>",
+                "<li><a href=\"", prefix, "/docs/kui/quickstart/\">", tr(en, "Quickstart & CLI", "安装与快速入门"), "</a></li>",
+                "<li><a href=\"", prefix, "/docs/kui/architecture/\">", tr(en, "KGPUI Architecture", "KGPUI 架构文档"), "</a></li>",
                 "<li><a href=\"", prefix, "/kui/ai/\">", tr(en, "AI Agent Guide", "AI 接入指南"), "</a></li>",
-                "<li><a href=\"", prefix, "/docs/kui/\">", tr(en, "KGPUI Architecture", "KGPUI 架构文档"), "</a></li>",
                 "<li><a href=\"/llms.txt\">llms.txt</a></li>",
                 "</ul></div>",
                 "<div class=\"footer-kui-col\"><h2>", tr(en, "Kense", "Kense 生态"), "</h2><ul>",

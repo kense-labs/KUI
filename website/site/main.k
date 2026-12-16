@@ -351,10 +351,10 @@ fn main() {
         );
         total_pages += 1;
 
-        // KUI guide routes (library, docs, installation, ai)
-        let guide_routes: (const u8[:])[4] = ["kui/library", "kui/docs", "kui/docs/installation", "kui/ai"];
-        let guide_secs: (const u8[:])[4] = ["library", "docs", "installation", "ai"];
-        for gi in 0..4 {
+        // KUI guide routes (library, ai); legacy kui/docs/* redirect to unified /docs/kui/
+        let guide_routes: (const u8[:])[2] = ["kui/library", "kui/ai"];
+        let guide_secs: (const u8[:])[2] = ["library", "ai"];
+        for gi in 0..2 {
             let sec = guide_secs[gi];
             write_route_page(
                 base, guide_routes[gi], kui_site::docs_page(db, sec, en, rev),
@@ -377,11 +377,11 @@ fn main() {
             total_pages += 1;
         }
 
-        // Legacy & convenience redirects
+        // Legacy & convenience redirects (unifies /kui/docs/* -> /docs/kui/* single source of truth)
         let prefix = if en { "/en" } else { "" };
-        let redir_from: (const u8[:])[6] = ["docs/installation", "library", "components", "kui/components", "components/button", "ai"];
-        let redir_to: (const u8[:])[6] = ["kui/docs/installation", "kui/library", "kui/library", "kui/library", "kui/components/button", "kui/ai"];
-        for ri in 0..6 {
+        let redir_from: (const u8[:])[8] = ["kui/docs", "kui/docs/installation", "docs/installation", "library", "components", "kui/components", "components/button", "ai"];
+        let redir_to: (const u8[:])[8] = ["docs/kui", "docs/kui/quickstart", "docs/kui/quickstart", "kui/library", "kui/library", "kui/library", "kui/components/button", "kui/ai"];
+        for ri in 0..8 {
             let href = str(prefix, "/", redir_to[ri], "/");
             let rhtml = str("<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=\"0;url=", href, "\"><link rel=canonical href=\"", href, "\"><a href=\"", href, "\">KUI</a>");
             put_file(kui_catalog::path_join(base, str(redir_from[ri], "/index.html")), rhtml);
