@@ -88,60 +88,59 @@ fn glyph_svg(g: Glyph) -> const u8[:] {
         Check => "<path d=\"M3 12 L9 18 L21 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Close => "<path d=\"M5 5 L19 19 M5 19 L19 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Menu => "<path d=\"M3 6 L21 6 M3 12 L21 12 M3 18 L21 18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Play => "<path d=\"M6 3 L21 12 L6 21 L6 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Play => "<path d=\"M6 4 L20 12 L6 20 Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Pause => "<path d=\"M8 4 L8 20 M16 4 L16 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Plus => "<path d=\"M4 12 L20 12 M12 4 L12 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Minus => "<path d=\"M4 12 L20 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Copy => "<path d=\"M8 7 L21 7 L21 21 L8 21 L8 7 M4 16 L3 16 L3 3 L16 3 L16 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Link => "<path d=\"M10 15 L8 17 L6 18 L4 17 L3 15 L3 13 L8 8 L10 8 M14 9 L16 7 L18 6 L20 7 L21 9 L21 11 L16 16 L14 16 M8 15 L16 8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Archive => "<path d=\"M3 4 L21 4 L21 9 L3 9 L3 4 M5 10 L5 21 L19 21 L19 10 M10 12 L14 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Undo => "<path d=\"M3 5 L3 11 L9 11 M3 11 L7 7 L12 6 L16 7 L19 10 L20 14 L19 17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Redo => "<path d=\"M21 5 L21 11 L15 11 M21 11 L17 7 L12 6 L8 7 L5 10 L4 14 L5 17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Comment => "<path d=\"M3 4 L21 4 L21 17 L10 17 L4 21 L4 17 L3 17 L3 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Mic => "<path d=\"M12 2 L14.1 2.8 L15 5 L15 11 L14.1 13.2 L12 14 L9.9 13.2 L9 11 L9 5 L9.9 2.8 L12 2 M5 10 L5 11 L5.8 14.2 L8.5 17 L12 18 L15.5 17 L18.2 14.2 L19 11 L19 10 M12 18 L12 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Search => "<path d=\"M17 10 L16.47 12.68 L14.95 14.95 L12.68 16.47 L10 17 L7.32 16.47 L5.05 14.95 L3.53 12.68 L3 10 L3.53 7.32 L5.05 5.05 L7.32 3.53 L10 3 L12.68 3.53 L14.95 5.05 L16.47 7.32 L17 10 M14.95 14.95 L22 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Copy => "<rect x=\"8\" y=\"8\" width=\"13\" height=\"13\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></rect><path d=\"M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Link => "<path d=\"M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.2 4.2 0 0 0-6-6L11.5 6.5M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.2 4.2 0 0 0 6 6l1.7-1.7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Archive => "<rect x=\"3\" y=\"4\" width=\"18\" height=\"5\" rx=\"1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></rect><path d=\"M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Undo => "<path d=\"M4 7v5h5M4.5 11.8A7.5 7.5 0 1 1 7.2 19.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Redo => "<path d=\"M20 7v5h-5M19.5 11.8A7.5 7.5 0 1 0 16.8 19.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Comment => "<path d=\"M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Mic => "<rect x=\"9\" y=\"2.5\" width=\"6\" height=\"11\" rx=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></rect><path d=\"M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4.5M9 21.5h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Search => "<circle cx=\"10.5\" cy=\"10.5\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></circle><path d=\"M15.6 15.6L21 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Slash => "<path d=\"M3 3 L21 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        ZoomIn => "<path d=\"M17 10 L16.47 12.68 L14.95 14.95 L12.68 16.47 L10 17 L7.32 16.47 L5.05 14.95 L3.53 12.68 L3 10 L3.53 7.32 L5.05 5.05 L7.32 3.53 L10 3 L12.68 3.53 L14.95 5.05 L16.47 7.32 L17 10 M14.95 14.95 L22 22 M7 10 L13 10 M10 7 L10 13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        ZoomOut => "<path d=\"M17 10 L16.47 12.68 L14.95 14.95 L12.68 16.47 L10 17 L7.32 16.47 L5.05 14.95 L3.53 12.68 L3 10 L3.53 7.32 L5.05 5.05 L7.32 3.53 L10 3 L12.68 3.53 L14.95 5.05 L16.47 7.32 L17 10 M14.95 14.95 L22 22 M7 10 L13 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        ZoomIn => "<circle cx=\"10.5\" cy=\"10.5\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></circle><path d=\"M15.6 15.6L21 21M7.5 10.5h6M10.5 7.5v6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        ZoomOut => "<circle cx=\"10.5\" cy=\"10.5\" r=\"7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></circle><path d=\"M15.6 15.6L21 21M7.5 10.5h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Fit => "<path d=\"M3 8 L3 3 L8 3 M16 3 L21 3 L21 8 M21 16 L21 21 L16 21 M8 21 L3 21 L3 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Lock => "<path d=\"M4 10 L20 10 L20 21 L4 21 L4 10 M7 10 L7 7 L8 4 L11 3 L14 3 L17 5 L17 10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        // Two concentric rings, each closed at the rightmost of 40 intervals.
-        Eye => "<path d=\"M22.0000 12.0000 L21.8769 12.9386 L21.5106 13.8541 L20.9101 14.7239 L20.0902 15.5267 L19.0711 16.2426 L17.8779 16.8541 L16.5399 17.3460 L15.0902 17.7063 L13.5643 17.9261 L12.0000 18.0000 L10.4357 17.9261 L8.9098 17.7063 L7.4601 17.3460 L6.1221 16.8541 L4.9289 16.2426 L3.9098 15.5267 L3.0899 14.7239 L2.4894 13.8541 L2.1231 12.9386 L2.0000 12.0000 L2.1231 11.0614 L2.4894 10.1459 L3.0899 9.2761 L3.9098 8.4733 L4.9289 7.7574 L6.1221 7.1459 L7.4601 6.6540 L8.9098 6.2937 L10.4357 6.0739 L12.0000 6.0000 L13.5643 6.0739 L15.0902 6.2937 L16.5399 6.6540 L17.8779 7.1459 L19.0711 7.7574 L20.0902 8.4733 L20.9101 9.2761 L21.5106 10.1459 L21.8769 11.0614 L22.0000 12.0000 M15.0000 12.0000 L14.9631 12.4693 L14.8532 12.9271 L14.6730 13.3620 L14.4271 13.7634 L14.1213 14.1213 L13.7634 14.4271 L13.3620 14.6730 L12.9271 14.8532 L12.4693 14.9631 L12.0000 15.0000 L11.5307 14.9631 L11.0729 14.8532 L10.6380 14.6730 L10.2366 14.4271 L9.8787 14.1213 L9.5729 13.7634 L9.3270 13.3620 L9.1468 12.9271 L9.0369 12.4693 L9.0000 12.0000 L9.0369 11.5307 L9.1468 11.0729 L9.3270 10.6380 L9.5729 10.2366 L9.8787 9.8787 L10.2366 9.5729 L10.6380 9.3270 L11.0729 9.1468 L11.5307 9.0369 L12.0000 9.0000 L12.4693 9.0369 L12.9271 9.1468 L13.3620 9.3270 L13.7634 9.5729 L14.1213 9.8787 L14.4271 10.2366 L14.6730 10.6380 L14.8532 11.0729 L14.9631 11.5307 L15.0000 12.0000\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Pin => "<path d=\"M8 3 L19 3 L17 6 L17 11 L20 15 L6 15 L9 10 L9 6 L8 3 M13 15 L10 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Lock => "<rect x=\"4\" y=\"10\" width=\"16\" height=\"11\" rx=\"2.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></rect><path d=\"M8 10V7a4 4 0 0 1 8 0v3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Eye => "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path><circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle>",
+        Pin => "<path d=\"M8 3 L19 3 L17 6 L17 11 L20 15 L6 15 L9 10 L9 6 Z M13 15 L10 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Trash => "<path d=\"M3 6 L21 6 M8 6 L9 3 L15 3 L16 6 M5 7 L6 21 L18 21 L19 7 M10 10 L10 17 M14 10 L14 17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Clock => "<path d=\"M21 12 L20.31 15.44 L18.36 18.36 L15.44 20.31 L12 21 L8.56 20.31 L5.64 18.36 L3.69 15.44 L3 12 L3.69 8.56 L5.64 5.64 L8.56 3.69 L12 3 L15.44 3.69 L18.36 5.64 L20.31 8.56 L21 12 M12 6 L12 12 L16 14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Clock => "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></circle><path d=\"M12 6.5V12l3.5 2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
         Download => "<path d=\"M12 3 L12 15 M7 10 L12 15 L17 10 M3 16 L3 21 L21 21 L21 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Edit => "<path d=\"M4 16 L16 4 L20 8 L8 20 L3 21 L4 16 M13 7 L17 11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Globe => "<path d=\"M21 12 L20.31 15.44 L18.36 18.36 L15.44 20.31 L12 21 L8.56 20.31 L5.64 18.36 L3.69 15.44 L3 12 L3.69 8.56 L5.64 5.64 L8.56 3.69 L12 3 L15.44 3.69 L18.36 5.64 L20.31 8.56 L21 12 M3 12 L21 12 M12 3 L8 7 L7 12 L8 17 L12 21 L16 17 L17 12 L16 7 L12 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Save => "<path d=\"M3 3 L17 3 L21 7 L21 21 L3 21 L3 3 M7 4 L7 9 L16 9 L16 4 M7 20 L7 14 L17 14 L17 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Sun => "<path d=\"M17 12 L16.62 13.91 L15.54 15.54 L13.91 16.62 L12 17 L10.09 16.62 L8.46 15.54 L7.38 13.91 L7 12 L7.38 10.09 L8.46 8.46 L10.09 7.38 L12 7 L13.91 7.38 L15.54 8.46 L16.62 10.09 L17 12 M12 1 L12 4 M12 20 L12 23 M1 12 L4 12 M20 12 L23 12 M4 4 L6 6 M18 18 L20 20 M4 20 L6 18 M18 6 L20 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Moon => "<path d=\"M17 16 L20 15 L22 13 L21 17 L18 20 L14 22 L10 22 L6 20 L3 17 L2 12 L3 8 L6 4 L10 2 L9 5 L9 9 L11 13 L14 15 L17 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Bell => "<path d=\"M3 18 L5 15 L6 8 L8 5 L12 4 L16 5 L18 8 L19 15 L21 18 L3 18 M10 21 L12 22 L14 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        BellOff => "<path d=\"M3 18 L5 15 L6 8 M10 4 L14 4 L17 7 L19 15 M21 18 L3 18 M10 21 L12 22 L14 21 M2 2 L22 22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Heart => "<path d=\"M12 21 L3 12 L2 8 L3 5 L6 3 L9 3 L12 6 L15 3 L18 3 L21 5 L22 8 L21 12 L12 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        User => "<path d=\"M13 7 L12.7 8.53 L11.83 9.83 L10.53 10.7 L9 11 L7.47 10.7 L6.17 9.83 L5.3 8.53 L5 7 L5.3 5.47 L6.17 4.17 L7.47 3.3 L9 3 L10.53 3.3 L11.83 4.17 L12.7 5.47 L13 7 M2 21 L3 17 L6 14 L12 14 L15 17 M19 9 L19 15 M16 12 L22 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Folder => "<path d=\"M2 6 L9 6 L11 8 L22 8 L20 20 L3 20 L2 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        FolderKanban => "<path d=\"M4 4 L8.5 4 L9.5 4.4 L11.5 7 L20 7 L21.4 7.6 L22 9 L22 19 L21.4 20.4 L20 21 L4 21 L2.6 20.4 L2 19 L2 6 L2.6 4.6 L4 4 M8 10.5 L8 15.5 M12 10.5 L12 13 M16 10.5 L16 17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        ClosedFolder => "<path d=\"M4 4 L8.5 4 L9.5 4.4 L11.5 7 L20 7 L21.4 7.6 L22 9 L22 19 L21.4 20.4 L20 21 L4 21 L2.6 20.4 L2 19 L2 6 L2.6 4.6 L4 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        FolderCheck => "<path d=\"M4 4 L8.5 4 L9.5 4.4 L11.5 7 L20 7 L21.4 7.6 L22 9 L22 19 L21.4 20.4 L20 21 L4 21 L2.6 20.4 L2 19 L2 6 L2.6 4.6 L4 4 M8 14 L10.8 16.8 L16.4 11.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        HelpCircle => "<path d=\"M12 2 L15.8 2.8 L19.1 4.9 L21.2 8.2 L22 12 L21.2 15.8 L19.1 19.1 L15.8 21.2 L12 22 L8.2 21.2 L4.9 19.1 L2.8 15.8 L2 12 L2.8 8.2 L4.9 4.9 L8.2 2.8 L12 2 M9.1 9.3 L9.7 7.8 L11 7.1 L13 7.2 L14.4 8.1 L14.9 9.4 L14.4 10.9 L12.6 12.1 L12 13.3 M12 16.4 L12 16.9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        FileText => "<path d=\"M6 2 L14 2 L20 8 L20 20 L19.5 21.4 L18 22 L6 22 L4.6 21.5 L4 20 L4 4 L4.5 2.6 L6 2 M14 2.5 L14 7 L14.3 8 L15.3 8.5 L19.5 8.5 M7.5 8.5 L10.5 8.5 M7.5 12.5 L16.5 12.5 M7.5 16.5 L16.5 16.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        SmilePlus => "<path d=\"M19 11 L19 14 L17 18 L13 20 L9 20 L5 18 L3 14 L3 10 L5 6 L9 4 L12 4 M7 10 L8 10 M13 10 L14 10 M7 14 L9 16 L12 16 L14 14 M18 2 L18 8 M15 5 L21 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Celebrate => "<path d=\"M3 21 L7 9 L15 17 L3 21 M6 14 L10 18 M10 6 L12 3 M15 10 L18 7 L20 7 M16 14 L21 13 M15 3 L16 4 L15 7 M20 3 L21 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Like => "<path d=\"M3 10 L7 10 L7 21 L3 21 L3 10 M7 11 L11 7 L12 3 L14 3 L15 5 L14 10 L20 10 L21 12 L19 20 L17 21 L11 21 L7 19\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Bulb => "<path d=\"M9 17 L8 15 L6 12 L5.5 9 L6 6 L8.5 3.5 L12 2.5 L15.5 3.5 L18 6 L18.5 9 L18 12 L16 15 L15 17 L9 17 M9 19 L15 19 M10 21 L14 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Curious => "<path d=\"M7 5 L10 3 L14 3 L17 5 L18 8 L17 10 L13 13 L12 15 M12 18 L12 19 M4 5 L2 9 L2 14 L4 18 L8 21 L13 22 L18 20 L21 16 L22 11 L21 8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Rocket => "<path d=\"M5 14 L8 9 L13 5 L17 3 L21 3 L21 7 L19 12 L14 17 L10 19 L5 14 M7 10 L4 10 L2 14 L5 14 M14 16 L14 20 L10 22 L10 19 M6 18 L3 21 M14 7 L16 7 L17 9 L16 10 L14 10 L13 9 L14 7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Monitor => "<path d=\"M3 4 L21 4 L21 16 L3 16 L3 4 M12 16 L12 20 M8 21 L16 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Settings => "<path d=\"M9 3 L14 3 L15 6 L18 6 L20 9 L18.5 12 L20 15 L18 18 L15 18 L14 21 L9 21 L8 18 L5 18 L3 15 L5 12 L3 9 L5 6 L8 6 L9 3 M9 11 L10 9 L13 9 L15 11 L15 13 L13 15 L10 15 L9 13 L9 11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Card => "<path d=\"M2 5 L22 5 L22 19 L2 19 L2 5 M2 10 L22 10 M6 15 L10 15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        LogOut => "<path d=\"M9 3 L4 3 L4 21 L9 21 M10 12 L21 12 M16 7 L21 12 L16 17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Spinner => "<path d=\"M12 3 L16 4 L19 7 L21 11 L21 14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Edit => "<path d=\"M4 16 L16 4 L20 8 L8 20 L3 21 Z M13 7 L17 11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Globe => "<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle><ellipse cx=\"12\" cy=\"12\" rx=\"4.2\" ry=\"9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></ellipse><path d=\"M3 12h18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path>",
+        Save => "<path d=\"M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M7 3v6h9V3 M7 21v-7h10v7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Sun => "<circle cx=\"12\" cy=\"12\" r=\"4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Moon => "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Bell => "<path d=\"M18 9a6 6 0 0 0-12 0c0 5-2 6.8-2.8 7.8h17.6C20 15.8 18 14 18 9Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path><path d=\"M10.2 20a2.1 2.1 0 0 0 3.6 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        BellOff => "<path d=\"M8.6 4.2A6 6 0 0 1 18 9c0 3 .8 5 1.6 6.2M6 9c0 5-2 6.8-2.8 7.8H16M10.2 20a2.1 2.1 0 0 0 3.6 0M3 3l18 18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Heart => "<path d=\"M12 20.6C12 20.6 3.5 15.1 3.5 8.8A4.7 4.7 0 0 1 12 6.1a4.7 4.7 0 0 1 8.5 2.7c0 6.3-8.5 11.8-8.5 11.8Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        User => "<circle cx=\"9.5\" cy=\"7.5\" r=\"3.8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle><path d=\"M3 20.5c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5M19 9v6M16 12h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Folder => "<path d=\"M3 6a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2v9.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        FolderKanban => "<path d=\"M3 6a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2v9.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z M8 10.5v5M12 10.5v2.5M16 10.5v6.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        ClosedFolder => "<path d=\"M3 6a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2v9.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        FolderCheck => "<path d=\"M3 6a2 2 0 0 1 2-2h4.2l2 2.4H19a2 2 0 0 1 2 2v9.6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z M8.5 14l2.5 2.5 5-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        HelpCircle => "<circle cx=\"12\" cy=\"12\" r=\"9.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle><path d=\"M9.2 9.2a2.8 2.8 0 0 1 5.4.9c0 1.9-2.6 2.5-2.6 3.7M12 17.2v.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        FileText => "<path d=\"M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z M14 2v6h6M8 12.5h8M8 16.5h8M8 8.5h3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        SmilePlus => "<path d=\"M20.4 13.5A8.5 8.5 0 1 1 11.5 3.6M8.5 10.2h.2M14.5 10.2h.2M8.2 14.5a4.5 4.5 0 0 0 6.6 0M18 3v6M15 6h6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Celebrate => "<path d=\"M3 21 L7 9 L15 17 Z M6 14 L10 18 M10 6 L12 3 M15 10 L18 7 L20 7 M16 14 L21 13 M15 3 L16 4 L15 7 M20 3 L21 3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Like => "<path d=\"M3 10h4v11H3Z M7 11l4-7a2 2 0 0 1 3 1.8V10h5.2a2 2 0 0 1 1.9 2.4l-1.5 6.8A2 2 0 0 1 17.6 21H7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Bulb => "<path d=\"M9 17.5v-1.2c0-.9-.6-1.7-1.3-2.4a6 6 0 1 1 8.6 0c-.7.7-1.3 1.5-1.3 2.4v1.2Z M9.5 20h5M10.5 22h3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Curious => "<circle cx=\"12\" cy=\"12\" r=\"9.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle><path d=\"M9.2 9.2a2.8 2.8 0 0 1 5.4.9c0 1.9-2.6 2.5-2.6 3.7M12 17.2v.3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Rocket => "<path d=\"M5 14 L8 9 L13 5 L17 3 L21 3 L21 7 L19 12 L14 17 L10 19 Z M7 10 L4 10 L2 14 L5 14 M14 16 L14 20 L10 22 L10 19 M6 18 L3 21\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path><circle cx=\"15\" cy=\"8.5\" r=\"1.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"></circle>",
+        Monitor => "<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></rect><path d=\"M12 16v4M8 20h8\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path>",
+        Settings => "<circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></circle><path d=\"M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Card => "<rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"></rect><path d=\"M2 10h20M6 15h4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path>",
+        LogOut => "<path d=\"M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M10 12h11M16 7l5 5-5 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Spinner => "<path d=\"M12 3a9 9 0 0 1 9 9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"></path>",
         Alert => "<path d=\"M12 4 L12 14 M12 19 L12 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Book => "<path d=\"M3 4 L10 4 L12 6 L14 4 L21 4 L21 19 L14 19 L12 21 L10 19 L3 19 L3 4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Plane => "<path d=\"M17.8 19.2 L16 11 L19.5 7.5 L21 5 L21 3 L19 4 L16.5 5.5 L13 8 L4.8 6.2 L4 7 L9 12 L7 15 L4 15 L3 16 L6 18 L8 21 L9 20 L9 17 L12 15 L16.3 20.3 L17.8 19.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Wallet => "<path d=\"M21 12 L21 7 L5 7 L5 3 L19 3 L19 7 M3 5 L3 19 L5 21 L21 21 L21 17 M18 12 L18 16 L22 16 L22 12 L18 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
-        Bag => "<path d=\"M6 2 L3.6 2.7 L3 4 L3 6 L21 6 L21 4 L20.4 2.7 L18 2 L6 2 M3 6 L3 19 L4 20.8 L6 21.6 L18 21.6 L20 20.8 L21 19 L21 6 M8.8 6 L8.8 4.6 L9.5 3.3 L12 2.6 L14.5 3.3 L15.2 4.6 L15.2 6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Book => "<path d=\"M3 5a1 1 0 0 1 1-1h6l2 2 2-2h6a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6l-2 2-2-2H4a1 1 0 0 1-1-1V5Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Plane => "<path d=\"M17.8 19.2 L16 11 L19.5 7.5 L21 5 L21 3 L19 4 L16.5 5.5 L13 8 L4.8 6.2 L4 7 L9 12 L7 15 L4 15 L3 16 L6 18 L8 21 L9 20 L9 17 L12 15 L16.3 20.3 Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Wallet => "<path d=\"M21 12V8a2 2 0 0 0-2-2H5a2 2 0 0 1 0-4h14v4M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3M18 12h4v4h-4Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
+        Bag => "<path d=\"M6 2L3 6v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z M3 6h18M16 10a4 4 0 0 1-8 0\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>",
     }
 }
 
@@ -150,34 +149,34 @@ fn glyph_icon(ui: kui_ui::Ui&, g: Glyph, size_px: f32, color: kgpui::Hsla) -> ku
 }
 
 fn glyph_spinner(ui: kui_ui::Ui&, size_px: f32, phase: f32, color: kgpui::Hsla) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     let cx = size_px * 0.5;
     let cy = size_px * 0.5;
     let r = size_px * 0.36;
     let a0 = phase * TAU;
-    pb.add_arc(cx, cy, r, a0, a0 + TAU * 31.0 / 42.0, 31);
+    pb.add_arc(cx, cy, r, a0, a0 + TAU * 31.0 / 42.0, 36);
     pb.stroke_into(dl, 1.6, color, true);
-    kui_ui::canvas_el(ui, size_px, size_px, dl.vertices)
+    kui_ui::canvas_dl_el(ui, size_px, size_px, dl)
 }
 
 fn glyph_countdown_ring(ui: kui_ui::Ui&, size_px: f32, fraction: f32, track: kgpui::Hsla, fill: kgpui::Hsla) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     let cx = size_px * 0.5;
     let cy = size_px * 0.5;
     let r = size_px * 0.40;
     let sw = max(1.8, size_px * 0.10);
-    pb.add_circle(cx, cy, r, 24);
+    pb.add_circle(cx, cy, r, 36);
     pb.stroke_into(dl, sw, track, true);
     let f = kui_ui::clamp01(fraction);
     if f > 0.005 {
         pb.reset();
         let a0 = -(PI as f32) * 0.5;
-        pb.add_arc(cx, cy, r, a0, a0 + f * TAU, 24);
+        pb.add_arc(cx, cy, r, a0, a0 + f * TAU, 36);
         pb.stroke_into(dl, sw, fill, true);
     }
-    kui_ui::canvas_el(ui, size_px, size_px, dl.vertices)
+    kui_ui::canvas_dl_el(ui, size_px, size_px, dl)
 }
 
 fn morph_mix_f(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
@@ -240,7 +239,7 @@ fn morph_mark_canvas(
     accent: kgpui::Hsla,
     surface: kgpui::Hsla,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     let t = kui_ui::clamp01(t_in);
     let sc = side / 24.0;
@@ -417,7 +416,7 @@ fn morph_mark_canvas(
             .child(kui_ui::div(ui).absolute().inset_0().opacity(t).child(glyph_icon(ui,pair_b,side,ink)));
     }
 
-    kui_ui::canvas_el(ui, side, side, dl.vertices)
+    kui_ui::canvas_dl_el(ui, side, side, dl)
 }
 
 fn glyph_morph_mark(ui: kui_ui::Ui&, from: Glyph, to: Glyph, t: f32, size_px: f32, color: kgpui::Hsla) -> kui_ui::El {
@@ -434,13 +433,13 @@ fn glyph_reveal(ui: kui_ui::Ui&, g: Glyph, side: f32, ink: kgpui::Hsla, progress
     let distance = progress*(first+second);
     let a = min(1.0,distance/first);
     let b = max(0.0,(distance-first)/second);
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     pb.move_to(kui_ui::point(3.0*unit,12.0*unit));
     pb.line_to(kui_ui::point((3.0+6.0*a)*unit,(12.0+6.0*a)*unit));
     if b > 0.0 { pb.line_to(kui_ui::point((9.0+12.0*b)*unit,(18.0-13.0*b)*unit)); }
     pb.stroke_into(dl,1.8*unit,ink,true);
-    kui_ui::canvas_el(ui,side,side,dl.vertices)
+    kui_ui::canvas_dl_el(ui,side,side,dl)
 }
 
 // Rotated Down chevron (0 rad = pointing down, PI rad = pointing up) matching Rust `glyph::transformed(Glyph::Down, ...)`.
@@ -452,11 +451,11 @@ fn glyph_chevron_rotated(ui: kui_ui::Ui&, size_px: f32, color: kgpui::Hsla, angl
     let x0, y0 = morph_rot_pt(6.0, 9.0, cx, cy, angle);
     let x1, y1 = morph_rot_pt(12.0, 15.0, cx, cy, angle);
     let x2, y2 = morph_rot_pt(18.0, 9.0, cx, cy, angle);
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     pb.move_to(kui_ui::point(x0 * sc, y0 * sc));
     pb.line_to(kui_ui::point(x1 * sc, y1 * sc));
     pb.line_to(kui_ui::point(x2 * sc, y2 * sc));
     pb.stroke_into(dl, sw, color, true);
-    kui_ui::canvas_el(ui, size_px, size_px, dl.vertices)
+    kui_ui::canvas_dl_el(ui, size_px, size_px, dl)
 }

@@ -329,7 +329,7 @@ export raw fn kui_wasm_step(req_len: i32) -> i32 {
     let slot, evicted = story_api::pick_session6(g_meta, sid_key, g_tick);
 
     var ui = kui_ui::Ui { .. };
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { vec_only: true, record_vec: true, .. };
     var last_story: u8[..64] = g_meta[slot].story;
     if !evicted { load_slot(slot, ui); }
 

@@ -754,23 +754,6 @@ function initShell() {
     }
   });
 
-  // --- Arm KUI Intro on Navigation (exact port of lib.rs arm_kui_intro) ---
-  document.addEventListener("click", (e) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = e.target?.closest?.("a[href]");
-    if (!a || (a.target && a.target !== "_self")) return;
-    let url;
-    try { url = new URL(a.href, location.href); } catch { return; }
-    if (url.hash || url.origin !== location.origin) return;
-    const dest = url.pathname;
-    if (dest === "/kui" || dest === "/kui/" || dest === "/en/kui" || dest === "/en/kui/") {
-      const cur = location.pathname;
-      if (cur.replace(/\/$/, "") !== dest.replace(/\/$/, "") && !cur.startsWith("/kui/") && !cur.startsWith("/en/kui/")) {
-        try { sessionStorage.setItem("kui:product-intro:armed", "1"); } catch {}
-      }
-    }
-  });
-
   // --- Back-to-top Button ---
   const backTop = document.querySelector("[data-back-top]");
   if (backTop) {
@@ -2073,7 +2056,7 @@ function initProductDocs() {
 }
 
 // =========================================================================
-// Arm Product Intro Animation on Cross-Section Navigation (1:1 port of lib.rs)
+// Sync Theme on Cross-Section Navigation to K Language Docs
 // =========================================================================
 
 function armProductIntros() {
@@ -2091,18 +2074,11 @@ function armProductIntros() {
     if (url.hash) return;
     const dest = url.pathname;
     if (dest === "/klang" || dest.startsWith("/klang/")) {
-      try { sessionStorage.setItem("klang:product-intro:armed", "1"); } catch {}
       try {
         const theme = localStorage.getItem("theme");
         if (theme) localStorage.setItem("k-docs-theme", theme);
       } catch {}
-      return;
     }
-    if (url.origin !== location.origin) return;
-    if (dest !== "/kui" && dest !== "/kui/" && dest !== "/en/kui" && dest !== "/en/kui/") return;
-    const cur = location.pathname || "";
-    if (cur.replace(/\/+$/, "") === dest.replace(/\/+$/, "") || cur.startsWith("/kui/") || cur.startsWith("/en/kui/")) return;
-    try { sessionStorage.setItem("kui:product-intro:armed", "1"); } catch {}
   });
 }
 
@@ -2119,11 +2095,10 @@ export default function init() {
   initDocsStage(document);
   initProductDocs();
 
-  // KUI Cover page (Affect UI–aligned layout, no little-bot, CAD entrance preserved)
+  // KUI Cover page (Affect UI–aligned layout, no little-bot, no entrance curtain)
   if (document.querySelector(".kui-cover-page")) {
     initCoverLiveTabs();
     initCoverAffectUi();
-    initCoverIntro();
   }
 
   // Kense Company home page (exact boot order of company.rs: intro + controls + guide immediately, ambient after intro)

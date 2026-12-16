@@ -42,7 +42,7 @@ function paintKuiFrame(canvas, frame, isDark) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
   const rect = canvas.getBoundingClientRect();
   const rw = Math.max(1, rect.width || 440);
   const rh = Math.max(1, rect.height || 275);
@@ -148,6 +148,52 @@ function paintKuiFrame(canvas, frame, isDark) {
           if (bb > 0.01) { ctx.beginPath(); ctx.lineWidth = bb; ctx.moveTo(op.x, op.y + op.h - bb * 0.5); ctx.lineTo(op.x + op.w, op.y + op.h - bb * 0.5); ctx.stroke(); }
           if (bl > 0.01) { ctx.beginPath(); ctx.lineWidth = bl; ctx.moveTo(op.x + bl * 0.5, op.y); ctx.lineTo(op.x + bl * 0.5, op.y + op.h); ctx.stroke(); }
           if (br > 0.01) { ctx.beginPath(); ctx.lineWidth = br; ctx.moveTo(op.x + op.w - br * 0.5, op.y); ctx.lineTo(op.x + op.w - br * 0.5, op.y + op.h); ctx.stroke(); }
+        }
+      }
+    } else if (op.k === "vp" || op.k === "vpf") {
+      let pts = null;
+      let qScale = 1.0;
+      if (op.k === "vp") {
+        const bin = atob(op.d || "");
+        const u8 = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+        pts = new Int16Array(u8.buffer, u8.byteOffset, u8.byteLength >> 1);
+        qScale = 0.0625;
+      } else {
+        pts = op.p || [];
+      }
+      const subs = op.s || [];
+      if (subs.length >= 2 && pts.length >= 2) {
+        ctx.beginPath();
+        let pi = 0;
+        for (let si = 0; si + 1 < subs.length; si += 2) {
+          const cnt = subs[si];
+          const closed = subs[si + 1] === 1;
+          if (cnt <= 0 || pi + cnt * 2 > pts.length) { pi += cnt * 2; continue; }
+          if (cnt === 1 && op.w > 0) {
+            const cx = pts[pi] * qScale;
+            const cy = pts[pi + 1] * qScale;
+            ctx.moveTo(cx + op.w * 0.5, cy);
+            ctx.arc(cx, cy, op.w * 0.5, 0, Math.PI * 2);
+            pi += 2;
+            continue;
+          }
+          ctx.moveTo(pts[pi] * qScale, pts[pi + 1] * qScale);
+          for (let k = 1; k < cnt; k++) {
+            ctx.lineTo(pts[pi + k * 2] * qScale, pts[pi + k * 2 + 1] * qScale);
+          }
+          if (closed) ctx.closePath();
+          pi += cnt * 2;
+        }
+        if (op.w > 0) {
+          ctx.strokeStyle = op.c;
+          ctx.lineWidth = op.w;
+          ctx.lineCap = op.rc ? "round" : "butt";
+          ctx.lineJoin = "round";
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = op.c;
+          ctx.fill("evenodd");
         }
       }
     } else if (op.k === "tb") {

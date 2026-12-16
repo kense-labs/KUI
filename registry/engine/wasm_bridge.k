@@ -56,6 +56,15 @@ fn push_i16_le(buf: u8[>..]&, v: f32) {
     buf.push(((u >> 8) & 255) as! u8);
 }
 
+fn push_i16_le_16(buf: u8[>..]&, v: f32) {
+    var q = round(v * 16.0) as! i64;
+    if q < -32768 { q = -32768; }
+    if q > 32767 { q = 32767; }
+    let u = q as! u32;
+    buf.push((u & 255) as! u8);
+    buf.push(((u >> 8) & 255) as! u8);
+}
+
 // Emit official `kgpui.browser` wire protocol directly from `kg_scene`.
 fn present_kgpui_browser(ui: Ui&, scale: f32 = 1.0) -> bool {
     if !paint_kgpui_scene(ui, scale) { return false; }
@@ -182,6 +191,64 @@ fn drawlist_to_json(dl: const DrawList&, out: u8[>..]&) {
                         if k > 0 { out.push(','); }
                         let v = dl.vertices[(tr.first_vertex + k) as i64];
                         format(out, v.x, ",", v.y, ",", v.r, ",", v.g, ",", v.b, ",", v.a);
+                    }
+                    out.append("]}");
+                }
+            },
+            VecPath => {
+                let vp = dl.vec_paths[op.index];
+                var can_pack = true;
+                for si in 0..vp.sub_count {
+                    let sub = dl.vp_subs[(vp.sub_start + si) as i64];
+                    for pi in 0..sub.pt_count {
+                        let p_off = ((sub.pt_start + pi) as i64) * 2;
+                        if abs(dl.vp_pts[p_off]) > 2000.0 || abs(dl.vp_pts[p_off + 1]) > 2000.0 {
+                            can_pack = false;
+                            break;
+                        }
+                    }
+                    if !can_pack { break; }
+                }
+                if can_pack {
+                    out.append("{\"k\":\"vp\",\"c\":");
+                } else {
+                    out.append("{\"k\":\"vpf\",\"c\":");
+                }
+                emit_rgba_json(out, vp.color);
+                if vp.stroke_width > 0.0 {
+                    format(out, ",\"w\":", vp.stroke_width);
+                    if vp.round_caps { out.append(",\"rc\":1"); }
+                }
+                out.append(",\"s\":[");
+                for si in 0..vp.sub_count {
+                    if si > 0 { out.push(','); }
+                    let sub = dl.vp_subs[(vp.sub_start + si) as i64];
+                    format(out, sub.pt_count, ",", if sub.closed { 1 } else { 0 });
+                }
+                if can_pack {
+                    var raw: u8[>..] = [];
+                    for si in 0..vp.sub_count {
+                        let sub = dl.vp_subs[(vp.sub_start + si) as i64];
+                        for pi in 0..sub.pt_count {
+                            let p_off = ((sub.pt_start + pi) as i64) * 2;
+                            push_i16_le_16(raw, dl.vp_pts[p_off]);
+                            push_i16_le_16(raw, dl.vp_pts[p_off + 1]);
+                        }
+                    }
+                    out.append("],\"d\":\"");
+                    base64::encode(out, raw);
+                    out.append("\"}");
+                } else {
+                    out.append("],\"p\":[");
+                    var first_pt = true;
+                    for si in 0..vp.sub_count {
+                        let sub = dl.vp_subs[(vp.sub_start + si) as i64];
+                        for pi in 0..sub.pt_count {
+                            let p_off = ((sub.pt_start + pi) as i64) * 2;
+                            if !first_pt { out.push(','); }
+                            first_pt = false;
+                            format(out, dl.vp_pts[p_off], ",", dl.vp_pts[p_off + 1]);
+                        }
                     }
                     out.append("]}");
                 }

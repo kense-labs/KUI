@@ -37,7 +37,7 @@
   }
 
   const isLocalDevHost = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-  const wasmUrl = new URL("./kui_web.wasm?v=wasm1", document.baseURI).href;
+  const wasmUrl = new URL("./kui_web.wasm?v=wasm2", document.baseURI).href;
 
   function makeSessionId() {
     if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -517,6 +517,52 @@
         ctx.imageSmoothingEnabled = true;
         ctx.drawImage(raster, op.x, op.y, op.w, op.h);
         ctx.restore();
+      } else if (op.k === "vp" || op.k === "vpf") {
+        let pts = null;
+        let qScale = 1.0;
+        if (op.k === "vp") {
+          const bin = atob(op.d || "");
+          const u8 = new Uint8Array(bin.length);
+          for (let j = 0; j < bin.length; j++) u8[j] = bin.charCodeAt(j);
+          pts = new Int16Array(u8.buffer, u8.byteOffset, u8.byteLength >> 1);
+          qScale = 0.0625;
+        } else {
+          pts = op.p || [];
+        }
+        const subs = op.s || [];
+        if (subs.length >= 2 && pts.length >= 2) {
+          ctx.beginPath();
+          let pi = 0;
+          for (let si = 0; si + 1 < subs.length; si += 2) {
+            const cnt = subs[si];
+            const closed = subs[si + 1] === 1;
+            if (cnt <= 0 || pi + cnt * 2 > pts.length) { pi += cnt * 2; continue; }
+            if (cnt === 1 && op.w > 0) {
+              const cx = pts[pi] * qScale;
+              const cy = pts[pi + 1] * qScale;
+              ctx.moveTo(cx + op.w * 0.5, cy);
+              ctx.arc(cx, cy, op.w * 0.5, 0, Math.PI * 2);
+              pi += 2;
+              continue;
+            }
+            ctx.moveTo(pts[pi] * qScale, pts[pi + 1] * qScale);
+            for (let k = 1; k < cnt; k++) {
+              ctx.lineTo(pts[pi + k * 2] * qScale, pts[pi + k * 2 + 1] * qScale);
+            }
+            if (closed) ctx.closePath();
+            pi += cnt * 2;
+          }
+          if (op.w > 0) {
+            ctx.strokeStyle = op.c;
+            ctx.lineWidth = op.w;
+            ctx.lineCap = op.rc ? "round" : "butt";
+            ctx.lineJoin = "round";
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = op.c;
+            ctx.fill("evenodd");
+          }
+        }
       } else if (op.k === "tb") {
         const bin = atob(op.d || "");
         const u8 = new Uint8Array(bin.length);
@@ -536,8 +582,8 @@
           const [, , , a] = parseRgba(op.c);
           if (a >= 0.99 && triCount > 1) {
             ctx.strokeStyle = op.c;
-            ctx.lineWidth = 0.35;
-            ctx.lineJoin = "round";
+            ctx.lineWidth = Math.min(0.16, 0.24 / (dpr * (scale || 1)));
+            ctx.lineJoin = "miter";
             ctx.stroke();
           }
         }
@@ -572,8 +618,8 @@
           ctx.fill();
           if (a >= 0.99 && count > 1) {
             ctx.strokeStyle = style;
-            ctx.lineWidth = 0.35;
-            ctx.lineJoin = "round";
+            ctx.lineWidth = Math.min(0.16, 0.24 / (dpr * (scale || 1)));
+            ctx.lineJoin = "miter";
             ctx.stroke();
           }
         }

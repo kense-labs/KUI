@@ -1159,9 +1159,13 @@ recursive fn paint_node(
             // Apply inherited opacity to all SVG paints, including fixed
             // brand colors. currentColor already carries its own alpha.
             let start = dl.vertices.len;
+            let vp_start = dl.vec_paths.len;
             render_svg_fragment(dl, frag, rect, node.svg_viewbox, col);
             if eff_alpha < 1.0 {
                 for i in start..dl.vertices.len { dl.vertices[i].a *= eff_alpha; }
+                for i in vp_start..dl.vec_paths.len {
+                    dl.vec_paths[i].color = dl.vec_paths[i].color.opacity(eff_alpha);
+                }
             }
         },
         Raster => {
@@ -1184,6 +1188,55 @@ recursive fn paint_node(
                     });
                 }
                 dl.end_tris(start_v);
+            }
+        },
+        CustomVec => {
+            let base_x = rect.origin.x;
+            let base_y = rect.origin.y;
+            let vp_start = node.data_offset;
+            let vp_count = node.data_len;
+            var tri_idx: i32 = -1;
+            if (!dl.vec_only || vp_count == 0) && node.tri_count > 0 {
+                let start_v = dl.begin_tris();
+                for k in 0..node.tri_count {
+                    let v = ui.custom_verts[(node.tri_start + k) as i64];
+                    dl.vertices.push(PathVertex {
+                        x: base_x + v.x,
+                        y: base_y + v.y,
+                        r: v.r, g: v.g, b: v.b, a: v.a * eff_alpha,
+                    });
+                }
+                tri_idx = dl.end_tris_only(start_v);
+            }
+            if vp_count > 0 && dl.record_vec {
+                for vi in 0..vp_count {
+                    let cvp = ui.custom_vps[(vp_start + vi) as i64];
+                    let sub_start = dl.vp_subs.len as i32;
+                    for si in 0..cvp.sub_count {
+                        let sub = ui.custom_vp_subs[(cvp.sub_start + si) as i64];
+                        let pt_start = (dl.vp_pts.len / 2) as i32;
+                        for pi in 0..sub.pt_count {
+                            let p_off = ((sub.pt_start + pi) as i64) * 2;
+                            dl.vp_pts.push(base_x + ui.custom_vp_pts[p_off]);
+                            dl.vp_pts.push(base_y + ui.custom_vp_pts[p_off + 1]);
+                        }
+                        dl.vp_subs.push(VecSubCmd {
+                            pt_start: pt_start,
+                            pt_count: sub.pt_count,
+                            closed: sub.closed,
+                        });
+                    }
+                    dl.push_vec_path_op(VecPathCmd {
+                        sub_start: sub_start,
+                        sub_count: cvp.sub_count,
+                        tri_range_idx: if vi == 0 { tri_idx } else { -1 },
+                        color: cvp.color.opacity(eff_alpha),
+                        stroke_width: cvp.stroke_width,
+                        round_caps: cvp.round_caps,
+                    });
+                }
+            } else if tri_idx >= 0 {
+                dl.ops.push(DrawOp { kind: DrawOpKind.TriRange, index: tri_idx, .. });
             }
         },
         RadialGlow => {

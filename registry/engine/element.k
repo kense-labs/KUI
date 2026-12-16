@@ -92,6 +92,54 @@ fn canvas_el(ui: Ui&, w: f32, h: f32, verts: const PathVertex[:]) -> El {
     El { idx: idx, ui: ui }
 }
 
+// Create a custom vector-drawing element carrying both local triangles (for native GPU)
+// and exact local VecPaths (for crisp native Canvas2D vector rendering in browser previews).
+fn canvas_dl_el(ui: Ui&, w: f32, h: f32, src: const DrawList&) -> El {
+    let idx = ui.nodes.len as i32;
+    let v_start = ui.custom_verts.len as i32;
+    for v in src.vertices { ui.custom_verts.push(v); }
+    let vp_start = ui.custom_vps.len as i32;
+    for vp in src.vec_paths {
+        let sub_start = ui.custom_vp_subs.len as i32;
+        for si in 0..vp.sub_count {
+            let sub = src.vp_subs[(vp.sub_start + si) as i64];
+            let pt_start = (ui.custom_vp_pts.len / 2) as i32;
+            for pi in 0..sub.pt_count {
+                let p_off = ((sub.pt_start + pi) as i64) * 2;
+                ui.custom_vp_pts.push(src.vp_pts[p_off]);
+                ui.custom_vp_pts.push(src.vp_pts[p_off + 1]);
+            }
+            ui.custom_vp_subs.push(VecSubCmd {
+                pt_start: pt_start,
+                pt_count: sub.pt_count,
+                closed: sub.closed,
+            });
+        }
+        ui.custom_vps.push(VecPathCmd {
+            sub_start: sub_start,
+            sub_count: vp.sub_count,
+            tri_range_idx: -1,
+            color: vp.color,
+            stroke_width: vp.stroke_width,
+            round_caps: vp.round_caps,
+        });
+    }
+    var st = default_style();
+    st.width = SizeSpec.Px { val: w };
+    st.height = SizeSpec.Px { val: h };
+    st.flex_shrink = 0.0;
+    ui.nodes.push(UiNode {
+        style: st,
+        payload: NodePayloadKind.CustomVec,
+        data_offset: vp_start,
+        data_len: src.vec_paths.len as i32,
+        tri_start: v_start,
+        tri_count: src.vertices.len as i32,
+        ..
+    });
+    El { idx: idx, ui: ui }
+}
+
 // Create a smooth analytical Gaussian elliptical radial glow element (zero banding on Metal & WebKit).
 fn radial_glow_el(ui: Ui&, w: f32, h: f32, color: kgpui::Hsla, compact_falloff: bool = false) -> El {
     let idx = ui.nodes.len as i32;

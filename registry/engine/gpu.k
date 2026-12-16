@@ -801,6 +801,18 @@ fn gpu_render(r: GpuRenderer&, dl: const DrawList&) {
                     gfx::draw(tr.vertex_count, 1, tr.first_vertex, 0);
                 }
             },
+            VecPath => {
+                let vcmd = dl.vec_paths[op.index];
+                if vcmd.tri_range_idx >= 0 && r.path_vb.id != 0 {
+                    let tr = dl.tri_ranges[vcmd.tri_range_idx];
+                    if tr.vertex_count > 0 {
+                        gfx::bind(r.path_pipe);
+                        gfx::bind_vertex_buffer(r.path_vb);
+                        gfx::uniforms(gfx::VERTEX, 0, vp);
+                        gfx::draw(tr.vertex_count, 1, tr.first_vertex, 0);
+                    }
+                }
+            },
             Text => {
                 let tr = text_ranges[op.index];
                 if tr.y > 0 && r.glyph_vb.id != 0 {

@@ -502,9 +502,6 @@ html[data-theme="dark"] .kense-nav-veil {
 .topbar[data-kense-topbar] .actions {
   margin-left: 0;
 }
-.topbar[data-kense-topbar] .company-nav[data-island-press] > :is(.company-nav-trigger, .company-nav-link) {
-  transform: translateY(1.5px);
-}
 .topbar[data-kense-topbar] .company-nav-trigger,
 .topbar[data-kense-topbar] .company-nav > .company-nav-link {
   appearance: none;
@@ -643,9 +640,6 @@ html[data-theme="dark"] .kense-mega-panel {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-}
-.topbar[data-kense-topbar] .company-nav[data-island-press] .kense-mega-panel[data-open] {
-  transform: translate(-50%, 3px);
 }
 [data-kui-surface] .kense-mega-panel,
 [data-kui-surface] .kense-nav-veil {

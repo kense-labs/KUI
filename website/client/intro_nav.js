@@ -35,7 +35,6 @@ export function initCompanyNav() {
   const reducedMq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let openMenu = null;
   let menuCloseTimer = 0;
-  let islandTimer = 0;
   let activeBadge = null;
   let popoverHovered = false;
   let popCloseTimer = 0;
@@ -85,13 +84,6 @@ export function initCompanyNav() {
       hl.style.removeProperty("transition");
     }
     hl.style.opacity = "1";
-  }
-
-  function pulseIsland() {
-    if (reducedMq?.matches || !cluster) return;
-    if (islandTimer) { clearTimeout(islandTimer); islandTimer = 0; }
-    flag(cluster, "data-island-press", true);
-    islandTimer = setTimeout(() => { flag(cluster, "data-island-press", false); islandTimer = 0; }, 150);
   }
 
   function closePopover() {
@@ -150,7 +142,7 @@ export function initCompanyNav() {
   function setMenu(key) {
     clearMenuTimer();
     if (openMenu === key) return;
-    if (key) { closePopover(); pulseIsland(); }
+    if (key) { closePopover(); }
     openMenu = key;
     if (cluster) {
       flag(cluster, "data-menu-active", !!key);
@@ -464,222 +456,9 @@ export function initCompanyIntro() {
 }
 
 // =========================================================================
-// 3. KUI Cover Product Intro Animation
-//    Exact port of cover/intro.rs
+// 3. KUI Cover Product Intro (removed per user request — immediate render)
 // =========================================================================
 
-const KUI_EXTRUDE_VERTS = [
-  [152,76],[280,76],[305.46,86.54],[316,112],[316,240],[305.46,265.46],[280,276],[152,276],[126.54,265.46],[116,240],[116,112],[126.54,86.54],
-  [240,164],[368,164],[393.46,174.54],[404,200],[404,328],[393.46,353.46],[368,364],[240,364],[214.54,353.46],[204,328],[204,200],[214.54,174.54],
-  [243.03,203.03],[276.97,236.97],
-];
-
 export function initCoverIntro() {
-  const reducedMq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  if (reducedMq?.matches) return false;
-  if ((window.scrollY || 0) > 8 || window.location.hash) return false;
-  const root = document.querySelector(".kui-cover-page");
-  if (!root) return false;
-  const hero = root.querySelector("[data-kui-intro-hero]");
-  const curtain = root.querySelector("[data-kui-product-intro]");
-  if (!hero || !curtain) return false;
-
-  const key = curtain.getAttribute("data-intro-key") || "kui:product-intro:v1";
-  try {
-    const armed = sessionStorage.getItem("kui:product-intro:armed") === "1";
-    if (armed) {
-      sessionStorage.removeItem("kui:product-intro:armed");
-      sessionStorage.setItem(key, "1");
-    } else if (sessionStorage.getItem(key) === "1") {
-      return false;
-    } else {
-      sessionStorage.setItem(key, "1");
-    }
-  } catch {}
-
-  const backdrop = curtain.querySelector(".kui-intro-backdrop");
-  const stage = curtain.querySelector(".kui-intro-stage");
-  const baseGroup = curtain.querySelector(".kui-intro-extrude-base");
-  const edgesGroup = curtain.querySelector(".kui-intro-extrude-edges");
-  const targetTitle = hero.querySelector("[data-kui-intro-title]");
-  const targetLead = hero.querySelector("[data-kui-intro-lead]");
-  if (!backdrop || !stage || !baseGroup || !edgesGroup || !targetTitle || !targetLead) return false;
-
-  const DRAW_END = 720, EXT_AT = 720, EXT_DUR = 380, HANDOFF_AT = 1060, MOVE_DUR = 640, REVEAL_DUR = 280;
-  const HANDOFF_END = HANDOFF_AT + MOVE_DUR, TOTAL = HANDOFF_END + REVEAL_DUR;
-  const EDX = 26, EDY = -34;
-
-  edgesGroup.setAttribute("stroke-dasharray", "1");
-  edgesGroup.setAttribute("stroke-dashoffset", "1");
-  for (const [vx, vy] of KUI_EXTRUDE_VERTS) {
-    const line = document.createElementNS(SVG_NS, "line");
-    line.setAttribute("x1", vx.toFixed(2));
-    line.setAttribute("y1", vy.toFixed(2));
-    line.setAttribute("x2", (vx + EDX).toFixed(2));
-    line.setAttribute("y2", (vy + EDY).toFixed(2));
-    line.setAttribute("pathLength", "1");
-    edgesGroup.appendChild(line);
-  }
-
-  const guidePaths = [...curtain.querySelectorAll(".kui-intro-guides [data-kui-trace]")].map((el) => ({ el, settled: false }));
-  const outlinePaths = [...curtain.querySelectorAll(".kui-intro-outline [data-kui-trace]")].map((el) => ({ el, settled: false }));
-
-  const vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
-  const tr = targetTitle.getBoundingClientRect();
-  const lr = targetLead.getBoundingClientRect();
-  const gap = Math.max(18, Math.min(96, lr.top - tr.bottom));
-  const stageAnchor = Math.max(vh * 0.54, Math.min(vh * 0.75, vh - tr.height - lr.height - 56));
-  const titleDeltaY = stageAnchor - tr.top;
-  const leadDeltaY = stageAnchor + tr.height + Math.min(28, gap) - lr.top;
-
-  const floatTitle = targetTitle.cloneNode(true);
-  floatTitle.removeAttribute("id"); floatTitle.removeAttribute("data-kui-intro-title");
-  floatTitle.setAttribute("aria-hidden", "true");
-  floatTitle.className = "kui-intro-floater kui-intro-floater--title";
-  floatTitle.querySelectorAll("label").forEach((l) => l.removeAttribute("for"));
-  Object.assign(floatTitle.style, { left: `${tr.left.toFixed(2)}px`, top: `${tr.top.toFixed(2)}px`, width: `${tr.width.toFixed(2)}px`, height: `${tr.height.toFixed(2)}px` });
-  const floatTitlePrefix = floatTitle.querySelector(".title-prefix");
-
-  const floatLead = targetLead.cloneNode(true);
-  floatLead.removeAttribute("data-kui-intro-lead");
-  floatLead.setAttribute("aria-hidden", "true");
-  floatLead.className = "lead kui-intro-floater kui-intro-floater--lead";
-  Object.assign(floatLead.style, { left: `${lr.left.toFixed(2)}px`, top: `${lr.top.toFixed(2)}px`, width: `${lr.width.toFixed(2)}px`, height: `${lr.height.toFixed(2)}px` });
-
-  const topbar = document.querySelector("header.topbar");
-  const topbarH = topbar ? Math.max(48, topbar.getBoundingClientRect().height) : 56;
-  const guideBot = root.querySelector(".guide");
-  const dark = document.documentElement.dataset.theme === "dark";
-
-  flag(hero, "data-kui-intro-playing", true);
-  flag(document.body, "data-kui-intro-active", true);
-  curtain.hidden = false;
-  curtain.appendChild(floatTitle);
-  curtain.appendChild(floatLead);
-
-  const words = [...curtain.querySelectorAll("[data-kui-intro-word]")].map((el, i) => {
-    el.style.removeProperty("transform");
-    const r = el.getBoundingClientRect();
-    const right = el.getAttribute("data-intro-direction") === "right";
-    return {
-      el, delay: i * 65,
-      startX: right ? -r.right - 40 : vw - r.left + 40,
-      driftX: right ? vw * 0.045 : -vw * 0.045,
-      exitX: right ? vw - r.left + vw * 0.08 : -r.right - vw * 0.08,
-    };
-  });
-
-  let start = null, settled = false, done = false, barCleared = false;
-  function clearBar() {
-    if (barCleared) return;
-    barCleared = true;
-    if (topbar) { topbar.style.removeProperty("opacity"); topbar.style.removeProperty("transform"); topbar.style.removeProperty("pointer-events"); }
-    if (guideBot) guideBot.style.removeProperty("opacity");
-  }
-  function finish() {
-    if (done) return;
-    done = true;
-    floatTitle.remove(); floatLead.remove();
-    curtain.hidden = true; curtain.style.removeProperty("opacity");
-    flag(hero, "data-kui-intro-playing", false);
-    flag(hero, "data-kui-intro-settled", true);
-    flag(document.body, "data-kui-intro-active", false);
-    clearBar();
-    document.dispatchEvent(new Event("kui:intro-done"));
-  }
-  function tick(now) {
-    if (done) return;
-    if (start === null) start = now;
-    const elapsed = Math.max(0, now - start);
-    if (elapsed >= TOTAL) { finish(); return; }
-
-    const guideFade = 1 - easeOutCubic((elapsed - EXT_AT) / 220);
-    if (guideFade > 0.001 || elapsed < EXT_AT + 240) {
-      for (let i = 0; i < guidePaths.length; i++) {
-        const it = guidePaths[i];
-        if (it.settled) continue;
-        const delay = i * 14;
-        if (elapsed < delay) continue;
-        const p = easeOutCubic((elapsed - delay) / 640);
-        const a = easeOutCubic((elapsed - delay) / 90) * 0.9 * guideFade;
-        it.el.setAttribute("style", `opacity:${a.toFixed(3)};stroke-dashoffset:${(1 - p).toFixed(4)}`);
-        if (guideFade <= 0.001) it.settled = true;
-      }
-    }
-    for (let i = 0; i < outlinePaths.length; i++) {
-      const it = outlinePaths[i];
-      if (it.settled) continue;
-      const delay = Math.min(56, i * 26);
-      if (elapsed < delay) continue;
-      const p = easeInOut((elapsed - delay) / (DRAW_END - delay));
-      const a = easeOutCubic((elapsed - delay) / 85);
-      it.el.setAttribute("style", `opacity:${a.toFixed(3)};stroke-dashoffset:${(1 - p).toFixed(4)}`);
-      if (p >= 0.999 && a >= 0.999) it.settled = true;
-    }
-    for (const w of words) {
-      const arriveEnd = w.delay + 540;
-      let tx;
-      if (elapsed <= arriveEnd) tx = w.startX * (1 - easeOutQuart((elapsed - w.delay) / 540));
-      else if (elapsed <= HANDOFF_AT) tx = w.driftX * clamp01((elapsed - arriveEnd) / Math.max(1, HANDOFF_AT - arriveEnd));
-      else tx = w.driftX + (w.exitX - w.driftX) * easeInCubic((elapsed - HANDOFF_AT) / 560);
-      w.el.style.transform = `translate3d(${tx.toFixed(2)}px,0,0)`;
-    }
-
-    const ext = easeOutCubic((elapsed - EXT_AT) / EXT_DUR);
-    baseGroup.setAttribute("style", `opacity:${(ext * 0.92).toFixed(3)};transform:translate3d(${(EDX * ext).toFixed(2)}px,${(EDY * ext).toFixed(2)}px,0)`);
-    edgesGroup.setAttribute("style", `opacity:${(ext * 0.82).toFixed(3)};stroke-dashoffset:${(1 - ext).toFixed(4)}`);
-
-    const stageOut = easeOutCubic((elapsed - (HANDOFF_AT - 30)) / 340);
-    stage.style.transform = `translate3d(-50%, ${(-50 - stageOut * 12).toFixed(2)}%, 0) scale(${(1 + ext * 0.032 - stageOut * 0.085).toFixed(4)})`;
-    stage.style.opacity = (1 - stageOut).toFixed(3);
-
-    const appear = easeOutCubic((elapsed - EXT_AT) / 260);
-    const moveP = easeMove((elapsed - HANDOFF_AT) / MOVE_DUR);
-    const colorP = easeInOut((elapsed - HANDOFF_AT) / MOVE_DUR);
-    floatTitle.style.opacity = appear.toFixed(3);
-    floatTitle.style.transform = `translate3d(0,${(titleDeltaY * (1 - moveP)).toFixed(2)}px,0)`;
-    const titleRgb = dark
-      ? `rgb(${lerpU8(245, 255, colorP)},${lerpU8(247, 255, colorP)},${lerpU8(250, 255, colorP)})`
-      : `rgb(${lerpU8(245, 0, colorP)},${lerpU8(247, 0, colorP)},${lerpU8(250, 0, colorP)})`;
-    floatTitle.style.color = titleRgb;
-    if (floatTitlePrefix) floatTitlePrefix.style.color = titleRgb;
-
-    floatLead.style.opacity = appear.toFixed(3);
-    floatLead.style.transform = `translate3d(0,${(leadDeltaY * (1 - moveP)).toFixed(2)}px,0)`;
-    floatLead.style.color = dark
-      ? `rgb(${lerpU8(216, 163, colorP)},${lerpU8(220, 163, colorP)},${lerpU8(228, 163, colorP)})`
-      : `rgb(${lerpU8(216, 82, colorP)},${lerpU8(220, 82, colorP)},${lerpU8(228, 82, colorP)})`;
-
-    backdrop.style.backgroundColor = dark
-      ? `rgb(${lerpU8(23, 0, colorP)},${lerpU8(23, 0, colorP)},${lerpU8(23, 0, colorP)})`
-      : `rgb(${lerpU8(23, 255, colorP)},${lerpU8(23, 255, colorP)},${lerpU8(23, 255, colorP)})`;
-
-    if (elapsed >= HANDOFF_AT + 540) clearBar();
-    else {
-      const bp = easeOutCubic((elapsed - HANDOFF_AT) / 540);
-      if (topbar) { topbar.style.opacity = bp.toFixed(3); topbar.style.transform = `translate3d(0,${(-(topbarH + 16) * (1 - bp)).toFixed(2)}px,0)`; topbar.style.pointerEvents = "none"; }
-      if (guideBot) guideBot.style.opacity = bp.toFixed(3);
-    }
-
-    if (elapsed >= HANDOFF_END) {
-      if (!settled) {
-        settled = true;
-        flag(hero, "data-kui-intro-playing", false);
-        flag(hero, "data-kui-intro-settled", true);
-        flag(document.body, "data-kui-intro-active", false);
-        document.dispatchEvent(new Event("kui:intro-done"));
-      }
-      curtain.style.opacity = (1 - easeInOut((elapsed - HANDOFF_END) / REVEAL_DUR)).toFixed(3);
-    }
-    requestAnimationFrame(tick);
-  }
-
-  window.addEventListener("scroll", () => { if ((window.scrollY || 0) > 24) finish(); }, { passive: true });
-  window.addEventListener("resize", finish);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" || e.key === "Tab") finish(); });
-  reducedMq?.addEventListener?.("change", () => { if (reducedMq.matches) finish(); });
-  setTimeout(finish, TOTAL + 320);
-  tick(performance.now());
-  requestAnimationFrame(tick);
-  return true;
+  return false;
 }

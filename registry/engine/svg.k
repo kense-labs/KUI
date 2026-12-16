@@ -401,7 +401,7 @@ fn render_svg_fragment(
             let cxv = scan_f32(cxs, 0).val;
             let cyv = scan_f32(cys, 0).val;
             let rv = scan_f32(rs, 0).val;
-            pb.add_circle(ox + cxv * sx, oy + cyv * sy, rv * avg_s, 24);
+            pb.add_circle(ox + cxv * sx, oy + cyv * sy, rv * avg_s, 36);
         } else if elem == "ellipse" {
             let cxs, _ = svg_attr(attrs, "cx");
             let cys, _ = svg_attr(attrs, "cy");
@@ -412,7 +412,7 @@ fn render_svg_fragment(
                 oy + scan_f32(cys, 0).val * sy,
                 scan_f32(rxs, 0).val * sx,
                 scan_f32(rys, 0).val * sy,
-                28,
+                36,
             );
         } else if elem == "rect" {
             let xs, _ = svg_attr(attrs, "x");
@@ -466,9 +466,9 @@ fn render_svg_fragment(
 
         if has_stroke_attr {
             let sc, ok = resolve_svg_color(stroke_str, current_color);
-            if ok { pb.stroke_into(dl, max(1.15, sw * avg_s), sc.opacity(stroke_alpha), true); }
+            if ok { pb.stroke_into(dl, max(1.1, sw * avg_s), sc.opacity(stroke_alpha), true); }
         } else if root_has_stroke {
-            pb.stroke_into(dl, max(1.15, sw * avg_s), root_stroke_color.opacity(stroke_alpha), true);
+            pb.stroke_into(dl, max(1.1, sw * avg_s), root_stroke_color.opacity(stroke_alpha), true);
         }
     }
 }

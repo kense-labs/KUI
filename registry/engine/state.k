@@ -58,6 +58,7 @@ enum NodePayloadKind {
     Svg,
     Raster,
     CustomTris,
+    CustomVec,
     RadialGlow,
 }
 
@@ -202,6 +203,9 @@ root struct Ui {
     nodes: UiNode[>..] = [],
     str_arena: u8[>..] = [],
     custom_verts: PathVertex[>..] = [],
+    custom_vps: VecPathCmd[>..] = [],
+    custom_vp_subs: VecSubCmd[>..] = [],
+    custom_vp_pts: f32[>..] = [],
     root_node: i32 = -1,
 
     // Retained element state map (keyed by ElementId u64)
@@ -271,6 +275,9 @@ fn begin_frame(ui: Ui&, w: f32, h: f32, scale: f32 = 1.0) {
     ui.nodes.resize(0);
     ui.str_arena.resize(0);
     ui.custom_verts.resize(0);
+    ui.custom_vps.resize(0);
+    ui.custom_vp_subs.resize(0);
+    ui.custom_vp_pts.resize(0);
     ui.tab_anchor = 0;
     // Keep the prior traversal order for controls closing a popup.
     // mount_into_kgpui replaces it once the new tree is complete.

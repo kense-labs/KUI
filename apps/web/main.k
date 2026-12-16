@@ -39,7 +39,7 @@ fn render_story_json(
     out: u8[>..]&,
 ) {
     var ui = kui_ui::Ui { .. };
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { vec_only: true, record_vec: true, .. };
     kui::reset_theme();
     kui::init(ui);
     if dark { kui::theme_global_mut().set_mode(kui::ThemeMode.Dark); }

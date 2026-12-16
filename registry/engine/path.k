@@ -70,12 +70,14 @@ fn quad_to(pb: PathBuilder&, ctrl: kgpui::Point, to: kgpui::Point) {
     // |P0 - 2P1 + P2| / (4*n*n). Small outlines need very few segments.
     let dx = p0.x - 2.0 * ctrl.x + to.x;
     let dy = p0.y - 2.0 * ctrl.y + to.y;
-    let tol = if pb.quad_tolerance > 0.0 { pb.quad_tolerance } else { 0.18 };
-    let segments = sqrt(sqrt(dx * dx + dy * dy) / (4.0 * tol));
+    let dlen = sqrt(dx * dx + dy * dy);
+    let auto_tol = if dlen <= 8.0 { 0.04 } else { min(0.18, 0.04 + (dlen - 8.0) * 0.015) };
+    let tol = if pb.quad_tolerance > 0.0 { pb.quad_tolerance } else { auto_tol };
+    let segments = sqrt(dlen / (4.0 * tol));
     let steps = if pb.quad_tolerance > 0.0 {
         min(64, max(1, ceil(segments) as i64))
     } else {
-        min(14, max(2, ceil(segments) as i64))
+        min(20, max(3, ceil(segments) as i64))
     };
     for i in 1..steps + 1 {
         let t = (i as f32) / steps;
@@ -95,8 +97,9 @@ fn cubic_to(pb: PathBuilder&, c1: kgpui::Point, c2: kgpui::Point, to: kgpui::Poi
     let d2x = c1.x - 2.0 * c2.x + to.x;
     let d2y = c1.y - 2.0 * c2.y + to.y;
     let max_d = sqrt(max(d1x * d1x + d1y * d1y, d2x * d2x + d2y * d2y));
-    let tol = if pb.quad_tolerance > 0.0 { pb.quad_tolerance } else { 0.18 };
-    let steps = min(20, max(2, ceil(sqrt(0.75 * max_d / tol)) as i64));
+    let auto_tol = if max_d <= 8.0 { 0.04 } else { min(0.18, 0.04 + (max_d - 8.0) * 0.015) };
+    let tol = if pb.quad_tolerance > 0.0 { pb.quad_tolerance } else { auto_tol };
+    let steps = min(24, max(4, ceil(sqrt(0.75 * max_d / tol)) as i64));
     for i in 1..steps + 1 {
         let t = (i as f32) / steps;
         let inv = 1.0 - t;
@@ -169,7 +172,7 @@ fn svg_arc_to(
     if !sweep && dtheta > 0.0 { dtheta -= TAU; }
     else if sweep && dtheta < 0.0 { dtheta += TAU; }
 
-    let segs = max(6, ((abs(dtheta) / 0.25) as i64) + 1);
+    let segs = max(12, ((abs(dtheta) / 0.12) as i64) + 1);
     for i in 1..segs + 1 {
         let ang = theta1 + dtheta * ((i as f32) / segs);
         let ex = rx * cos(ang);
@@ -180,7 +183,7 @@ fn svg_arc_to(
     }
 }
 
-fn add_circle(pb: PathBuilder&, cx: f32, cy: f32, r: f32, segments: i64 = 24) {
+fn add_circle(pb: PathBuilder&, cx: f32, cy: f32, r: f32, segments: i64 = 36) {
     if r <= 0.0 { return; }
     let n = max(8, segments);
     for i in 0..n {
@@ -201,7 +204,7 @@ fn add_arc(pb: PathBuilder&, cx: f32, cy: f32, r: f32, a0: f32, a1: f32, segment
     }
 }
 
-fn add_ellipse(pb: PathBuilder&, cx: f32, cy: f32, rx: f32, ry: f32, segments: i64 = 28) {
+fn add_ellipse(pb: PathBuilder&, cx: f32, cy: f32, rx: f32, ry: f32, segments: i64 = 36) {
     if rx <= 0.0 || ry <= 0.0 { return; }
     let n = max(8, segments);
     for i in 0..n {
@@ -445,9 +448,54 @@ fn ear_clip_polygon(pb: const PathBuilder&, dl: DrawList&, idx_in: const i32[:],
     }
 }
 
+fn record_vec_path(
+    pb: const PathBuilder&,
+    dl: DrawList&,
+    tri_idx: i32,
+    color: kgpui::Hsla,
+    stroke_width: f32,
+    round_caps: bool,
+) {
+    let sub_start = dl.vp_subs.len as i32;
+    var sub_count: i32 = 0;
+    for s in 0..pb.subs.len {
+        let sub = pb.subs[s];
+        if stroke_width <= 0.0 && sub.count < 3 { continue; }
+        if sub.count <= 0 { continue; }
+        let pt_start = (dl.vp_pts.len / 2) as i32;
+        for k in 0..sub.count {
+            let p = pb.pts[sub.start + k];
+            dl.vp_pts.push(p.x);
+            dl.vp_pts.push(p.y);
+        }
+        dl.vp_subs.push(VecSubCmd {
+            pt_start: pt_start,
+            pt_count: sub.count,
+            closed: sub.closed || stroke_width <= 0.0,
+        });
+        sub_count += 1;
+    }
+    if sub_count > 0 {
+        dl.push_vec_path_op(VecPathCmd {
+            sub_start: sub_start,
+            sub_count: sub_count,
+            tri_range_idx: tri_idx,
+            color: color,
+            stroke_width: stroke_width,
+            round_caps: round_caps,
+        });
+    } else if tri_idx >= 0 {
+        dl.ops.push(DrawOp { kind: DrawOpKind.TriRange, index: tri_idx, .. });
+    }
+}
+
 // Triangulate and emit filled subpaths (hole-aware ear-clipping for arbitrary even-odd compound polygons).
 fn fill_into(pb: const PathBuilder&, dl: DrawList&, color: kgpui::Hsla) {
     if color.is_transparent() || pb.subs.len == 0 { return; }
+    if dl.vec_only {
+        pb.record_vec_path(dl, -1, color, 0.0, false);
+        return;
+    }
     let c = color.to_rgba();
     let start_v = dl.begin_tris();
 
@@ -567,7 +615,12 @@ fn fill_into(pb: const PathBuilder&, dl: DrawList&, color: kgpui::Hsla) {
         }
         ear_clip_polygon(pb, dl, outer, c);
     }
-    dl.end_tris(start_v);
+    if dl.record_vec {
+        let tri_idx = dl.end_tris_only(start_v);
+        pb.record_vec_path(dl, tri_idx, color, 0.0, false);
+    } else {
+        dl.end_tris(start_v);
+    }
 }
 
 // Emit round cap disk at p with radius r.
@@ -604,6 +657,10 @@ fn emit_half_cap(dl: DrawList&, p: kgpui::Point, r: f32, base_ang: f32, c: kgpui
 // and outward half-disk round caps on open endpoints.
 fn stroke_into(pb: const PathBuilder&, dl: DrawList&, width: f32, color: kgpui::Hsla, round_caps: bool = true) {
     if color.is_transparent() || width <= 0.0 || pb.subs.len == 0 { return; }
+    if dl.vec_only {
+        pb.record_vec_path(dl, -1, color, width, round_caps);
+        return;
+    }
     let c = color.to_rgba();
     let half = width * 0.5;
     let start_v = dl.begin_tris();
@@ -692,5 +749,10 @@ fn stroke_into(pb: const PathBuilder&, dl: DrawList&, width: f32, color: kgpui::
             emit_half_cap(dl, pe, half, ang1, c);
         }
     }
-    dl.end_tris(start_v);
+    if dl.record_vec {
+        let tri_idx = dl.end_tris_only(start_v);
+        pb.record_vec_path(dl, tri_idx, color, width, round_caps);
+    } else {
+        dl.end_tris(start_v);
+    }
 }

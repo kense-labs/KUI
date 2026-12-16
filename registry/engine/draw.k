@@ -19,6 +19,7 @@ enum DrawOpKind {
     RadialGlow,
     Raster,
     TriRange,
+    VecPath,
     Text,
     ClipPush,
     ClipPop,
@@ -77,6 +78,21 @@ struct TriRangeCmd {
     vertex_count: i32,
 }
 
+struct VecSubCmd {
+    pt_start: i32,
+    pt_count: i32,
+    closed: bool,
+}
+
+struct VecPathCmd {
+    sub_start: i32,
+    sub_count: i32,
+    tri_range_idx: i32,
+    color: kgpui::Hsla,
+    stroke_width: f32,
+    round_caps: bool,
+}
+
 struct TextCmd {
     x: f32,
     y: f32,
@@ -109,11 +125,16 @@ root struct DrawList {
     pixels: u8[>..] = [],
     tri_ranges: TriRangeCmd[>..] = [],
     vertices: PathVertex[>..] = [],
+    vec_paths: VecPathCmd[>..] = [],
+    vp_subs: VecSubCmd[>..] = [],
+    vp_pts: f32[>..] = [],
     texts: TextCmd[>..] = [],
     text_buf: u8[>..] = [],
     viewport_w: f32 = 720.0,
     viewport_h: f32 = 420.0,
     clear_color: kgpui::Hsla = kgpui::Hsla { h: 0.0, s: 0.0, l: 1.0, a: 1.0 },
+    vec_only: bool = false,
+    record_vec: bool = false,
 }
 
 fn clear_drawlist(dl: DrawList&) {
@@ -125,6 +146,9 @@ fn clear_drawlist(dl: DrawList&) {
     dl.pixels.resize(0);
     dl.tri_ranges.resize(0);
     dl.vertices.resize(0);
+    dl.vec_paths.resize(0);
+    dl.vp_subs.resize(0);
+    dl.vp_pts.resize(0);
     dl.texts.resize(0);
     dl.text_buf.resize(0);
 }
@@ -218,6 +242,20 @@ fn end_tris(dl: DrawList&, start_vertex: i32) {
     let idx = dl.tri_ranges.len as i32;
     dl.tri_ranges.push(TriRangeCmd { first_vertex: start_vertex, vertex_count: count });
     dl.ops.push(DrawOp { kind: DrawOpKind.TriRange, index: idx, .. });
+}
+
+fn end_tris_only(dl: DrawList&, start_vertex: i32) -> i32 {
+    let count = (dl.vertices.len as i32) - start_vertex;
+    if count <= 0 { return -1; }
+    let idx = dl.tri_ranges.len as i32;
+    dl.tri_ranges.push(TriRangeCmd { first_vertex: start_vertex, vertex_count: count });
+    idx
+}
+
+fn push_vec_path_op(dl: DrawList&, cmd: VecPathCmd) {
+    let idx = dl.vec_paths.len as i32;
+    dl.vec_paths.push(cmd);
+    dl.ops.push(DrawOp { kind: DrawOpKind.VecPath, index: idx, .. });
 }
 
 fn text_slice(dl: const DrawList&, cmd: TextCmd) -> const u8[:] {

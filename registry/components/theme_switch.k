@@ -82,7 +82,7 @@ fn render_sun_moon_pivot(
     is_reveal: bool,
     ink: kgpui::Hsla,
 ) -> kui_ui::El {
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { record_vec: true, .. };
     var pb = kui_ui::PathBuilder { .. };
     let box_sz: f32 = 20.0;
     let offset = (box_sz - icon_size) * 0.5;
@@ -96,12 +96,12 @@ fn render_sun_moon_pivot(
         let sun_col = ink.opacity(sun_a);
         let sw = max(1.2, 1.75 * sun_scale * sc);
 
-        // Sun core circle (radius 5 at (12,12))
+        // Sun core circle (radius 4.5 at (12,12))
         pb.reset();
-        for i in 0..24 {
-            let a: f32 = i * TAU / 24.0;
-            let gx = 12.0 + 5.0 * cos(a) * sun_scale;
-            let gy = 12.0 + 5.0 * sin(a) * sun_scale;
+        for i in 0..36 {
+            let a: f32 = i * TAU / 36.0;
+            let gx = 12.0 + 4.5 * cos(a) * sun_scale;
+            let gy = 12.0 + 4.5 * sin(a) * sun_scale;
             let px_s = offset + gx * sc;
             let py_s = offset + gy * sc;
             if i == 0 { pb.move_to(kgpui::Point { x: px_s, y: py_s }); }
@@ -113,8 +113,8 @@ fn render_sun_moon_pivot(
         // 8 Sun rays
         for i in 0..8 {
             let ra = i * (PI * 0.25) + sun_ang;
-            let r0 = 8.0 * sun_scale;
-            let r1 = 10.6 * sun_scale;
+            let r0 = 7.8 * sun_scale;
+            let r1 = 10.2 * sun_scale;
             let x0 = offset + (12.0 + r0 * cos(ra)) * sc;
             let y0 = offset + (12.0 + r0 * sin(ra)) * sc;
             let x1 = offset + (12.0 + r1 * cos(ra)) * sc;
@@ -132,24 +132,42 @@ fn render_sun_moon_pivot(
         let reveal_mul: f32 = if is_reveal { 1.0 + 0.08 * t } else { 1.0 };
         let moon_scale = (0.7 + 0.3 * t) * reveal_mul;
         let moon_col = ink.opacity(t);
-        let sw = max(1.2, 1.75 * moon_scale * sc);
+        let sw = max(1.15, 1.75 * moon_scale * sc);
 
-        let mx: f32[18] = [17.0, 20.0, 22.0, 21.0, 18.0, 14.0, 10.0, 6.0, 3.0, 2.0, 3.0, 6.0, 10.0, 9.0, 9.0, 11.0, 14.0, 17.0];
-        let my: f32[18] = [16.0, 15.0, 13.0, 17.0, 20.0, 22.0, 22.0, 20.0, 17.0, 12.0, 8.0, 4.0, 2.0, 5.0, 9.0, 13.0, 15.0, 16.0];
+        // Smooth circular crescent formed by outer circle (12,12, r=9.0) and cutout (16.5,7.5, r=6.8)
+        let r1: f32 = 9.0;
+        let r2: f32 = 6.8;
+        let c2x: f32 = 16.5;
+        let c2y: f32 = 7.5;
+        let out_a0: f32 = 0.0686;
+        let out_a1: f32 = 4.6438;
+        let in_a0: f32 = 3.8606;
+        let in_a1: f32 = 0.8518;
         pb.reset();
-        for i in 0..18 {
-            let rx, ry = rot_xy(mx[i], my[i], 12.0, 12.0, moon_ang);
+        for i in 0..33 {
+            let ang = out_a0 + (out_a1 - out_a0) * ((i as f32) / 32.0);
+            let ux = 12.0 + r1 * cos(ang);
+            let uy = 12.0 + r1 * sin(ang);
+            let rx, ry = rot_xy(ux, uy, 12.0, 12.0, moon_ang);
             let gx = 12.0 + (rx - 12.0) * moon_scale;
             let gy = 12.0 + (ry - 12.0) * moon_scale;
-            let px_m = offset + gx * sc;
-            let py_m = offset + gy * sc;
-            if i == 0 { pb.move_to(kgpui::Point { x: px_m, y: py_m }); }
-            else { pb.line_to(kgpui::Point { x: px_m, y: py_m }); }
+            let pt = kgpui::Point { x: offset + gx * sc, y: offset + gy * sc };
+            if i == 0 { pb.move_to(pt); } else { pb.line_to(pt); }
         }
+        for i in 1..24 {
+            let ang = in_a0 + (in_a1 - in_a0) * ((i as f32) / 24.0);
+            let ux = c2x + r2 * cos(ang);
+            let uy = c2y + r2 * sin(ang);
+            let rx, ry = rot_xy(ux, uy, 12.0, 12.0, moon_ang);
+            let gx = 12.0 + (rx - 12.0) * moon_scale;
+            let gy = 12.0 + (ry - 12.0) * moon_scale;
+            pb.line_to(kgpui::Point { x: offset + gx * sc, y: offset + gy * sc });
+        }
+        pb.close();
         pb.stroke_into(dl, sw, moon_col, true);
     }
 
-    kui_ui::canvas_el(ui, box_sz, box_sz, dl.vertices)
+    kui_ui::canvas_dl_el(ui, box_sz, box_sz, dl)
 }
 
 fn render(ts: ThemeSwitch&, ui: kui_ui::Ui&) -> kui_ui::El, bool {
@@ -322,7 +340,7 @@ fn render_stage(ui: kui_ui::Ui&, id: const u8[:], transition: ThemeTransition) -
             );
         } else {
             // Eclipse: elliptical path sweeping outward from stage center (exact upstream geometry)
-            var dl = kui_ui::DrawList { .. };
+            var dl = kui_ui::DrawList { record_vec: true, .. };
             var pb = kui_ui::PathBuilder { .. };
             let cx = sw * 0.5;
             let cy = sh * 0.5;

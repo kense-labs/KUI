@@ -249,7 +249,7 @@ fn main() {
     var ui21 = kui_ui::Ui { .. };
     var ui22 = kui_ui::Ui { .. };
     var ui23 = kui_ui::Ui { .. };
-    var dl = kui_ui::DrawList { .. };
+    var dl = kui_ui::DrawList { vec_only: true, record_vec: true, .. };
     var tick: i64 = 0;
 
     while true {
