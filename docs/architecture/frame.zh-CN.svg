@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="740" viewBox="0 0 1080 740" font-family="Menlo, SFMono-Regular, Consolas, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, monospace" role="img">
+<title>KUI · 单帧渲染生命周期</title><desc>KUI 在桌面 GPU 与 WebAssembly 上处理输入、布局与 DrawList 渲染的完整流程。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#141413" stroke-width="1.4"/></marker></defs>
+<rect width="1080" height="740" rx="18" fill="#F8F6F0"/>
+<text x="36" y="43" text-anchor="start" font-size="18" font-weight="600" fill="#4E60FF">KUI   /   01   /   单帧生命周期</text>
+<text x="1044" y="43" text-anchor="end" font-size="17" font-weight="400" fill="#625F58">桌面 GPU   /   WebAssembly</text>
+<text x="36" y="94" text-anchor="start" font-size="35" font-weight="600" fill="#141413">单帧生命周期   /   一次界面渲染</text>
+<text x="36" y="146" text-anchor="start" font-size="18" font-weight="600" fill="#4E60FF">01   /   输入采集、帧初始化与动效推进</text>
+<rect x="36" y="164" width="312" height="84" rx="9" fill="#FDFCF9" stroke="#141413" stroke-width="1.8"/>
+<text x="192" y="200.12" text-anchor="middle" font-size="20" font-weight="600" fill="#141413">宿主输入</text>
+<text x="192" y="227.84" text-anchor="middle" font-size="15" font-weight="400" fill="#625F58">指针 · 点击 · 滚轮 · 键盘</text>
+<path d="M348 206h34" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="384" y="164" width="312" height="84" rx="9" fill="#141413" stroke="#141413" stroke-width="1.8"/>
+<text x="540" y="200.12" text-anchor="middle" font-size="20" font-weight="600" fill="#FDFCF9">ui.begin_frame</text>
+<text x="540" y="227.84" text-anchor="middle" font-size="15" font-weight="400" fill="#FDFCF9">视口尺寸 · DPR · 帧间隔</text>
+<path d="M696 206h34" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="732" y="164" width="312" height="84" rx="9" fill="#FDFCF9" stroke="#141413" stroke-width="1.8"/>
+<text x="888" y="200.12" text-anchor="middle" font-size="20" font-weight="600" fill="#141413">主题与动效</text>
+<text x="888" y="227.84" text-anchor="middle" font-size="15" font-weight="400" fill="#625F58">语义变量 · 弹簧曲线</text>
+<path d="M888 248v24H18v104H34" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="36" y="314" text-anchor="start" font-size="18" font-weight="600" fill="#4E60FF">02   /   组件渲染、布局计算与绘制指令</text>
+<rect x="36" y="334" width="312" height="84" rx="9" fill="#141413" stroke="#141413" stroke-width="1.8"/>
+<text x="192" y="370.12" text-anchor="middle" font-size="20" font-weight="600" fill="#FDFCF9">组件渲染</text>
+<text x="192" y="397.84" text-anchor="middle" font-size="15" font-weight="400" fill="#FDFCF9">div · text · path · 状态</text>
+<path d="M348 376h34" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="384" y="334" width="312" height="84" rx="9" fill="#FDFCF9" stroke="#141413" stroke-width="1.8"/>
+<text x="540" y="370.12" text-anchor="middle" font-size="20" font-weight="600" fill="#141413">kgpui::Tree</text>
+<text x="540" y="397.84" text-anchor="middle" font-size="15" font-weight="400" fill="#625F58">弹性布局 · 边界 · 裁切</text>
+<path d="M696 376h34" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="732" y="334" width="312" height="84" rx="9" fill="#141413" stroke="#141413" stroke-width="1.8"/>
+<text x="888" y="370.12" text-anchor="middle" font-size="20" font-weight="600" fill="#FDFCF9">finish_frame</text>
+<text x="888" y="397.84" text-anchor="middle" font-size="15" font-weight="400" fill="#FDFCF9">命中测试 · 生成 DrawList</text>
+<path d="M888 418v24H18v115H34" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M888 418v90" stroke="#141413" stroke-width="1.8" fill="none" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="36" y="490" text-anchor="start" font-size="18" font-weight="600" fill="#4E60FF">03   /   双端呈现同一份绘制指令</text>
+<rect x="36" y="510" width="486" height="94" rx="9" fill="#FDFCF9" stroke="#4E60FF" stroke-width="1.8"/>
+<text x="279" y="550.42" text-anchor="middle" font-size="20" font-weight="600" fill="#141413">桌面原生 GPU</text>
+<text x="279" y="581.44" text-anchor="middle" font-size="15" font-weight="400" fill="#4E60FF">apps/story  ·  Metal / Vulkan / D3D12</text>
+<rect x="558" y="510" width="486" height="94" rx="9" fill="#FDFCF9" stroke="#4E60FF" stroke-width="1.8"/>
+<text x="801" y="550.42" text-anchor="middle" font-size="20" font-weight="600" fill="#141413">浏览器 WebAssembly</text>
+<text x="801" y="581.44" text-anchor="middle" font-size="15" font-weight="400" fill="#4E60FF">apps/web  ·  kui_web.wasm + Canvas2D</text>
+<text x="540" y="658" text-anchor="middle" font-size="16" font-weight="400" fill="#625F58">组件源码不依赖 DOM 或平台控件分支，桌面窗口与浏览器预览渲染完全一致的 DrawList 指令。</text>
+<text x="540" y="690" text-anchor="middle" font-size="16" font-weight="400" fill="#625F58">下一帧自动延续组件持久化状态、焦点与弹簧速度。</text>
+</svg>

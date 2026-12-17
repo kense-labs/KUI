@@ -1,66 +1,92 @@
-# KUI (K Language Edition)
+# KUI
 
-> Native GPU UI for Desktop (Metal / Vulkan / D3D12) and Web, written 100% in the [K programming language (`klang`)](https://github.com/kense-labs/klang). From **Kense**.
+**English** · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
 
-**KUI** is a complete 1-to-1 K-language reconstruction of [kense-labs/KUI](https://github.com/kense-labs/KUI), built directly on the **official Kense Labs pure-K GUI engine [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI)** (`kgpui` `v1.0.0`, rev `f61ea79`), providing the KUI design foundation, 30 shared primitives, **397 finished components** across 37 categories, copy-source CLI (`kui`), deterministic registry builder (`kui-build`), native Metal/Vulkan/D3D12 story host (`kui-story`), Web preview host (`kui-web`), and bilingual EN/ZH static documentation site generator (`kui-site`).
+KUI is a cross-platform UI component kit written in pure [K](https://github.com/kense-labs/klang) on top of official [KGPUI](https://github.com/kense-labs/KGPUI). One component source drives native desktop GPUs (Metal, Vulkan, D3D12) and WebAssembly previews, ships 397 MIT-licensed components and installs either as a K package or as owned source files via CLI. Explore the [live gallery](https://kense-labs.github.io/kui/).
 
-## Highlights
+[Build and test](#build-and-test) · [First component](#first-component) · [Architecture](#architecture) · [Delivery and tooling](#delivery-and-tooling) · [Diagram atlas](docs/architecture/README.md)
 
-- **Official `kense-labs/KGPUI` Engine (`k.kcl (`kense-labs/KGPUI`)/` + `registry/engine/`)**: Formal-verified Flexbox/Grid/Position/Scroll layout (`kgpui::Tree`), declarative element pipeline (`kgpui::Elements`), hit-testing & focus/tab traversal (`kgpui::State`, `kgpui::dispatch`), W3C ARIA / macOS Accessibility semantics (`kgpui::Semantics`), critically damped spring motion (`kgpui::Slide`, `kgpui::Spring`), desktop & browser adapters (`kgpui.desktop`, `kgpui.browser`), plus high-speed Metal/Vulkan/D3D12 SDF/Shadow/Vector/TrueType GPU shaders (`Inter`, `Fira Code`, CJK) and pure-CPU headless `TestApp`.
-- **Exact Design Fidelity (`DESIGN.md`)**: Pure `#ffffff` / `#000000` default chrome, `#171717` reserved for Kense brand moments, 6 accent presets (`Neutral`, `Blue`, `Violet`, `Teal`, `Rose`, `Amber`) + custom color WCAG `>= 4.5:1` contrast solver, `8px` unified surface radius with the capsule (`radius.full`) exception preserved on `Switch`, `BillingToggle`, and `GlassSegmented`, plus full `Theme.reduced_motion` support.
-- **30 Primitives + 397 Components**: All 70 Hugeicons SVGs, 62 vector glyphs, 28 brand marks, 1,870 bilingual emoji catalog entries, 49 country flags, monotone cubic spline plots, full Pro screens (`Kanban`, `AgentChat`, `AppShell`), and all 397 catalog items.
-- **Two Consumption Modes — Preview = Source**:
-  - **Library import**: `import kgpui; import kui;`
-  - **Owned copy-source**: `kui init && kui add button switch tabs kanban` installs official `k.kcl (`kense-labs/KGPUI`)/` and copies editable `.k` source directly into `ui/`.
+## Build and test
 
-## Quick Start
+Install the [K](https://github.com/kense-labs/klang) compiler (`>= 0.8.0`). [k.kcl](k.kcl) fetches official `kense-labs/KGPUI` (`^1.1.2`) automatically without vendoring engine code. Building the browser WebAssembly preview via [scripts/build-web.sh](scripts/build-web.sh) also requires a WASI sysroot (`clang` and `wasm-ld`).
 
-```bash
-# Run all headless unit, foundation, primitive, and all-397 component tests
-k test tests/
-
-# Build & verify the 397-item registry JSONs + SHA-256 preview=source hashes
-k run tools/registry-build/main.k -- build --root .
-k run tools/registry-build/main.k -- verify-preview --root .
-
-# Copy-source CLI workflow
-k run tools/cli/main.k -- init --path ./my-app --registry ./registry
-k run tools/cli/main.k -- add button switch tabs kanban --path ./my-app
-k run tools/cli/main.k -- doctor --path ./my-app
-
-# Launch native Metal/Vulkan desktop story window (or export @2x PNG screenshot)
-k run apps/story/main.k -- --native gallery
-k run apps/story/main.k -- --screenshot kanban /tmp/kanban.png --dark
-
-# Build the bilingual DrawList frames and documentation site
-./scripts/build-web.sh
-./scripts/build-site.sh
-k run tools/site-check/main.k -- website/dist
-
-# Open http://127.0.0.1:4173/kui/components/button/ for live interactions
-k run apps/web/server.k -- --root . --port 4173
+```sh
+git clone https://github.com/kense-labs/KUI.git
+cd KUI
+k audit
+k test --locked tests/
+k run --locked templates/app/main.k
 ```
 
-The K server renders each preview through the same StoryHost and registry source as
-the desktop app. Restart it after changing K code. On a static host without
-`POST /api/story`, the browser displays the exported frame for the selected
-language, color scheme and viewport. Rebuild both the frames and site to refresh
-these snapshots. The mobile stories listed in `apps/web/www/frames/mobile.txt`
-have separate 390px layouts.
+`k audit` validates the locked dependency graph against official `kgpui ^1.1.2`. `k test --locked tests/` executes all 193 headless suites covering the engine bridge, foundation, primitives and all 397 components. `k run --locked templates/app/main.k` renders a starter frame and prints `KUI starter rendered ... draw ops cleanly.` Run [scripts/verify-all.sh](scripts/verify-all.sh) to execute the full release gate, including registry SHA-256 parity checks, copy-source CLI verification, WASM export and static site checks.
 
-## Repository Layout
+## First component
 
-- `k.kcl (`kense-labs/KGPUI`)/` — Verbatim official [`kense-labs/KGPUI`](https://github.com/kense-labs/KGPUI) (`v1.0.0`, `f61ea79`) pure-K GUI engine
-- `registry/` — `kui_ui` bridge to official `kgpui`, `foundation/`, `primitives/` (30), `components/` (397), and semantic `html.k`
-- `tools/` — Pure-K `catalog/`, `cli/` (`kui`), and `registry-build/` (`kui-build` with pure-K SHA-256)
-- `apps/story/` — `ButtonGallery`, `StoryHost` for all 397 stories, native desktop window & GPU PNG screenshots
-- `apps/web/` — Web/Canvas2D DrawList preview host sharing the exact `registry/` source
-- `website/` — Pure-K syntax highlighter (`syntax.k`), bilingual EN/ZH static site generator (`site/main.k`), client runtime (`client/site.js`)
-- `docs/` — Platform, primitive, brand mark, publishing guides, and all 397 `docs/items/<id>.md` pages
-- `templates/app/` — Minimal starter KUI application template
-- `skills/kui/` — Agent skill instructions for AI coding assistants
-- `tests/` — Headless verification suites covering engine, foundation, primitives, and all 397x2 component renders
+See [templates/app/main.k](templates/app/main.k) for the minimal runnable starter. It initializes KUI on official `KGPUI`, composes a primary button and a switch inside a themed container, runs one layout pass and emits a deterministic `DrawList`.
+
+```k
+import std;
+import os;
+import kgpui;
+import kgpui.browser;
+import kui;
+import kui.components.button.button;
+import kui.components.switch;
+
+fn main() {
+    var ui = kui_ui::Ui { .. };
+    var dl = kui_ui::DrawList { .. };
+    kui::init(ui);
+
+    var sw = kui_switch::new("alerts", "Release alerts", true);
+    ui.begin_frame(640.0, 360.0, 1.0);
+    let btn, _ = kui::button("launch").primary().label("Launch KUI").render(ui);
+    let sw_el, _ = sw.render(ui);
+    let root = kui_ui::div(ui)
+        .size_full().p(24.0).flex_col().gap(16.0)
+        .bg(kui::theme_global().tokens.colors.background)
+        .child(kui_ui::text_el(ui, "KUI Starter").text_size(20.0).font_semibold()
+            .text_color(kui::theme_global().tokens.colors.foreground))
+        .child(btn)
+        .child(sw_el);
+    kui_ui::finish_frame(ui, dl, root.idx);
+    write_stdout(str("KUI starter rendered ", dl.ops.len, " draw ops cleanly.\n"));
+}
+```
+
+```sh
+k run --locked templates/app/main.k
+```
+
+## Architecture
+
+KUI separates the `KGPUI` engine bridge, design foundation, shared primitives and components into explicit layers so desktop windows and browser canvases render from the same source.
+
+![KUI architecture and module boundaries](docs/architecture/architecture.svg)
+
+[Architecture atlas and module flows](docs/architecture/README.md) · [Frame lifecycle](docs/architecture/frame.svg) · [Delivery workflow](docs/architecture/workflow.svg)
+
+| Layer | Responsibility |
+| --- | --- |
+| [Engine bridge](registry/engine) | `kui_ui` canvas, geometry, spring motion, layout bridge, `DrawList`, SVG paths and WASM host exports |
+| [Foundation](registry/foundation) | Semantic tokens, dark and light themes, typography scale, motion curves and `kui::init` |
+| [Primitives](registry/primitives) | 30 reusable interaction, form, disclosure, flyout, menu, navigation, picker, icon and plot modules |
+| [Components](registry/components) | 397 MIT-licensed components composed from foundation tokens and shared primitives |
+| [Public interface](registry/kui.k) | Single package facade re-exporting `kgpui`, `kui_ui`, foundation, primitives and core controls |
+| [Hosts and tooling](apps) | Native desktop [story](apps/story) gallery, browser [web](apps/web) WASM host, [tools](tools) and [website](website) |
+
+Each frame begins with `ui.begin_frame`, renders components into `kgpui::Tree`, resolves flex bounds and hit-testing and finishes with `kui_ui::finish_frame` to emit a platform-neutral `DrawList`. Native desktop windows ([apps/story](apps/story)) and the browser WASM host ([apps/web](apps/web)) present those exact commands without DOM rewrites. See [DESIGN.md](DESIGN.md) and [docs/PRIMITIVES.md](docs/PRIMITIVES.md).
+
+## Delivery and tooling
+
+- **Library or owned source.** Depend on `kui` directly in `k.kcl`, or run `kui init && kui add button switch tabs` via [tools/cli](tools/cli) to copy verified component source files into your own repository.
+- **Preview equals source.** [tools/registry-build](tools/registry-build) hashes every registry item (`SHA-256`) and verifies that native stories, WebAssembly previews and static site pages match the authoritative source in [registry/components](registry/components).
+- **Agent-ready catalog.** [llms.txt](llms.txt), per-component specifications in [docs/items](docs/items) and the [skills/kui](skills/kui) guide let coding agents inspect component APIs and install components deterministically.
+
+## Contributing
+
+For component or engine changes, add or update headless cases under [tests](tests) and run `k test --locked tests/` plus [scripts/verify-all.sh](scripts/verify-all.sh). Keep [registry](registry) as the single source of truth; never hand-edit generated preview or site outputs.
 
 ## License
 
-MIT — Kense.
+[MIT License](LICENSE) · Copyright © 2026 Kense Labs.
