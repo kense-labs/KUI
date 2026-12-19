@@ -244,10 +244,8 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
     match kind {
         Company => {
             return str(
-                "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar company\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"Kense\">", mark, "<span class=\"wordmark\">Kense</span></a>",
-                "</div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn,
-                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#architecture\" data-kense-hint=\"", tr(en, "See how KStack, Kfik, KStudio, KGame, KRun, KUI, and K work together", "查看七款核心产品如何分工配合"), "\">", tr(en, "Architecture", "架构"), "</a>", menus,
-                "</nav><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
+                "<header class=\"topbar company\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"Kense\">", mark, "<span class=\"wordmark\">Kense</span></a>",
+                "</div><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
         },
         Kgame => {

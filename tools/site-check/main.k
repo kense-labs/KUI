@@ -182,12 +182,16 @@ fn main() {
 
     var home_zh: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "index.html"), home_zh);
-    if !str_contains(home_zh, "lang=\"zh-CN\"") || !str_contains(home_zh, "data-kense-solid") || !str_contains(home_zh, "kense-gateway") {
+    if !str_contains(home_zh, "lang=\"zh-CN\"") || !str_contains(home_zh, "data-kense-solid") {
         write_stderr("error: Kense index.html missing expected home markers\n");
         exit(1);
     }
-    if str_contains(home_zh, "kense-mega-developers") || str_contains(home_zh, "data-kense-menu-toggle=\"developers\"") {
-        write_stderr("error: Kense index.html still contains removed Developers topbar menu\n");
+    if str_contains(home_zh, "data-kense-nav-cluster") || str_contains(home_zh, "kense-mega-products") || str_contains(home_zh, "kense-mega-developers") || str_contains(home_zh, "data-kense-menu-toggle=") {
+        write_stderr("error: Kense index.html still contains removed topbar center navigation\n");
+        exit(1);
+    }
+    if str_contains(home_zh, "id=\"experience\"") || str_contains(home_zh, "href=\"/#experience") {
+        write_stderr("error: Kense index.html still contains removed #experience section or links\n");
         exit(1);
     }
     if str_contains(home_zh, "href=\"/docs/") || str_contains(home_zh, "href=\"/kui/") {
@@ -201,7 +205,7 @@ fn main() {
 
     var home_en: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "en/index.html"), home_en);
-    if !str_contains(home_en, "lang=\"en\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
+    if !str_contains(home_en, "lang=\"en\"") || str_contains(home_en, "data-kense-nav-cluster") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
         write_stderr("error: Kense en/index.html failed clean navigation checks\n");
         exit(1);
     }
