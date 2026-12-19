@@ -50,46 +50,21 @@ jobs:
           "$BUILD_BIN" verify-preview --root "$PWD"
           rm -f "$BUILD_BIN"
 
-      - name: Build pure-K KGPUI web previews and bilingual site
+      - name: Build pure-K KGPUI web previews and bilingual sites (Kense + KUI)
         run: |
           ./scripts/build-web.sh
           ./scripts/build-site.sh
           CHECK_BIN="${TMPDIR:-/tmp}/kui-site-check"
           k build --locked tools/site-check/main.k -o "$CHECK_BIN"
-          "$CHECK_BIN" "$PWD/website/dist"
+          "$CHECK_BIN" "$PWD/website/dist" "$PWD/website/dist-kui"
           rm -f "$CHECK_BIN"
 
-      - name: Publish verified Pages release channel
+      - name: Publish standalone KUI site + Kense main-site release channel
         run: |
           printf '%s\n' "$GITHUB_SHA" > website/dist/site-release.txt
-          python3 - "$PWD/website/dist" "$RUNNER_TEMP/channel" <<'PY'
-          from pathlib import Path
-          import html, json, shutil, sys
-
-          site, out = map(Path, sys.argv[1:])
-          host = "https://kense-labs.github.io"
-          out.mkdir(parents=True, exist_ok=True)
-          for name in ("md", "r"):
-              shutil.copytree(site / name, out / name, dirs_exist_ok=True)
-          for name in ("llms.txt", ".nojekyll"):
-              shutil.copy2(site / name, out / name)
-          for page in site.rglob("index.html"):
-              path = page.relative_to(site)
-              if any(x in path.parts for x in ("assets", "stories")):
-                  continue
-              route = "/" + path.parent.as_posix().strip("./") + "/"
-              route = {"//": "/kui/", "/en/": "/en/kui/"}.get(route, route)
-              target = host + route
-              dest = out / path
-              dest.parent.mkdir(parents=True, exist_ok=True)
-              dest.write_text(
-                  f'<!doctype html><meta charset="utf-8"><title>Kense</title>'
-                  f'<link rel="canonical" href="{html.escape(target)}">'
-                  f'<script>location.replace({json.dumps(target)}+location.search+location.hash)</script>'
-                  f'<meta http-equiv="refresh" content="0;url={html.escape(target)}">'
-                  f'<a href="{html.escape(target)}">Kense →</a>\n'
-              )
-          PY
+          printf '%s\n' "$GITHUB_SHA" > website/dist-kui/site-release.txt
+          rm -rf "$RUNNER_TEMP/channel"
+          cp -a "$PWD/website/dist-kui" "$RUNNER_TEMP/channel"
           mkdir -p "$RUNNER_TEMP/channel/releases/$GITHUB_SHA"
           tar -czf "$RUNNER_TEMP/channel/releases/$GITHUB_SHA/site.tar.gz" -C website/dist .
           digest=$(sha256sum "$RUNNER_TEMP/channel/releases/$GITHUB_SHA/site.tar.gz" | cut -d ' ' -f 1)
@@ -104,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: https://kense-labs.github.io/kui/
+      url: https://kense-labs.github.io/KUI/
     permissions:
       pages: write
       id-token: write

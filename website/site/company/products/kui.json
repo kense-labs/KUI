@@ -4,7 +4,7 @@
   "tagline": { "zh": "纯 K 语言 + 官方 KGPUI v1.1.2 跨端 GPU 原生组件库", "en": "Pure-K Cross-Platform GPU-Native UI Library on Official KGPUI v1.1.2" },
   "version": "KGPUI v1.1.2",
   "repo": "https://github.com/kense-labs/KUI",
-  "homeUrl": "{prefix}/kui/",
+  "homeUrl": "{prefix}/",
   "groups": [
     {
       "id": "getting-started",
@@ -44,8 +44,8 @@
           "type": "callout",
           "kind": "tip",
           "text": {
-            "zh": "想直接在线点按体验全部 396 个组件并复制对应 K 源码？立即前往 [KUI 396 组件实时交互画廊 →]({prefix}/kui/components/button/)，或让编程 Agent 读取 [/llms.txt](/llms.txt)。",
-            "en": "Want to click through all 396 interactive controls live and copy their K source? Jump straight into the [396-Component Live Gallery →]({prefix}/kui/components/button/), or point your coding agent at [/llms.txt](/llms.txt)."
+            "zh": "想直接在线点按体验全部 396 个组件并复制对应 K 源码？立即前往 [KUI 396 组件实时交互画廊 →]({prefix}/components/button/)，或让编程 Agent 读取 [/KUI/llms.txt](/KUI/llms.txt)。",
+            "en": "Want to click through all 396 interactive controls live and copy their K source? Jump straight into the [396-Component Live Gallery →]({prefix}/components/button/), or point your coding agent at [/KUI/llms.txt](/KUI/llms.txt)."
           }
         },
         {
@@ -73,7 +73,7 @@
                 },
                 {
                   "type": "p",
-                  "text": { "zh": "继续阅读 [快速入门与安装详解 →]({prefix}/docs/kui/quickstart/) 或查看 [KGPUI 架构说明 →]({prefix}/docs/kui/architecture/)。", "en": "Continue to [Quickstart & Installation →]({prefix}/docs/kui/quickstart/) or read [KGPUI Architecture →]({prefix}/docs/kui/architecture/)." }
+                  "text": { "zh": "继续阅读 [快速入门与安装详解 →]({prefix}/docs/quickstart/) 或查看 [KGPUI 架构说明 →]({prefix}/docs/architecture/)。", "en": "Continue to [Quickstart & Installation →]({prefix}/docs/quickstart/) or read [KGPUI Architecture →]({prefix}/docs/architecture/)." }
                 }
               ]
             },
@@ -104,14 +104,14 @@
               "blocks": [
                 {
                   "type": "p",
-                  "text": { "zh": "将以下提示词发给 KGame、Claude Code、Codex 或 Antigravity，即可让 Agent 按准确 API 自动选用并集成 KUI 纯 K 组件（详见 [AI 接入指南]({prefix}/kui/ai/)）：", "en": "Paste this prompt into KGame, Claude Code, Codex, or Antigravity so your agent reads exact KUI APIs (see [AI Guide]({prefix}/kui/ai/)):" }
+                  "text": { "zh": "将以下提示词发给 KGame、Claude Code、Codex 或 Antigravity，即可让 Agent 按准确 API 自动选用并集成 KUI 纯 K 组件（详见 [AI 接入指南]({prefix}/ai/)）：", "en": "Paste this prompt into KGame, Claude Code, Codex, or Antigravity so your agent reads exact KUI APIs (see [AI Guide]({prefix}/ai/)):" }
                 },
                 {
                   "type": "code",
                   "lang": "bash",
                   "code": {
-                    "zh": "Read https://kense-labs.github.io/llms.txt to inspect KUI (pure-K KGPUI v1.1.2 desktop & Web components) and integrate the required controls.",
-                    "en": "Read https://kense-labs.github.io/llms.txt to inspect KUI (pure-K KGPUI v1.1.2 desktop & Web components) and integrate the required controls."
+                    "zh": "Read https://kense-labs.github.io/KUI/llms.txt to inspect KUI (pure-K KGPUI v1.1.2 desktop & Web components) and integrate the required controls.",
+                    "en": "Read https://kense-labs.github.io/KUI/llms.txt to inspect KUI (pure-K KGPUI v1.1.2 desktop & Web components) and integrate the required controls."
                   }
                 }
               ]
@@ -175,11 +175,11 @@
             { "zh": "最佳入口", "en": "Best guide" }
           ],
           "rows": [
-            [{ "zh": "用 `kui init` + `kui add` 在 3 分钟内跑起首个纯 K + KGPUI 桌面窗口", "en": "Build and run your first pure-K + KGPUI app with `kui init` & `kui add`" }, { "zh": "[快速入门]({prefix}/docs/kui/quickstart/)", "en": "[Quickstart]({prefix}/docs/kui/quickstart/)" }],
-            [{ "zh": "在线点按预览全部 396 个组件并复制逐组件 K 源码", "en": "Interact live with all 396 controls and copy per-component K source" }, { "zh": "[396 组件实时画廊]({prefix}/kui/components/button/)", "en": "[396-Component Live Gallery]({prefix}/kui/components/button/)" }],
-            [{ "zh": "深入 KGPUI v1.1.2 4 层 DDD 内核、键控状态与动作分发机制", "en": "Deep dive into KGPUI v1.1.2 4-layer DDD, keyed state & action routing" }, { "zh": "[工作原理与架构]({prefix}/docs/kui/architecture/)", "en": "[How KUI & KGPUI work]({prefix}/docs/kui/architecture/)" }],
-            [{ "zh": "查询 `kui` CLI 命令、KGPUI v1.1.2 原语 API 与 37 大分类速查", "en": "Look up `kui` CLI commands, KGPUI v1.1.2 primitives & category map" }, { "zh": "[CLI 与原语参考]({prefix}/docs/kui/reference/)", "en": "[CLI & primitives reference]({prefix}/docs/kui/reference/)" }],
-            [{ "zh": "排查帧回滚、键控 ID 冲突与 `verify-all.sh` 门禁验证", "en": "Debug rejected frames, duplicate keyed IDs & `verify-all.sh` gates" }, { "zh": "[排障与测试验证]({prefix}/docs/kui/troubleshooting/)", "en": "[Troubleshooting & testing]({prefix}/docs/kui/troubleshooting/)" }]
+            [{ "zh": "用 `kui init` + `kui add` 在 3 分钟内跑起首个纯 K + KGPUI 桌面窗口", "en": "Build and run your first pure-K + KGPUI app with `kui init` & `kui add`" }, { "zh": "[快速入门]({prefix}/docs/quickstart/)", "en": "[Quickstart]({prefix}/docs/quickstart/)" }],
+            [{ "zh": "在线点按预览全部 396 个组件并复制逐组件 K 源码", "en": "Interact live with all 396 controls and copy per-component K source" }, { "zh": "[396 组件实时画廊]({prefix}/components/button/)", "en": "[396-Component Live Gallery]({prefix}/components/button/)" }],
+            [{ "zh": "深入 KGPUI v1.1.2 4 层 DDD 内核、键控状态与动作分发机制", "en": "Deep dive into KGPUI v1.1.2 4-layer DDD, keyed state & action routing" }, { "zh": "[工作原理与架构]({prefix}/docs/architecture/)", "en": "[How KUI & KGPUI work]({prefix}/docs/architecture/)" }],
+            [{ "zh": "查询 `kui` CLI 命令、KGPUI v1.1.2 原语 API 与 37 大分类速查", "en": "Look up `kui` CLI commands, KGPUI v1.1.2 primitives & category map" }, { "zh": "[CLI 与原语参考]({prefix}/docs/reference/)", "en": "[CLI & primitives reference]({prefix}/docs/reference/)" }],
+            [{ "zh": "排查帧回滚、键控 ID 冲突与 `verify-all.sh` 门禁验证", "en": "Debug rejected frames, duplicate keyed IDs & `verify-all.sh` gates" }, { "zh": "[排障与测试验证]({prefix}/docs/troubleshooting/)", "en": "[Troubleshooting & testing]({prefix}/docs/troubleshooting/)" }]
           ]
         }
       ]

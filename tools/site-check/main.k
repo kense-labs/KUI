@@ -1,5 +1,7 @@
-// Pure-K Static Website Integrity & 1:1 Fidelity Verifier (`kui-site-check`).
-// Replaces scripts/check-site.py in 100% pure K.
+// Pure-K Static Website Integrity Verifier (`kui-site-check`).
+// Verifies BOTH:
+//   1. Kense main landing site (`website/dist` -> https://kense-labs.github.io/)
+//   2. Standalone KUI website & docs (`website/dist-kui` -> https://kense-labs.github.io/KUI/)
 
 import std;
 import os;
@@ -45,6 +47,13 @@ fn check_nonempty_file(path: const u8[:]) -> i64 {
     buf.len
 }
 
+fn check_absent_file(path: const u8[:]) {
+    if is_regular_file(path) {
+        write_stderr(str("error: forbidden file still present in output: ", path, "\n"));
+        exit(1);
+    }
+}
+
 fn check_frames(dist: const u8[:], id: const u8[:]) {
     let variants: (const u8[:])[4] = [".light.json", ".dark.json", ".zh.light.json", ".zh.dark.json"];
     for suffix in variants {
@@ -52,66 +61,7 @@ fn check_frames(dist: const u8[:], id: const u8[:]) {
     }
 }
 
-fn main() {
-    let argv = args();
-    let dist: const u8[:] = if argv.len > 1 { argv[1] } else { "website/dist" };
-    if !is_dir(dist) {
-        write_stderr(str("error: missing dist directory: ", dist, "\n"));
-        exit(1);
-    }
-
-    let required: (const u8[:])[45] = [
-        "index.html",
-        "en/index.html",
-        "docs/index.html",
-        "en/docs/index.html",
-        "docs/kstack/index.html",
-        "en/docs/kstack/index.html",
-        "docs/kfik/index.html",
-        "en/docs/kfik/index.html",
-        "docs/klang/index.html",
-        "en/docs/klang/index.html",
-        "docs/kstudio/index.html",
-        "en/docs/kstudio/index.html",
-        "docs/kgame/index.html",
-        "en/docs/kgame/index.html",
-        "docs/krun/index.html",
-        "en/docs/krun/index.html",
-        "docs/kui/index.html",
-        "en/docs/kui/index.html",
-        "kgame/index.html",
-        "en/kgame/index.html",
-        "kgame/download/index.html",
-        "en/kgame/download/index.html",
-        "kui/index.html",
-        "en/kui/index.html",
-        "kui/library/index.html",
-        "en/kui/library/index.html",
-        "kui/docs/index.html",
-        "en/kui/docs/index.html",
-        "kui/docs/installation/index.html",
-        "en/kui/docs/installation/index.html",
-        "kui/ai/index.html",
-        "en/kui/ai/index.html",
-        "llms.txt",
-        "r/catalog.json",
-        "r/_preview_hashes.json",
-        "stories/v/kui-k/index.html",
-        "stories/v/kui-k/preview.js",
-        "stories/v/kui-k/kui_web.wasm",
-        "stories/v/kui-k/fonts/KUIStorySans.ttf",
-        "stories/v/kui-k/frames/gallery.light.json",
-        "stories/v/kui-k/frames/gallery.dark.json",
-        "stories/v/kui-k/frames/kense-gateway.light.json",
-        "stories/v/kui-k/frames/kense-sandbox.light.json",
-        "stories/v/kui-k/frames/kense-workbench.light.json",
-        "stories/v/kui-k/frames/kense-klang.light.json",
-    ];
-    for rel in required {
-        let _ = check_nonempty_file(kui_catalog::path_join(dist, rel));
-    }
-
-    // Check bundled CSS under assets/site-*.css
+fn check_css_and_client(dist: const u8[:]) -> i64, i64 {
     let assets_dir = kui_catalog::path_join(dist, "assets");
     var listing: u8[>..] = [];
     var css_size: i64 = 0;
@@ -128,11 +78,10 @@ fn main() {
         }
     }
     if css_size < 150000 {
-        write_stderr("error: missing or truncated bundled /assets/site-*.css\n");
+        write_stderr(str("error: missing or truncated bundled assets/site-*.css in ", dist, "\n"));
         exit(1);
     }
 
-    // Check client bundle + pure-K solids.bin under assets/client/<hash>/
     let client_root = kui_catalog::path_join(assets_dir, "client");
     var clist: u8[>..] = [];
     var found_boot = false;
@@ -157,16 +106,148 @@ fn main() {
         }
     }
     if !found_boot {
-        write_stderr("error: missing /assets/client/*/boot.js\n");
+        write_stderr(str("error: missing assets/client/*/boot.js in ", dist, "\n"));
         exit(1);
     }
     if solids_bytes < 50000 {
-        write_stderr("error: missing or truncated pure-K /assets/client/*/solids.bin\n");
+        write_stderr(str("error: missing or truncated pure-K assets/client/*/solids.bin in ", dist, "\n"));
+        exit(1);
+    }
+    return css_size, solids_bytes;
+}
+
+fn main() {
+    let argv = args();
+    let dist_kense: const u8[:] = if argv.len > 1 { argv[1] } else { "website/dist" };
+    let dist_kui: const u8[:] = if argv.len > 2 { argv[2] } else { "website/dist-kui" };
+
+    if !is_dir(dist_kense) {
+        write_stderr(str("error: missing Kense dist directory: ", dist_kense, "\n"));
+        exit(1);
+    }
+    if !is_dir(dist_kui) {
+        write_stderr(str("error: missing KUI dist directory: ", dist_kui, "\n"));
         exit(1);
     }
 
-    // Check SPA bundles under assets/pages/<stamp>/{zh,en}.json
-    let pages_root = kui_catalog::path_join(assets_dir, "pages");
+    // =========================================================================
+    // 1. Verify Kense main landing site (`website/dist`)
+    // =========================================================================
+    let kense_required: (const u8[:])[18] = [
+        "index.html",
+        "en/index.html",
+        "kgame/index.html",
+        "en/kgame/index.html",
+        "kgame/download/index.html",
+        "en/kgame/download/index.html",
+        "kui/index.html",
+        "en/kui/index.html",
+        "docs/kui/index.html",
+        "en/docs/kui/index.html",
+        "stories/v/kui-k/index.html",
+        "stories/v/kui-k/preview.js",
+        "stories/v/kui-k/kui_web.wasm",
+        "stories/v/kui-k/fonts/KUIStorySans.ttf",
+        "stories/v/kui-k/frames/kense-gateway.light.json",
+        "stories/v/kui-k/frames/kense-sandbox.light.json",
+        "stories/v/kui-k/frames/kense-workbench.light.json",
+        "stories/v/kui-k/frames/kense-klang.light.json",
+    ];
+    for rel in kense_required {
+        let _ = check_nonempty_file(kui_catalog::path_join(dist_kense, rel));
+    }
+
+    // Ensure Kense main site does NOT self-contain other products' docs or KUI component catalog
+    let kense_forbidden: (const u8[:])[14] = [
+        "docs/index.html",
+        "en/docs/index.html",
+        "docs/kstack/index.html",
+        "docs/kfik/index.html",
+        "docs/klang/index.html",
+        "docs/kstudio/index.html",
+        "docs/kgame/index.html",
+        "docs/krun/index.html",
+        "docs/llms.txt",
+        "assets/docs-search-zh.json",
+        "assets/docs-search-en.json",
+        "kui/library/index.html",
+        "kui/components/button/index.html",
+        "r/catalog.json",
+    ];
+    for rel in kense_forbidden {
+        check_absent_file(kui_catalog::path_join(dist_kense, rel));
+    }
+
+    let kense_css_size, kense_solids = check_css_and_client(dist_kense);
+
+    var home_zh: u8[>..] = [];
+    let _ = read_file(kui_catalog::path_join(dist_kense, "index.html"), home_zh);
+    if !str_contains(home_zh, "lang=\"zh-CN\"") || !str_contains(home_zh, "data-kense-solid") || !str_contains(home_zh, "kense-gateway") {
+        write_stderr("error: Kense index.html missing expected home markers\n");
+        exit(1);
+    }
+    if str_contains(home_zh, "kense-mega-developers") || str_contains(home_zh, "data-kense-menu-toggle=\"developers\"") {
+        write_stderr("error: Kense index.html still contains removed Developers topbar menu\n");
+        exit(1);
+    }
+    if str_contains(home_zh, "href=\"/docs/") || str_contains(home_zh, "href=\"/kui/") {
+        write_stderr("error: Kense index.html still contains legacy /docs/ or /kui/ links\n");
+        exit(1);
+    }
+    if !str_contains(home_zh, "https://kense-labs.github.io/KUI/") {
+        write_stderr("error: Kense index.html missing link to standalone KUI site\n");
+        exit(1);
+    }
+
+    var home_en: u8[>..] = [];
+    let _ = read_file(kui_catalog::path_join(dist_kense, "en/index.html"), home_en);
+    if !str_contains(home_en, "lang=\"en\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
+        write_stderr("error: Kense en/index.html failed clean navigation checks\n");
+        exit(1);
+    }
+
+    var kui_redir: u8[>..] = [];
+    let _ = read_file(kui_catalog::path_join(dist_kense, "kui/index.html"), kui_redir);
+    if !str_contains(kui_redir, "https://kense-labs.github.io/KUI/") {
+        write_stderr("error: Kense kui/index.html must redirect to https://kense-labs.github.io/KUI/\n");
+        exit(1);
+    }
+
+    // =========================================================================
+    // 2. Verify standalone KUI website & docs (`website/dist-kui`)
+    // =========================================================================
+    let kui_required: (const u8[:])[21] = [
+        "index.html",
+        "en/index.html",
+        "library/index.html",
+        "en/library/index.html",
+        "ai/index.html",
+        "en/ai/index.html",
+        "docs/index.html",
+        "en/docs/index.html",
+        "docs/quickstart/index.html",
+        "en/docs/quickstart/index.html",
+        "docs/llms.txt",
+        "assets/docs-search-zh.json",
+        "assets/docs-search-en.json",
+        "llms.txt",
+        "r/catalog.json",
+        "r/_preview_hashes.json",
+        "stories/v/kui-k/index.html",
+        "stories/v/kui-k/preview.js",
+        "stories/v/kui-k/kui_web.wasm",
+        "stories/v/kui-k/fonts/KUIStorySans.ttf",
+        "stories/v/kui-k/frames/gallery.light.json",
+    ];
+    for rel in kui_required {
+        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, rel));
+    }
+
+    let kui_css_size, _ = check_css_and_client(dist_kui);
+
+    // Check SPA bundles under dist-kui/assets/pages/<stamp>/{zh,en}.json
+    let kui_assets = kui_catalog::path_join(dist_kui, "assets");
+    let pages_root = kui_catalog::path_join(kui_assets, "pages");
     var plist: u8[>..] = [];
     var spa_zh_count: i64 = 0;
     var spa_en_count: i64 = 0;
@@ -204,23 +285,23 @@ fn main() {
         }
     }
     if spa_zh_count < 395 || spa_en_count < 395 {
-        write_stderr(str("error: expected >= 395 SPA docs entries, got zh=", spa_zh_count, " en=", spa_en_count, "\n"));
+        write_stderr(str("error: expected >= 395 SPA docs entries in dist-kui, got zh=", spa_zh_count, " en=", spa_en_count, "\n"));
         exit(1);
     }
 
-    // Check r/catalog.json (397 entries) and r/_preview_hashes.json (>= 400 hashes)
+    // Check r/catalog.json (397 entries) and all 396 component pages under components/<id>/
     var cat_raw: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "r/catalog.json"), cat_raw);
+    let _ = read_file(kui_catalog::path_join(dist_kui, "r/catalog.json"), cat_raw);
     var cat_nodes: json::Node[>..] = [];
     var cat_dec: u8[>..] = [];
     let cat_root, cerr = json::parse(cat_raw, cat_nodes, cat_dec);
     if cerr.len > 0 || !cat_root {
-        write_stderr("error: invalid r/catalog.json\n");
+        write_stderr("error: invalid dist-kui/r/catalog.json\n");
         exit(1);
     }
     var mobile_raw: u8[>..] = [];
-    if !read_file(kui_catalog::path_join(dist, "stories/v/kui-k/frames/mobile.txt"), mobile_raw) {
-        write_stderr("error: missing mobile preview manifest\n");
+    if !read_file(kui_catalog::path_join(dist_kui, "stories/v/kui-k/frames/mobile.txt"), mobile_raw) {
+        write_stderr("error: missing mobile preview manifest in dist-kui\n");
         exit(1);
     }
     let mobile_list = str("\n", mobile_raw, "\n");
@@ -235,32 +316,30 @@ fn main() {
             write_stderr("error: catalog entry missing name\n");
             exit(1);
         }
-        let _ = check_nonempty_file(kui_catalog::path_join(dist, str("r/", cid, ".json")));
-        let _ = check_nonempty_file(kui_catalog::path_join(dist, str("md/", cid, ".md")));
-        check_frames(dist, cid);
+        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("r/", cid, ".json")));
+        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("md/", cid, ".md")));
+        check_frames(dist_kui, cid);
         if str_contains(mobile_list, str("\n", cid, "\n")) {
-            check_frames(dist, str(cid, ".mobile"));
+            check_frames(dist_kui, str(cid, ".mobile"));
             mobile_count += 1;
         }
         if cid != "kui-foundation" {
-            let _ = check_nonempty_file(kui_catalog::path_join(dist, str("kui/components/", cid, "/index.html")));
-            let _ = check_nonempty_file(kui_catalog::path_join(dist, str("en/kui/components/", cid, "/index.html")));
+            let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("components/", cid, "/index.html")));
+            let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("en/components/", cid, "/index.html")));
         }
         item .= item.next;
     }
     if cat_count != 397 {
-        write_stderr(str("error: expected 397 catalog items, found ", cat_count, "\n"));
+        write_stderr(str("error: expected 397 catalog items in dist-kui, found ", cat_count, "\n"));
         exit(1);
     }
-
     if mobile_count < 111 {
         write_stderr(str("error: expected at least 111 mobile previews, found ", mobile_count, "\n"));
         exit(1);
     }
-    let showcases: (const u8[:])[5] = ["gallery", "kense-gateway", "kense-sandbox", "kense-workbench", "kense-klang"];
-    for id in showcases { check_frames(dist, id); }
+
     var hash_raw: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "r/_preview_hashes.json"), hash_raw);
+    let _ = read_file(kui_catalog::path_join(dist_kui, "r/_preview_hashes.json"), hash_raw);
     var h_nodes: json::Node[>..] = [];
     var h_dec: u8[>..] = [];
     let h_root, herr = json::parse(hash_raw, h_nodes, h_dec);
@@ -274,76 +353,57 @@ fn main() {
         exit(1);
     }
 
-    // Content assertions
-    var home_zh: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "index.html"), home_zh);
-    if !str_contains(home_zh, "lang=\"zh-CN\"") || !str_contains(home_zh, "data-kense-solid") || !str_contains(home_zh, "kense-gateway") {
-        write_stderr("error: index.html missing expected Kense home markers\n");
-        exit(1);
-    }
-
+    // Content assertions for KUI standalone site
     var cover_zh: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "kui/index.html"), cover_zh);
-    if !str_contains(cover_zh, "mission-control") || !str_contains(cover_zh, "glow-keyboard") {
-        write_stderr("error: kui/index.html missing flagship story markers\n");
+    let _ = read_file(kui_catalog::path_join(dist_kui, "index.html"), cover_zh);
+    if !str_contains(cover_zh, "mission-control") || !str_contains(cover_zh, "glow-keyboard") || !str_contains(cover_zh, "<meta name=\"kui-base\" content=\"/KUI\">") {
+        write_stderr("error: dist-kui/index.html missing flagship story or /KUI base markers\n");
         exit(1);
     }
-    if str_contains(cover_zh, "id=\"cover-guide\"") {
-        write_stderr("error: kui/index.html should not include removed #cover-guide bot\n");
-        exit(1);
-    }
-    var cover_en: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "en/kui/index.html"), cover_en);
-    if str_contains(cover_en, "id=\"cover-guide\"") {
-        write_stderr("error: en/kui/index.html should not include removed #cover-guide bot\n");
+    if str_contains(cover_zh, "id=\"cover-guide\"") || str_contains(cover_zh, "kense-mega-developers") {
+        write_stderr("error: dist-kui/index.html contains removed cover-guide or developers menu\n");
         exit(1);
     }
 
     var btn_zh: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "kui/components/button/index.html"), btn_zh);
-    if !str_contains(btn_zh, "data-preview-mode=\"mobile\"") || !str_contains(btn_zh, "data-accent-value=\"blue\"") {
-        write_stderr("error: kui/components/button/index.html missing expected preview controls\n");
+    let _ = read_file(kui_catalog::path_join(dist_kui, "components/button/index.html"), btn_zh);
+    if !str_contains(btn_zh, "data-preview-mode=\"mobile\"") || !str_contains(btn_zh, "data-accent-value=\"blue\"") || !str_contains(btn_zh, "/KUI/stories/v/kui-k/") {
+        write_stderr("error: dist-kui/components/button/index.html missing expected preview controls or /KUI story base\n");
         exit(1);
     }
 
     var btn_en: u8[>..] = [];
-    let _ = read_file(kui_catalog::path_join(dist, "en/kui/components/button/index.html"), btn_en);
+    let _ = read_file(kui_catalog::path_join(dist_kui, "en/components/button/index.html"), btn_en);
     if !str_contains(btn_en, "lang=\"en\"") || !str_contains(btn_en, "Button") {
-        write_stderr("error: en/kui/components/button/index.html missing English markers\n");
+        write_stderr("error: dist-kui/en/components/button/index.html missing English markers\n");
         exit(1);
     }
 
-    // Verify all 70 bilingual multi-page product documentation pages + 70 raw .md mirrors + Cmd+K indexes + docs/llms.txt
-    let _ = check_nonempty_file(kui_catalog::path_join(dist, "docs/llms.txt"));
-    let _ = check_nonempty_file(kui_catalog::path_join(dist, "assets/docs-search-zh.json"));
-    let _ = check_nonempty_file(kui_catalog::path_join(dist, "assets/docs-search-en.json"));
-    let pdocs: (const u8[:])[7] = ["kstack", "kfik", "klang", "kstudio", "kgame", "krun", "kui"];
+    // Verify all 10 bilingual KUI editorial docs pages + 10 raw .md mirrors
     let pslugs: (const u8[:])[5] = ["overview", "quickstart", "architecture", "reference", "troubleshooting"];
-    for pid in pdocs {
-        for slug in pslugs {
-            let rel_zh = if slug == "overview" { str("docs/", pid, "/index.html") } else { str("docs/", pid, "/", slug, "/index.html") };
-            let rel_en = if slug == "overview" { str("en/docs/", pid, "/index.html") } else { str("en/docs/", pid, "/", slug, "/index.html") };
-            let _ = check_nonempty_file(kui_catalog::path_join(dist, str("docs/", pid, "/", slug, ".md")));
-            let _ = check_nonempty_file(kui_catalog::path_join(dist, str("en/docs/", pid, "/", slug, ".md")));
-            var pd_zh: u8[>..] = [];
-            let _ = read_file(kui_catalog::path_join(dist, rel_zh), pd_zh);
-            if !str_contains(pd_zh, "class=\"kpd-shell\"") || !str_contains(pd_zh, "data-kpd-copy-menu") || !str_contains(pd_zh, "lang=\"zh-CN\"") {
-                write_stderr(str("error: ", rel_zh, " missing editorial product doc markers\n"));
-                exit(1);
-            }
-            var pd_en: u8[>..] = [];
-            let _ = read_file(kui_catalog::path_join(dist, rel_en), pd_en);
-            if !str_contains(pd_en, "class=\"kpd-shell\"") || !str_contains(pd_en, "data-kpd-copy-menu") || !str_contains(pd_en, "lang=\"en\"") {
-                write_stderr(str("error: ", rel_en, " missing English product doc markers\n"));
-                exit(1);
-            }
+    for slug in pslugs {
+        let rel_zh = if slug == "overview" { str("docs/index.html") } else { str("docs/", slug, "/index.html") };
+        let rel_en = if slug == "overview" { str("en/docs/index.html") } else { str("en/docs/", slug, "/index.html") };
+        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("docs/", slug, ".md")));
+        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("en/docs/", slug, ".md")));
+        var pd_zh: u8[>..] = [];
+        let _ = read_file(kui_catalog::path_join(dist_kui, rel_zh), pd_zh);
+        if !str_contains(pd_zh, "class=\"kpd-shell\"") || !str_contains(pd_zh, "data-kpd-copy-menu") || !str_contains(pd_zh, "lang=\"zh-CN\"") || !str_contains(pd_zh, "<meta name=\"kui-base\" content=\"/KUI\">") {
+            write_stderr(str("error: dist-kui/", rel_zh, " missing editorial KUI doc markers\n"));
+            exit(1);
+        }
+        var pd_en: u8[>..] = [];
+        let _ = read_file(kui_catalog::path_join(dist_kui, rel_en), pd_en);
+        if !str_contains(pd_en, "class=\"kpd-shell\"") || !str_contains(pd_en, "data-kpd-copy-menu") || !str_contains(pd_en, "lang=\"en\"") {
+            write_stderr(str("error: dist-kui/", rel_en, " missing English KUI doc markers\n"));
+            exit(1);
         }
     }
 
     write_stdout(str(
-        "ok: website/dist verified (pure-K) — 880 exact HTML pages (ZH root + EN /en/, incl. 70 multi-page product docs + 70 raw .md + Cmd+K search index), ",
-        "bundled CSS (", css_size, " B), pure-K 3D solids.bin (", solids_bytes, " B), ",
-        spa_zh_count, " SPA docs fragments, ", cat_count, " r/*.json, ",
-        hash_count, " SHA-256 hashes, ", mobile_count, " mobile previews, bilingual fallback frames.\n"
+        "ok: website/dist (Kense landing, CSS=", kense_css_size, " B, solids.bin=", kense_solids,
+        " B, 0 embedded docs) + website/dist-kui (standalone KUI site & docs, CSS=", kui_css_size,
+        " B, ", spa_zh_count, " SPA fragments, ", cat_count, " r/*.json, ", hash_count,
+        " SHA-256 hashes, ", mobile_count, " mobile previews) verified!\n"
     ));
 }

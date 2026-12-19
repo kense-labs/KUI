@@ -10,6 +10,7 @@ import kui_catalog.catalog;
 import .syntax;
 import .util;
 import .controls;
+import .shell;
 
 struct Span {
     off: i32 = 0,
@@ -346,13 +347,12 @@ fn docs_description(db: const DocsDb&, section: const u8[:], en: bool) -> u8[>..
 }
 
 fn docs_route(section: const u8[:], en: bool) -> u8[>..] {
-    let site_prefix = if en { "/en" } else { "" };
-    let prefix = if en { "/en/kui" } else { "/kui" };
+    let prefix = kui_lang_prefix(en);
     if section == "docs" {
-        return str(site_prefix, "/docs/kui/");
+        return str(prefix, "/docs/");
     }
     if section == "installation" {
-        return str(site_prefix, "/docs/kui/quickstart/");
+        return str(prefix, "/docs/quickstart/");
     }
     if section == "library" || section == "ai" {
         return str(prefix, "/", section, "/");
@@ -489,7 +489,7 @@ fn docs_code_panel(title: const u8[:], source: const u8[:], en: bool) -> u8[>..]
 }
 
 fn docs_preview_url(story: const u8[:], en: bool, revision: const u8[:]) -> u8[>..] {
-    str("/stories/v/", esc(revision), "/?story=", esc(replace_all(story, ":", "%3A")), "&amp;lang=", if en { "en" } else { "zh" })
+    str(kui_site_base(), "/stories/v/", esc(revision), "/?story=", esc(replace_all(story, ":", "%3A")), "&amp;lang=", if en { "en" } else { "zh" })
 }
 
 fn docs_stage(db: const DocsDb&, e: DocEntry, en: bool, revision: const u8[:], example: const u8[:]) -> u8[>..] {
@@ -528,9 +528,9 @@ fn docs_stage(db: const DocsDb&, e: DocEntry, en: bool, revision: const u8[:], e
     let replay_lbl = tr(en, "Replay preview", "重播动效与重置状态");
     let rtype = db_str(db, e.rust_type);
     let ai_prompt = if en {
-        str("Integrate KUI component `", id, "` (`kui` -> `", rtype, "`).\nSpec: https://kense-labs.github.io/md/", id, ".md\nCatalog: https://kense-labs.github.io/llms.txt\nCLI: kui add ", id)
+        str("Integrate KUI component `", id, "` (`kui` -> `", rtype, "`).\nSpec: https://kense-labs.github.io/KUI/md/", id, ".md\nCatalog: https://kense-labs.github.io/KUI/llms.txt\nCLI: kui add ", id)
     } else {
-        str("请在当前 K + KUI 项目中接入组件 `", id, "`（类型 `", rtype, "`）。\n组件规格：https://kense-labs.github.io/md/", id, ".md\n目录索引：https://kense-labs.github.io/llms.txt\n源码安装：kui add ", id)
+        str("请在当前 K + KUI 项目中接入组件 `", id, "`（类型 `", rtype, "`）。\n组件规格：https://kense-labs.github.io/KUI/md/", id, ".md\n目录索引：https://kense-labs.github.io/KUI/llms.txt\n源码安装：kui add ", id)
     };
     let ai_btn = ctrl_button(
         str("class=\"stage-chip\" data-copy=\"", esc(ai_prompt), "\" data-kind=\"prompt\" title=\"", tr(en, "Copy prompt for coding agent", "复制给编程 Agent 的接入提示词"), "\""),
@@ -564,7 +564,7 @@ fn docs_stage(db: const DocsDb&, e: DocEntry, en: bool, revision: const u8[:], e
     let src_picker = str(
         "<details class=\"source\" data-item-source=\"", id, "\" data-locale=\"", locale, "\"><summary>",
         tr(en, "View installable source", "查看安装源码"), "</summary><div class=\"files\"><select aria-label=\"",
-        tr(en, "Choose K source file", "选择 K 源码文件"), "\" hidden></select><a href=\"/r/", id, ".json\">",
+        tr(en, "Choose K source file", "选择 K 源码文件"), "\" hidden></select><a href=\"", kui_site_base(), "/r/", id, ".json\">",
         tr(en, "Registry JSON", "注册表 JSON"), "</a></div><p role=\"status\" hidden></p><pre hidden tabindex=\"0\"><code></code></pre></details>"
     );
 
@@ -1227,7 +1227,7 @@ fn docs_component_article(db: const DocsDb&, e: DocEntry, en: bool, revision: co
     var html: u8[>..] = [];
     html.append(str(
         "<article class=\"doc\" data-doc-id=\"", id, "\"><p class=\"muted crumb\">", crumb, "</p><h1>", esc(title),
-        "</h1><p class=\"muted lead\">", esc(lead), " <a href=\"/md/", id, ".md\">/md/", id, ".md</a></p>",
+        "</h1><p class=\"muted lead\">", esc(lead), " <a href=\"", kui_site_base(), "/md/", id, ".md\">/md/", id, ".md</a></p>",
         docs_stage(db, e, en, revision, example),
         "<h2>", tr(en, "Keyboard and interaction", "键盘与操作"), "</h2><p>", esc(rule), "</p>"
     ));
@@ -1380,15 +1380,16 @@ fn docs_guide_article(db: const DocsDb&, id: const u8[:], en: bool) -> u8[>..] {
             esc(docs_label(db, "docs.install.features.body", en)), "</p><h2>", docs_label(db, "docs.install.cli", en), "</h2><p>",
             esc(docs_label(db, "docs.install.cli.body", en)), "</p>", docs_code_panel("shell", str(cli_install, "\nkui doctor"), en),
             "<h2>", docs_label(db, "docs.install.hosts", en), "</h2><ul><li>", esc(docs_label(db, "docs.install.host.desktop", en)), "</li><li>", esc(docs_label(db, "docs.install.host.wasm", en)),
-            "</li></ul><h2>", docs_label(db, "docs.install.also", en), "</h2><ul><li>AGENTS.md · DESIGN.md · docs/PLATFORMS.md</li><li><a href=\"", docs_route("ai", en), "\">", docs_title(db, "ai", en), "</a> · <a href=\"/llms.txt\">llms.txt</a></li></ul>"
+            "</li></ul><h2>", docs_label(db, "docs.install.also", en), "</h2><ul><li>AGENTS.md · DESIGN.md · docs/PLATFORMS.md</li><li><a href=\"", docs_route("ai", en), "\">", docs_title(db, "ai", en), "</a> · <a href=\"", kui_site_base(), "/llms.txt\">llms.txt</a></li></ul>"
         ));
     } else {
+        let sb = kui_site_base();
         html.append(str(
-            "<h2>", docs_label(db, "ai.start", en), "</h2><ol><li><a href=\"/llms.txt\"><code>/llms.txt</code></a></li><li><a href=\"/md/button.md\"><code>/md/button.md</code></a></li><li><a href=\"", docs_route("installation", en), "\">", docs_title(db, "installation", en), "</a></li><li>AGENTS.md</li></ol>",
+            "<h2>", docs_label(db, "ai.start", en), "</h2><ol><li><a href=\"", sb, "/llms.txt\"><code>", sb, "/llms.txt</code></a></li><li><a href=\"", sb, "/md/button.md\"><code>", sb, "/md/button.md</code></a></li><li><a href=\"", docs_route("installation", en), "\">", docs_title(db, "installation", en), "</a></li><li>AGENTS.md</li></ol>",
             "<h2>", docs_label(db, "ai.install", en), "</h2>", docs_code_panel("k", lib_install, en),
             "<p>", esc(docs_label(db, "docs.install.library.body", en)), "</p><h3>", docs_label(db, "docs.install.cli", en), "</h3><p>",
             esc(docs_label(db, "docs.install.cli.body", en)), "</p>", docs_code_panel("shell", cli_install, en),
-            "<h2>", docs_label(db, "ai.registry", en), "</h2><ul><li><a href=\"/r/catalog.json\"><code>/r/catalog.json</code></a></li><li><a href=\"/r/button.json\"><code>/r/button.json</code></a></li><li><a href=\"/r/kui-foundation.json\"><code>/r/kui-foundation.json</code></a></li></ul>",
+            "<h2>", docs_label(db, "ai.registry", en), "</h2><ul><li><a href=\"", sb, "/r/catalog.json\"><code>", sb, "/r/catalog.json</code></a></li><li><a href=\"", sb, "/r/button.json\"><code>", sb, "/r/button.json</code></a></li><li><a href=\"", sb, "/r/kui-foundation.json\"><code>", sb, "/r/kui-foundation.json</code></a></li></ul>",
             "<h2>", docs_label(db, "ai.rules", en), "</h2><ul>"
         ));
         let ar: (const u8[:])[4] = ["ai.rule.1", "ai.rule.2", "ai.rule.3", "ai.rule.4"];

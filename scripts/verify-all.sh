@@ -53,7 +53,7 @@ echo "==> 5. Exporting web DrawList frames & building bilingual static site (pur
 "$ROOT/scripts/build-site.sh"
 CHECK_BIN="${TMPDIR:-/tmp}/kui-site-check-verify"
 (cd "$ROOT" && k build --locked tools/site-check/main.k -o "$CHECK_BIN")
-"$CHECK_BIN" "$ROOT/website/dist"
+"$CHECK_BIN" "$ROOT/website/dist" "$ROOT/website/dist-kui"
 rm -f "$CHECK_BIN"
 
 echo "==> ALL KUI VERIFICATION GATES PASSED!"

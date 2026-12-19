@@ -73,15 +73,15 @@ fn pd_node_loc(n: json::Node?, en: bool) -> const u8[:] {
     ""
 }
 
-fn pd_page_href(prefix: const u8[:], pid: const u8[:], slug: const u8[:]) -> u8[>..] {
+fn pd_page_href(prefix: const u8[:], slug: const u8[:]) -> u8[>..] {
     if slug == "overview" {
-        return str(prefix, "/docs/", pid, "/");
+        return str(prefix, "/docs/");
     }
-    str(prefix, "/docs/", pid, "/", slug, "/")
+    str(prefix, "/docs/", slug, "/")
 }
 
-fn pd_md_href(prefix: const u8[:], pid: const u8[:], slug: const u8[:]) -> u8[>..] {
-    str(prefix, "/docs/", pid, "/", slug, ".md")
+fn pd_md_href(prefix: const u8[:], slug: const u8[:]) -> u8[>..] {
+    str(prefix, "/docs/", slug, ".md")
 }
 
 // Inline helper for code & links inside **bold** spans (non-recursive).
@@ -894,33 +894,27 @@ recursive fn pd_collect_search_text(blocks: json::Node?, en: bool, out: u8[>..]&
 // Sticky Product Docs Sub-Header Bar + Global Cmd+K Search Dialog
 // =========================================================================
 
-fn pd_docs_subbar(active_pid: const u8[:], en: bool) -> u8[>..] {
-    let prefix = shell_path(en);
-    let tabs = product_tab_list();
+fn pd_docs_subbar(active_slug: const u8[:], en: bool) -> u8[>..] {
+    let prefix = kui_lang_prefix(en);
+    let slugs: (const u8[:])[5] = ["overview", "quickstart", "architecture", "reference", "troubleshooting"];
+    let labels_zh: (const u8[:])[5] = ["概述", "快速入门", "工作原理与架构", "CLI 与原语参考", "排障与测试"];
+    let labels_en: (const u8[:])[5] = ["Overview", "Quickstart", "Architecture", "CLI & Reference", "Troubleshooting"];
     var out: u8[>..] = [];
     out.append("<div class=\"kpd-subbar\" data-kpd-subbar><div class=\"kpd-subbar-inner\"><nav class=\"kpd-subbar-tabs\" aria-label=\"");
-    out.append(tr(en, "Products", "产品切换"));
-    out.append("\"><a class=\"kpd-subbar-tab\" href=\"");
-    out.append(prefix);
-    out.append("/docs/\"");
-    if active_pid == "hub" { out.append(" aria-current=\"page\""); }
-    out.append(">");
-    out.append(tr(en, "Overview", "文档总览"));
-    out.append("</a>");
-    for i in 0..tabs.len {
-        let p = tabs[i];
+    out.append(tr(en, "KUI documentation sections", "KUI 文档导航"));
+    out.append("\">");
+    for i in 0..5 {
+        let s = slugs[i];
         out.append("<a class=\"kpd-subbar-tab\" href=\"");
-        out.append(prefix);
-        out.append("/docs/");
-        out.append(p.id);
-        out.append("/\"");
-        if active_pid == p.id { out.append(" aria-current=\"page\""); }
+        out.append(pd_page_href(prefix, s));
+        out.append("\"");
+        if active_slug == s { out.append(" aria-current=\"page\""); }
         out.append(">");
-        out.append(esc(tr(en, p.name_en, p.name_zh)));
+        out.append(esc(tr(en, labels_en[i], labels_zh[i])));
         out.append("</a>");
     }
     out.append("</nav><button type=\"button\" class=\"kpd-search-trigger\" data-kpd-search-open aria-label=\"");
-    out.append(tr(en, "Search documentation", "搜索全站产品文档"));
+    out.append(tr(en, "Search KUI documentation", "搜索 KUI 文档"));
     out.append("\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><span>");
     out.append(tr(en, "Search docs…", "搜索文档…"));
     out.append("</span><kbd>⌘K</kbd></button></div></div>\n");
@@ -931,9 +925,9 @@ fn pd_search_modal(en: bool) -> u8[>..] {
     let lang = if en { "en" } else { "zh" };
     str(
         "<dialog class=\"kpd-search-modal\" id=\"kpd-search-modal\" data-kpd-search-modal data-lang=\"", lang,
-        "\" aria-label=\"", tr(en, "Search documentation", "搜索全站文档"), "\"><div class=\"kpd-sm-box\"><div class=\"kpd-sm-head\">",
+        "\" aria-label=\"", tr(en, "Search KUI documentation", "搜索 KUI 文档"), "\"><div class=\"kpd-sm-box\"><div class=\"kpd-sm-head\">",
         "<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>",
-        "<input type=\"search\" data-kpd-modal-input placeholder=\"", tr(en, "Search KStack, Kfik, K, KStudio, KGame, KRun, KUI…", "搜索 KStack、Kfik、K 语言、KStudio、KGame、KRun、KUI 文档与命令…"),
+        "<input type=\"search\" data-kpd-modal-input placeholder=\"", tr(en, "Search KUI docs, CLI commands & KGPUI primitives…", "搜索 KUI 文档、kui CLI 命令与 KGPUI 原语…"),
         "\" autocomplete=\"off\" spellcheck=\"false\"><kbd>ESC</kbd></div>",
         "<div class=\"kpd-sm-results\" data-kpd-modal-results role=\"listbox\"></div>",
         "<div class=\"kpd-sm-foot\"><span><kbd>↑</kbd><kbd>↓</kbd> ", tr(en, "Navigate", "选择"),
@@ -978,13 +972,13 @@ fn pd_build_page_markdown(
     md.append("\n\n");
     pd_render_md_blocks(blocks, en, prefix, md);
     md.append("---\n");
-    md.append(tr(en, "Documentation index: `/docs/llms.txt` · Product: ", "文档索引：`/docs/llms.txt` · 产品："));
+    md.append(tr(en, "Documentation index: `/KUI/llms.txt` · Product: ", "文档索引：`/KUI/llms.txt` · 产品："));
     md.append(prod_name);
     md.append("\n");
     md
 }
 
-// Render one complete editorial documentation page for `(pid, slug)`.
+// Render one complete editorial documentation page for standalone KUI (`slug`).
 fn pd_render_single_page(
     root: json::Node?,
     pid: const u8[:],
@@ -994,7 +988,7 @@ fn pd_render_single_page(
     en: bool,
     md_text: const u8[:],
 ) -> u8[>..] {
-    let prefix = shell_path(en);
+    let prefix = kui_lang_prefix(en);
     let prod_name = pd_loc(root, "name", en);
     let repo_url = pd_str(root, "repo");
     let home_url = replace_all(pd_str(root, "homeUrl"), "{prefix}", prefix);
@@ -1007,7 +1001,7 @@ fn pd_render_single_page(
     let page_title = pd_loc(page, "title", en);
     let lead = pd_loc(page, "lead", en);
     let blocks .= json::member(page, "blocks");
-    let md_href = pd_md_href(prefix, pid, slug);
+    let md_href = pd_md_href(prefix, slug);
     let agent_prompt = str(
         "Read https://kense-labs.github.io", md_href,
         " (", prod_name, " — ", page_title, ") and apply the exact commands, configuration, and APIs documented there."
@@ -1015,7 +1009,7 @@ fn pd_render_single_page(
 
     var out: u8[>..] = [];
     out.append(str("<div class=\"kpd-shell\" data-product=\"", pid, "\" data-kpd-root>\n"));
-    out.append(pd_docs_subbar(pid, en));
+    out.append(pd_docs_subbar(slug, en));
     out.append("<div class=\"kpd-layout\">\n");
 
     // --- 1. Left Sticky Multi-Group Sidebar ---
@@ -1043,7 +1037,7 @@ fn pd_render_single_page(
                         let pnode .= pd_find_page(pages, pslug);
                         if pnode {
                             let ntitle = pd_loc(pnode, "navTitle", en);
-                            let phref = pd_page_href(prefix, pid, pslug);
+                            let phref = pd_page_href(prefix, pslug);
                             out.append(str("      <li class=\"kpd-nav-item\"><a href=\"", esc(phref), "\""));
                             if pslug == slug { out.append(" aria-current=\"page\""); }
                             out.append(str(">", esc(ntitle), "</a></li>\n"));
@@ -1058,23 +1052,13 @@ fn pd_render_single_page(
     }
 
     out.append("    <div class=\"kpd-aside-foot\">");
-    if pid == "klang" {
-        let klang_home = if en { "https://kense-labs.github.io/klang/" } else { "https://kense-labs.github.io/klang/README.zh-CN.html" };
-        out.append(str("<a href=\"", klang_home, "\">", tr(en, "K Language Website ↗", "K 语言官网 ↗"), "</a>"));
-    } else if pid == "kui" {
-        out.append(str("<a href=\"", prefix, "/kui/\">", tr(en, "KUI Website →", "KUI 官网 →"), "</a>"));
-        out.append(str("<a href=\"", prefix, "/kui/components/button/\">", tr(en, "396 Interactive Components →", "396 个实时组件画廊 →"), "</a>"));
-    } else if pid == "kgame" {
-        out.append(str("<a href=\"", prefix, "/kgame/\">", tr(en, "KGame Website →", "KGame 官网 →"), "</a>"));
-        out.append(str("<a href=\"", prefix, "/kgame/download/\">", tr(en, "Download macOS App →", "下载 macOS 客户端 →"), "</a>"));
-    } else if pid == "kfik" {
-        out.append(str("<a href=\"https://kense-labs.github.io/kfik/\">", tr(en, "Kfik Website ↗", "Kfik 官网 ↗"), "</a>"));
-    }
+    out.append(str("<a href=\"", prefix, "/\">", tr(en, "KUI Home →", "KUI 首页 →"), "</a>"));
+    out.append(str("<a href=\"", prefix, "/components/button/\">", tr(en, "396 Interactive Components →", "396 个实时组件画廊 →"), "</a>"));
+    out.append(str("<a href=\"", prefix, "/ai/\">", tr(en, "AI Agent Guide →", "AI 接入指南 →"), "</a>"));
     if repo_url.len > 0 {
         out.append(str("<a href=\"", esc(repo_url), "\" target=\"_blank\" rel=\"noreferrer\">GitHub ↗</a>"));
     }
     out.append(str("<a href=\"", esc(md_href), "\" target=\"_blank\" rel=\"noreferrer\">Markdown (.md) ↗</a>"));
-    out.append(str("<a href=\"", prefix, "/docs/\">← ", tr(en, "All 7 Products", "返回全部 7 款产品"), "</a>"));
     out.append("</div>\n    </div>\n  </aside>\n");
 
     // --- 2. Center Editorial Article ---
@@ -1128,26 +1112,16 @@ fn pd_render_single_page(
     if prev_page {
         let pslug = pd_str(prev_page, "slug");
         let ptitle = pd_loc(prev_page, "navTitle", en);
-        out.append(str("<a class=\"kpd-pager-link\" href=\"", esc(pd_page_href(prefix, pid, pslug)), "\"><span class=\"kpd-pager-dir\">← ", tr(en, "Previous", "上一页"), "</span><span class=\"kpd-pager-title\">", esc(ptitle), "</span></a>"));
+        out.append(str("<a class=\"kpd-pager-link\" href=\"", esc(pd_page_href(prefix, pslug)), "\"><span class=\"kpd-pager-dir\">← ", tr(en, "Previous", "上一页"), "</span><span class=\"kpd-pager-title\">", esc(ptitle), "</span></a>"));
     } else {
-        out.append(str("<a class=\"kpd-pager-link\" href=\"", prefix, "/docs/\"><span class=\"kpd-pager-dir\">← ", tr(en, "Hub", "返回总览"), "</span><span class=\"kpd-pager-title\">", tr(en, "All Product Docs", "产品文档中心"), "</span></a>"));
+        out.append(str("<a class=\"kpd-pager-link\" href=\"", prefix, "/\"><span class=\"kpd-pager-dir\">← ", tr(en, "Home", "返回首页"), "</span><span class=\"kpd-pager-title\">", tr(en, "KUI Home", "KUI 首页"), "</span></a>"));
     }
     if next_page {
         let nslug = pd_str(next_page, "slug");
         let ntitle = pd_loc(next_page, "navTitle", en);
-        out.append(str("<a class=\"kpd-pager-link kpd-pager-link--next\" href=\"", esc(pd_page_href(prefix, pid, nslug)), "\"><span class=\"kpd-pager-dir\">", tr(en, "Next", "下一页"), " →</span><span class=\"kpd-pager-title\">", esc(ntitle), "</span></a>"));
+        out.append(str("<a class=\"kpd-pager-link kpd-pager-link--next\" href=\"", esc(pd_page_href(prefix, nslug)), "\"><span class=\"kpd-pager-dir\">", tr(en, "Next", "下一页"), " →</span><span class=\"kpd-pager-title\">", esc(ntitle), "</span></a>"));
     } else {
-        let tabs = product_tab_list();
-        var next_prod_idx: i64 = -1;
-        for i in 0..tabs.len {
-            if tabs[i].id == pid && i + 1 < tabs.len { next_prod_idx = i + 1; }
-        }
-        if next_prod_idx >= 0 {
-            let np = tabs[next_prod_idx];
-            out.append(str("<a class=\"kpd-pager-link kpd-pager-link--next\" href=\"", prefix, "/docs/", np.id, "/\"><span class=\"kpd-pager-dir\">", tr(en, "Next product", "下一产品"), " →</span><span class=\"kpd-pager-title\">", esc(tr(en, np.name_en, np.name_zh)), "</span></a>"));
-        } else {
-            out.append(str("<a class=\"kpd-pager-link kpd-pager-link--next\" href=\"", prefix, "/kui/components/button/\"><span class=\"kpd-pager-dir\">", tr(en, "Interactive Gallery", "实时交互画廊"), " →</span><span class=\"kpd-pager-title\">", tr(en, "396 KUI Components", "396 个 KUI 组件"), "</span></a>"));
-        }
+        out.append(str("<a class=\"kpd-pager-link kpd-pager-link--next\" href=\"", prefix, "/components/button/\"><span class=\"kpd-pager-dir\">", tr(en, "Interactive Gallery", "实时交互画廊"), " →</span><span class=\"kpd-pager-title\">", tr(en, "396 KUI Components", "396 个 KUI 组件"), "</span></a>"));
     }
     out.append("</nav>\n  </article></main>\n");
 
@@ -1180,9 +1154,9 @@ fn pd_render_single_page(
         let ext = home_url.len >= 4 && home_url[0..4] == "http";
         out.append(str("      <a href=\"", esc(home_url), "\""));
         if ext { out.append(" target=\"_blank\" rel=\"noreferrer\""); }
-        out.append(str(">", tr(en, "Product page", "产品专属页"), if ext { " ↗" } else { " →" }, "</a>\n"));
+        out.append(str(">", tr(en, "KUI Home", "KUI 首页"), if ext { " ↗" } else { " →" }, "</a>\n"));
     }
-    out.append(str("      <a href=\"/docs/llms.txt\">docs/llms.txt →</a>\n"));
+    out.append("      <a href=\"/KUI/llms.txt\">llms.txt →</a>\n");
     out.append("    </div>\n  </aside>\n</div>\n");
     out.append(pd_search_modal(en));
     out.append("</div>\n");
@@ -1191,7 +1165,8 @@ fn pd_render_single_page(
 
 // =========================================================================
 // Batch Emitter Called from `website/site/main.k`
-// Emits ALL subpages (HTML + raw `.md`) for one product & appends search + llms.txt entries.
+// Emits ALL KUI documentation subpages (HTML + raw `.md`) under `/KUI/docs/`
+// & appends search index entries.
 // Returns number of HTML pages generated.
 // =========================================================================
 
@@ -1207,7 +1182,7 @@ fn emit_product_book(
     search_count: i64&,
     llms_md: u8[>..]&,
 ) -> i64 {
-    let prefix = shell_path(en);
+    let prefix = kui_lang_prefix(en);
     let raw = read_text(kui_catalog::path_join(site_root, str("company/products/", pid, ".json")));
     var nodes: json::Node[>..] = [];
     var dec: u8[>..] = [];
@@ -1223,7 +1198,7 @@ fn emit_product_book(
     }
 
     if !en {
-        llms_md.append(str("\n## ", prod_name, "\n\n"));
+        llms_md.append(str("\n## ", prod_name, " Documentation\n\n"));
     }
 
     var emitted: i64 = 0;
@@ -1237,9 +1212,9 @@ fn emit_product_book(
         let lead = pd_loc(cur, "lead", en);
         let blocks .= json::member(cur, "blocks");
 
-        // 1. Build & write clean raw Markdown mirror (`/docs/<pid>/<slug>.md`)
+        // 1. Build & write clean raw Markdown mirror (`/KUI/docs/<slug>.md`)
         let md_text = pd_build_page_markdown(prod_name, ptitle, lead, blocks, en, prefix);
-        let md_path = kui_catalog::path_join(base, str("docs/", pid, "/", slug, ".md"));
+        let md_path = kui_catalog::path_join(base, str("docs/", slug, ".md"));
         let _ = kui_catalog::ensure_dir_all(kui_catalog::parent_dir(md_path));
         if !write_file(md_path, md_text) {
             abort(str("kui-site: failed writing ", md_path));
@@ -1247,11 +1222,11 @@ fn emit_product_book(
 
         // 2. Render & write HTML page
         let body = pd_render_single_page(root, pid, cur, prev_p, next_p, en, md_text);
-        let route_path = if slug == "overview" { str("docs/", pid) } else { str("docs/", pid, "/", slug) };
-        let origin = if en { "https://kense-labs.github.io/en/" } else { "https://kense-labs.github.io/" };
+        let route_path = if slug == "overview" { str("docs") } else { str("docs/", slug) };
+        let origin = if en { "https://kense-labs.github.io/KUI/en/" } else { "https://kense-labs.github.io/KUI/" };
         let canonical = str(origin, route_path, "/");
-        let full_title = str(ptitle, " · ", prod_name, tr(en, " Docs · Kense", " 文档 · Kense"));
-        let wrapped = shell_wrap(body, full_title, lead, canonical, en, SiteKind.Company, appearance_js);
+        let full_title = str(ptitle, tr(en, " · Docs", " · 文档"));
+        let wrapped = shell_wrap(body, full_title, lead, canonical, en, SiteKind.Kui, appearance_js);
 
         let tools = str(
             "<div id=\"site-copy-status\" role=\"status\" aria-live=\"polite\"></div><dialog id=\"site-manual-copy\" aria-labelledby=\"copy-help\"><h2 id=\"copy-help\">",
@@ -1299,7 +1274,7 @@ fn emit_product_book(
         search_json.append(",\"n\":");
         json::format_string(search_json, ntitle);
         search_json.append(",\"u\":");
-        json::format_string(search_json, pd_page_href(prefix, pid, slug));
+        json::format_string(search_json, pd_page_href(prefix, slug));
         search_json.append(",\"s\":");
         json::format_string(search_json, lead_plain[0..s_cut]);
         search_json.append(",\"b\":");
@@ -1309,7 +1284,7 @@ fn emit_product_book(
 
         // 4. Append docs/llms.txt index entry (once, on default locale)
         if !en {
-            llms_md.append(str("- [", ptitle, "](https://kense-labs.github.io/docs/", pid, "/", slug, ".md): "));
+            llms_md.append(str("- [", ptitle, "](https://kense-labs.github.io/KUI/docs/", slug, ".md): "));
             var plain_lead: u8[>..] = [];
             pd_strip_md(lead, plain_lead);
             llms_md.append(plain_lead);

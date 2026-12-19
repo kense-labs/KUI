@@ -9,6 +9,7 @@
 /apps/web/www/kui_web.wasm
 /website/public/preview/frames/
 /website/dist/
+/website/dist-kui/
 
 # K package manager lock guard state
 /.k-state/

@@ -1,5 +1,4 @@
-// Generate the complete bilingual Kense, KGame, and KUI documentation site + SPA fragments in pure K.
-// Exact 1:1 port of KUI website/site/src/main.rs.
+// Generate the bilingual Kense landing site (`website/dist`) and the standalone KUI site & docs (`website/dist-kui`) in pure K.
 
 import std;
 import os;
@@ -92,6 +91,17 @@ fn copy_tree_depth(src: const u8[:], dst: const u8[:], depth: i32) {
     }
 }
 
+fn redirect_html(target: const u8[:], label: const u8[:]) -> u8[>..] {
+    let esc_t = kui_site::esc(target);
+    str(
+        "<!doctype html><meta charset=\"utf-8\"><title>", kui_site::esc(label),
+        "</title><link rel=\"canonical\" href=\"", esc_t,
+        "\"><script>location.replace(\"", esc_t, "\"+location.search+location.hash)</script>",
+        "<meta http-equiv=\"refresh\" content=\"0;url=", esc_t,
+        "\"><a href=\"", esc_t, "\">", kui_site::esc(label), "</a>\n"
+    )
+}
+
 fn decorate_page(html_in: const u8[:], en: bool, stamp: const u8[:], includes: const u8[:]) -> u8[>..] {
     let tools = str(
         "<div id=\"site-copy-status\" role=\"status\" aria-live=\"polite\"></div><dialog id=\"site-manual-copy\" aria-labelledby=\"copy-help\"><h2 id=\"copy-help\">",
@@ -125,12 +135,37 @@ fn write_route_page(
     stamp: const u8[:],
     page_includes: const u8[:],
 ) {
-    let origin = if en { "https://kense-labs.github.io/en/" } else { "https://kense-labs.github.io/" };
+    let origin = if kind == kui_site::SiteKind.Kui {
+        if en { "https://kense-labs.github.io/KUI/en/" } else { "https://kense-labs.github.io/KUI/" }
+    } else {
+        if en { "https://kense-labs.github.io/en/" } else { "https://kense-labs.github.io/" }
+    };
     let canonical = if route_path.len == 0 { str(origin) } else { str(origin, route_path, "/") };
     let wrapped = kui_site::shell_wrap(body, title, desc, canonical, en, kind, appearance_js);
     let final_html = decorate_page(wrapped, en, stamp, page_includes);
     let out_dir = if route_path.len == 0 { str(base) } else { kui_catalog::path_join(base, route_path) };
     put_file(kui_catalog::path_join(out_dir, "index.html"), final_html);
+}
+
+fn emit_client_bundle(client_root: const u8[:], assets_dir: const u8[:], client_hash: const u8[:], solids_bin: const u8[:]) {
+    let client_files: (const u8[:])[6] = [
+        "site.js",
+        "solids.js",
+        "company_fx.js",
+        "kgame_fx.js",
+        "cover_fx.js",
+        "intro_nav.js",
+    ];
+    let client_dir = kui_catalog::path_join(assets_dir, str("client/", client_hash));
+    put_file(kui_catalog::path_join(client_dir, "solids.bin"), solids_bin);
+    for jf in client_files {
+        let content = kui_site::read_text(kui_catalog::path_join(client_root, jf));
+        put_file(kui_catalog::path_join(client_dir, jf), content);
+    }
+    put_file(
+        kui_catalog::path_join(client_dir, "boot.js"),
+        "import init from './site.js';\ninit();\n"
+    );
 }
 
 fn main() {
@@ -149,25 +184,40 @@ fn main() {
     let site_root = kui_catalog::path_join(root, "website/site");
     let public_root = kui_catalog::path_join(root, "website/public");
     let client_root = kui_catalog::path_join(root, "website/client");
-    let out = kui_catalog::path_join(root, "website/dist");
-    let assets = kui_catalog::path_join(out, "assets");
-    let _ = kui_catalog::ensure_dir_all(out);
-    let _ = kui_catalog::ensure_dir_all(assets);
-
-    // 1. Copy public/ tree (assets, favicon, robots, llms.txt, r/, md/, preview/, stories/)
-    copy_tree_depth(public_root, out, 3);
-    // Also place live KUI story host under /stories/v/kui-k/ matching exact KUI URL contract!
-    let rev: const u8[:] = "kui-k";
-    let story_dir = kui_catalog::path_join(out, str("stories/v/", rev));
-    let _ = kui_catalog::ensure_dir_all(story_dir);
     let web_root = kui_catalog::path_join(root, "apps/web/www");
-    copy_tree_depth(web_root, story_dir, 2);
-    // Legacy /preview/ embeds must use the same code, fonts and frames.
-    let entry = kui_site::read_text(kui_catalog::path_join(web_root, "index.html"));
-    let legacy = kui_site::replace_all(entry, "<head>", str("<head><base href=\"/stories/v/", rev, "/\">"));
-    put_file(kui_catalog::path_join(out, "preview/index.html"), legacy);
+    let rev: const u8[:] = "kui-k";
 
-    // 2. Generate pure-K binary 3D solids pack (`solids.bin`) & emit client host under /assets/client/<hash>/
+    // Output 1: Kense main website (landing page + product navigation + KGame showcase)
+    let out_kense = kui_catalog::path_join(root, "website/dist");
+    let assets_kense = kui_catalog::path_join(out_kense, "assets");
+    let _ = kui_catalog::ensure_dir_all(out_kense);
+    let _ = kui_catalog::ensure_dir_all(assets_kense);
+
+    // Output 2: KUI standalone GitHub Pages site (`https://kense-labs.github.io/KUI/`)
+    let out_kui = kui_catalog::path_join(root, "website/dist-kui");
+    let assets_kui = kui_catalog::path_join(out_kui, "assets");
+    let _ = kui_catalog::ensure_dir_all(out_kui);
+    let _ = kui_catalog::ensure_dir_all(assets_kui);
+
+    // 1. Copy public assets
+    // Kense main site: ONLY static assets, favicon, robots, and story runtime for landing workbench panels (NO md/, r/, llms.txt!)
+    copy_tree_depth(kui_catalog::path_join(public_root, "assets"), assets_kense, 3);
+    copy_file_exact(kui_catalog::path_join(public_root, "favicon.ico"), kui_catalog::path_join(out_kense, "favicon.ico"));
+    copy_file_exact(kui_catalog::path_join(public_root, "robots.txt"), kui_catalog::path_join(out_kense, "robots.txt"));
+    let kense_story_dir = kui_catalog::path_join(out_kense, str("stories/v/", rev));
+    let _ = kui_catalog::ensure_dir_all(kense_story_dir);
+    copy_tree_depth(web_root, kense_story_dir, 2);
+
+    // KUI standalone site: full public tree (assets, favicon, robots, llms.txt, r/, md/, preview/) + story runtime
+    copy_tree_depth(public_root, out_kui, 3);
+    let kui_story_dir = kui_catalog::path_join(out_kui, str("stories/v/", rev));
+    let _ = kui_catalog::ensure_dir_all(kui_story_dir);
+    copy_tree_depth(web_root, kui_story_dir, 2);
+    let entry = kui_site::read_text(kui_catalog::path_join(web_root, "index.html"));
+    let legacy = kui_site::replace_all(entry, "<head>", str("<head><base href=\"", kui_site::kui_site_base(), "/stories/v/", rev, "/\">"));
+    put_file(kui_catalog::path_join(out_kui, "preview/index.html"), legacy);
+
+    // 2. Generate pure-K binary 3D solids pack (`solids.bin`) & emit client bundle into both sites
     var solids_bin: u8[>..] = [];
     kui_site::export_solids_bin(solids_bin);
 
@@ -185,18 +235,10 @@ fn main() {
         client_concat.append(kui_site::read_text(kui_catalog::path_join(client_root, jf)));
     }
     let client_hash = sha256_prefix16(client_concat);
-    let client_dir = kui_catalog::path_join(assets, str("client/", client_hash));
-    put_file(kui_catalog::path_join(client_dir, "solids.bin"), solids_bin);
-    for jf in client_files {
-        let content = kui_site::read_text(kui_catalog::path_join(client_root, jf));
-        put_file(kui_catalog::path_join(client_dir, jf), content);
-    }
-    put_file(
-        kui_catalog::path_join(client_dir, "boot.js"),
-        "import init from './site.js';\ninit();\n"
-    );
+    emit_client_bundle(client_root, assets_kense, client_hash, solids_bin);
+    emit_client_bundle(client_root, assets_kui, client_hash, solids_bin);
 
-    // 3. Concatenate ALL 7 KUI & Kense CSS files -> /assets/site-<hash>.css
+    // 3. Concatenate CSS -> /assets/site-<hash>.css (Kense) & /KUI/assets/site-<hash>.css (KUI with /KUI/assets/ URLs)
     var css: u8[>..] = [];
     let css_files: (const u8[:])[7] = [
         "assets/controls.css",
@@ -213,38 +255,100 @@ fn main() {
     }
     let css_hash = sha256_prefix16(css);
     let css_file = str("site-", css_hash, ".css");
-    put_file(kui_catalog::path_join(assets, css_file), css);
+    put_file(kui_catalog::path_join(assets_kense, css_file), css);
+
+    let kui_css = kui_site::replace_all(css, "url(\"/assets/", str("url(\"", kui_site::kui_site_base(), "/assets/"));
+    let kui_css_hash = sha256_prefix16(kui_css);
+    let kui_css_file = str("site-", kui_css_hash, ".css");
+    put_file(kui_catalog::path_join(assets_kui, kui_css_file), kui_css);
 
     let appearance_js = kui_site::read_text(kui_catalog::path_join(site_root, "shell/appearance.js"));
-    let includes = str(
+    let kense_includes = str(
         "<link rel=\"stylesheet\" href=\"/assets/", css_file,
         "\"><link rel=\"modulepreload\" href=\"/assets/client/", client_hash,
         "/site.js\"><script type=\"module\" src=\"/assets/client/", client_hash, "/boot.js\"></script>"
     );
+    let kui_base_url = kui_site::kui_site_base();
+    let kui_includes = str(
+        "<link rel=\"stylesheet\" href=\"", kui_base_url, "/assets/", kui_css_file,
+        "\"><link rel=\"modulepreload\" href=\"", kui_base_url, "/assets/client/", client_hash,
+        "/site.js\"><script type=\"module\" src=\"", kui_base_url, "/assets/client/", client_hash, "/boot.js\"></script>"
+    );
 
-    // 4. Load all 36 localized component documentation JSONs + labels.json
+    // 4. Load all 36 localized KUI component documentation JSONs + labels.json
     var db = kui_site::DocsDb { .. };
     kui_site::load_docs_db(site_root, db);
 
-    // 5. Build SPA JSON fragments for both ZH & EN and compute deterministic stamp
+    // 5. Compute deterministic SPA stamp
     var stamp_seed: u8[>..] = [];
     stamp_seed.append(rev);
     stamp_seed.append(client_hash);
-    stamp_seed.append(css_hash);
+    stamp_seed.append(kui_css_hash);
     let stamp = sha256_prefix16(stamp_seed);
-    let gpui_base = str("/stories/v/", rev);
+    let kense_gpui_base = str("/stories/v/", rev);
 
     let locales: bool[2] = [false, true];
-    var total_pages: i64 = 0;
-    var docs_llms_md: u8[>..] = [];
-    docs_llms_md.append("# Kense Product Documentation Index\n\n> Complete bilingual documentation for KStack, Kfik, K Language, KStudio, KGame, KRun, and KUI.\n> Each page is available as clean Markdown at the URLs below (English mirror under `/en/docs/...`).\n");
+    var kense_pages: i64 = 0;
+    var kui_pages: i64 = 0;
+    var kui_docs_llms_md: u8[>..] = [];
+    kui_docs_llms_md.append("# KUI Documentation Index\n\n> Standalone bilingual documentation for KUI (pure-K + official KGPUI v1.1.2).\n> Each page is available as clean Markdown below (English mirror under `/KUI/en/docs/...`).\n");
 
     for en in locales {
         let lang = if en { "en" } else { "zh" };
-        let base = if en { kui_catalog::path_join(out, "en") } else { str(out) };
-        let _ = kui_catalog::ensure_dir_all(base);
+        let kense_base = if en { kui_catalog::path_join(out_kense, "en") } else { str(out_kense) };
+        let kui_base = if en { kui_catalog::path_join(out_kui, "en") } else { str(out_kui) };
+        let _ = kui_catalog::ensure_dir_all(kense_base);
+        let _ = kui_catalog::ensure_dir_all(kui_base);
 
-        // Build per-component SPA JSON fragments + combined bundle /assets/pages/<stamp>/<lang>.json
+        // =================================================================
+        // A. KENSE MAIN WEBSITE (`website/dist` -> https://kense-labs.github.io/)
+        //    Landing page + product website navigation + KGame showcase ONLY.
+        //    Zero self-contained product docs, zero embedded KUI catalog.
+        // =================================================================
+        write_route_page(
+            kense_base, "", kui_site::company_page(site_root, en, kense_gpui_base),
+            "Kense",
+            kui_site::tr(en,
+                "Kense builds K, KStack, Kfik, KRun, KStudio, KGame, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, hardware microVM sandbox, native K IDE, AI game creation studio, and cross-platform KGPUI interfaces.",
+                "Kense 开发 K 语言、KStack、Kfik、KRun、KStudio、KGame 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、硬件微虚拟机沙箱、原生代码编辑器、AI 游戏创作工作台及跨端 KGPUI 组件库。"
+            ),
+            en, kui_site::SiteKind.Company, appearance_js, stamp, kense_includes
+        );
+        kense_pages += 1;
+
+        write_route_page(
+            kense_base, "kgame", kui_site::kgame_page(site_root, en, kense_gpui_base),
+            kui_site::tr(en, "KGame — Native macOS studio for making games with AI agents", "KGame — 原生 macOS AI 游戏创作工作台"),
+            kui_site::tr(en,
+                "Create and playtest 2D and 3D games with AI agents, KX simulation, and KRun. Ships five playable templates, 60 genres, 4-pane Studio board, and automated gameplay tests.",
+                "纯 K 与 KGPUI 打造的原生 macOS 游戏创作工作台，内置五款开箱即玩 KX 原型、60 种 2D/3D 类型、工作室四分屏智能体看板与 KRun 自动化试玩回归。"
+            ),
+            en, kui_site::SiteKind.Kgame, appearance_js, stamp, kense_includes
+        );
+        kense_pages += 1;
+
+        write_route_page(
+            kense_base, "kgame/download", kui_site::kgame_download_page(site_root, en),
+            kui_site::tr(en, "Download KGame · macOS & Starters", "下载 KGame · macOS 与独立模板包"),
+            kui_site::tr(en,
+                "Download the KGame macOS Apple Silicon DMG installer or standalone starter games archive.",
+                "下载 KGame macOS Apple Silicon 原生安装包或独立游戏模板包。"
+            ),
+            en, kui_site::SiteKind.Kgame, appearance_js, stamp, kense_includes
+        );
+        kense_pages += 1;
+
+        // Lightweight redirect stubs on Kense main site (preserves legacy bookmarks & publish.yml check)
+        let kense_prefix = if en { "/en" } else { "" };
+        let kui_abs = kui_site::kui_abs_prefix(en);
+        put_file(kui_catalog::path_join(kense_base, "kui/index.html"), redirect_html(str(kui_abs, "/"), "KUI"));
+        put_file(kui_catalog::path_join(kense_base, "docs/kui/index.html"), redirect_html(str(kui_abs, "/docs/"), "KUI Docs"));
+        put_file(kui_catalog::path_join(kense_base, "kwork/index.html"), redirect_html(str(kense_prefix, "/kgame/"), "KGame"));
+        put_file(kui_catalog::path_join(kense_base, "kwork/download/index.html"), redirect_html(str(kense_prefix, "/kgame/download/"), "KGame"));
+
+        // =================================================================
+        // B. KUI STANDALONE WEBSITE & DOCS (`website/dist-kui` -> https://kense-labs.github.io/KUI/)
+        // =================================================================
         var bundle: u8[>..] = [];
         bundle.push('{');
         var frag: u8[>..] = [];
@@ -263,145 +367,91 @@ fn main() {
             frag.append(",\"html\":");
             json::format_string(frag, art);
             frag.push('}');
-            put_file(kui_catalog::path_join(assets, str("pages/", stamp, "/", lang, "/", cid, ".json")), frag);
+            put_file(kui_catalog::path_join(assets_kui, str("pages/", stamp, "/", lang, "/", cid, ".json")), frag);
             if idx > 0 { bundle.push(','); }
             json::format_string(bundle, cid);
             bundle.push(':');
             json::format_string(bundle, frag);
         }
         bundle.push('}');
-        put_file(kui_catalog::path_join(assets, str("pages/", stamp, "/", lang, ".json")), bundle);
+        put_file(kui_catalog::path_join(assets_kui, str("pages/", stamp, "/", lang, ".json")), bundle);
 
-        let docs_includes = str(
-            includes,
-            "<link rel=\"preload\" as=\"fetch\" crossorigin=\"anonymous\" href=\"/assets/pages/", stamp, "/", lang, ".json\">"
+        let kui_docs_includes = str(
+            kui_includes,
+            "<link rel=\"preload\" as=\"fetch\" crossorigin=\"anonymous\" href=\"", kui_base_url, "/assets/pages/", stamp, "/", lang, ".json\">"
         );
 
-        // Company homepage (/ and /en/)
+        // KUI Landing (/KUI/ and /KUI/en/)
         write_route_page(
-            base, "", kui_site::company_page(site_root, en, gpui_base),
-            "Kense",
-            kui_site::tr(en,
-                "Kense builds K, KStack, Kfik, KRun, KStudio, KGame, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, hardware microVM sandbox, native K IDE, AI game creation studio, and cross-platform KGPUI interfaces.",
-                "Kense 开发 K 语言、KStack、Kfik、KRun、KStudio、KGame 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、硬件微虚拟机沙箱、原生代码编辑器、AI 游戏创作工作台及跨端 KGPUI 组件库。"
-            ),
-            en, kui_site::SiteKind.Company, appearance_js, stamp, includes
-        );
-        total_pages += 1;
-
-        // Company docs hub (/docs/ and /en/docs/)
-        write_route_page(
-            base, "docs", kui_site::company_docs_hub(site_root, en),
-            kui_site::tr(en, "Docs · Kense", "文档 · Kense"),
-            kui_site::tr(en,
-                "Product documentation for KStack, KStudio, KGame, KUI, K, KRun, and Kfik.",
-                "Kense 产品文档中心：KStack、KStudio、KGame、KUI、K 语言、KRun 与 Kfik 功能说明与文档入口。"
-            ),
-            en, kui_site::SiteKind.Company, appearance_js, stamp, includes
-        );
-        total_pages += 1;
-
-        // Multi-page editorial documentation books for all 7 products (HTML + raw .md + Cmd+K index)
-        let product_doc_ids: (const u8[:])[7] = ["kstack", "kfik", "klang", "kstudio", "kgame", "krun", "kui"];
-        var search_json: u8[>..] = [];
-        search_json.push('[');
-        var search_count: i64 = 0;
-        for pi in 0..product_doc_ids.len {
-            let pid = product_doc_ids[pi];
-            total_pages += kui_site::emit_product_book(
-                site_root, base, pid, en, appearance_js, stamp, includes,
-                search_json, search_count, docs_llms_md
-            );
-        }
-        search_json.push(']');
-        put_file(kui_catalog::path_join(assets, str("docs-search-", lang, ".json")), search_json);
-
-        // KGame product & download (/kgame/, /kgame/download/)
-        write_route_page(
-            base, "kgame", kui_site::kgame_page(site_root, en, gpui_base),
-            kui_site::tr(en, "KGame — Native macOS studio for making games with AI agents", "KGame — 原生 macOS AI 游戏创作工作台"),
-            kui_site::tr(en,
-                "Create and playtest 2D and 3D games with AI agents, KX simulation, and KRun. Ships five playable templates, 60 genres, 4-pane Studio board, and automated gameplay tests.",
-                "纯 K 与 KGPUI 打造的原生 macOS 游戏创作工作台，内置五款开箱即玩 KX 原型、60 种 2D/3D 类型、工作室四分屏智能体看板与 KRun 自动化试玩回归。"
-            ),
-            en, kui_site::SiteKind.Kgame, appearance_js, stamp, includes
-        );
-        total_pages += 1;
-
-        write_route_page(
-            base, "kgame/download", kui_site::kgame_download_page(site_root, en),
-            kui_site::tr(en, "Download KGame · macOS & Starters", "下载 KGame · macOS 与独立模板包"),
-            kui_site::tr(en,
-                "Download the KGame macOS Apple Silicon DMG installer or standalone starter games archive.",
-                "下载 KGame macOS Apple Silicon 原生安装包或独立游戏模板包。"
-            ),
-            en, kui_site::SiteKind.Kgame, appearance_js, stamp, includes
-        );
-        total_pages += 1;
-
-        // KUI Cover (/kui/ and /en/kui/)
-        write_route_page(
-            base, "kui", kui_site::cover_page(site_root, en, rev),
+            kui_base, "", kui_site::cover_page(site_root, en, rev),
             "KUI",
             kui_site::tr(en,
                 "Build native and web interfaces with the KUI component library in K.",
                 "用 KUI 的 K 语言原生组件构建桌面和 Web 界面。"
             ),
-            en, kui_site::SiteKind.Kui, appearance_js, stamp, includes
+            en, kui_site::SiteKind.Kui, appearance_js, stamp, kui_includes
         );
-        total_pages += 1;
+        kui_pages += 1;
 
-        // KUI guide routes (library, ai); legacy kui/docs/* redirect to unified /docs/kui/
-        let guide_routes: (const u8[:])[2] = ["kui/library", "kui/ai"];
-        let guide_secs: (const u8[:])[2] = ["library", "ai"];
+        // KUI Guide routes (/KUI/library/ and /KUI/ai/)
+        let guide_routes: (const u8[:])[2] = ["library", "ai"];
         for gi in 0..2 {
-            let sec = guide_secs[gi];
+            let sec = guide_routes[gi];
             write_route_page(
-                base, guide_routes[gi], kui_site::docs_page(db, sec, en, rev),
+                kui_base, sec, kui_site::docs_page(db, sec, en, rev),
                 kui_site::docs_title(db, sec, en),
                 kui_site::docs_description(db, sec, en),
-                en, kui_site::SiteKind.Kui, appearance_js, stamp, docs_includes
+                en, kui_site::SiteKind.Kui, appearance_js, stamp, kui_docs_includes
             );
-            total_pages += 1;
+            kui_pages += 1;
         }
 
-        // All 396 component reference pages
+        // All 396 KUI component reference pages (/KUI/components/<id>/)
         for idx in 0..db.entries.len {
             let cid = kui_site::db_str(db, db.entries[idx].id);
             write_route_page(
-                base, str("kui/components/", cid), kui_site::docs_page(db, cid, en, rev),
+                kui_base, str("components/", cid), kui_site::docs_page(db, cid, en, rev),
                 kui_site::docs_title(db, cid, en),
                 kui_site::docs_description(db, cid, en),
-                en, kui_site::SiteKind.Kui, appearance_js, stamp, docs_includes
+                en, kui_site::SiteKind.Kui, appearance_js, stamp, kui_docs_includes
             );
-            total_pages += 1;
+            kui_pages += 1;
         }
 
-        // Legacy & convenience redirects (unifies /kui/docs/* -> /docs/kui/* and /kwork/* -> /kgame/*)
-        let prefix = if en { "/en" } else { "" };
-        let redir_from: (const u8[:])[11] = [
-            "kui/docs", "kui/docs/installation", "docs/installation", "library", "components",
-            "kui/components", "components/button", "ai", "kwork", "kwork/download", "docs/kwork"
-        ];
-        let redir_to: (const u8[:])[11] = [
-            "docs/kui", "docs/kui/quickstart", "docs/kui/quickstart", "kui/library", "kui/library",
-            "kui/library", "kui/components/button", "kui/ai", "kgame", "kgame/download", "docs/kgame"
-        ];
-        for ri in 0..11 {
-            let href = str(prefix, "/", redir_to[ri], "/");
-            let rhtml = str("<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=\"0;url=", href, "\"><link rel=canonical href=\"", href, "\"><a href=\"", href, "\">KUI</a>");
-            put_file(kui_catalog::path_join(base, str(redir_from[ri], "/index.html")), rhtml);
-        }
+        // KUI Multi-page editorial documentation book (/KUI/docs/, /KUI/docs/<slug>/, .md mirrors, Cmd+K index)
+        var search_json: u8[>..] = [];
+        search_json.push('[');
+        var search_count: i64 = 0;
+        kui_pages += kui_site::emit_product_book(
+            site_root, kui_base, "kui", en, appearance_js, stamp, kui_includes,
+            search_json, search_count, kui_docs_llms_md
+        );
+        search_json.push(']');
+        put_file(kui_catalog::path_join(assets_kui, str("docs-search-", lang, ".json")), search_json);
+
+        // Convenience redirects within KUI standalone site
+        let kui_pre = kui_site::kui_lang_prefix(en);
+        put_file(kui_catalog::path_join(kui_base, "docs/installation/index.html"), redirect_html(str(kui_pre, "/docs/quickstart/"), "KUI Quickstart"));
+        put_file(kui_catalog::path_join(kui_base, "docs/kui/index.html"), redirect_html(str(kui_pre, "/docs/"), "KUI Docs"));
+        put_file(kui_catalog::path_join(kui_base, "kui/index.html"), redirect_html(str(kui_pre, "/"), "KUI"));
+        put_file(kui_catalog::path_join(kui_base, "kui/library/index.html"), redirect_html(str(kui_pre, "/library/"), "KUI Library"));
+        put_file(kui_catalog::path_join(kui_base, "kui/ai/index.html"), redirect_html(str(kui_pre, "/ai/"), "KUI AI Guide"));
+        put_file(kui_catalog::path_join(kui_base, "kui/docs/index.html"), redirect_html(str(kui_pre, "/docs/"), "KUI Docs"));
+        put_file(kui_catalog::path_join(kui_base, "components/index.html"), redirect_html(str(kui_pre, "/library/"), "KUI Library"));
     }
 
-    // Convenience /zh/ redirect to / (since root / is Chinese, matching exact KUI-ref!)
-    put_file(
-        kui_catalog::path_join(out, "zh/index.html"),
-        "<!doctype html><meta charset=utf-8><meta http-equiv=refresh content=\"0;url=/\"><link rel=canonical href=\"/\"><a href=\"/\">Kense</a>"
-    );
-    put_file(kui_catalog::path_join(out, "docs/llms.txt"), docs_llms_md);
-    put_file(kui_catalog::path_join(out, ".nojekyll"), "");
-    put_file(kui_catalog::path_join(out, "site-release.txt"), stamp);
+    // Root convenience /zh/ redirects & metadata markers
+    put_file(kui_catalog::path_join(out_kense, "zh/index.html"), redirect_html("/", "Kense"));
+    put_file(kui_catalog::path_join(out_kense, ".nojekyll"), "");
+    put_file(kui_catalog::path_join(out_kense, "site-release.txt"), stamp);
 
-    write_stdout(str("ok: generated exact 1:1 Kense + KGame + KUI bilingual site (", total_pages, " pages, ", db.entries.len, " docs entries, css=", css_file, ")\n"));
+    put_file(kui_catalog::path_join(out_kui, "zh/index.html"), redirect_html(str(kui_base_url, "/"), "KUI"));
+    put_file(kui_catalog::path_join(out_kui, "docs/llms.txt"), kui_docs_llms_md);
+    put_file(kui_catalog::path_join(out_kui, ".nojekyll"), "");
+    put_file(kui_catalog::path_join(out_kui, "site-release.txt"), stamp);
+
+    write_stdout(str(
+        "ok: generated Kense main site (", kense_pages, " pages -> website/dist) + standalone KUI site & docs (",
+        kui_pages, " pages, ", db.entries.len, " components -> website/dist-kui, css=", css_file, ")\n"
+    ));
 }

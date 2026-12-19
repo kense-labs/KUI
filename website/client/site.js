@@ -7,6 +7,10 @@ import { initKgameFx } from "./kgame_fx.js";
 import { initCoverAffectUi } from "./cover_fx.js";
 import { initCompanyNav, initCompanyIntro, initCoverIntro } from "./intro_nav.js";
 
+function getSiteBase() {
+  return (document.querySelector('meta[name="kui-base"]')?.content || "").replace(/\/+$/, "");
+}
+
 // =========================================================================
 // Exact Accent Engine (1:1 port of shell/accent.rs + palette.rs)
 // =========================================================================
@@ -705,11 +709,16 @@ function initShell() {
   if (langBox) {
     const trig = langBox.querySelector("[data-lang-trigger]");
     const menu = langBox.querySelector("[data-lang-menu]");
-    const curPath = location.pathname;
-    const isEn = curPath === "/en" || curPath.startsWith("/en/");
-    const bare = isEn ? curPath.replace(/^\/en(?=\/|$)/, "") || "/" : curPath;
+    const siteBase = getSiteBase();
+    let relPath = location.pathname;
+    if (siteBase && (relPath === siteBase || relPath.startsWith(`${siteBase}/`))) {
+      relPath = relPath.slice(siteBase.length) || "/";
+    }
+    const isEn = relPath === "/en" || relPath.startsWith("/en/");
+    const bare = isEn ? relPath.replace(/^\/en(?=\/|$)/, "") || "/" : relPath;
     langBox.querySelectorAll(".lang-option").forEach((a) => {
-      a.href = a.dataset.locale === "en" ? (bare === "/" ? "/en/" : `/en${bare}`) : bare;
+      const target = a.dataset.locale === "en" ? (bare === "/" ? "/en/" : `/en${bare}`) : bare;
+      a.href = `${siteBase}${target}`;
     });
     trig?.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -1027,7 +1036,7 @@ function initDocsStage(container = document) {
       const st = det.querySelector("p[role=status]");
       if (st) { st.hidden = false; st.textContent = "Loading…"; }
       try {
-        const resp = await fetch(`/r/${encodeURIComponent(id)}.json`);
+        const resp = await fetch(`${getSiteBase()}/r/${encodeURIComponent(id)}.json`);
         const item = await resp.json();
         const files = item.files || [];
         if (sel && files.length) {
@@ -1226,7 +1235,7 @@ function initDocsSidebar() {
 
   function getBundle() {
     if (!bundlePromise && stamp) {
-      bundlePromise = fetch(`/assets/pages/${stamp}/${pageLang}.json`)
+      bundlePromise = fetch(`${getSiteBase()}/assets/pages/${stamp}/${pageLang}.json`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
     }
@@ -1234,10 +1243,20 @@ function initDocsSidebar() {
   }
 
   function parseComponentRoute(pathname) {
-    const clean = (pathname || "").replace(/\/+$/, "");
+    const siteBase = getSiteBase();
+    let clean = (pathname || "").replace(/\/+$/, "");
+    if (siteBase && (clean === siteBase || clean.startsWith(`${siteBase}/`))) {
+      clean = clean.slice(siteBase.length);
+    }
     let lang = "zh";
     let id = null;
-    if (clean.startsWith("/en/kui/components/")) {
+    if (clean.startsWith("/en/components/")) {
+      lang = "en";
+      id = clean.slice("/en/components/".length);
+    } else if (clean.startsWith("/components/")) {
+      lang = "zh";
+      id = clean.slice("/components/".length);
+    } else if (clean.startsWith("/en/kui/components/")) {
       lang = "en";
       id = clean.slice("/en/kui/components/".length);
     } else if (clean.startsWith("/kui/components/")) {
@@ -1650,7 +1669,7 @@ function initCompanyAndKgameControls() {
         const lang = document.documentElement.lang?.startsWith("en") ? "en" : "zh";
         frame.dataset.story = btn.dataset.gpuiStory;
         frame.dataset.storyKey = btn.dataset.gpuiStory;
-        const base = (frame.dataset.src || frame.getAttribute("src") || "/stories/v/kui-k/").split("?")[0];
+        const base = (frame.dataset.src || frame.getAttribute("src") || `${getSiteBase()}/stories/v/kui-k/`).split("?")[0];
         const nextUrl = `${base}?story=${encodeURIComponent(btn.dataset.gpuiStory)}&lang=${lang}`;
         if (frame.getAttribute("src") && frame.contentWindow) {
           frame.contentWindow.postMessage({ type: "kui-preview-config", story: btn.dataset.gpuiStory, theme, accent, lang }, "*");
@@ -1854,7 +1873,7 @@ function initProductDocs() {
     const loadIndex = async () => {
       if (indexData) return indexData;
       if (!loading) {
-        loading = fetch(`/assets/docs-search-${lang}.json`)
+        loading = fetch(`${getSiteBase()}/assets/docs-search-${lang}.json`)
           .then((r) => (r.ok ? r.json() : []))
           .then((arr) => { indexData = Array.isArray(arr) ? arr : []; return indexData; })
           .catch(() => { indexData = []; return []; });

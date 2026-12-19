@@ -390,7 +390,8 @@ export function initCoverAffectUi() {
     }
 
     try {
-      const resp = await fetch(`/stories/v/kui-k/frames/${encodeURIComponent(story)}${env.zh ? ".zh" : ""}.${env.theme}.json`);
+      const siteBase = (document.querySelector('meta[name="kui-base"]')?.content || "").replace(/\/+$/, "");
+      const resp = await fetch(`${siteBase}/stories/v/kui-k/frames/${encodeURIComponent(story)}${env.zh ? ".zh" : ""}.${env.theme}.json`);
       if (resp.ok) {
         const data = await resp.json();
         frameCache.set(key, data);

@@ -7,6 +7,7 @@ import std;
 import kui_catalog.catalog;
 import .util;
 import .controls;
+import .shell;
 
 struct ShowcaseCard {
     id: const u8[:],
@@ -87,7 +88,7 @@ fn render_showcase_card(c: ShowcaseCard, en: bool, base: const u8[:]) -> u8[>..]
         "<article class=\"af-card\">",
         "<div class=\"af-card-stage\"><canvas class=\"af-thumb-canvas\" data-kui-thumb=\"", c.id, "\" width=\"640\" height=\"392\" aria-hidden=\"true\"></canvas></div>",
         "<div class=\"af-card-meta\">",
-        "<div class=\"af-card-copytext\"><a class=\"af-card-title\" href=\"", base, "/kui/components/", c.id, "/\">", esc(title), "</a><p class=\"af-card-desc\">", esc(desc), "</p></div>",
+        "<div class=\"af-card-copytext\"><a class=\"af-card-title\" href=\"", base, "/components/", c.id, "/\">", esc(title), "</a><p class=\"af-card-desc\">", esc(desc), "</p></div>",
         copy_btn,
         "</div></article>"
     )
@@ -450,7 +451,7 @@ fn render_faq_items(en: bool, count: i64) -> u8[>..] {
     let a2 = tr(en, "Run kui init once in your K workspace, then run kui add <name> (for example kui add approval-card). You can also declare kui and kgpui ^1.1.2 in k.kcl and write import kui; directly.", "在 K 工程目录执行一次 kui init，随后运行 kui add <组件名>（例如 kui add approval-card）即可复制源码；也可以直接在 k.kcl 中引入 kui 与 kgpui ^1.1.2 后使用 import kui;。");
 
     let q3 = tr(en, "Does it work with KGame, Claude Code, Cursor, or Codex?", "能配合 KGame、Claude Code、Cursor 或 Codex 使用吗？");
-    let a3 = tr(en, "Yes. Point your coding agent to /llms.txt or any /md/<component>.md spec. Agents can search all components, inspect props, and run kui add cleanly without keys.", "可以。直接让编程智能体读取 /llms.txt 或任意组件的 /md/<id>.md 规格文件，即可自动选型、查看 API 并通过 kui add 安装源码，无需额外密钥。");
+    let a3 = tr(en, "Yes. Point your coding agent to /KUI/llms.txt or any /KUI/md/<component>.md spec. Agents can search all components, inspect props, and run kui add cleanly without keys.", "可以。直接让编程智能体读取 /KUI/llms.txt 或任意组件的 /KUI/md/<id>.md 规格文件，即可自动选型、查看 API 并通过 kui add 安装源码，无需额外密钥。");
 
     let q4 = tr(en, "Does it support light and dark mode and custom accents?", "支持深浅双主题与自定义主色吗？");
     let a4 = tr(en, "Every component uses semantic KGPUI theme tokens for light and dark surfaces, six built-in accent presets plus custom hex colors, and respects reduced-motion settings.", "所有组件统一使用 KGPUI 语义主题令牌，内置浅色与深色两套表面体系、六种预设主色与自定义 HEX 调色，并自动遵循系统减弱动效偏好。");
@@ -476,7 +477,8 @@ fn render_faq_items(en: bool, count: i64) -> u8[>..] {
 }
 
 fn cover_page(site_root: const u8[:], en: bool, revision: const u8[:]) -> u8[>..] {
-    let base = if en { "/en" } else { "" };
+    let base = kui_lang_prefix(en);
+    let site_base = kui_site_base();
     let locale = if en { "en" } else { "zh" };
     let count = kui_catalog::item_count() - 1;
     let arrow = cover_icon("arrowRight", 14);
@@ -508,7 +510,7 @@ fn cover_page(site_root: const u8[:], en: bool, revision: const u8[:]) -> u8[>..
 
     // Complete Screens left rail (6 live interactive pure-K stories)
     let rev_esc = esc(revision);
-    let live_url = str("/stories/v/", rev_esc, "/?story=mission-control&amp;lang=", locale);
+    let live_url = str(site_base, "/stories/v/", rev_esc, "/?story=mission-control&amp;lang=", locale);
     let tab_ids: (const u8[:])[6] = ["mission-control", "agent-graph", "approval-card", "cost-waterfall", "glow-keyboard", "agent-tree"];
     let tab_icons: (const u8[:])[6] = ["radar", "nodes", "shield", "chart", "keyboard", "tree"];
     let tab_zh: (const u8[:])[6] = ["任务指挥台", "智能体拓扑", "审批卡片", "成本瀑布流", "流光键盘", "智能体树"];
@@ -517,8 +519,8 @@ fn cover_page(site_root: const u8[:], en: bool, revision: const u8[:]) -> u8[>..
     for idx in 0..6 {
         let sid = tab_ids[idx];
         let active = if idx == 0 { "true" } else { "false" };
-        let href = str(base, "/kui/components/", sid, "/");
-        let story_src = str("/stories/v/", rev_esc, "/?story=", sid, "&amp;lang=", locale);
+        let href = str(base, "/components/", sid, "/");
+        let story_src = str(site_base, "/stories/v/", rev_esc, "/?story=", sid, "&amp;lang=", locale);
         let label = if en { tab_en[idx] } else { tab_zh[idx] };
         showcase_tabs.append(str(
             "<button type=\"button\" class=\"live-tab af-screen-tab\" data-cover-story=\"", sid,

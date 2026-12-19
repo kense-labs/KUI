@@ -103,7 +103,8 @@ fn cmd_build(root: const u8[:]) -> i32 {
     llms.append("Product: KUI. K language library/CLI: `kui`. Engine: official `kgpui`. License: MIT.\n");
     llms.append("Theme: pure black `#000000` / white `#ffffff` by default. Brand ink `#171717` only for important moments.\n\n");
     llms.append("## For agents\n\n");
-    llms.append("- [AI guide](./kui/ai/)\n");
+    llms.append("- [AI guide](./ai/)\n");
+    llms.append("- [Documentation](./docs/)\n");
     llms.append("- Library: declare `kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }` in `k.kcl`, write `import kgpui; import kui;` and call `kui::init(ui)` before rendering\n");
     llms.append("- Copy source: `kui init` and `kui add button`; source lives directly in `ui/`\n");
     llms.append("- Design: repository DESIGN.md\n");
