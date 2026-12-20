@@ -607,13 +607,13 @@ fn test_appshell_responsive_layout_i18n_and_session_isolation() {
     ss_frame(s, ui, dl, 1280.0, 2400.0);
     ss_frame(s, ui, dl, 1280.0, 2400.0);
 
-    // Settings sidebar: < Settings back, Personal(4) + Workspace(5, Billing active=8), Search..., Alex Morgan
+    // Settings sidebar: < Settings back, Personal(4) + Workspace(5, Billing active=8), Search..., Leon Zhu
     assert(kui_ui::drawlist_has_text(dl, "Settings"));
     assert(kui_ui::drawlist_has_text(dl, "Search..."));
     assert(kui_ui::drawlist_has_text(dl, "Personal"));
     assert(kui_ui::drawlist_has_text(dl, "Workspace"));
     assert(kui_ui::drawlist_has_text(dl, "Billing"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(s.shell.active_nav == 8);
 
     // Desktop horizontal layouts (overview left/right side by side, Team/Business side by side, History shows Date & Upcoming)

@@ -124,7 +124,7 @@ fn test_multi_turn_composer_streaming_stop_and_popovers() {
     assert(kui_ui::drawlist_has_text(dl, "running"));
     assert(kui_ui::drawlist_has_text(dl, "need you"));
     assert(kui_ui::drawlist_has_text(dl, "Fieldwork"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Verify floating composer popover does NOT shift composer layout flow!
     let comp_y_before = ui.bounds_of(s.composer_editor.id).origin.y;

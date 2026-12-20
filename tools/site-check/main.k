@@ -220,7 +220,7 @@ fn main() {
     // =========================================================================
     // 2. Verify standalone KUI website & docs (`website/dist-kui`)
     // =========================================================================
-    let kui_required: (const u8[:])[21] = [
+    let kui_required: (const u8[:])[19] = [
         "index.html",
         "en/index.html",
         "library/index.html",
@@ -229,11 +229,9 @@ fn main() {
         "en/ai/index.html",
         "docs/index.html",
         "en/docs/index.html",
-        "docs/quickstart/index.html",
-        "en/docs/quickstart/index.html",
+        "docs/installation/index.html",
+        "en/docs/installation/index.html",
         "docs/llms.txt",
-        "assets/docs-search-zh.json",
-        "assets/docs-search-en.json",
         "llms.txt",
         "r/catalog.json",
         "r/_preview_hashes.json",
@@ -364,8 +362,12 @@ fn main() {
         write_stderr("error: dist-kui/index.html missing flagship story or /KUI base markers\n");
         exit(1);
     }
-    if str_contains(cover_zh, "id=\"cover-guide\"") || str_contains(cover_zh, "kense-mega-developers") {
-        write_stderr("error: dist-kui/index.html contains removed cover-guide or developers menu\n");
+    if str_contains(cover_zh, "id=\"cover-guide\"") || str_contains(cover_zh, "data-kense-nav-cluster") || str_contains(cover_zh, "kense-mega-products") || str_contains(cover_zh, "kense-mega-developers") || str_contains(cover_zh, "data-kense-menu-toggle=") {
+        write_stderr("error: dist-kui/index.html contains removed cover-guide or topbar center navigation\n");
+        exit(1);
+    }
+    if !str_contains(cover_zh, "id=\"k-btt-fab\"") || !str_contains(cover_zh, "k-btt-ring-fill") {
+        write_stderr("error: dist-kui/index.html missing scroll progress back-to-top FAB\n");
         exit(1);
     }
 
@@ -373,6 +375,10 @@ fn main() {
     let _ = read_file(kui_catalog::path_join(dist_kui, "components/button/index.html"), btn_zh);
     if !str_contains(btn_zh, "data-preview-mode=\"mobile\"") || !str_contains(btn_zh, "data-accent-value=\"blue\"") || !str_contains(btn_zh, "/KUI/stories/v/kui-k/") {
         write_stderr("error: dist-kui/components/button/index.html missing expected preview controls or /KUI story base\n");
+        exit(1);
+    }
+    if str_contains(btn_zh, "data-kense-nav-cluster") || str_contains(btn_zh, "kense-mega-products") || !str_contains(btn_zh, "id=\"k-btt-fab\"") {
+        write_stderr("error: dist-kui/components/button/index.html failed topbar cleanup or back-to-top FAB check\n");
         exit(1);
     }
 
@@ -383,23 +389,20 @@ fn main() {
         exit(1);
     }
 
-    // Verify all 10 bilingual KUI editorial docs pages + 10 raw .md mirrors
-    let pslugs: (const u8[:])[5] = ["overview", "quickstart", "architecture", "reference", "troubleshooting"];
-    for slug in pslugs {
-        let rel_zh = if slug == "overview" { str("docs/index.html") } else { str("docs/", slug, "/index.html") };
-        let rel_en = if slug == "overview" { str("en/docs/index.html") } else { str("en/docs/", slug, "/index.html") };
-        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("docs/", slug, ".md")));
-        let _ = check_nonempty_file(kui_catalog::path_join(dist_kui, str("en/docs/", slug, ".md")));
+    // Verify bilingual KUI guide pages stay inside the unified docs-frame shell (no separate kpd-shell layout)
+    let guide_rel: (const u8[:])[3] = ["docs/index.html", "docs/installation/index.html", "ai/index.html"];
+    for rel_zh in guide_rel {
+        let rel_en = str("en/", rel_zh);
         var pd_zh: u8[>..] = [];
         let _ = read_file(kui_catalog::path_join(dist_kui, rel_zh), pd_zh);
-        if !str_contains(pd_zh, "class=\"kpd-shell\"") || !str_contains(pd_zh, "data-kpd-copy-menu") || !str_contains(pd_zh, "lang=\"zh-CN\"") || !str_contains(pd_zh, "<meta name=\"kui-base\" content=\"/KUI\">") {
-            write_stderr(str("error: dist-kui/", rel_zh, " missing editorial KUI doc markers\n"));
+        if !str_contains(pd_zh, "class=\"docs-frame\"") || !str_contains(pd_zh, "data-docs-sidebar") || str_contains(pd_zh, "class=\"kpd-shell\"") || !str_contains(pd_zh, "id=\"k-btt-fab\"") || !str_contains(pd_zh, "lang=\"zh-CN\"") || !str_contains(pd_zh, "<meta name=\"kui-base\" content=\"/KUI\">") {
+            write_stderr(str("error: dist-kui/", rel_zh, " failed unified docs-frame shell checks\n"));
             exit(1);
         }
         var pd_en: u8[>..] = [];
         let _ = read_file(kui_catalog::path_join(dist_kui, rel_en), pd_en);
-        if !str_contains(pd_en, "class=\"kpd-shell\"") || !str_contains(pd_en, "data-kpd-copy-menu") || !str_contains(pd_en, "lang=\"en\"") {
-            write_stderr(str("error: dist-kui/", rel_en, " missing English KUI doc markers\n"));
+        if !str_contains(pd_en, "class=\"docs-frame\"") || !str_contains(pd_en, "data-docs-sidebar") || str_contains(pd_en, "class=\"kpd-shell\"") || !str_contains(pd_en, "lang=\"en\"") {
+            write_stderr(str("error: dist-kui/", rel_en, " failed English unified docs-frame shell checks\n"));
             exit(1);
         }
     }

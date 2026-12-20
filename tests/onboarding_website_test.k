@@ -304,10 +304,10 @@ fn test_desktop_compact_flat_and_mobile_layouts() {
     // Rust parity copy present; ZERO invented suggestion pills (`docs.northwind.com` / `help.northwind.com` must NOT appear)
     assert(kui_ui::drawlist_has_text(dl, "Lumen"));
     assert(kui_ui::drawlist_has_text(dl, "Logged in as"));
-    assert(kui_ui::drawlist_has_text(dl, "alex@northwind.com"));
+    assert(kui_ui::drawlist_has_text(dl, "leon@kense.dev"));
     assert(kui_ui::drawlist_has_text(dl, "Log out"));
     assert(kui_ui::drawlist_has_text(dl, "What's your company's website?"));
-    assert(kui_ui::drawlist_has_text(dl, "northwind.com")); // email-derived placeholder
+    assert(kui_ui::drawlist_has_text(dl, "kense.dev")); // email-derived placeholder
     assert(kui_ui::drawlist_has_text(dl, "Can I change my plan mid-month?"));
     assert(kui_ui::drawlist_has_text(dl, "© 2026 Lumen"));
     assert(!kui_ui::drawlist_has_text(dl, "docs.northwind.com"));

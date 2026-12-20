@@ -120,8 +120,8 @@ fn test_dirty_save_discard_and_delete_guard_workflow() {
     assert(s.workspace().name == "Acme");
     assert(s.workspace().slug == "acme");
     assert(!s.workspace().has_icon);
-    assert(s.user().name == "Alex Morgan");
-    assert(s.user().email == "alex@acme.com");
+    assert(s.user().name == "Leon Zhu");
+    assert(s.user().email == "leon@kense.dev");
     assert(!s.is_dirty());
 
     // Icon upload saves immediately and emits Save
@@ -486,7 +486,7 @@ fn test_appshell_responsive_stacking_i18n_and_session_isolation() {
     sg_frame(s, ui, dl, 1280.0, 760.0);
     sg_frame(s, ui, dl, 1280.0, 760.0);
 
-    // Settings sidebar preset: < Settings back, Personal (4) + Workspace (5, General active), Search, Alex Morgan
+    // Settings sidebar preset: < Settings back, Personal (4) + Workspace (5, General active), Search, Leon Zhu
     assert(kui_ui::drawlist_has_text(dl, "Settings"));
     assert(kui_ui::drawlist_has_text(dl, "Search..."));
     assert(kui_ui::drawlist_has_text(dl, "Personal"));
@@ -500,7 +500,7 @@ fn test_appshell_responsive_stacking_i18n_and_session_isolation() {
     assert(kui_ui::drawlist_has_text(dl, "Models"));
     assert(kui_ui::drawlist_has_text(dl, "Security"));
     assert(kui_ui::drawlist_has_text(dl, "Billing"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(s.shell.active_nav == 4);
 
     // Clicking `< Settings` back button emits Navigate("Back to app")

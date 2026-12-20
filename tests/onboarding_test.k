@@ -87,7 +87,7 @@ fn test_workspace_slug_and_helpers() {
 
     assert(kui_onboarding::first_name_of("Alex Morgan") == "Alex");
     assert(kui_onboarding::first_name_of("  Jordan   Lee ") == "Jordan");
-    assert(kui_onboarding::first_name_of("   ") == "Alex");
+    assert(kui_onboarding::first_name_of("   ") == "Leon");
 
     assert(kui_onboarding::is_valid_email("a@b.co"));
     assert(!kui_onboarding::is_valid_email("not-an-email"));
@@ -221,10 +221,10 @@ fn test_layouts_appshell_switches_and_chrome() {
     assert(kui_ui::drawlist_has_text(dl, "New in Acme"));
     assert(kui_ui::drawlist_has_text(dl, "Shared folders"));
     assert(kui_ui::drawlist_has_text(dl, "13% done ·"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Onboarding page content
-    assert(kui_ui::drawlist_has_text(dl, "Welcome to Acme, Alex"));
+    assert(kui_ui::drawlist_has_text(dl, "Welcome to Acme, Leon"));
     assert(kui_ui::drawlist_has_text(dl, "Step 2 of 4"));
     assert(kui_ui::drawlist_has_text(dl, "Connect your tools"));
     assert(kui_ui::drawlist_has_text(dl, "Connected"));
@@ -551,7 +551,7 @@ fn test_interactive_steps_editors_clipboard_and_nav_sync() {
     onb_frame(s, ui, dl);
     assert(s.is_completed());
     assert(s.done_count() == 4);
-    assert(kui_ui::drawlist_has_text(dl, "You're all set, Alex"));
+    assert(kui_ui::drawlist_has_text(dl, "You're all set, Leon"));
     assert(kui_ui::drawlist_has_text(dl, "My Acme Co is ready."));
 
     // Sidebar active_nav sync from Completion CTAs and Home breadcrumb!
@@ -683,7 +683,7 @@ fn test_motion_skeleton_empty_and_i18n() {
     ui.chinese = true;
     onb_frame(s, ui, dl);
     assert(kui_ui::drawlist_has_text(dl, "快速开始"));
-    assert(kui_ui::drawlist_has_text(dl, "欢迎来到 Acme，Alex"));
+    assert(kui_ui::drawlist_has_text(dl, "欢迎来到 Acme，Leon"));
     assert(kui_ui::drawlist_has_text(dl, "邀请团队成员"));
     assert(kui_ui::drawlist_has_text(dl, "暂时跳过"));
     ui.chinese = false;

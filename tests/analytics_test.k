@@ -326,7 +326,7 @@ fn test_filters_sidebar_toggle_stat_selection_and_toast() {
     assert(kui_ui::drawlist_has_text(dl, "Channels"));
     assert(kui_ui::drawlist_has_text(dl, "New in Acme"));
     assert(kui_ui::drawlist_has_text(dl, "Getting started"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Click sidebar channel "Online store" (nav index 5) -> applies channel filter
     s.clear_events();

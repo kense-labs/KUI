@@ -626,7 +626,7 @@ fn test_loading_empty_builders_and_app_shell_modes() {
     assert(kui_ui::drawlist_has_text(dl, "New in Northwind"));
     assert(kui_ui::drawlist_has_text(dl, "Getting started"));
     assert(kui_ui::drawlist_has_text(dl, "13% done"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "5.6k answers"));
     assert(has_node_eid(ui, legend_id));
 
@@ -681,7 +681,7 @@ fn test_loading_empty_builders_and_app_shell_modes() {
     assert(kui_ui::drawlist_has_text(dl, "Contoso AI"));
     assert(kui_ui::drawlist_has_text(dl, "1.3M answers"));
     assert(!kui_ui::drawlist_has_text(dl, "New in Northwind"));
-    assert(!kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(!kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Custom workspace + user + Flat layout
     var flat = kui_brand_regions::new("br-flat")

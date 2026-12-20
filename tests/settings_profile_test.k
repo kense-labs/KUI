@@ -86,8 +86,8 @@ fn repeat_char(ch: const u8[:], count: i64) -> u8[..2048] {
 // 1. Rust unit test port: `profile_initials_full_name_and_validation`
 fn test_profile_initials_full_name_and_validation() {
     let p = kui_settings_profile::profile_default();
-    assert(p.full_name() == "Alex Morgan");
-    assert(p.initials() == "AM");
+    assert(p.full_name() == "Leon Zhu");
+    assert(p.initials() == "LZ");
     assert(p.is_valid());
 
     let single = kui_settings_profile::profile_new("Elena", "", "elena@acme.com");
@@ -101,8 +101,8 @@ fn test_profile_initials_full_name_and_validation() {
     assert(!last_only.is_valid()); // first name required
 
     let blank_both = kui_settings_profile::profile_new("   ", "  ", "alex@acme.com");
-    assert(blank_both.full_name() == "Alex Morgan");
-    assert(blank_both.initials() == "AM");
+    assert(blank_both.full_name() == "Leon Zhu");
+    assert(blank_both.initials() == "LZ");
     assert(!blank_both.is_valid());
 
     let bad_email = kui_settings_profile::profile_new("Alex", "Morgan", "invalid-email");
@@ -171,7 +171,7 @@ fn test_immediate_choices_password_and_dirty_text_workflow() {
     assert(s.is_dirty());
     s.discard_changes();
     assert(!s.is_dirty());
-    assert(s.profile().first_name == "Alex");
+    assert(s.profile().first_name == "Leon");
 
     s.set_draft_identity("  Jordan  ", "  Lee  ", "Prefers concise diffs.");
     assert(s.is_dirty());
@@ -242,7 +242,7 @@ fn test_appshell_settings_preset_desktop_mobile_and_standalone() {
     assert(kui_ui::drawlist_has_text(dl, "Models"));
     assert(kui_ui::drawlist_has_text(dl, "Security"));
     assert(kui_ui::drawlist_has_text(dl, "Billing"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Manage your personal details."));
     assert(kui_ui::drawlist_has_text(dl, "Learn more"));
     assert(kui_ui::drawlist_has_text(dl, "Time preferences"));
@@ -469,7 +469,7 @@ fn test_editors_email_select_all_500_char_limit_cmd_s_and_password_drawer() {
     assert(s.first_ed.cursor == 0);
     kui_ui::type_text(ui, "  Dr. ");
     sp_frame(s, ui, dl, 1280.0, 1120.0);
-    assert(s.draft.first_name == "  Dr. Alex");
+    assert(s.draft.first_name == "  Dr. Leon");
     assert(s.is_dirty());
     assert(ui.needs_redraw);
     kui_ui::advance_test_clock(0.25);
@@ -481,8 +481,8 @@ fn test_editors_email_select_all_500_char_limit_cmd_s_and_password_drawer() {
     kui_ui::press_key(ui, "s", false, false, true);
     sp_frame(s, ui, dl, 1280.0, 1120.0);
     assert(!s.is_dirty());
-    assert(s.profile().first_name == "Dr. Alex");
-    assert(s.first_ed.value == "Dr. Alex");
+    assert(s.profile().first_name == "Dr. Leon");
+    assert(s.first_ed.value == "Dr. Leon");
     assert(s.events.len == 1);
     kui_ui::advance_test_clock(0.25);
     sp_frame(s, ui, dl, 1280.0, 1120.0);

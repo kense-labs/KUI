@@ -763,18 +763,41 @@ function initShell() {
     }
   });
 
-  // --- Back-to-top Button ---
+  // --- Back-to-Top Scroll Progress FAB (aligned with klang site) ---
   const backTop = document.querySelector("[data-back-top]");
-  if (backTop) {
-    const onScroll = () => {
-      const show = window.scrollY > 420;
-      backTop.dataset.visible = show ? "1" : "";
-      backTop.setAttribute("aria-hidden", show ? "false" : "true");
-      backTop.tabIndex = show ? 0 : -1;
+  if (backTop && !backTop.dataset.bttBound) {
+    backTop.dataset.bttBound = "1";
+    const ringFill = backTop.querySelector(".k-btt-ring-fill");
+    const circ = 2 * Math.PI * 18.5;
+    if (ringFill) {
+      ringFill.style.strokeDasharray = circ.toFixed(2);
+      ringFill.style.strokeDashoffset = circ.toFixed(2);
+    }
+    let rafId = 0;
+    const sync = () => {
+      rafId = 0;
+      const y = window.scrollY || window.pageYOffset || 0;
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const visible = y > 320;
+      backTop.classList.toggle("is-visible", visible);
+      backTop.setAttribute("aria-hidden", visible ? "false" : "true");
+      backTop.tabIndex = visible ? 0 : -1;
+      if (ringFill) {
+        const p = Math.min(1, Math.max(0, y / max));
+        ringFill.style.strokeDashoffset = (circ * (1 - p)).toFixed(2);
+      }
     };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
-    onScroll();
+    const scheduleSync = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(sync);
+    };
+    backTop.addEventListener("click", () => {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    });
+    window.addEventListener("scroll", scheduleSync, { passive: true });
+    window.addEventListener("resize", scheduleSync, { passive: true });
+    document.addEventListener("kui:navigated", scheduleSync);
+    sync();
   }
 }
 

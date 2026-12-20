@@ -2,13 +2,20 @@
 
 **English** · [简体中文](README.zh-CN.md) · [MIT](LICENSE)
 
-KUI is a cross-platform UI component kit written in pure [K](https://github.com/kense-labs/klang) on top of official [KGPUI](https://github.com/kense-labs/KGPUI). One component source drives native desktop GPUs (Metal, Vulkan, D3D12) and WebAssembly previews, ships 397 MIT-licensed components and installs either as a K package or as owned source files via CLI. Explore the [live gallery](https://kense-labs.github.io/kui/).
+KUI is a cross-platform UI component kit written in pure [K](https://github.com/kense-labs/klang) on top of official [KGPUI](https://github.com/kense-labs/KGPUI). One component source drives native desktop GPUs (Metal, Vulkan, D3D12) and WebAssembly previews, ships 397 MIT-licensed components and installs either as a K package or as owned source files via CLI. Explore the [live gallery](https://kense-labs.github.io/KUI/).
 
 [Build and test](#build-and-test) · [First component](#first-component) · [Architecture](#architecture) · [Delivery and tooling](#delivery-and-tooling) · [Diagram atlas](docs/architecture/README.md)
 
 ## Build and test
 
-Install the [K](https://github.com/kense-labs/klang) compiler (`>= 0.8.0`). [k.kcl](k.kcl) fetches official `kense-labs/KGPUI` (`^1.1.2`) automatically without vendoring engine code. Building the browser WebAssembly preview via [scripts/build-web.sh](scripts/build-web.sh) also requires a WASI sysroot (`clang` and `wasm-ld`).
+Install the [K](https://github.com/kense-labs/klang) compiler (`>= 0.8.3`). Add KUI directly to any K project via `k.kcl`:
+
+```sh
+k add kense-labs/KUI --name kui --version ^0.2.0
+k lock
+```
+
+Or clone and verify the workspace locally:
 
 ```sh
 git clone https://github.com/kense-labs/KUI.git
@@ -68,24 +75,24 @@ KUI separates the `KGPUI` engine bridge, design foundation, shared primitives an
 
 | Layer | Responsibility |
 | --- | --- |
-| [Engine bridge](registry/engine) | `kui_ui` canvas, geometry, spring motion, layout bridge, `DrawList`, SVG paths and WASM host exports |
-| [Foundation](registry/foundation) | Semantic tokens, dark and light themes, typography scale, motion curves and `kui::init` |
-| [Primitives](registry/primitives) | 30 reusable interaction, form, disclosure, flyout, menu, navigation, picker, icon and plot modules |
-| [Components](registry/components) | 397 MIT-licensed components composed from foundation tokens and shared primitives |
-| [Public interface](registry/kui.k) | Single package facade re-exporting `kgpui`, `kui_ui`, foundation, primitives and core controls |
+| [Engine bridge](engine) | `kui_ui` canvas, geometry, spring motion, layout bridge, `DrawList`, SVG paths and WASM host exports |
+| [Foundation](foundation) | Semantic tokens, dark and light themes, typography scale, motion curves and `kui::init` |
+| [Primitives](primitives) | 30 reusable interaction, form, disclosure, flyout, menu, navigation, picker, icon and plot modules |
+| [Components](components) | 397 MIT-licensed components composed from foundation tokens and shared primitives |
+| [Public interface](kui.k) | Single package facade re-exporting `kgpui`, `kui_ui`, foundation, primitives and core controls |
 | [Hosts and tooling](apps) | Native desktop [story](apps/story) gallery, browser [web](apps/web) WASM host, [tools](tools) and [website](website) |
 
 Each frame begins with `ui.begin_frame`, renders components into `kgpui::Tree`, resolves flex bounds and hit-testing and finishes with `kui_ui::finish_frame` to emit a platform-neutral `DrawList`. Native desktop windows ([apps/story](apps/story)) and the browser WASM host ([apps/web](apps/web)) present those exact commands without DOM rewrites. See [DESIGN.md](DESIGN.md) and [docs/PRIMITIVES.md](docs/PRIMITIVES.md).
 
 ## Delivery and tooling
 
-- **Library or owned source.** Depend on `kui` directly in `k.kcl`, or run `kui init && kui add button switch tabs` via [tools/cli](tools/cli) to copy verified component source files into your own repository.
-- **Preview equals source.** [tools/registry-build](tools/registry-build) hashes every registry item (`SHA-256`) and verifies that native stories, WebAssembly previews and static site pages match the authoritative source in [registry/components](registry/components).
+- **Library or owned source.** Depend on `kui = { git = "kense-labs/KUI" version = "^0.2.0" }` directly in `k.kcl`, or run `kui init && kui add button switch tabs` via the `kcli`-powered [tools/cli](tools/cli) to copy verified component source files into your own repository.
+- **Preview equals source.** [tools/registry-build](tools/registry-build) hashes every registry item (`SHA-256`) and verifies that native stories, WebAssembly previews and static site pages match the authoritative source in [components](components).
 - **Agent-ready catalog.** [llms.txt](llms.txt), per-component specifications in [docs/items](docs/items) and the [skills/kui](skills/kui) guide let coding agents inspect component APIs and install components deterministically.
 
 ## Contributing
 
-For component or engine changes, add or update headless cases under [tests](tests) and run `k test --locked tests/` plus [scripts/verify-all.sh](scripts/verify-all.sh). Keep [registry](registry) as the single source of truth; never hand-edit generated preview or site outputs.
+For component or engine changes, add or update headless cases under [tests](tests) and run `k test --locked tests/` plus [scripts/verify-all.sh](scripts/verify-all.sh). Keep root library sources (`engine/`, `foundation/`, `primitives/`, `components/`, `kui.k`) as the single source of truth; never hand-edit generated preview or site outputs.
 
 ## License
 

@@ -426,11 +426,11 @@ fn test_shell_responsive_loading_empty_and_reduced_motion() {
     let base = kui_ui::eid_hash(s.id_str);
     let shell_base = kui_agent_usage::key(base, "shell");
 
-    // Desktop 1280x760: AppShellPreset::Agent with Usage active (6), Fieldwork, Alex Morgan, Inbox [5], panel 332px
+    // Desktop 1280x760: AppShellPreset::Agent with Usage active (6), Fieldwork, Leon Zhu, Inbox [5], panel 332px
     usage_frame(s, ui, dl, 1280.0, 760.0);
     assert(s.shell.active_nav == 6 && !s.shell.side_cards && abs(s.shell.panel_width - 332.0) < 0.1);
     assert(kui_ui::drawlist_has_text(dl, "Fieldwork"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Inbox"));
     assert(kui_ui::drawlist_has_text(dl, "Workspace"));
     assert(kui_ui::drawlist_has_text(dl, "What cost the most"));

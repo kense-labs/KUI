@@ -147,8 +147,8 @@ fn test_screen_switches_channels_and_quiet_window_emit_save() {
 
     var s = kui_settings_notifications::new("test-sn");
     assert(s.workspace() == "Acme");
-    assert(s.user().name == "Alex Morgan");
-    assert(s.user().email == "alex@acme.com");
+    assert(s.user().name == "Leon Zhu");
+    assert(s.user().email == "leon@kense.dev");
 
     s.set_digest_time("09:00");
     assert(s.notifications().digest_time == "09:00");
@@ -672,13 +672,13 @@ fn test_appshell_responsive_i18n_and_session_isolation() {
     kui_ui::advance_test_clock(0.30);
     sn_frame(s, ui, dl, 1280.0, 1200.0);
 
-    // AppShell Settings preset: < Settings, Search..., Personal (Notifications active = 2), Workspace, Alex Morgan
+    // AppShell Settings preset: < Settings, Search..., Personal (Notifications active = 2), Workspace, Leon Zhu
     assert(s.shell.active_nav == 2);
     assert(kui_ui::drawlist_has_text(dl, "Settings"));
     assert(kui_ui::drawlist_has_text(dl, "Search..."));
     assert(kui_ui::drawlist_has_text(dl, "Personal"));
     assert(kui_ui::drawlist_has_text(dl, "Workspace"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Notify me about"));
 
     // `< Settings` back button emits Navigate("Back to app")

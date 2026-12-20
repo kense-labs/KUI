@@ -264,12 +264,7 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
             let kense_home = if en { "https://kense-labs.github.io/en/" } else { "https://kense-labs.github.io/" };
             let kui_pre = kui_lang_prefix(en);
             return str(
-                "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar ", cls, "\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><div class=\"brand-split\"><a class=\"brand\" href=\"", kense_home, "\" aria-label=\"", tr(en, "Kense home", "返回 Kense 首页"), "\">", mark, "</a><a class=\"brand-product wordmark\" href=\"", kui_pre, "/\">KUI</a></div></div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn,
-                "<a class=\"company-nav-link\" data-nav=\"library\" href=\"", kui_pre, "/library/\">", tr(en, "Library", "组件总览"), "</a>",
-                "<a class=\"company-nav-link\" data-nav=\"components\" href=\"", kui_pre, "/components/button/\">", tr(en, "Components", "组件"), "</a>",
-                "<a class=\"company-nav-link\" data-nav=\"docs\" href=\"", kui_pre, "/docs/\">", tr(en, "Docs", "文档"), "</a>",
-                "<a class=\"company-nav-link\" data-nav=\"ai\" href=\"", kui_pre, "/ai/\">", tr(en, "AI guide", "AI 接入"), "</a>", menus,
-                "</nav><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs/KUI\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
+                "<header class=\"topbar ", cls, "\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><div class=\"brand-split\"><a class=\"brand\" href=\"", kense_home, "\" aria-label=\"", tr(en, "Kense home", "返回 Kense 首页"), "\">", mark, "</a><a class=\"brand-product wordmark\" href=\"", kui_pre, "/\">KUI</a></div></div><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs/KUI\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
         },
     }
@@ -289,7 +284,7 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
                 "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/\">", mark, "<span>Kense</span></a><p class=\"footer-company-tagline\">", tr(en, "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, AI game studio, and cross-platform UI.", "做系统编程语言、算力调度、AI 流量网关、微虚拟机沙箱、AI 游戏工作台与跨端 UI 软件。"), "</p></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Core Products", "核心产品"), "</h2><ul><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"https://github.com/kense-labs/kstudio\" target=\"_blank\" rel=\"noreferrer\">KStudio</a></li><li><a href=\"", prefix, "/kgame/\">KGame</a></li><li><a href=\"", kui_abs, "/\">KUI</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Product Websites", "独立产品站点"), "</h2><ul><li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言官网"), "</a></li><li><a href=\"https://kense-labs.github.io/kfik/\">Kfik</a></li><li><a href=\"https://kense-labs.github.io/krun/\">KRun</a></li><li><a href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\">GitHub</a></li></ul></div>",
-                "<div class=\"footer-company-col\"><h2>", tr(en, "KUI Component Site", "KUI 组件与文档"), "</h2><ul><li><a href=\"", kui_abs, "/components/button/\">", comp, "</a></li><li><a href=\"", kui_abs, "/docs/quickstart/\">", tr(en, "KUI Installation", "KUI 安装指南"), "</a></li><li><a href=\"", kui_abs, "/ai/\">", tr(en, "Coding-Agent Guide", "Agent 接入说明"), "</a></li><li><a href=\"https://kense-labs.github.io/KUI/llms.txt\">llms.txt</a></li></ul></div>",
+                "<div class=\"footer-company-col\"><h2>", tr(en, "KUI Component Site", "KUI 组件与文档"), "</h2><ul><li><a href=\"", kui_abs, "/components/button/\">", comp, "</a></li><li><a href=\"", kui_abs, "/docs/installation/\">", tr(en, "KUI Installation", "KUI 安装指南"), "</a></li><li><a href=\"", kui_abs, "/ai/\">", tr(en, "Coding-Agent Guide", "Agent 接入说明"), "</a></li><li><a href=\"https://kense-labs.github.io/KUI/llms.txt\">llms.txt</a></li></ul></div>",
                 "</div><div class=\"footer-company-legal\"><span>© Kense</span><a href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\">github.com/kense-labs</a></div></div></footer>"
             );
         },
@@ -321,9 +316,8 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
                 "<li><a href=\"", kui_pre, "/components/glow-keyboard/\">", tr(en, "Illustrations & Motion", "插画与动效"), "</a></li>",
                 "</ul></div>",
                 "<div class=\"footer-kui-col\"><h2>", tr(en, "Docs", "文档"), "</h2><ul>",
-                "<li><a href=\"", kui_pre, "/docs/\">", tr(en, "Overview", "KUI 概览"), "</a></li>",
-                "<li><a href=\"", kui_pre, "/docs/quickstart/\">", tr(en, "Quickstart & CLI", "安装与快速入门"), "</a></li>",
-                "<li><a href=\"", kui_pre, "/docs/architecture/\">", tr(en, "KGPUI Architecture", "KGPUI 架构文档"), "</a></li>",
+                "<li><a href=\"", kui_pre, "/docs/\">", tr(en, "Overview", "KUI 介绍"), "</a></li>",
+                "<li><a href=\"", kui_pre, "/docs/installation/\">", tr(en, "Installation & CLI", "安装与 CLI"), "</a></li>",
                 "<li><a href=\"", kui_pre, "/ai/\">", tr(en, "AI Agent Guide", "AI 接入指南"), "</a></li>",
                 "<li><a href=\"/KUI/llms.txt\">llms.txt</a></li>",
                 "</ul></div>",
@@ -376,10 +370,11 @@ fn shell_wrap(
     let full_title = if kind != SiteKind.Kui || kui_landing { str(esc_title) } else { str(esc_title, " · KUI") };
     let content = if kui_landing { str("<main class=\"product-landing\">", body, "</main>") } else { str(body) };
     let show_footer = kind != SiteKind.Kui || kui_landing;
-    let back_lbl = tr(en, "Back to top", "回到顶部");
-    let back_btn = ctrl_button(
-        str("class=\"back-top\" data-back-top aria-label=\"", back_lbl, "\" title=\"", back_lbl, "\" aria-hidden=\"true\" tabindex=\"-1\""),
-        shell_icon("up", 18)
+    let back_lbl = tr(en, "Back to top", "返回顶部");
+    let back_btn = str(
+        "<button type=\"button\" id=\"k-btt-fab\" class=\"k-btt-fab\" data-back-top aria-label=\"", back_lbl, "\" title=\"", back_lbl, "\" aria-hidden=\"true\" tabindex=\"-1\">",
+        "<svg class=\"k-btt-ring\" viewBox=\"0 0 40 40\" aria-hidden=\"true\"><circle class=\"k-btt-ring-track\" cx=\"20\" cy=\"20\" r=\"18.5\"/><circle class=\"k-btt-ring-fill\" cx=\"20\" cy=\"20\" r=\"18.5\"/></svg>",
+        "<svg class=\"k-btt-arrow\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 12.5V3.5M4 7.5 8 3.5l4 4\"/></svg></button>"
     );
     let llms_href = if kind == SiteKind.Kui { "/KUI/llms.txt" } else { "https://kense-labs.github.io/KUI/llms.txt" };
 

@@ -273,6 +273,12 @@ fn test_interactive_prose_hover_click_and_continuous_highlight() {
     let pop_b = ui.bounds_of(kui_cited_answer::key(base, "hover-cite-pop-box"));
     assert(pop_b.size.height > 20.0);
 
+    // Moving onto the preview itself must keep the citation popover open.
+    assert(kui_ui::hover_eid(ui, kui_cited_answer::key(base, "hover-cite-pop-box")));
+    answer_frame(ans, ui, dl);
+    assert(find_node_by_eid(ui, kui_cited_answer::key(base, "hover-cite-pop-box")) >= 0);
+    assert(kui_ui::drawlist_has_text(dl, "tokenwise.dev"));
+
     // Verify continuous highlight geometry: highlighting seg 0 did NOT shift word 3's right edge!
     let w0_lit = ui.bounds_of(kui_cited_answer::seg_word_eid(base, 0, 3));
     let before_right = w0_before.origin.x + w0_before.size.width;

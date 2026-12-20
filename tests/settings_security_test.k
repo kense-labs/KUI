@@ -764,13 +764,13 @@ fn test_appshell_responsive_breakpoints_i18n_and_session_isolation() {
     ss_frame(s, ui, dl, 1280.0, 1400.0);
     ss_frame(s, ui, dl, 1280.0, 1400.0);
 
-    // Settings sidebar preset: < Settings back, Personal (4) + Workspace (5, Security=7 active), Search..., Alex Morgan
+    // Settings sidebar preset: < Settings back, Personal (4) + Workspace (5, Security=7 active), Search..., Leon Zhu
     assert(kui_ui::drawlist_has_text(dl, "Settings"));
     assert(kui_ui::drawlist_has_text(dl, "Search..."));
     assert(kui_ui::drawlist_has_text(dl, "Personal"));
     assert(kui_ui::drawlist_has_text(dl, "Workspace"));
     assert(kui_ui::drawlist_has_text(dl, "Security"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(s.shell.active_nav == 7);
 
     // Back button emits Navigate("Back to app"); clicking Billing (idx 8) emits Navigate("Billing")

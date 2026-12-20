@@ -43,7 +43,7 @@ fn contains_str(hay: const u8[:], needle: const u8[:]) -> bool {
 }
 
 fn cmd_build(root: const u8[:]) -> i32 {
-    let registry = kui_catalog::path_join(root, "registry");
+    let registry = str(root);
     let out_dir = kui_catalog::path_join(root, "website/public/r");
     let md_dir = kui_catalog::path_join(root, "website/public/md");
     let _ = kui_catalog::ensure_dir_all(out_dir);
@@ -105,7 +105,7 @@ fn cmd_build(root: const u8[:]) -> i32 {
     llms.append("## For agents\n\n");
     llms.append("- [AI guide](./ai/)\n");
     llms.append("- [Documentation](./docs/)\n");
-    llms.append("- Library: declare `kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }` in `k.kcl`, write `import kgpui; import kui;` and call `kui::init(ui)` before rendering\n");
+    llms.append("- Library: declare `kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }` and `kui = { git = \"kense-labs/KUI\" version = \"^0.2.0\" }` in `k.kcl`, write `import kgpui; import kui;` and call `kui::init(ui)` before rendering\n");
     llms.append("- Copy source: `kui init` and `kui add button`; source lives directly in `ui/`\n");
     llms.append("- Design: repository DESIGN.md\n");
     llms.append("- Platforms: repository docs/PLATFORMS.md\n\n");
@@ -195,21 +195,21 @@ fn cmd_verify_preview(root: const u8[:]) -> i32 {
         print_err(str("missing ", story_kcl_path, " (apps/story must declare kui dependency in k.kcl)"));
         return 1;
     }
-    if (!contains_str(story_src, "import kui;") && !contains_str(story_src, "import kui from")) || !contains_str(story_kcl, "../../registry") {
-        print_err("apps/story/main.k must import kui directly from registry via k.kcl (preview=source)");
+    if (!contains_str(story_src, "import kui;") && !contains_str(story_src, "import kui from")) || !contains_str(story_kcl, "../..") {
+        print_err("apps/story/main.k must import kui directly from package root via k.kcl (preview=source)");
         return 1;
     }
     var web_src: u8[>..] = [];
     let web_path = kui_catalog::path_join(root, "apps/web/main.k");
     var web_kcl: u8[>..] = [];
     let web_kcl_path = kui_catalog::path_join(root, "apps/web/k.kcl");
-    if !read_file(web_path, web_src) || !read_file(web_kcl_path, web_kcl) || (!contains_str(web_src, "import kui;") && !contains_str(web_src, "import kui from")) || !contains_str(web_kcl, "../../registry") {
-        print_err("apps/web/main.k must import kui directly from registry via k.kcl (preview=source)");
+    if !read_file(web_path, web_src) || !read_file(web_kcl_path, web_kcl) || (!contains_str(web_src, "import kui;") && !contains_str(web_src, "import kui from")) || !contains_str(web_kcl, "../..") {
+        print_err("apps/web/main.k must import kui directly from package root via k.kcl (preview=source)");
         return 1;
     }
 
-    // 2. Verify all 397 shipped website/public/r/<id>.json match live registry source
-    let registry = kui_catalog::path_join(root, "registry");
+    // 2. Verify all 397 shipped website/public/r/<id>.json match live package source
+    let registry = str(root);
     let items = kui_catalog::all_items();
     var expected: u8[>..] = [];
     var shipped: u8[>..] = [];
@@ -232,10 +232,20 @@ fn cmd_verify_preview(root: const u8[:]) -> i32 {
         }
     }
 
-    // 3. Hash every .k file in registry/ with pure-K SHA-256 -> _preview_hashes.json
+    // 3. Hash every library .k file (components, engine, foundation, primitives, html.k, kui.k) with pure-K SHA-256 -> _preview_hashes.json
     var paths_blob: u8[>..] = [];
     var file_count: i64 = 0;
-    collect_k_files_in_dir(registry, "", paths_blob, file_count);
+    let lib_dirs: (const u8[:])[4] = ["components", "engine", "foundation", "primitives"];
+    for d in lib_dirs {
+        collect_k_files_in_dir(registry, d, paths_blob, file_count);
+    }
+    let root_files: (const u8[:])[2] = ["html.k", "kui.k"];
+    for rf in root_files {
+        if file_exists(kui_catalog::path_join(registry, rf)) {
+            paths_blob.append(str(rf, "\n"));
+            file_count += 1;
+        }
+    }
 
     var manifest: u8[>..] = [];
     manifest.append("{\n");

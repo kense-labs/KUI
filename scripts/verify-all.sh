@@ -20,7 +20,7 @@ echo "==> 3. Testing copy-source CLI (init, add, doctor, standalone compile on o
 CLI_BIN="${TMPDIR:-/tmp}/kui-cli-verify"
 (cd "$ROOT" && k build --locked tools/cli/main.k -o "$CLI_BIN")
 TMP_APP="$(mktemp -d)"
-"$CLI_BIN" init --path "$TMP_APP" --registry "$ROOT/registry"
+"$CLI_BIN" init --path "$TMP_APP" --registry "$ROOT"
 "$CLI_BIN" add button switch tabs kanban --path "$TMP_APP"
 "$CLI_BIN" doctor --path "$TMP_APP"
 cat > "$TMP_APP/main.k" <<'KAPP'

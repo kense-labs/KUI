@@ -531,7 +531,7 @@ fn test_responsive_desktop_compact_mobile_flat_dark_and_zh() {
     // Vertical glide settled at 56 + (24 - 128) = -48px
     assert(abs(win_b.origin.y - (-48.0)) < 1.0);
     assert(kui_ui::drawlist_has_text(dl, "Logged in as"));
-    assert(kui_ui::drawlist_has_text(dl, "alex@northwind.com"));
+    assert(kui_ui::drawlist_has_text(dl, "leon@kense.dev"));
     assert(kui_ui::drawlist_has_text(dl, "Your assistant"));
     assert(kui_ui::drawlist_has_text(dl, "Conversations"));
     assert(kui_ui::drawlist_has_text(dl, "Knowledge"));

@@ -352,7 +352,7 @@ fn docs_route(section: const u8[:], en: bool) -> u8[>..] {
         return str(prefix, "/docs/");
     }
     if section == "installation" {
-        return str(prefix, "/docs/quickstart/");
+        return str(prefix, "/docs/installation/");
     }
     if section == "library" || section == "ai" {
         return str(prefix, "/", section, "/");

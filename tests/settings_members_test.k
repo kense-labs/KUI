@@ -81,7 +81,7 @@ fn test_seat_overview_counts_active_invited_and_admins_accurately() {
 
     // MemberStatus & display_name
     assert(roster[0].status == kui_settings_members::MemberStatus.Active);
-    assert(kui_settings_members::display_name(roster[0]) == "Alex Morgan");
+    assert(kui_settings_members::display_name(roster[0]) == "Leon Zhu");
     assert(roster[5].status == kui_settings_members::MemberStatus.Invited);
     assert(kui_settings_members::display_name(roster[5]) == "sam@acme.com");
 }
@@ -223,7 +223,7 @@ fn test_multi_invite_validation_dedup_resend_and_revoke() {
     assert(kui_ui::drawlist_has_text(dl, "sam@acme.com"));
     assert(kui_ui::drawlist_has_text(dl, "nina@acme.com"));
     assert(kui_ui::drawlist_has_text(dl, "omar@partner.io"));
-    assert(!kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(!kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Search narrows pending invites to nina only
     ui.set_focus(s.search_ed.id, false);
@@ -597,7 +597,7 @@ fn test_banner_nav_export_domain_and_keyboard_shortcuts() {
     sm_frame(s, ui, dl, 1280.0, 1100.0);
     assert(s.search_ed.value == "mara");
     assert(kui_ui::drawlist_has_text(dl, "Mara Klein"));
-    assert(!kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(!kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     kui::set_text(s.search_ed, "");
     sm_frame(s, ui, dl, 1280.0, 1100.0);
 
@@ -611,7 +611,7 @@ fn test_banner_nav_export_domain_and_keyboard_shortcuts() {
     assert(kui_ui::click_eid(ui, kui_settings_members::key(base, "rf-opt-1"))); // Admin
     sm_frame(s, ui, dl, 1280.0, 1100.0);
     assert(s.has_role_filter && s.role_filter == kui_settings_members::MemberRole.Admin);
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Jonas Weber"));
     assert(!kui_ui::drawlist_has_text(dl, "Mara Klein"));
     assert(kui_ui::click_eid(ui, kui_settings_members::key(base, "btn-role-filter")));
@@ -895,6 +895,6 @@ fn test_appshell_responsive_narrow_i18n_and_session_isolation() {
 
     // Slot 1 remains untouched on Members tab
     demo_frame(ui1, dl, 1280.0, 760.0);
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(!kui_ui::drawlist_has_text(dl, "3 workspace teams"));
 }

@@ -15,7 +15,7 @@ fi
 test -s "$TMP/items"
 verify_copy() {
     local name="$1" dest="$2" demo
-    "$CLI" init --path "$dest" --registry "$ROOT/registry" || return 1
+    "$CLI" init --path "$dest" --registry "$ROOT" || return 1
     "$CLI" add "$name" --path "$dest" || return 1
     "$CLI" doctor --path "$dest" || return 1
     case "$name" in

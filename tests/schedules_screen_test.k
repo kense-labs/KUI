@@ -420,7 +420,7 @@ fn test_desktop_mobile_loading_empty_and_demo() {
     sched_frame(s, ui, dl, 1440.0, 800.0);
     assert(kui_ui::drawlist_has_text(dl, "Fieldwork"));
     assert(kui_ui::drawlist_has_text(dl, "Workspace"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Competitor scan"));
 
     let row_b = ui.bounds_of(kui_agent_schedules::row_id(base, "scan"));
@@ -474,7 +474,7 @@ fn test_desktop_mobile_loading_empty_and_demo() {
     var solo = kui_agent_schedules::new("solo-sched").with_standalone(true).with_toolbar_actions(true);
     sched_frame(solo, ui, dl, 900.0, 700.0);
     assert(kui_ui::drawlist_has_text(dl, "New schedule"));
-    assert(!kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(!kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Demo session isolation across preview_slot 0 and 1 + Dark ZH sweep
     var ui_a = kui_ui::Ui { .. };

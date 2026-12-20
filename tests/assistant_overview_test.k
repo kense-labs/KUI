@@ -167,7 +167,7 @@ fn test_desktop_medium_and_mobile_layouts() {
     assert(kui_ui::drawlist_has_text(dl, "Hiring"));
     assert(kui_ui::drawlist_has_text(dl, "Research"));
     assert(kui_ui::drawlist_has_text(dl, "Chats"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "KUI"));
     assert(kui_ui::drawlist_has_text(dl, "872 chats · 214 files · 38 automations"));
     assert(kui_ui::drawlist_has_text(dl, "1,284"));

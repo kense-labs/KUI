@@ -393,12 +393,13 @@ fn main() {
         );
         kui_pages += 1;
 
-        // KUI Guide routes (/KUI/library/ and /KUI/ai/)
-        let guide_routes: (const u8[:])[2] = ["library", "ai"];
-        for gi in 0..2 {
-            let sec = guide_routes[gi];
+        // KUI Guide routes (/KUI/library/, /KUI/docs/, /KUI/docs/installation/, /KUI/ai/) — all in one unified docs-frame shell
+        let guide_sections: (const u8[:])[4] = ["library", "docs", "installation", "ai"];
+        let guide_paths: (const u8[:])[4] = ["library", "docs", "docs/installation", "ai"];
+        for gi in 0..4 {
+            let sec = guide_sections[gi];
             write_route_page(
-                kui_base, sec, kui_site::docs_page(db, sec, en, rev),
+                kui_base, guide_paths[gi], kui_site::docs_page(db, sec, en, rev),
                 kui_site::docs_title(db, sec, en),
                 kui_site::docs_description(db, sec, en),
                 en, kui_site::SiteKind.Kui, appearance_js, stamp, kui_docs_includes
@@ -418,20 +419,12 @@ fn main() {
             kui_pages += 1;
         }
 
-        // KUI Multi-page editorial documentation book (/KUI/docs/, /KUI/docs/<slug>/, .md mirrors, Cmd+K index)
-        var search_json: u8[>..] = [];
-        search_json.push('[');
-        var search_count: i64 = 0;
-        kui_pages += kui_site::emit_product_book(
-            site_root, kui_base, "kui", en, appearance_js, stamp, kui_includes,
-            search_json, search_count, kui_docs_llms_md
-        );
-        search_json.push(']');
-        put_file(kui_catalog::path_join(assets_kui, str("docs-search-", lang, ".json")), search_json);
-
-        // Convenience redirects within KUI standalone site
+        // Convenience redirects within KUI standalone site (keep all routes inside the unified docs-frame shell)
         let kui_pre = kui_site::kui_lang_prefix(en);
-        put_file(kui_catalog::path_join(kui_base, "docs/installation/index.html"), redirect_html(str(kui_pre, "/docs/quickstart/"), "KUI Quickstart"));
+        put_file(kui_catalog::path_join(kui_base, "docs/quickstart/index.html"), redirect_html(str(kui_pre, "/docs/installation/"), "KUI Installation"));
+        put_file(kui_catalog::path_join(kui_base, "docs/architecture/index.html"), redirect_html(str(kui_pre, "/docs/"), "KUI Docs"));
+        put_file(kui_catalog::path_join(kui_base, "docs/reference/index.html"), redirect_html(str(kui_pre, "/docs/"), "KUI Docs"));
+        put_file(kui_catalog::path_join(kui_base, "docs/troubleshooting/index.html"), redirect_html(str(kui_pre, "/docs/"), "KUI Docs"));
         put_file(kui_catalog::path_join(kui_base, "docs/kui/index.html"), redirect_html(str(kui_pre, "/docs/"), "KUI Docs"));
         put_file(kui_catalog::path_join(kui_base, "kui/index.html"), redirect_html(str(kui_pre, "/"), "KUI"));
         put_file(kui_catalog::path_join(kui_base, "kui/library/index.html"), redirect_html(str(kui_pre, "/library/"), "KUI Library"));

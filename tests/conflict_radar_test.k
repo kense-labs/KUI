@@ -466,6 +466,18 @@ fn test_column_kpi_popover_cell_tooltips_and_spotlight_dimming() {
     assert(kui_ui::drawlist_has_text(dl, "open"));
     assert(kui_ui::drawlist_has_text(dl, "kept"));
 
+    // Moving onto the KPI popover itself must keep the column hover open.
+    hover_eid(ui, kui_conflict_radar::hcol_pop_hit_eid(base, 0));
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+    assert(cr.hovered_agent_col == 0);
+    assert(kui_ui::drawlist_has_text(dl, "Claude Sonnet · feat/checkout"));
+
+    // Leave the popover so the next cell hover is not covered by the open panel.
+    move_away(ui);
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+    hover_eid(ui, kui_conflict_radar::head_col_eid(base, 0));
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+
     // Verify spotlight spring targets settled: col 0 = 1.0, col 1 = 0.48, row 0 (touched) = 1.0, row 2 (stripe.ts, untouched by checkout) = 0.38
     let hcol0_op = kui::pro_spring_f32(ui, kui_conflict_radar::hcol_op_eid(base, 0), 1.0, 0.20);
     let hcol1_op = kui::pro_spring_f32(ui, kui_conflict_radar::hcol_op_eid(base, 1), 0.48, 0.20);
@@ -476,6 +488,12 @@ fn test_column_kpi_popover_cell_tooltips_and_spotlight_dimming() {
     assert(abs(row0_op - 1.0) < 0.02);
     assert(abs(row2_op - 0.38) < 0.02);
 
+    // Close the KPI popover so it cannot cover the conflict cell.
+    move_away(ui);
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+    kui_ui::advance_test_clock(0.20);
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+
     // Hover conflict cell (row 0 `payment.ts`, col 0 `checkout`) -> Conflict tooltip + L42–78 · 37 ln
     hover_eid(ui, kui_conflict_radar::cell_eid(base, 0, 0));
     radar_frame(cr, ui, dl, 1280.0, 760.0);
@@ -484,6 +502,12 @@ fn test_column_kpi_popover_cell_tooltips_and_spotlight_dimming() {
     assert(cr.hovered_cell_row == 0 && cr.hovered_cell_col == 0);
     assert(kui_ui::drawlist_has_text(dl, "L42–78 ·"));
     assert(kui_ui::drawlist_has_text(dl, "37 ln"));
+    assert(kui_ui::drawlist_has_text(dl, "Conflict"));
+
+    // Moving onto the cell tooltip itself must keep the inspection open.
+    hover_eid(ui, kui_conflict_radar::cell_pop_hit_eid(base, 0, 0));
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+    assert(cr.hovered_cell_row == 0 && cr.hovered_cell_col == 0);
     assert(kui_ui::drawlist_has_text(dl, "Conflict"));
 
     // Hover disjoint clean edit cell (row 3 `tests/checkout.spec.ts`, col 0 `checkout`) -> Changed tooltip + L10–38 · 29 ln
@@ -520,6 +544,10 @@ fn test_column_kpi_popover_cell_tooltips_and_spotlight_dimming() {
     assert(kui_ui::drawlist_has_text(dl, "GPT-6 Sol · feat/stripe-v2"));
     assert(kui_ui::drawlist_has_text(dl, "kept"));
 
+    move_away(ui);
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
+    kui_ui::advance_test_clock(0.20);
+    radar_frame(cr, ui, dl, 1280.0, 760.0);
     hover_eid(ui, kui_conflict_radar::cell_eid(base, 0, 1));
     radar_frame(cr, ui, dl, 1280.0, 760.0);
     kui_ui::advance_test_clock(0.35);

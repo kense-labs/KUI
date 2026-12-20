@@ -1,7 +1,6 @@
 .aside {
   --sb-bg: var(--surface);
   --sb-hover: color-mix(in oklab, var(--surface-muted) 82%, transparent);
-  --sb-active: color-mix(in oklab, var(--accent-subtle) 70%, var(--surface-muted));
   --sb-icon-x: 8px;
   --sb-guide-x: 15px;
   --sb-row-x: 22px;
@@ -10,12 +9,12 @@
   --sb-group-h: 28px;
   --sb-row-h: 30px;
   --sb-row-font: 13px;
-  --header-h: 3.5rem;
+  --header-h: var(--topbar-h, 3.5rem);
   position: sticky;
   z-index: 20;
   top: var(--header-h);
   align-self: start;
-  width: 15.75rem;
+  width: 15.5rem;
   flex: none;
   height: calc(100dvh - var(--header-h));
   min-height: 0;
@@ -1258,8 +1257,8 @@ html[data-theme="light"] .doc .rust-story.screen-story {
   display: flex;
   flex: 1;
   align-items: stretch;
-  width: min(1280px, 100%);
-  min-height: calc(100dvh - 3.5rem);
+  width: min(1380px, 100%);
+  min-height: calc(100dvh - var(--topbar-h, 3.5rem));
   margin-inline: auto;
   border-inline: 1px solid var(--hairline);
   background: var(--surface);

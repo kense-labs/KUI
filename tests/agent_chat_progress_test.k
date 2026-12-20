@@ -136,7 +136,7 @@ fn test_desktop_layout_inset_app_shell_and_side_panel() {
     progress_frame(s, ui, dl, 1280.0, 760.0);
     progress_frame(s, ui, dl, 1280.0, 760.0);
 
-    // Inset AppShell: 272px sidebar, Acme, Alex Morgan, 4 nav groups, no side_cards, no work_area
+    // Inset AppShell: 272px sidebar, Acme, Leon Zhu, 4 nav groups, no side_cards, no work_area
     assert(s.shell.layout == kui::AppShellLayout.Inset);
     assert(!s.shell.side_cards);
     assert(!s.shell.has_work_area);
@@ -144,7 +144,7 @@ fn test_desktop_layout_inset_app_shell_and_side_panel() {
     assert(!has_node_eid(ui, kui_ui::eid_child(shell_base, "work-pane")));
     assert(!has_node_eid(ui, kui_ui::eid_child(shell_base, "guide-head")));
     assert(kui_ui::drawlist_has_text(dl, "Acme"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Pinned"));
     assert(kui_ui::drawlist_has_text(dl, "Projects"));
     assert(kui_ui::drawlist_has_text(dl, "Chats"));

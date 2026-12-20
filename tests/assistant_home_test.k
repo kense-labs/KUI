@@ -158,7 +158,7 @@ fn test_desktop_medium_mobile_layout_appshell_and_chips() {
     assert(kui_ui::drawlist_has_text(dl, "Research"));
     assert(kui_ui::drawlist_has_text(dl, "Shared folders"));
     assert(kui_ui::drawlist_has_text(dl, "Getting started"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(!s.shell.panel_open);
     assert(has_node_eid(ui, kui_assistant_home::key(shell_base, "reopen-panel")));
 

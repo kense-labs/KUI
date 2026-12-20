@@ -175,8 +175,8 @@ fn test_privacy_switches_share_revocation_export_and_delete_confirmation() {
 
     var s = kui_settings_privacy::new("test-spv");
     assert(s.workspace() == "Acme");
-    assert(s.user().name == "Alex Morgan");
-    assert(s.user().email == "alex@acme.com");
+    assert(s.user().name == "Leon Zhu");
+    assert(s.user().email == "leon@kense.dev");
 
     s.toggle_model_training();
     assert(s.privacy().model_training);
@@ -614,7 +614,7 @@ fn test_appshell_responsive_desktop_mobile_i18n_and_isolation() {
     sp_frame(s, ui, dl, 1280.0, 1400.0);
     sp_frame(s, ui, dl, 1280.0, 1400.0);
 
-    // AppShell Settings preset: < Settings back, Search, Personal (4, Privacy active=3), Workspace (5), Alex Morgan
+    // AppShell Settings preset: < Settings back, Search, Personal (4, Privacy active=3), Workspace (5), Leon Zhu
     assert(kui_ui::drawlist_has_text(dl, "Settings"));
     assert(kui_ui::drawlist_has_text(dl, "Search..."));
     assert(kui_ui::drawlist_has_text(dl, "Personal"));
@@ -628,7 +628,7 @@ fn test_appshell_responsive_desktop_mobile_i18n_and_isolation() {
     assert(kui_ui::drawlist_has_text(dl, "Models"));
     assert(kui_ui::drawlist_has_text(dl, "Security"));
     assert(kui_ui::drawlist_has_text(dl, "Billing"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(s.shell.active_nav == 3);
 
     // `< Settings` back button emits Navigate("Back to app")
@@ -827,7 +827,7 @@ fn test_emails_single_session_signout_dynamic_view_bars_and_danger_zone_clicks()
     assert(s.is_export_banner_open());
     kui_ui::advance_test_clock(0.30);
     sp_frame(s, ui, dl, 900.0, 1500.0);
-    assert(kui_ui::drawlist_has_text(dl, "Archive requested — a ZIP download link will be sent to alex@acme.com"));
+    assert(kui_ui::drawlist_has_text(dl, "Archive requested — a ZIP download link will be sent to leon@kense.dev"));
     assert(kui_ui::click_eid(ui, kui_settings_privacy::key(base, "dismiss-export-banner-btn")));
     sp_frame(s, ui, dl, 900.0, 1500.0);
     assert(!s.is_export_banner_open());

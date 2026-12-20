@@ -343,7 +343,7 @@ fn test_per_item_scopes_zero_duplicate_switch_labels_and_inspector() {
     assert(kui_ui::drawlist_has_text(dl, "chat:write"));
     assert(kui_ui::drawlist_has_text(dl, "commands"));
     assert(kui_ui::drawlist_has_text(dl, "3/3"));
-    assert(kui_ui::drawlist_has_text(dl, "alex@acme.ai"));
+    assert(kui_ui::drawlist_has_text(dl, "leon@kense.dev"));
     assert(kui_ui::drawlist_has_text(dl, "Synced 2m ago"));
 
     // CRITICAL: verify ZERO duplicate visible labels (`scope0`, `scope1`, `scope2`) on switches,
@@ -688,7 +688,7 @@ fn test_breakpoints_app_shell_i18n_and_session_isolation() {
     assert(kui_ui::drawlist_has_text(dl, "Projects"));
     assert(kui_ui::drawlist_has_text(dl, "Q3 Campaign"));
     assert(kui_ui::drawlist_has_text(dl, "Getting started"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(has_node_eid(ui, kui_ui::eid_child(shell_base, "side-pane")));
     let sb_desktop = ui.bounds_of(kui_integrations::key(base, "search-box"));
     assert(abs(sb_desktop.size.width - 208.0) < 1.0);

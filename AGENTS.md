@@ -3,7 +3,7 @@
 ## Core Rules
 
 1. **Pure K Implementation**: All engine, foundation, primitive, component, CLI, catalog, story, and site generator logic lives in pure `.k` files compiled with `klang` (`k`).
-2. **Preview = Source**: Never duplicate component code between `registry/` and `apps/story/` or `apps/web/`. After modifying any file under `registry/`, run:
+2. **Preview = Source**: Never duplicate component code between root library directories (`engine/`, `foundation/`, `primitives/`, `components/`, `kui.k`) and `apps/story/` or `apps/web/`. After modifying any library file, run:
    ```bash
    k run tools/registry-build/main.k -- build --root .
    k run tools/registry-build/main.k -- verify-preview --root .
@@ -11,7 +11,7 @@
 3. **K Language Idioms (`klang >= 0.4.1`)**:
    - Avoid reserved words `pad` and `block` as identifiers.
    - Use flat single-level namespaces (`namespace kui_<snake>;` for components, `namespace kui;` for foundation/primitives/button, `namespace kui_ui;` for the KUI bridge to official `kense-labs/KGPUI`, `namespace kgpui;` reserved exclusively for official `k.kcl (`kense-labs/KGPUI`)/`).
-   - Keep `registry/engine/gpu.k` isolated from `registry/kui.k` so headless tests, CLI tools, and web builds stay SDL-free and fast.
+   - Keep `engine/gpu.k` isolated from `kui.k` so headless tests, CLI tools, and web builds stay SDL-free and fast.
    - Avoid chaining multiple `.when(cond) { ... }` HOF blocks in a single expression; prefer plain `if cond { el = el...; }`.
    - Never hold resizable arrays (`T[>..]`) live across a recursive call inside a `recursive fn` (§7.8); wrap scratch buffers in an inner `{ ... }` block before recursing.
 4. **Design Invariants**:

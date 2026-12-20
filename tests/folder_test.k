@@ -131,7 +131,7 @@ fn test_preset_folders_match_spec_counts_and_formats() {
     assert(kui_ui::drawlist_has_text(dl, "Projects"));
     assert(kui_ui::drawlist_has_text(dl, "Shared folders"));
     assert(kui_ui::drawlist_has_text(dl, "Getting started"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
 
     // Idle frame keeps active_nav == 3 (regression check for old active_nav = -1 bug)
     folder_frame(s, ui, dl);

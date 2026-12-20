@@ -384,6 +384,12 @@ fn test_source_pill_hover_and_toast_normal_and_reduced_motion() {
     assert(ui.nodes[tip_mid].style.inset_top > 0.05 && ui.nodes[tip_mid].style.inset_top < 5.0);
     assert(kui_ui::drawlist_has_text(dl, "https://notion.so/kense/q4-launch-spec"));
 
+    // Moving onto the URL banner itself must keep the preview open.
+    assert(kui_ui::hover_eid(ui, tip0));
+    ts_frame(panel, ui, dl);
+    assert(has_node_eid(ui, tip0));
+    assert(kui_ui::drawlist_has_text(dl, "https://notion.so/kense/q4-launch-spec"));
+
     // Settle hover banner, then move mouse away -> exit animates over 0.15s with last URL, then unmounts.
     kui_ui::advance_test_clock(0.60);
     ts_frame(panel, ui, dl);

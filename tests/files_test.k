@@ -107,7 +107,7 @@ fn test_folder_filtering_and_column_sorting_work() {
         kui_files::FileSortField.Owner,
         false,
     );
-    assert(by_owner_desc[0].owner == "Jonas Weber");
+    assert(by_owner_desc[0].owner == "Leon Zhu");
 
     let searched = kui_files::filter_and_sort_folders(
         folders,
@@ -137,7 +137,7 @@ fn test_template_ownership_and_type_filters_match_spec() {
     let mine = kui_files::filter_and_sort_templates(
         templates,
         kui_files::TemplateOwnerTab.Mine,
-        "Alex Morgan",
+        "Leon Zhu",
         false,
         kui_files::FileDocKind.Document,
         "",
@@ -150,7 +150,7 @@ fn test_template_ownership_and_type_filters_match_spec() {
     let shared_sheets = kui_files::filter_and_sort_templates(
         templates,
         kui_files::TemplateOwnerTab.SharedWithMe,
-        "Alex Morgan",
+        "Leon Zhu",
         true,
         kui_files::FileDocKind.Spreadsheet,
         "",
@@ -163,7 +163,7 @@ fn test_template_ownership_and_type_filters_match_spec() {
     let pdf_q = kui_files::filter_and_sort_templates(
         templates,
         kui_files::TemplateOwnerTab.All,
-        "Alex Morgan",
+        "Leon Zhu",
         false,
         kui_files::FileDocKind.Document,
         "pdf",
@@ -175,7 +175,7 @@ fn test_template_ownership_and_type_filters_match_spec() {
     let desc = kui_files::filter_and_sort_templates(
         templates,
         kui_files::TemplateOwnerTab.All,
-        "Alex Morgan",
+        "Leon Zhu",
         false,
         kui_files::FileDocKind.Document,
         "",

@@ -25,6 +25,8 @@ struct SlotHdr {
     needs_redraw: bool = true,
     root_node: i32 = -1,
     mouse_pos: kgpui::Point = kgpui::Point { x: -1000.0, y: -1000.0 },
+    pointer_moved_at: f64 = -1.0,
+    pointer_gen: i64 = 0,
     mouse_down_left: bool = false,
     mouse_down_right: bool = false,
     hovered_eid: u64 = 0,
@@ -131,6 +133,8 @@ fn load_slot(slot: i64, ui: kui_ui::Ui&) {
         i += 1;
     }
     ui.mouse_pos = s.mouse_pos;
+    ui.pointer_moved_at = s.pointer_moved_at;
+    ui.pointer_gen = s.pointer_gen;
     ui.mouse_down_left = s.mouse_down_left;
     ui.mouse_down_right = s.mouse_down_right;
     ui.hovered_eid = s.hovered_eid;
@@ -195,6 +199,8 @@ fn save_slot(slot: i64, ui: const kui_ui::Ui&) {
     g_hdrs[slot].needs_redraw = ui.needs_redraw;
     g_hdrs[slot].root_node = ui.root_node;
     g_hdrs[slot].mouse_pos = ui.mouse_pos;
+    g_hdrs[slot].pointer_moved_at = ui.pointer_moved_at;
+    g_hdrs[slot].pointer_gen = ui.pointer_gen;
     g_hdrs[slot].mouse_down_left = ui.mouse_down_left;
     g_hdrs[slot].mouse_down_right = ui.mouse_down_right;
     g_hdrs[slot].hovered_eid = ui.hovered_eid;

@@ -6,7 +6,7 @@ package {
 }
 dependencies {
     kgpui = { git = "kense-labs/KGPUI" version = "^1.1.2" }
-    kui = { path = "../../registry" }
+    kui = { path = "../.." }
     kui_story = { path = "../../apps/story" }
 }
 dev_dependencies {}

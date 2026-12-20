@@ -131,7 +131,7 @@ fn test_desktop_and_mobile_layout_and_app_shell_integration() {
     chat_frame(s, ui, dl, 1280.0, 760.0);
     chat_frame(s, ui, dl, 1280.0, 760.0);
     assert(kui_ui::drawlist_has_text(dl, "Acme"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(kui_ui::drawlist_has_text(dl, "Pinned"));
     assert(kui_ui::drawlist_has_text(dl, "Projects"));
     assert(kui_ui::drawlist_has_text(dl, "Q3 launch messaging"));

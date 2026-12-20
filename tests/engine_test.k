@@ -155,6 +155,18 @@ fn test_flexbox_layout_and_focus_policy() {
     assert(ui.is_focus_visible(kui_ui::eid_hash("btn-b")));
     ui.clear_events();
 
+    // Post-layout hover refresh must keep keyboard focus and still hit the pointer.
+    ui.set_focus(kui_ui::eid_hash("btn-a"), true);
+    kui_ui::hover_id(ui, "btn-b");
+    kui_ui::dispatch_events(ui);
+    ui.begin_frame(720.0, 420.0, 1.0);
+    let r4 = build(ui);
+    kui_ui::finish_frame(ui, dl, r4.idx);
+    assert(ui.is_focused(kui_ui::eid_hash("btn-a")));
+    assert(ui.is_focus_visible(kui_ui::eid_hash("btn-a")));
+    assert(ui.is_hovered(kui_ui::eid_hash("btn-b")));
+    ui.clear_events();
+
     // Verify WASM JSON export produces valid packet
     var jout: u8[>..] = [];
     kui_ui::drawlist_to_json(dl, jout);
@@ -227,4 +239,39 @@ fn test_svg_inherits_opacity_for_fixed_and_current_colors() {
         else { assert(abs(v.a-0.2)<0.001); black = true; }
     }
     assert(red && black);
+}
+
+fn test_drawlist_serial_unique_and_caret_blink_f64_isolated() {
+    var dl1 = kui_ui::DrawList { .. };
+    var dl2 = kui_ui::DrawList { .. };
+    kui_ui::clear_drawlist(dl1);
+    kui_ui::clear_drawlist(dl2);
+    assert(dl1.serial > 0 && dl2.serial > dl1.serial);
+
+    var ui = kui_ui::Ui { .. };
+    kui::init(ui);
+    let eid = kui_ui::eid_hash("caret-f64-editor");
+    {
+        let own .= ui.state_of(eid);
+        own.initialized = true;
+        own.int_val = 77;
+        own.float_val = 3.25;
+    }
+
+    // Large epoch-scale f64 timestamp must still blink cleanly at 0.53s intervals.
+    kui_ui::set_test_clock(true, 1797736800.0);
+    assert(kui::editor_caret_visible(ui, eid, 2, 5));
+    kui_ui::advance_test_clock(0.60);
+    assert(!kui::editor_caret_visible(ui, eid, 2, 5));
+    // Cursor move resets caret to visible immediately.
+    assert(kui::editor_caret_visible(ui, eid, 3, 5));
+    // Reduced motion keeps caret solid.
+    ui.reduced_motion = true;
+    kui_ui::advance_test_clock(0.60);
+    assert(kui::editor_caret_visible(ui, eid, 3, 5));
+    kui_ui::set_test_clock(false, 0.0);
+
+    // Own RetainedState on eid must remain untouched by caret blink tracking.
+    let own2 .= ui.state_of(eid);
+    assert(own2.int_val == 77 && abs(own2.float_val - 3.25) < 0.001);
 }

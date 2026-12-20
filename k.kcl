@@ -1,6 +1,20 @@
+package {
+    name = "kui"
+    version = "0.2.0"
+    license = "MIT"
+    description = "Cross-platform UI component kit in pure K on top of KGPUI"
+    edition = "2026"
+}
+toolchain { version = ">=0.8.3" }
+dependencies {
+    kgpui = { git = "kense-labs/KGPUI" version = "^1.1.2" }
+    gfx = { git = "kense-labs/k-gfx" ref = "main" }
+    ui = { git = "kense-labs/k-ui" ref = "main" }
+}
+dev_dependencies {}
+build { entry = "kui.k" output = "build" }
 workspace {
     members = [
-        "registry",
         "apps/story",
         "apps/web",
         "tools/catalog",

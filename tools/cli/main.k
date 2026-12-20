@@ -1,25 +1,102 @@
-// KUI Copy-Source Registry CLI (`kui`) in pure K.
-// Exact 1:1 port of KUI tools/cli/src/main.rs.
+// KUI Copy-Source Registry CLI (`kui`) in pure K, powered by `kcli`.
 // Subcommands:
-//   kui init [--path DIR] [--registry DIR]
-//   kui add <ids...> [--path DIR] [--force]
+//   kui init [--path DIR] [--registry DIR] [--registry-url URL]
+//   kui add <IDS...> [--path DIR] [--registry DIR] [--force]
 //   kui doctor [--path DIR]
 //   kui sync-mod [--path DIR]
 //   kui list [--category CAT]
+// Built-in via kcli: --help, --version, --json, completion bash|zsh|fish.
 
 import std;
 import os;
+import json;
+import kcli;
 import kui_catalog;
 import kui_catalog.catalog;
 
-fn println(msg: const u8[:]) {
-    write_stdout(str(msg, "\n"));
+const KUI_VERSION: const u8[:]          = "0.2.0";
+const DEFAULT_REGISTRY_URL: const u8[:] = "https://kense-labs.github.io/KUI/r/{name}.json";
+const RAW_GITHUB_BASE: const u8[:]      = "https://raw.githubusercontent.com/kense-labs/KUI/main/";
+
+struct GlobalFlags {
+    @kcli::Flag("json", "Emit machine-readable JSON output")
+    @kcli::Global
+    json_out: bool = false,
+}
+
+@kcli::Command("init", "Initialize kui.toml, k.kcl, and KUI foundation source in a project")
+struct InitArgs {
+    @kcli::Flag("path", "Target project directory")
+    @kcli::Short('p')
+    path: u8[..511] = ".",
+
+    @kcli::Flag("registry", "Local KUI source directory override")
+    @kcli::Short('r')
+    @kcli::Env("KUI_REGISTRY")
+    registry: u8[..511] = "",
+
+    @kcli::Flag("registry-url", "Remote registry item JSON URL template")
+    @kcli::Env("KUI_REGISTRY_URL")
+    registry_url: u8[..511] = "",
+}
+
+@kcli::Command("add", "Install one or more KUI components and dependencies into ui/")
+struct AddArgs {
+    @kcli::Flag("path", "Target project directory")
+    @kcli::Short('p')
+    path: u8[..511] = ".",
+
+    @kcli::Flag("registry", "Local KUI source directory override")
+    @kcli::Short('r')
+    @kcli::Env("KUI_REGISTRY")
+    registry: u8[..511] = "",
+
+    @kcli::Flag("force", "Overwrite existing component files")
+    @kcli::Short('f')
+    force: bool = false,
+
+    @kcli::Positional("IDS", "Component IDs to install")
+    @kcli::Required
+    @kcli::Variadic
+    ids: u8[..127] = "",
+}
+
+@kcli::Command("doctor", "Verify kui.toml, k.kcl, foundation, engine bridge, and ui/mod.k")
+struct DoctorArgs {
+    @kcli::Flag("path", "Target project directory")
+    @kcli::Short('p')
+    path: u8[..511] = ".",
+}
+
+@kcli::Command("sync-mod", "Regenerate ui/mod.k and ui/kui.k from installed components")
+struct SyncModArgs {
+    @kcli::Flag("path", "Target project directory")
+    @kcli::Short('p')
+    path: u8[..511] = ".",
+}
+
+@kcli::Command("list", "List available KUI registry components")
+struct ListArgs {
+    @kcli::Flag("category", "Filter components by category")
+    @kcli::Short('c')
+    category: u8[..127] = "",
 }
 
 root struct KuiConfig {
     ui_install_dir: u8[>..],
     local_registry: u8[>..],
+    registry_url: u8[>..],
     klang_version: u8[>..],
+}
+
+fn out_ln(ctx: kcli::Context&, msg: const u8[:]) {
+    kcli::ctx_write_out(ctx, msg);
+    kcli::ctx_write_out(ctx, "\n");
+}
+
+fn err_ln(ctx: kcli::Context&, msg: const u8[:]) {
+    kcli::ctx_write_err(ctx, msg);
+    kcli::ctx_write_err(ctx, "\n");
 }
 
 fn trim_spaces(s: const u8[:]) -> const u8[:] {
@@ -46,8 +123,10 @@ fn parse_kui_toml(path: const u8[:], cfg: KuiConfig&) -> bool {
     cfg.ui_install_dir.resize(0);
     cfg.ui_install_dir.append("ui");
     cfg.local_registry.resize(0);
+    cfg.registry_url.resize(0);
+    cfg.registry_url.append(DEFAULT_REGISTRY_URL);
     cfg.klang_version.resize(0);
-    cfg.klang_version.append(">=0.8.0");
+    cfg.klang_version.append(">=0.8.3");
 
     var start: i64 = 0;
     for i in 0..(raw.len + 1) {
@@ -68,6 +147,9 @@ fn parse_kui_toml(path: const u8[:], cfg: KuiConfig&) -> bool {
                 } else if k == "local_registry" {
                     cfg.local_registry.resize(0);
                     cfg.local_registry.append(v);
+                } else if k == "registry_url" && v.len > 0 {
+                    cfg.registry_url.resize(0);
+                    cfg.registry_url.append(v);
                 } else if k == "klang_version" {
                     cfg.klang_version.resize(0);
                     cfg.klang_version.append(v);
@@ -78,59 +160,175 @@ fn parse_kui_toml(path: const u8[:], cfg: KuiConfig&) -> bool {
     true
 }
 
-fn resolve_registry_root(app_path: const u8[:], cfg: const KuiConfig&) -> u8[>..] {
+fn has_local_registry(dir: const u8[:]) -> bool {
+    if dir.len == 0 || !is_dir(dir) { return false; }
+    file_exists(kui_catalog::path_join(dir, "foundation/theme.k"))
+}
+
+fn resolve_registry_root(app_path: const u8[:], cfg: const KuiConfig&, reg_override: const u8[:]) -> u8[>..] {
+    if reg_override.len > 0 {
+        if has_local_registry(reg_override) { return str(reg_override); }
+        let joined = kui_catalog::path_join(app_path, reg_override);
+        if has_local_registry(joined) { return joined; }
+        return str(reg_override);
+    }
     if cfg.local_registry.len > 0 {
-        if cfg.local_registry[0] == '/' && is_dir(cfg.local_registry) {
+        if cfg.local_registry[0] == '/' && has_local_registry(cfg.local_registry) {
             return str(cfg.local_registry);
         }
         let joined = kui_catalog::path_join(app_path, cfg.local_registry);
-        if is_dir(joined) { return joined; }
+        if has_local_registry(joined) { return joined; }
     }
-    let cands: (const u8[:])[3] = ["registry", "../registry", "../../registry"];
+    let cands: (const u8[:])[6] = [".", "..", "../..", "registry", "../registry", "../../registry"];
     for c in cands {
-        if c[0] == '/' {
-            if is_dir(c) { return str(c); }
-        } else {
-            let p = kui_catalog::path_join(app_path, c);
-            if is_dir(p) { return p; }
-            if is_dir(c) { return str(c); }
-        }
+        let p = kui_catalog::path_join(app_path, c);
+        if has_local_registry(p) { return p; }
+        if has_local_registry(c) { return str(c); }
     }
-    str("registry")
+    str("")
 }
 
-fn copy_registry_file(reg_root: const u8[:], ui_root: const u8[:], rel: const u8[:], force: bool) -> bool {
-    let src = kui_catalog::path_join(reg_root, rel);
-    let dst = kui_catalog::path_join(ui_root, rel);
-    if file_exists(dst) && !force {
-        println(str("exists ", dst, ", skipping (use --force)"));
-        return true;
+// Guard against path traversal in remote registry JSON entries.
+fn safe_rel_path(rel: const u8[:]) -> bool {
+    if rel.len == 0 || rel[0] == '/' || rel[0] == '\\' { return false; }
+    for part in split(rel, '/') {
+        if part.len == 0 || part == "." || part == ".." { return false; }
     }
-    var buf: u8[>..] = [];
-    if !read_file(src, buf) {
-        write_stderr(str("error: missing source file ", src, "\n"));
-        return false;
-    }
-    let parent = kui_catalog::parent_dir(dst);
-    let _ = kui_catalog::ensure_dir_all(parent);
-    if !write_file(dst, buf) {
-        write_stderr(str("error: failed to write ", dst, "\n"));
-        return false;
-    }
-    println(str("wrote ", dst));
     true
 }
 
-fn install_item_files(reg_root: const u8[:], ui_root: const u8[:], id: const u8[:], force: bool) -> bool {
+fn expand_item_url(tmpl: const u8[:], id: const u8[:]) -> u8[>..] {
+    let needle = "{name}";
+    var out: u8[>..] = [];
+    var i: i64 = 0;
+    while i < tmpl.len {
+        if i + needle.len <= tmpl.len && tmpl[i..(i + needle.len)] == needle {
+            out.append(id);
+            i += needle.len;
+        } else {
+            out.push(tmpl[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn http_get_to_buf(ui_root: const u8[:], url: const u8[:], out: u8[>..]&) -> bool {
+    let _ = kui_catalog::ensure_dir_all(ui_root);
+    let tmp = kui_catalog::path_join(ui_root, ".kui-fetch.tmp");
+    let err_tmp = kui_catalog::path_join(ui_root, ".kui-fetch.err");
+    let argv = str("curl\0-fsSL\0", url, "\0\0");
+    let pid = spawn(argv, tmp, err_tmp, 30000);
+    if pid < 0 { return false; }
+    let rc = wait(pid as u64);
+    child_close(pid as u64);
+    defer {
+        let _ = delete_file(tmp);
+        let _ = delete_file(err_tmp);
+    }
+    if rc != 0 { return false; }
+    out.resize(0);
+    read_file(tmp, out)
+}
+
+fn write_ui_file(ctx: kcli::Context&, ui_root: const u8[:], rel: const u8[:], content: const u8[:], force: bool) -> bool {
+    if !safe_rel_path(rel) {
+        err_ln(ctx, str("error: unsafe registry file path ", rel));
+        return false;
+    }
+    let dst = kui_catalog::path_join(ui_root, rel);
+    if file_exists(dst) && !force {
+        out_ln(ctx, str("exists ", dst, ", skipping (use --force)"));
+        return true;
+    }
+    let parent = kui_catalog::parent_dir(dst);
+    let _ = kui_catalog::ensure_dir_all(parent);
+    if !write_file(dst, content) {
+        err_ln(ctx, str("error: failed to write ", dst));
+        return false;
+    }
+    out_ln(ctx, str("wrote ", dst));
+    true
+}
+
+fn copy_registry_file(ctx: kcli::Context&, reg_root: const u8[:], ui_root: const u8[:], rel: const u8[:], force: bool) -> bool {
+    let dst = kui_catalog::path_join(ui_root, rel);
+    if file_exists(dst) && !force {
+        out_ln(ctx, str("exists ", dst, ", skipping (use --force)"));
+        return true;
+    }
+    let src = kui_catalog::path_join(reg_root, rel);
+    var buf: u8[>..] = [];
+    if !read_file(src, buf) {
+        err_ln(ctx, str("error: missing source file ", src));
+        return false;
+    }
+    write_ui_file(ctx, ui_root, rel, buf, force)
+}
+
+fn install_item_from_json(ctx: kcli::Context&, ui_root: const u8[:], raw_json: const u8[:], force: bool) -> bool {
+    var doc: json::Node[>..] = [];
+    var decoded: u8[>..] = [];
+    let root, perr = json::parse(raw_json, doc, decoded);
+    if perr.len > 0 || root == null { return false; }
+    let files = json::member(root, "files");
+    guard files else { return false; }
+    var ok = true;
+    var count: i64 = 0;
+    json::each(files) { item =>
+        if ok {
+            let p_node = json::member(item, "path");
+            let c_node = json::member(item, "content");
+            let p_str, p_ok = json::as_string(p_node);
+            let c_str, c_ok = json::as_string(c_node);
+            if !p_ok || !c_ok {
+                ok = false;
+            } else {
+                count += 1;
+                if !write_ui_file(ctx, ui_root, p_str, c_str, force) {
+                    ok = false;
+                }
+            }
+        }
+    };
+    ok && count > 0
+}
+
+fn install_item_files(ctx: kcli::Context&, reg_root: const u8[:], cfg: const KuiConfig&, ui_root: const u8[:], id: const u8[:], force: bool) -> bool {
     let entry, ok = kui_catalog::find_item(id);
     if !ok {
-        write_stderr(str("error: unknown KUI registry item: ", id, "\n"));
+        err_ln(ctx, str("error: unknown KUI registry item: ", id));
         return false;
+    }
+    if reg_root.len > 0 {
+        let file_n = kui_catalog::split_csv_count(entry.files_csv);
+        for i in 0..file_n {
+            let rel = kui_catalog::split_csv_at(entry.files_csv, i);
+            if !copy_registry_file(ctx, reg_root, ui_root, rel, force) { return false; }
+        }
+        return true;
+    }
+
+    // Remote mode: try published registry JSON first, then fall back to raw GitHub files.
+    let url = expand_item_url(cfg.registry_url, id);
+    var body: u8[>..] = [];
+    if http_get_to_buf(ui_root, url, body) && install_item_from_json(ctx, ui_root, body, force) {
+        return true;
     }
     let file_n = kui_catalog::split_csv_count(entry.files_csv);
     for i in 0..file_n {
         let rel = kui_catalog::split_csv_at(entry.files_csv, i);
-        if !copy_registry_file(reg_root, ui_root, rel, force) { return false; }
+        let dst = kui_catalog::path_join(ui_root, rel);
+        if file_exists(dst) && !force {
+            out_ln(ctx, str("exists ", dst, ", skipping (use --force)"));
+            continue;
+        }
+        let raw_url = str(RAW_GITHUB_BASE, rel);
+        if !http_get_to_buf(ui_root, raw_url, body) {
+            err_ln(ctx, str("error: failed to fetch ", rel, " from ", url, " and ", raw_url));
+            return false;
+        }
+        if !write_ui_file(ctx, ui_root, rel, body, force) { return false; }
     }
     true
 }
@@ -139,7 +337,7 @@ fn ends_with_k(s: const u8[:]) -> bool {
     s.len > 2 && s[s.len - 2] == '.' && s[s.len - 1] == 'k'
 }
 
-fn write_kcl_manifests(app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: const u8[:]) -> bool {
+fn write_kcl_manifests(ctx: kcli::Context&, app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: const u8[:]) -> bool {
     let app_kcl_path = kui_catalog::path_join(app_path, "k.kcl");
     if !file_exists(app_kcl_path) {
         let app_kcl = str(
@@ -149,7 +347,7 @@ fn write_kcl_manifests(app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: 
             "    license = \"MIT\"\n",
             "    edition = \"2026\"\n",
             "}\n",
-            "toolchain { version = \">=0.8.0\" }\n",
+            "toolchain { version = \">=0.8.3\" }\n",
             "dependencies {\n",
             "    kgpui = { git = \"kense-labs/KGPUI\" version = \"^1.1.2\" }\n",
             "    kui = { path = \"", ui_dir_rel, "\" }\n",
@@ -158,10 +356,10 @@ fn write_kcl_manifests(app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: 
             "build { entry = \"main.k\" output = \"build\" }\n"
         );
         if !write_file(app_kcl_path, app_kcl) {
-            write_stderr("error: failed to write k.kcl\n");
+            err_ln(ctx, "error: failed to write k.kcl");
             return false;
         }
-        println(str("wrote ", app_kcl_path));
+        out_ln(ctx, str("wrote ", app_kcl_path));
     }
     let ui_kcl_path = kui_catalog::path_join(ui_root, "k.kcl");
     let _ = kui_catalog::ensure_dir_all(ui_root);
@@ -169,7 +367,7 @@ fn write_kcl_manifests(app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: 
         let ui_kcl = str(
             "package {\n",
             "    name = \"kui\"\n",
-            "    version = \"0.1.0\"\n",
+            "    version = \"", KUI_VERSION, "\"\n",
             "    license = \"MIT\"\n",
             "    edition = \"2026\"\n",
             "}\n",
@@ -180,10 +378,10 @@ fn write_kcl_manifests(app_path: const u8[:], ui_dir_rel: const u8[:], ui_root: 
             "build { entry = \"kui.k\" output = \"build\" }\n"
         );
         if !write_file(ui_kcl_path, ui_kcl) {
-            write_stderr("error: failed to write ui/k.kcl\n");
+            err_ln(ctx, "error: failed to write ui/k.kcl");
             return false;
         }
-        println(str("wrote ", ui_kcl_path));
+        out_ln(ctx, str("wrote ", ui_kcl_path));
     }
     true
 }
@@ -196,7 +394,6 @@ fn sync_mod(ui_root: const u8[:]) -> bool {
     out.append("namespace kui;\n\n");
     out.append("import kgpui;\n");
 
-    // Emit imports for installed engine (excluding gpu.k), foundation, primitives, and components
     let sections: (const u8[:])[4] = ["engine", "foundation", "primitives", "components"];
     for sec in sections {
         let dir = kui_catalog::path_join(ui_root, sec);
@@ -236,56 +433,57 @@ fn sync_mod(ui_root: const u8[:]) -> bool {
     let mod_path = kui_catalog::path_join(ui_root, "mod.k");
     if !write_file(mod_path, out) { return false; }
 
-    // Write ui/kui.k so the app simply writes `import kgpui; import kui;`
     let pkg_path = kui_catalog::path_join(ui_root, "kui.k");
     let pkg_body = "// KUI local installed UI package entry point (owned by this application).\n\nnamespace kui;\n\nimport kgpui;\nimport .mod;\n";
     let _ = write_file(pkg_path, pkg_body);
     true
 }
 
-fn cmd_init(path: const u8[:], registry_override: const u8[:]) -> i32 {
+fn cmd_init(ctx: kcli::Context&, path: const u8[:], registry_override: const u8[:], registry_url_override: const u8[:]) -> i32 {
     let _ = kui_catalog::ensure_dir_all(path);
     let toml_path = kui_catalog::path_join(path, "kui.toml");
     var reg_str: u8[>..] = [];
     if registry_override.len > 0 {
         reg_str.append(registry_override);
-    } else if is_dir(kui_catalog::path_join(path, "../../registry")) {
+    } else if has_local_registry(kui_catalog::path_join(path, "../..")) {
+        reg_str.append("../..");
+    } else if has_local_registry(kui_catalog::path_join(path, "../../registry")) {
         reg_str.append("../../registry");
-    } else {
-        reg_str.append("registry");
     }
+
+    let reg_url: const u8[:] = if registry_url_override.len > 0 { registry_url_override } else { DEFAULT_REGISTRY_URL };
 
     if !file_exists(toml_path) {
         let toml = str(
             "name = \"app\"\n",
             "namespace = \"@kui\"\n",
-            "klang_version = \">=0.8.0\"\n",
+            "klang_version = \">=0.8.3\"\n",
             "kgpui_repo = \"https://github.com/kense-labs/KGPUI\"\n",
             "kgpui_version = \"1.1.2\"\n",
             "kgpui_rev = \"f61ea79\"\n",
             "ui_install_dir = \"ui\"\n",
-            "registry_url = \"https://kense-labs.github.io/r/{name}.json\"\n",
+            "registry_url = \"", reg_url, "\"\n",
             "local_registry = \"", reg_str, "\"\n"
         );
         if !write_file(toml_path, toml) {
-            write_stderr("error: failed to write kui.toml\n");
-            return 1;
+            err_ln(ctx, "error: failed to write kui.toml");
+            return kcli::EXIT_ERR;
         }
-        println(str("wrote ", toml_path));
+        out_ln(ctx, str("wrote ", toml_path));
     }
 
-    var cfg = KuiConfig { ui_install_dir: [], local_registry: [], klang_version: [] };
+    var cfg = KuiConfig { ui_install_dir: [], local_registry: [], registry_url: [], klang_version: [] };
     if !parse_kui_toml(path, cfg) {
-        write_stderr("error: failed to read kui.toml\n");
-        return 1;
+        err_ln(ctx, "error: failed to read kui.toml");
+        return kcli::EXIT_ERR;
     }
-    let reg_root = resolve_registry_root(path, cfg);
+    let reg_root = resolve_registry_root(path, cfg, registry_override);
     let ui_root = kui_catalog::path_join(path, cfg.ui_install_dir);
-    if !write_kcl_manifests(path, cfg.ui_install_dir, ui_root) { return 1; }
-    if !install_item_files(reg_root, ui_root, "kui-foundation", true) { return 1; }
-    if !sync_mod(ui_root) { return 1; }
-    println(str("initialized KUI ui tree + k.kcl (kgpui ^1.1.2) at ", path));
-    0
+    if !write_kcl_manifests(ctx, path, cfg.ui_install_dir, ui_root) { return kcli::EXIT_ERR; }
+    if !install_item_files(ctx, reg_root, cfg, ui_root, "kui-foundation", true) { return kcli::EXIT_ERR; }
+    if !sync_mod(ui_root) { return kcli::EXIT_ERR; }
+    out_ln(ctx, str("initialized KUI ui tree + k.kcl (kgpui ^1.1.2) at ", path));
+    kcli::EXIT_OK
 }
 
 fn contains_id(list_blob: const u8[:], id: const u8[:]) -> bool {
@@ -299,14 +497,13 @@ fn contains_id(list_blob: const u8[:], id: const u8[:]) -> bool {
     false
 }
 
-fn collect_deps_iter(id: const u8[:], planned: u8[>..]&) -> bool {
+fn collect_deps_iter(ctx: kcli::Context&, id: const u8[:], planned: u8[>..]&) -> bool {
     if contains_id(planned, id) { return true; }
     let entry, ok = kui_catalog::find_item(id);
     if !ok {
-        write_stderr(str("error: unknown KUI registry item: ", id, "\n"));
+        err_ln(ctx, str("error: unknown KUI registry item: ", id));
         return false;
     }
-    // Depth-1 + depth-2 dependency expansion (KUI dep graph depth <= 3)
     let dep_n = kui_catalog::split_csv_count(entry.deps_csv);
     for i in 0..dep_n {
         let dep = kui_catalog::split_csv_at(entry.deps_csv, i);
@@ -330,22 +527,23 @@ fn collect_deps_iter(id: const u8[:], planned: u8[>..]&) -> bool {
     true
 }
 
-fn cmd_add(path: const u8[:], ids: const (const u8[:])[:], force: bool) -> i32 {
-    if ids.len == 0 {
-        write_stderr("error: pass at least one item id\n");
-        return 1;
+fn cmd_add(ctx: kcli::Context&, path: const u8[:], reg_override: const u8[:], inv: const kcli::Invocation&, force: bool) -> i32 {
+    if inv.positionals.len == 0 {
+        err_ln(ctx, "error: pass at least one component id");
+        return kcli::EXIT_USAGE;
     }
-    var cfg = KuiConfig { ui_install_dir: [], local_registry: [], klang_version: [] };
+    var cfg = KuiConfig { ui_install_dir: [], local_registry: [], registry_url: [], klang_version: [] };
     if !parse_kui_toml(path, cfg) {
-        write_stderr(str("error: missing kui.toml in ", path, " — run `kui init` first\n"));
-        return 1;
+        err_ln(ctx, str("error: missing kui.toml in ", path, " — run `kui init` first"));
+        return kcli::EXIT_ERR;
     }
-    let reg_root = resolve_registry_root(path, cfg);
+    let reg_root = resolve_registry_root(path, cfg, reg_override);
     let ui_root = kui_catalog::path_join(path, cfg.ui_install_dir);
 
     var planned: u8[>..] = [];
-    for id in ids {
-        if !collect_deps_iter(id, planned) { return 1; }
+    for idx in 0..inv.positionals.len {
+        let id = kcli::positional_text(inv, idx);
+        if !collect_deps_iter(ctx, id, planned) { return kcli::EXIT_ERR; }
     }
 
     var start: i64 = 0;
@@ -355,21 +553,21 @@ fn cmd_add(path: const u8[:], ids: const (const u8[:])[:], force: bool) -> i32 {
             start = i + 1;
             if id.len == 0 { continue; }
             if id == "kui-foundation" && !force && is_dir(kui_catalog::path_join(ui_root, "foundation")) {
-                println("skip kui-foundation (already installed)");
+                out_ln(ctx, "skip kui-foundation (already installed)");
                 continue;
             }
-            if !install_item_files(reg_root, ui_root, id, force) { return 1; }
+            if !install_item_files(ctx, reg_root, cfg, ui_root, id, force) { return kcli::EXIT_ERR; }
         }
     }
-    if !sync_mod(ui_root) { return 1; }
-    0
+    if !sync_mod(ui_root) { return kcli::EXIT_ERR; }
+    kcli::EXIT_OK
 }
 
-fn cmd_doctor(path: const u8[:]) -> i32 {
-    var cfg = KuiConfig { ui_install_dir: [], local_registry: [], klang_version: [] };
+fn cmd_doctor(ctx: kcli::Context&, path: const u8[:], json_out: bool) -> i32 {
+    var cfg = KuiConfig { ui_install_dir: [], local_registry: [], registry_url: [], klang_version: [] };
     if !parse_kui_toml(path, cfg) {
-        write_stderr(str("error: missing kui.toml in ", path, " — run `kui init`\n"));
-        return 1;
+        err_ln(ctx, str("error: missing kui.toml in ", path, " — run `kui init`"));
+        return kcli::EXIT_ERR;
     }
     let ui_root = kui_catalog::path_join(path, cfg.ui_install_dir);
     let foundation = kui_catalog::path_join(ui_root, "foundation/theme.k");
@@ -377,104 +575,157 @@ fn cmd_doctor(path: const u8[:]) -> i32 {
     let kcl_file = kui_catalog::path_join(path, "k.kcl");
     let mod_file = kui_catalog::path_join(ui_root, "mod.k");
     if !file_exists(kcl_file) {
-        write_stderr(str("error: missing k.kcl at ", kcl_file, " — run `kui init`\n"));
-        return 1;
+        err_ln(ctx, str("error: missing k.kcl at ", kcl_file, " — run `kui init`"));
+        return kcli::EXIT_ERR;
     }
     if !file_exists(foundation) {
-        write_stderr(str("error: missing ", foundation, " — run `kui init`\n"));
-        return 1;
+        err_ln(ctx, str("error: missing ", foundation, " — run `kui init`"));
+        return kcli::EXIT_ERR;
     }
     if !file_exists(engine) {
-        write_stderr(str("error: missing ", engine, " — run `kui init`\n"));
-        return 1;
+        err_ln(ctx, str("error: missing ", engine, " — run `kui init`"));
+        return kcli::EXIT_ERR;
     }
     if !file_exists(mod_file) {
-        write_stderr(str("error: missing ", mod_file, " — run `kui sync-mod`\n"));
-        return 1;
+        err_ln(ctx, str("error: missing ", mod_file, " — run `kui sync-mod`"));
+        return kcli::EXIT_ERR;
     }
-    println(str("ok: KUI klang_version ", cfg.klang_version, " configured"));
-    println(str("ok: k.kcl manifest at ", kcl_file, " (kgpui via kense-labs/KGPUI)"));
-    println(str("ok: foundation at ", kui_catalog::path_join(ui_root, "foundation")));
-    println(str("ok: kui_ui engine bridge at ", kui_catalog::path_join(ui_root, "engine")));
-    0
+    if json_out {
+        var buf: u8[>..] = [];
+        buf.append("{\"ok\":true,\"klang_version\":");
+        json::format_string(buf, cfg.klang_version);
+        buf.append(",\"manifest\":");
+        json::format_string(buf, kcl_file);
+        buf.append(",\"ui_dir\":");
+        json::format_string(buf, ui_root);
+        buf.append("}\n");
+        kcli::ctx_write_out(ctx, buf[..]);
+    } else {
+        out_ln(ctx, str("ok: KUI klang_version ", cfg.klang_version, " configured"));
+        out_ln(ctx, str("ok: k.kcl manifest at ", kcl_file, " (kgpui via kense-labs/KGPUI)"));
+        out_ln(ctx, str("ok: foundation at ", kui_catalog::path_join(ui_root, "foundation")));
+        out_ln(ctx, str("ok: kui_ui engine bridge at ", kui_catalog::path_join(ui_root, "engine")));
+    }
+    kcli::EXIT_OK
 }
 
-fn cmd_list(category_filter: const u8[:]) -> i32 {
+fn cmd_list(ctx: kcli::Context&, category_filter: const u8[:], json_out: bool) -> i32 {
     let items = kui_catalog::all_items();
     var count: i64 = 0;
+    if json_out {
+        var buf: u8[>..] = [];
+        buf.append("[\n");
+        for i in 0..items.len {
+            let it = items[i];
+            if category_filter.len > 0 && it.category != category_filter { continue; }
+            if count > 0 { buf.append(",\n"); }
+            buf.append("  {\"name\":");
+            json::format_string(buf, it.name);
+            buf.append(",\"category\":");
+            json::format_string(buf, it.category);
+            buf.append(",\"title\":");
+            json::format_string(buf, it.title);
+            buf.append("}");
+            count += 1;
+        }
+        buf.append("\n]\n");
+        kcli::ctx_write_out(ctx, buf[..]);
+        return kcli::EXIT_OK;
+    }
+    if ctx.stdout_tty {
+        var tbl = kcli::Table { .. };
+        let hdrs: (const u8[:])[3] = ["ID", "Category", "Title"];
+        kcli::table_init(tbl, hdrs[..]);
+        for i in 0..items.len {
+            let it = items[i];
+            if category_filter.len > 0 && it.category != category_filter { continue; }
+            let row: (const u8[:])[3] = [it.name, it.category, it.title];
+            kcli::table_add_row(tbl, row[..]);
+            count += 1;
+        }
+        kcli::table_render(tbl, ctx);
+        out_ln(ctx, str("total: ", count, " items"));
+        return kcli::EXIT_OK;
+    }
     for i in 0..items.len {
         let it = items[i];
         if category_filter.len > 0 && it.category != category_filter { continue; }
-        println(str(it.name, "\t[", it.category, "]\t", it.title));
+        out_ln(ctx, str(it.name, "\t[", it.category, "]\t", it.title));
         count += 1;
     }
-    println(str("total: ", count, " items"));
-    0
+    out_ln(ctx, str("total: ", count, " items"));
+    kcli::EXIT_OK
 }
 
 fn main() {
+    var app = kcli::AppSpec { .. };
+    kcli::app_init(app, "kui", KUI_VERSION, "KUI copy-source registry CLI for K (klang)");
+    app.commands[0].require_subcommand = true;
+    kcli::register_fields_of<GlobalFlags>(app, 0, true);
+
+    let c_init = kcli::register_command<InitArgs>(app, "", "  kui init\n  kui init --path ./my-app");
+    let c_add  = kcli::register_command<AddArgs>(app, "", "  kui add button switch tabs kanban");
+    let c_doc  = kcli::register_command<DoctorArgs>(app, "", "  kui doctor");
+    let c_sync = kcli::register_command<SyncModArgs>(app, "", "  kui sync-mod");
+    let c_list = kcli::register_command<ListArgs>(app, "ls", "  kui list --category controls");
+
+    var ctx = kcli::Context { .. };
+    kcli::ctx_init_stdio(ctx);
+
+    let empty_cfg: kcli::ConfigEntry[0] = [];
     let argv = args();
-    if argv.len < 2 {
-        println("KUI copy-source registry CLI (K language)");
-        println("Usage:");
-        println("  kui init [--path DIR] [--registry DIR]");
-        println("  kui add <ids...> [--path DIR] [--force]");
-        println("  kui doctor [--path DIR]");
-        println("  kui sync-mod [--path DIR]");
-        println("  kui list [--category CAT]");
-        return;
-    }
-
-    let cmd = argv[1];
-    var path: const u8[:] = ".";
-    var reg_override: const u8[:] = "";
-    var cat_filter: const u8[:] = "";
-    var force = false;
-    var ids: (const u8[:])[>..] = [];
-
-    var i: i64 = 2;
-    while i < argv.len {
-        let a = argv[i];
-        if a == "--path" && i + 1 < argv.len {
-            path = argv[i + 1];
-            i += 2;
-        } else if a == "--registry" && i + 1 < argv.len {
-            reg_override = argv[i + 1];
-            i += 2;
-        } else if a == "--category" && i + 1 < argv.len {
-            cat_filter = argv[i + 1];
-            i += 2;
-        } else if a == "--force" {
-            force = true;
-            i += 1;
-        } else {
-            ids.push(a);
-            i += 1;
+    let rc = kcli::run_app(app, ctx, argv[1..], empty_cfg[..]) { spec, c, inv =>
+        var out_rc: i32 = kcli::EXIT_ERR;
+        var g = GlobalFlags { .. };
+        if !kcli::bind_struct(spec, inv, g) {
+            out_rc = kcli::handle_builtin_or_error(spec, c, inv, false);
+        } else if inv.command == c_init {
+            var a = InitArgs { .. };
+            if !kcli::bind_struct(spec, inv, a) {
+                out_rc = kcli::handle_builtin_or_error(spec, c, inv, g.json_out);
+            } else {
+                out_rc = cmd_init(c, a.path[..], a.registry[..], a.registry_url[..]);
+            }
+        } else if inv.command == c_add {
+            var a = AddArgs { .. };
+            if !kcli::bind_struct(spec, inv, a) {
+                out_rc = kcli::handle_builtin_or_error(spec, c, inv, g.json_out);
+            } else {
+                out_rc = cmd_add(c, a.path[..], a.registry[..], inv, a.force);
+            }
+        } else if inv.command == c_doc {
+            var a = DoctorArgs { .. };
+            if !kcli::bind_struct(spec, inv, a) {
+                out_rc = kcli::handle_builtin_or_error(spec, c, inv, g.json_out);
+            } else {
+                out_rc = cmd_doctor(c, a.path[..], g.json_out);
+            }
+        } else if inv.command == c_sync {
+            var a = SyncModArgs { .. };
+            if !kcli::bind_struct(spec, inv, a) {
+                out_rc = kcli::handle_builtin_or_error(spec, c, inv, g.json_out);
+            } else {
+                var cfg = KuiConfig { ui_install_dir: [], local_registry: [], registry_url: [], klang_version: [] };
+                if !parse_kui_toml(a.path[..], cfg) {
+                    err_ln(c, "error: missing kui.toml");
+                    out_rc = kcli::EXIT_ERR;
+                } else if sync_mod(kui_catalog::path_join(a.path[..], cfg.ui_install_dir)) {
+                    out_ln(c, str("synced ", cfg.ui_install_dir, "/mod.k"));
+                    out_rc = kcli::EXIT_OK;
+                } else {
+                    out_rc = kcli::EXIT_ERR;
+                }
+            }
+        } else if inv.command == c_list {
+            var a = ListArgs { .. };
+            if !kcli::bind_struct(spec, inv, a) {
+                out_rc = kcli::handle_builtin_or_error(spec, c, inv, g.json_out);
+            } else {
+                out_rc = cmd_list(c, a.category[..], g.json_out);
+            }
         }
-    }
-
-    var code: i32 = 0;
-    if cmd == "init" {
-        code = cmd_init(path, reg_override);
-    } else if cmd == "add" {
-        code = cmd_add(path, ids, force);
-    } else if cmd == "doctor" {
-        code = cmd_doctor(path);
-    } else if cmd == "sync-mod" {
-        var cfg = KuiConfig { ui_install_dir: [], local_registry: [], klang_version: [] };
-        if !parse_kui_toml(path, cfg) {
-            write_stderr("error: missing kui.toml\n");
-            code = 1;
-        } else if sync_mod(kui_catalog::path_join(path, cfg.ui_install_dir)) {
-            println(str("synced ", cfg.ui_install_dir, "/mod.k"));
-        } else {
-            code = 1;
-        }
-    } else if cmd == "list" {
-        code = cmd_list(cat_filter);
-    } else {
-        write_stderr(str("error: unknown subcommand: ", cmd, "\n"));
-        code = 1;
-    }
-    if code != 0 { abort("kui cli exited with error"); }
+        kcli::ctx_flush(c);
+        out_rc
+    };
+    exit(rc);
 }

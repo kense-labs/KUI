@@ -660,12 +660,12 @@ fn test_appshell_responsive_layout_i18n_toast_and_session_isolation() {
     sm_frame(s, ui, dl, 1280.0, 900.0);
     sm_frame(s, ui, dl, 1280.0, 900.0);
 
-    // AppShell Settings preset: < Settings back, Personal + Workspace, Models active (idx 6), Alex Morgan footer
+    // AppShell Settings preset: < Settings back, Personal + Workspace, Models active (idx 6), Leon Zhu footer
     assert(kui_ui::drawlist_has_text(dl, "Settings"));
     assert(kui_ui::drawlist_has_text(dl, "Personal"));
     assert(kui_ui::drawlist_has_text(dl, "Workspace"));
     assert(kui_ui::drawlist_has_text(dl, "Models"));
-    assert(kui_ui::drawlist_has_text(dl, "Alex Morgan"));
+    assert(kui_ui::drawlist_has_text(dl, "Leon Zhu"));
     assert(s.shell.active_nav == 6);
     assert(has_node_eid(ui, kui_settings_models::key(base, "prov-meter-wrap-anthropic")));
     assert(kui_ui::drawlist_has_text(dl, "Zero data retention, data stays in Frankfurt"));
