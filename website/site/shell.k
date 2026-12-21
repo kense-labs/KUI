@@ -252,8 +252,7 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
                 "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar company\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"Kense\">", mark, "<span class=\"wordmark\">Kense</span></a>",
                 "</div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn,
                 "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#capabilities\" data-kense-hint=\"", tr(en, "VRAM sizing, hardware isolation, edge auth, and shared UI", "显存估算、硬件隔离、边缘鉴权与跨端渲染"), "\">", tr(en, "Capabilities", "能力"), "</a>",
-                "<a class=\"company-nav-link\" href=\"", prefix, "/#architecture\" data-kense-hint=\"", tr(en, "System architecture across all nine Kense products", "九款核心产品的系统协同架构"), "\">", tr(en, "Architecture", "架构"), "</a>",
-                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#start\" data-kense-hint=\"", tr(en, "Standalone deployment and modular stack composition", "独立部署与模块化组合方案"), "\">", tr(en, "Deployment", "部署"), "</a>", menus,
+                "<a class=\"company-nav-link\" href=\"", prefix, "/#architecture\" data-kense-hint=\"", tr(en, "System architecture across all nine Kense products", "九款核心产品的系统协同架构"), "\">", tr(en, "Architecture", "架构"), "</a>", menus,
                 "</nav><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
         },

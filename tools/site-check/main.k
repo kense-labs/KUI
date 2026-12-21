@@ -186,8 +186,12 @@ fn main() {
         write_stderr("error: Kense index.html missing expected home markers\n");
         exit(1);
     }
-    if !str_contains(home_zh, "data-kense-nav-cluster") || !str_contains(home_zh, "kense-mega-products") || !str_contains(home_zh, "data-kense-menu-toggle=\"products\"") || !str_contains(home_zh, "data-kense-nav-veil") || !str_contains(home_zh, "href=\"/#capabilities\"") || !str_contains(home_zh, "href=\"/#architecture\"") || !str_contains(home_zh, "href=\"/#start\"") {
+    if !str_contains(home_zh, "data-kense-nav-cluster") || !str_contains(home_zh, "kense-mega-products") || !str_contains(home_zh, "data-kense-menu-toggle=\"products\"") || !str_contains(home_zh, "data-kense-nav-veil") || !str_contains(home_zh, "href=\"/#capabilities\"") || !str_contains(home_zh, "href=\"/#architecture\"") {
         write_stderr("error: Kense index.html missing expected topbar horizontal navigation\n");
+        exit(1);
+    }
+    if str_contains(home_zh, "id=\"start\"") || str_contains(home_zh, "href=\"/#start\"") {
+        write_stderr("error: Kense index.html still contains removed #start deployment nav or section\n");
         exit(1);
     }
     if str_contains(home_zh, "kense-mega-developers") || str_contains(home_zh, "data-kense-menu-toggle=\"developers\"") {
@@ -217,7 +221,7 @@ fn main() {
 
     var home_en: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "en/index.html"), home_en);
-    if !str_contains(home_en, "lang=\"en\"") || !str_contains(home_en, "data-kense-nav-cluster") || !str_contains(home_en, "kense-mega-products") || !str_contains(home_en, "href=\"/en/#capabilities\"") || !str_contains(home_en, "href=\"/en/#architecture\"") || !str_contains(home_en, "href=\"/en/#start\"") || !str_contains(home_en, "id=\"products-kcode\"") || !str_contains(home_en, "data-kense-solid=\"kcode\"") || !str_contains(home_en, "https://github.com/kense-labs/kcode") || !str_contains(home_en, "id=\"products-kact\"") || !str_contains(home_en, "data-kense-solid=\"kact\"") || !str_contains(home_en, "https://kense-labs.github.io/kact/en/") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
+    if !str_contains(home_en, "lang=\"en\"") || !str_contains(home_en, "data-kense-nav-cluster") || !str_contains(home_en, "kense-mega-products") || !str_contains(home_en, "href=\"/en/#capabilities\"") || !str_contains(home_en, "href=\"/en/#architecture\"") || !str_contains(home_en, "id=\"products-kcode\"") || !str_contains(home_en, "data-kense-solid=\"kcode\"") || !str_contains(home_en, "https://github.com/kense-labs/kcode") || !str_contains(home_en, "id=\"products-kact\"") || !str_contains(home_en, "data-kense-solid=\"kact\"") || !str_contains(home_en, "https://kense-labs.github.io/kact/en/") || str_contains(home_en, "id=\"start\"") || str_contains(home_en, "href=\"/en/#start\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
         write_stderr("error: Kense en/index.html failed clean navigation checks\n");
         exit(1);
     }
