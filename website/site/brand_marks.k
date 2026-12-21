@@ -9,6 +9,9 @@ fn silhouette_paths(kind: const u8[:]) -> const u8[:] {
     if kind == "kstack" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.92\" d=\"M32 7 55 18.5 32 30 9 18.5Z\"/><path fill=\"currentColor\" fill-opacity=\"0.64\" d=\"m15.6 26.8 16.4 8.2 16.4-8.2L55 30.2 32 41.8 9 30.2Z\"/><path fill=\"currentColor\" fill-opacity=\"0.42\" d=\"m15.6 38.6 16.4 8.2 16.4-8.2L55 42 32 53.6 9 42Z\"/>";
     }
+    if kind == "kcode" {
+        return "<rect x=\"7\" y=\"10\" width=\"50\" height=\"44\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.88\"/><path d=\"m18 26 8 7-8 7m12 1h14\" stroke=\"var(--bg, #fff)\" stroke-width=\"4.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>";
+    }
     if kind == "kstudio" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.46\" fill-rule=\"evenodd\" d=\"M12 11h40a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6V17a6 6 0 0 1 6-6Zm3 7v20h34V18H15Z\"/><path fill=\"currentColor\" fill-opacity=\"0.9\" d=\"M21 23h9v10h-9Zm13 0h9v4h-9Zm0 6h9v4h-9ZM20 51h24l3 4H17Z\"/>";
     }
@@ -45,6 +48,9 @@ fn silhouette_paths(kind: const u8[:]) -> const u8[:] {
 fn detail_paths(kind: const u8[:]) -> const u8[:] {
     if kind == "kstack" {
         return "<path fill=\"#4F46E5\" d=\"m9 42 23-11.4L55 42 32 53.6Z\"/><path fill=\"#3730A3\" d=\"m32 53.6 23-11.6v4.2L32 57.8Z\"/><path fill=\"#6366F1\" d=\"m9 30.2 23-11.4 23 11.4L32 41.8Z\"/><path fill=\"#4338CA\" d=\"m32 41.8 23-11.6v4.2L32 46Z\"/><path fill=\"#A5B4FC\" d=\"M32 7 55 18.5 32 30 9 18.5Z\"/><path fill=\"#818CF8\" d=\"m32 30 23-11.5v4.2L32 34.2Z\"/><path fill=\"#EEF2FF\" d=\"m32 13.4 9.2 4.6-9.2 4.6-9.2-4.6Z\"/>";
+    }
+    if kind == "kcode" {
+        return "<rect x=\"7\" y=\"13\" width=\"50\" height=\"42\" rx=\"10\" fill=\"#9A3412\"/><rect x=\"7\" y=\"9\" width=\"50\" height=\"42\" rx=\"10\" fill=\"#EA580C\"/><path fill=\"#FB923C\" d=\"M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z\"/><circle cx=\"15.5\" cy=\"16\" r=\"2.2\" fill=\"#FFF7ED\" opacity=\"0.9\"/><circle cx=\"22.5\" cy=\"16\" r=\"2.2\" fill=\"#FED7AA\" opacity=\"0.85\"/><path d=\"m17 27 8.5 7-8.5 7\" stroke=\"#FFF7ED\" stroke-width=\"4.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/><rect x=\"30\" y=\"38.5\" width=\"15\" height=\"4.2\" rx=\"2.1\" fill=\"#FDE68A\"/><circle cx=\"44\" cy=\"27.5\" r=\"3.2\" fill=\"#FFF7ED\"/><circle cx=\"35\" cy=\"27.5\" r=\"2.2\" fill=\"#FED7AA\"/>";
     }
     if kind == "kstudio" {
         return "<rect x=\"7\" y=\"10\" width=\"50\" height=\"36\" rx=\"8\" fill=\"#0F766E\"/><path fill=\"#14B8A6\" d=\"M15 10h34a8 8 0 0 1 8 8v5H7v-5a8 8 0 0 1 8-8Z\"/><rect x=\"13\" y=\"18\" width=\"16\" height=\"20\" rx=\"3.5\" fill=\"#CCFBF1\"/><rect x=\"33\" y=\"18\" width=\"18\" height=\"8.5\" rx=\"2.5\" fill=\"#5EEAD4\"/><rect x=\"33\" y=\"29.5\" width=\"18\" height=\"8.5\" rx=\"2.5\" fill=\"#99F6E4\"/><path fill=\"#115E59\" d=\"M24 46h16l4 7.5a2 2 0 0 1-1.8 2.9H21.8a2 2 0 0 1-1.8-2.9Z\"/>";

@@ -198,7 +198,7 @@ fn company_mega_menus(en: bool, kind: SiteKind) -> u8[>..] {
 
     var out: u8[>..] = [];
     out.append(str("<div class=\"kense-mega-panel\" id=\"kense-mega-products\" data-kense-mega=\"products\" role=\"region\" aria-label=\"", tr(en, "Kense products", "Kense 核心产品"), "\" inert aria-hidden=\"true\">\n"));
-    out.append(str("  <div class=\"kense-mega-head\"><a class=\"kense-mega-overview\" href=\"", kense_home, "/#products\"><span>", tr(en, "Browse KStack, Kfik, KStudio, KGame, KRun, KUI, and K", "查看 KStack、Kfik、KStudio、KGame、KRun、KUI 与 K 语言七款核心产品"), "</span><span aria-hidden=\"true\">→</span></a></div>\n"));
+    out.append(str("  <div class=\"kense-mega-head\"><a class=\"kense-mega-overview\" href=\"", kense_home, "/#products\"><span>", tr(en, "KStack, Kfik, KCode, KStudio, KGame, KRun, KUI, and K", "KStack、Kfik、KCode、KStudio、KGame、KRun、KUI 与 K 语言八款核心产品"), "</span><span aria-hidden=\"true\">→</span></a></div>\n"));
     out.append("  <div class=\"kense-mega-grid\">\n");
 
     // Col 1: Compute, Gateway & K
@@ -207,16 +207,18 @@ fn company_mega_menus(en: bool, kind: SiteKind) -> u8[>..] {
     out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"https://kense-labs.github.io/kfik/\" data-mega-entry>", brand_mega_logo("kfik"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">Kfik</span><span class=\"kense-mega-desc\">", tr(en, "Public traffic & AI gateway with mTLS and MCP routing", "Kense OS 公共流量与 AI 网关，支持 mTLS 与多协议路由"), "</span></div></a>"));
     out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"https://github.com/kense-labs/kfik\" target=\"_blank\" rel=\"noreferrer\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "Kfik GitHub ↗", "Kfik 开源仓库 ↗"), "</span></a></div>"));
     out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"", klang_site, "\" data-mega-entry>", brand_mega_logo("klang"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">", tr(en, "K Language", "K 语言"), "</span><span class=\"kense-mega-desc\">", tr(en, "100% self-hosted (0 C++) memory-safe systems language", "100% K 自举、全仓零 C++ 的内存安全系统编程语言"), "</span></div></a>"));
-    out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", klang_tutorial, "\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "K Language tutorial & docs ↗", "K 语言教程与完整文档 ↗"), "</span></a></div>"));
+    out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", klang_tutorial, "\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "K Language documentation ↗", "K 语言文档 ↗"), "</span></a></div>"));
     out.append(str("</div><p class=\"kense-mega-label\">", tr(en, "Compute, Gateway & K", "算力、网关与语言"), "</p></div>\n"));
 
-    // Col 2: IDE & Game Studio
+    // Col 2: Agents, IDE & Game Studio
     out.append("    <div class=\"kense-mega-col\" data-mega-col><div class=\"kense-mega-highlight\" aria-hidden=\"true\"></div><div class=\"kense-mega-list\">");
+    out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"https://github.com/kense-labs/kcode\" target=\"_blank\" rel=\"noreferrer\" data-mega-entry>", brand_mega_logo("kcode"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KCode</span><span class=\"kense-mega-desc\">", tr(en, "Local-first multi-agent command center with 7-billet orchestration & K toolchain", "全本地多智能体编程指挥工作台，内置 7 席位编排、13 项技能与 K 工具链"), "</span></div></a>"));
+    out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"https://github.com/kense-labs/kcode/releases/latest\" target=\"_blank\" rel=\"noreferrer\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "6-platform releases & downloads ↗", "六平台发行版与下载 ↗"), "</span></a></div>"));
     out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"https://github.com/kense-labs/kstudio\" target=\"_blank\" rel=\"noreferrer\" data-mega-entry>", brand_mega_logo("kstudio"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KStudio</span><span class=\"kense-mega-desc\">", tr(en, "Native GPUI desktop code editor & K Language IDE", "原生桌面代码编辑器与 K 语言 IDE"), "</span></div></a>"));
     out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"https://github.com/kense-labs/kstudio/releases\" target=\"_blank\" rel=\"noreferrer\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "Releases & downloads ↗", "发行版与下载 ↗"), "</span></a></div>"));
-    out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"", kense_home, "/kgame/\" data-mega-entry>", brand_mega_logo("kgame"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KGame</span><span class=\"kense-mega-desc\">", tr(en, "Native macOS studio for making & playtesting 2D/3D games with AI agents", "原生 macOS 游戏创作工作台，和 AI 智能体一起制作与试玩 2D/3D 游戏"), "</span></div></a>"));
+    out.append(str("<a class=\"kense-mega-item kense-mega-item--has-sub\" href=\"", kense_home, "/kgame/\" data-mega-entry>", brand_mega_logo("kgame"), "<div class=\"kense-mega-copy\"><span class=\"kense-mega-title\">KGame</span><span class=\"kense-mega-desc\">", tr(en, "Native macOS studio for AI-assisted 2D/3D game creation & playtesting", "原生 macOS 2D/3D 游戏创作与自动化试玩工作台"), "</span></div></a>"));
     out.append(str("<div class=\"kense-mega-sub\"><a class=\"kense-mega-item kense-mega-item--sub\" href=\"", kense_home, "/kgame/download/\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "Download for macOS & Starters", "下载 macOS 客户端与模板包"), "</span></a><a class=\"kense-mega-item kense-mega-item--sub\" href=\"https://github.com/kense-labs/kgame\" target=\"_blank\" rel=\"noreferrer\" data-mega-entry><span class=\"kense-mega-title\">", tr(en, "KGame GitHub ↗", "KGame 开源仓库 ↗"), "</span></a></div>"));
-    out.append(str("</div><p class=\"kense-mega-label\">", tr(en, "IDE & Game Studio", "编辑器与游戏工作台"), "</p></div>\n"));
+    out.append(str("</div><p class=\"kense-mega-label\">", tr(en, "Agents, IDE & Game Studio", "智能体、编辑器与游戏工作台"), "</p></div>\n"));
 
     // Col 3: Sandbox & UI
     out.append("    <div class=\"kense-mega-col\" data-mega-col><div class=\"kense-mega-highlight\" aria-hidden=\"true\"></div><div class=\"kense-mega-list\">");
@@ -233,7 +235,7 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
     let prefix = shell_path(en);
     let site_base = site_base_for(kind);
     let prod_btn = ctrl_button(
-        str("class=\"company-nav-trigger\" data-kense-menu-toggle=\"products\" aria-expanded=\"false\" aria-controls=\"kense-mega-products\" data-kense-hint=\"", tr(en, "Browse KStack, Kfik, KStudio, KGame, KRun, KUI, and K", "查看 KStack、Kfik、KStudio、KGame、KRun、KUI 与 K 语言"), "\""),
+        str("class=\"company-nav-trigger\" data-kense-menu-toggle=\"products\" aria-expanded=\"false\" aria-controls=\"kense-mega-products\" data-kense-hint=\"", tr(en, "KStack, Kfik, KCode, KStudio, KGame, KRun, KUI, and K", "KStack、Kfik、KCode、KStudio、KGame、KRun、KUI 与 K 语言"), "\""),
         str("<span>", tr(en, "Products", "产品"), "</span>", shell_icon("chevron", 13))
     );
     let menus = company_mega_menus(en, kind);
@@ -244,8 +246,12 @@ fn shell_header(en: bool, kind: SiteKind, landing: bool) -> u8[>..] {
     match kind {
         Company => {
             return str(
-                "<header class=\"topbar company\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"Kense\">", mark, "<span class=\"wordmark\">Kense</span></a>",
-                "</div><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
+                "<div class=\"kense-nav-veil\" data-kense-nav-veil aria-hidden=\"true\"></div><header class=\"topbar company\" data-kense-topbar><div class=\"inner\"><div class=\"company-brand-group\"><a class=\"brand\" href=\"", prefix, "/\" aria-label=\"Kense\">", mark, "<span class=\"wordmark\">Kense</span></a>",
+                "</div><nav class=\"nav company-nav\" data-kense-nav-cluster aria-label=\"", nav_aria, "\">", prod_btn,
+                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#capabilities\" data-kense-hint=\"", tr(en, "VRAM sizing, hardware isolation, edge auth, and shared UI", "显存估算、硬件隔离、边缘鉴权与跨端渲染"), "\">", tr(en, "Capabilities", "能力"), "</a>",
+                "<a class=\"company-nav-link\" href=\"", prefix, "/#architecture\" data-kense-hint=\"", tr(en, "System architecture across all eight Kense products", "八款核心产品的系统协同架构"), "\">", tr(en, "Architecture", "架构"), "</a>",
+                "<a class=\"company-nav-link company-nav-extra\" href=\"", prefix, "/#start\" data-kense-hint=\"", tr(en, "Standalone deployment and modular stack composition", "独立部署与模块化组合方案"), "\">", tr(en, "Deployment", "部署"), "</a>", menus,
+                "</nav><div class=\"actions\">", tb, "<a class=\"cta\" href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\" aria-label=\"GitHub\">", shell_icon("github", 15), "<span>GitHub</span></a></div></div></header>"
             );
         },
         Kgame => {
@@ -281,8 +287,8 @@ fn shell_footer(en: bool, kind: SiteKind) -> u8[>..] {
             let count = kui_catalog::item_count() - 1;
             let comp = if en { str(count, " Components") } else { str(count, " 个组件画廊") };
             return str(
-                "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/\">", mark, "<span>Kense</span></a><p class=\"footer-company-tagline\">", tr(en, "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, AI game studio, and cross-platform UI.", "做系统编程语言、算力调度、AI 流量网关、微虚拟机沙箱、AI 游戏工作台与跨端 UI 软件。"), "</p></div>",
-                "<div class=\"footer-company-col\"><h2>", tr(en, "Core Products", "核心产品"), "</h2><ul><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"https://github.com/kense-labs/kstudio\" target=\"_blank\" rel=\"noreferrer\">KStudio</a></li><li><a href=\"", prefix, "/kgame/\">KGame</a></li><li><a href=\"", kui_abs, "/\">KUI</a></li></ul></div>",
+                "<footer class=\"footer-company-shell\"><div class=\"footer-closing-card\"><div class=\"footer-company-grid\"><div class=\"footer-company-brand\"><a class=\"footer-company-lockup\" href=\"", prefix, "/\">", mark, "<span>Kense</span></a><p class=\"footer-company-tagline\">", tr(en, "Systems programming language, GPU scheduling, AI gateway, microVM sandbox, multi-agent command center, AI game studio, and cross-platform UI.", "系统编程语言、异构算力调度、AI 流量网关、微虚拟机沙箱、多智能体编程工作台、AI 游戏工作台与跨端 UI 基础设施。"), "</p></div>",
+                "<div class=\"footer-company-col\"><h2>", tr(en, "Core Products", "核心产品"), "</h2><ul><li><a href=\"", prefix, "/#products-kstack\">KStack</a></li><li><a href=\"https://github.com/kense-labs/kcode\" target=\"_blank\" rel=\"noreferrer\">KCode</a></li><li><a href=\"https://github.com/kense-labs/kstudio\" target=\"_blank\" rel=\"noreferrer\">KStudio</a></li><li><a href=\"", prefix, "/kgame/\">KGame</a></li><li><a href=\"", kui_abs, "/\">KUI</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "Product Websites", "独立产品站点"), "</h2><ul><li><a href=\"", klang_site, "\">", tr(en, "K Language", "K 语言官网"), "</a></li><li><a href=\"https://kense-labs.github.io/kfik/\">Kfik</a></li><li><a href=\"https://kense-labs.github.io/krun/\">KRun</a></li><li><a href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\">GitHub</a></li></ul></div>",
                 "<div class=\"footer-company-col\"><h2>", tr(en, "KUI Component Site", "KUI 组件与文档"), "</h2><ul><li><a href=\"", kui_abs, "/components/button/\">", comp, "</a></li><li><a href=\"", kui_abs, "/docs/installation/\">", tr(en, "KUI Installation", "KUI 安装指南"), "</a></li><li><a href=\"", kui_abs, "/ai/\">", tr(en, "Coding-Agent Guide", "Agent 接入说明"), "</a></li><li><a href=\"https://kense-labs.github.io/KUI/llms.txt\">llms.txt</a></li></ul></div>",
                 "</div><div class=\"footer-company-legal\"><span>© Kense</span><a href=\"https://github.com/kense-labs\" target=\"_blank\" rel=\"noreferrer\">github.com/kense-labs</a></div></div></footer>"

@@ -2,7 +2,7 @@
 // All 11 chamfered-bevel industrial 3D sculpture meshes are built in pure K at site-build time;
 // this browser host only fetches `solids.bin`, uploads VBO/IBOs to WebGL1, and runs the PBR shader + fusion eyes.
 
-const SCENE_COUNT = 11;
+const SCENE_COUNT = 12;
 
 const fusionState = {
   activeScene: -1,
@@ -157,14 +157,14 @@ class Mat4 {
 const SCENE_MAP = {
   runtime: 0, ui: 1, agent: 2,
   "clay-vault": 3, "clay-shield": 4, "clay-release": 5, "clay-rust": 6,
-  studio: 7, klang: 8, krun: 9, kfik: 10,
+  studio: 7, klang: 8, krun: 9, kfik: 10, kcode: 11,
 };
 
 const BASE_ANGLES = [
   [-0.28, 0.19, 3.05], [0.27, 0.17, 3.12], [-0.21, 0.14, 3.05],
   [-0.16, 0.14, 2.38], [0.18, 0.15, 2.18], [-0.17, 0.21, 2.32],
   [0.19, 0.15, 2.42], [0.24, 0.17, 3.12], [-0.25, 0.18, 3.08],
-  [0.24, 0.17, 3.10], [-0.24, 0.18, 3.08],
+  [0.24, 0.17, 3.10], [-0.24, 0.18, 3.08], [0.24, 0.17, 3.10],
 ];
 
 function parseSolidsBin(gl, buf) {
@@ -337,6 +337,8 @@ export async function initSolids() {
       else if (k === 9 && i === 2) local = Mat4.translate(-ex * 0.28, Math.cos(t * 1.7 + 0.9) * 0.055 + hov * 0.07, hov * 0.05).mul(Mat4.rotZ(-hov * 0.07));
       else if (k === 10 && i === 1) local = Mat4.translate(-ex * 0.36 + hov * 0.08, Math.sin(t * 1.5 + 0.4) * 0.045 + hov * 0.08, hov * 0.07);
       else if (k === 10 && i === 2) local = Mat4.translate(ex * 0.28, Math.cos(t * 1.8 + 0.6) * 0.055 + hov * 0.07, hov * 0.05).mul(Mat4.rotZ(hov * 0.07));
+      else if (k === 11 && i === 1) local = Mat4.translate(ex * 0.36 - hov * 0.08, Math.sin(t * 1.55 + 0.3) * 0.045 + hov * 0.08, hov * 0.07);
+      else if (k === 11 && i === 2) local = Mat4.translate(-ex * 0.28, Math.cos(t * 1.7 + 0.5) * 0.055 + hov * 0.07, hov * 0.05).mul(Mat4.rotZ(-hov * 0.07));
       return rootM.mul(local);
     });
 

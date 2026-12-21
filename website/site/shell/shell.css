@@ -518,8 +518,7 @@ html[data-theme="dark"] .kense-nav-veil {
 .topbar[data-kense-topbar] .actions {
   margin-left: 0;
 }
-.topbar.company[data-kense-topbar] .actions,
-.topbar.product[data-kense-topbar]:not(:has(.company-nav)) .actions {
+.topbar[data-kense-topbar]:not(:has(.company-nav)) .actions {
   margin-left: auto;
 }
 .topbar[data-kense-topbar] .company-nav-trigger,

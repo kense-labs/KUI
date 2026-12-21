@@ -1014,6 +1014,7 @@ const SOLID_KIND_TO_IDX = {
   klang: 8,
   krun: 9,
   kfik: 10,
+  kcode: 11,
 };
 const IDX_TO_SOLID_KIND = [
   "runtime",
@@ -1027,6 +1028,7 @@ const IDX_TO_SOLID_KIND = [
   "klang",
   "krun",
   "kfik",
+  "kcode",
 ];
 
 function escapeHtmlChar(ch) {
