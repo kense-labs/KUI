@@ -440,6 +440,8 @@ fn export_solids_bin(out: u8[>..]&) {
     let EMERALD = rgb_hex(0x10b981);
     let MINT = rgb_hex(0x6ee7b7);
     let AMBER = rgb_hex(0xf59e0b);
+    let GOLD = rgb_hex(0xd97706);
+    let GOLD_LIGHT = rgb_hex(0xfbbf24);
     let ORANGE = rgb_hex(0xea580c);
     let ORANGE_LIGHT = rgb_hex(0xfb923c);
     let CYAN = rgb_hex(0x0284c7);
@@ -451,10 +453,10 @@ fn export_solids_bin(out: u8[>..]&) {
     let VIOLET = rgb_hex(0x7c3aed);
     let SLATE = rgb_hex(0x64748b);
 
-    // Header: magic "KSOL", version 1, 13 scenes
+    // Header: magic "KSOL", version 1, 14 scenes
     out.push('K'); out.push('S'); out.push('O'); out.push('L');
     binary::write_u32le(out, 1);
-    binary::write_u32le(out, 13);
+    binary::write_u32le(out, 14);
 
     var mb = MeshBuf { .. };
 
@@ -1036,6 +1038,62 @@ fn export_solids_bin(out: u8[>..]&) {
     mb.has_xform = false;
     mb_decal(mb, 0.18, 0.12, 0.0, 0.13, 0.13, 0.06, CYAN_LIGHT, MAT_DISPLAY);
     mb_decal(mb, 0.18, -0.12, 0.0, 0.13, 0.13, 0.06, MINT, MAT_DISPLAY);
+    write_mesh_part(out, mb);
+    mb_clear(mb); mb_kui_eyes(mb, 0.38, 0.024, PAPER); write_mesh_part(out, mb);
+
+    // === Scene 13: KBoot (Pure-K 4-Layer DDD Service Chassis + Amber Gold Core Tile + Verification Ring) ===
+    write_scene_hdr(out, 3, 1, -1.46, -0.20, 0.392, 0.92, 0.38);
+    mb_clear(mb); mb_ground_shadow(mb, -1.34, 2.62, 1.30); write_mesh_part(out, mb);
+    // part 0: 4-layer DDD service architecture & compile-time decorator console
+    mb_clear(mb);
+    mb_bevel_box(mb, 0.26, 0.06, -0.04, 3.12, 1.98, 0.28, 0.20, 0.04, SILVER, MAT_ALLOY);
+    mb_bevel_box(mb, 0.26, 0.06, 0.09, 2.86, 1.72, 0.08, 0.14, 0.02, OBSIDIAN, MAT_ENAMEL);
+    let kb_bx: f32[4] = [-1.08, 1.60, -1.08, 1.60];
+    let kb_by: f32[4] = [0.80, 0.80, -0.68, -0.68];
+    for i in 0..4 { mb_bevel_disc(mb, kb_bx[i], kb_by[i], 0.125, 0.05, 0.045, 0.014, SILVER_DEEP, MAT_ALLOY); }
+    mb_decal(mb, 0.26, 0.06, 0.134, 2.66, 1.52, 0.10, PORCELAIN, MAT_DISPLAY);
+    // Top bar: gold status dot, title bar, TLA+ verified badge
+    mb_decal(mb, 0.26, 0.62, 0.138, 2.42, 0.22, 0.06, PAPER, MAT_DISPLAY);
+    mb_decal(mb, -0.78, 0.62, 0.142, 0.10, 0.10, 0.05, GOLD, MAT_DISPLAY);
+    mb_decal(mb, -0.28, 0.62, 0.142, 0.68, 0.06, 0.03, UI_INK, MAT_DISPLAY);
+    mb_decal(mb, 1.18, 0.62, 0.142, 0.44, 0.12, 0.06, MINT, MAT_DISPLAY);
+    // Left pane: 4-layer DDD horizontal stack (Interface / Application / Domain / Infrastructure)
+    mb_decal(mb, -0.34, -0.12, 0.138, 1.22, 1.08, 0.07, PAPER, MAT_DISPLAY);
+    let kb_layers: Rgb[4] = [GOLD, AMBER, SAPPHIRE, EMERALD];
+    for idx in 0..4 {
+        let ly = 0.26 - (idx as f32) * 0.245;
+        mb_decal(mb, -0.74, ly, 0.142, 0.22, 0.12, 0.045, kb_layers[idx], MAT_DISPLAY);
+        mb_decal(mb, -0.22, ly, 0.142, 0.68, 0.06, 0.025, UI_INK, MAT_DISPLAY);
+        mb_decal(mb, 0.16, ly, 0.142, 0.07, 0.07, 0.035, EMERALD, MAT_DISPLAY);
+    }
+    // Right pane: 3 stacked compile-time decorator / async / RAII cards
+    let kb_acc: Rgb[3] = [GOLD, TEAL, SAPPHIRE];
+    for idx in 0..3 {
+        let ty = 0.22 - (idx as f32) * 0.34;
+        mb_decal(mb, 0.96, ty, 0.138, 1.04, 0.28, 0.06, PAPER, MAT_DISPLAY);
+        mb_decal(mb, 0.58, ty, 0.142, 0.16, 0.12, 0.05, kb_acc[idx], MAT_DISPLAY);
+        mb_decal(mb, 0.98, ty + 0.04, 0.142, 0.48, 0.05, 0.025, UI_INK, MAT_DISPLAY);
+        mb_decal(mb, 0.94, ty - 0.05, 0.142, 0.40, 0.04, 0.02, UI_LINE, MAT_DISPLAY);
+        mb_decal(mb, 1.36, ty, 0.142, 0.065, 0.065, 0.032, EMERALD, MAT_DISPLAY);
+    }
+    mb_decal(mb, 0.26, 0.06, 0.146, 2.66, 1.52, 0.10, PAPER, MAT_GLASS);
+    write_mesh_part(out, mb);
+    // part 1: amber-gold service core tile (bot fusion host)
+    mb_clear(mb);
+    mb_bevel_box(mb, -1.46, -0.20, 0.18, 1.06, 1.06, 0.20, 0.20, 0.035, SILVER, MAT_ALLOY);
+    mb_bevel_box(mb, -1.46, -0.20, 0.28, 0.92, 0.92, 0.20, 0.18, 0.035, GOLD, MAT_ENAMEL);
+    write_mesh_part(out, mb);
+    // part 2: decorator ring + verified medallion
+    mb_clear(mb);
+    mb_hollow_frame(mb, 1.58, 0.80, 0.32, 0.48, 0.48, 0.14, 0.10, 0.12, GOLD_LIGHT, MAT_ENAMEL);
+    mb_verified_medallion(mb, 1.74, -0.62, 0.38, 0.35);
+    write_mesh_part(out, mb);
+    // host symbols: 3 stacked DDD layer bars + node dot
+    mb_clear(mb);
+    mb_decal(mb, 0.0, 0.16, 0.0, 0.46, 0.08, 0.03, PAPER, MAT_DISPLAY);
+    mb_decal(mb, -0.05, 0.0, 0.0, 0.36, 0.08, 0.03, PORCELAIN, MAT_DISPLAY);
+    mb_decal(mb, 0.20, 0.0, 0.0, 0.08, 0.08, 0.04, GOLD_LIGHT, MAT_DISPLAY);
+    mb_decal(mb, 0.0, -0.16, 0.0, 0.46, 0.08, 0.03, PAPER, MAT_DISPLAY);
     write_mesh_part(out, mb);
     mb_clear(mb); mb_kui_eyes(mb, 0.38, 0.024, PAPER); write_mesh_part(out, mb);
 }

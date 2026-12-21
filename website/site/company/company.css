@@ -1542,6 +1542,13 @@ html:not([data-theme="dark"]) :is(.kense-solid, .kense-clay-stage) canvas {
   min-width: 0;
 }
 
+.kense-family-layer {
+  margin: 0 0 10px;
+  font: 500 0.78rem/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
 .kense-family-copy h3 {
   margin: 0;
   font-size: var(--kense-heading-size);
