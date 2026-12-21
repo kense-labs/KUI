@@ -591,6 +591,17 @@ html[lang^="en"] .kense-home {
 }
 
 :is(
+    [data-domain="kact"],
+    [data-belt-item="kact"],
+    [data-hint-domain="kact"],
+    [data-pop-domain="kact"]
+  ) {
+  --domain-bg: #e0f2fe;
+  --domain-ink: #0c4a6e;
+  --domain-rim: #0284c7;
+}
+
+:is(
     [data-domain="aios"],
     [data-belt-item="aios"],
     [data-hint-domain="aios"],
@@ -658,6 +669,18 @@ html[data-theme="dark"]
   --domain-bg: #2e1a0b;
   --domain-ink: #fed7aa;
   --domain-rim: #fb923c;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="kact"],
+    [data-belt-item="kact"],
+    [data-hint-domain="kact"],
+    [data-pop-domain="kact"]
+  ) {
+  --domain-bg: #0c2438;
+  --domain-ink: #bae6fd;
+  --domain-rim: #38bdf8;
 }
 
 html[data-theme="dark"]
@@ -1927,7 +1950,7 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
 }
 
 .kense-eco-supply {
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, minmax(0, 1fr));
 }
 
 .kense-eco-card {

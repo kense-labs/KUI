@@ -442,6 +442,8 @@ fn export_solids_bin(out: u8[>..]&) {
     let AMBER = rgb_hex(0xf59e0b);
     let ORANGE = rgb_hex(0xea580c);
     let ORANGE_LIGHT = rgb_hex(0xfb923c);
+    let CYAN = rgb_hex(0x0284c7);
+    let CYAN_LIGHT = rgb_hex(0x38bdf8);
     let CORAL = rgb_hex(0xf87171);
     let CRIMSON = rgb_hex(0xe11d48);
     let EMERALD_DEEP = rgb_hex(0x059669);
@@ -449,10 +451,10 @@ fn export_solids_bin(out: u8[>..]&) {
     let VIOLET = rgb_hex(0x7c3aed);
     let SLATE = rgb_hex(0x64748b);
 
-    // Header: magic "KSOL", version 1, 12 scenes
+    // Header: magic "KSOL", version 1, 13 scenes
     out.push('K'); out.push('S'); out.push('O'); out.push('L');
     binary::write_u32le(out, 1);
-    binary::write_u32le(out, 12);
+    binary::write_u32le(out, 13);
 
     var mb = MeshBuf { .. };
 
@@ -972,6 +974,68 @@ fn export_solids_bin(out: u8[>..]&) {
     mb_decal(mb, 0.0, 0.0, 0.0, 0.25, 0.085, 0.03, PAPER, MAT_DISPLAY);
     mb.has_xform = false;
     mb_decal(mb, 0.16, -0.14, 0.0, 0.24, 0.075, 0.03, AMBER, MAT_DISPLAY);
+    write_mesh_part(out, mb);
+    mb_clear(mb); mb_kui_eyes(mb, 0.38, 0.024, PAPER); write_mesh_part(out, mb);
+
+    // === Scene 12: KAct (6-Arch Build & Dev Orchestration Console + Cyan Runner Core + Pipeline Ring) ===
+    write_scene_hdr(out, 3, 1, 1.46, -0.20, 0.392, 0.92, 0.38);
+    mb_clear(mb); mb_ground_shadow(mb, -1.34, 2.62, 1.30); write_mesh_part(out, mb);
+    // part 0: orchestration console with 6-arch build matrix & pipeline DAG stages
+    mb_clear(mb);
+    mb_bevel_box(mb, -0.26, 0.06, -0.04, 3.12, 1.98, 0.28, 0.20, 0.04, SILVER, MAT_ALLOY);
+    mb_bevel_box(mb, -0.26, 0.06, 0.09, 2.86, 1.72, 0.08, 0.14, 0.02, OBSIDIAN, MAT_ENAMEL);
+    let ka_bx: f32[4] = [-1.60, 1.08, -1.60, 1.08];
+    let ka_by: f32[4] = [0.80, 0.80, -0.68, -0.68];
+    for i in 0..4 { mb_bevel_disc(mb, ka_bx[i], ka_by[i], 0.125, 0.05, 0.045, 0.014, SILVER_DEEP, MAT_ALLOY); }
+    mb_decal(mb, -0.26, 0.06, 0.134, 2.66, 1.52, 0.10, PORCELAIN, MAT_DISPLAY);
+    // Top bar: cyan indicator, title bar, ready status pill
+    mb_decal(mb, -0.26, 0.62, 0.138, 2.42, 0.22, 0.06, PAPER, MAT_DISPLAY);
+    mb_decal(mb, -1.30, 0.62, 0.142, 0.10, 0.10, 0.05, CYAN, MAT_DISPLAY);
+    mb_decal(mb, -0.82, 0.62, 0.142, 0.64, 0.06, 0.03, UI_INK, MAT_DISPLAY);
+    mb_decal(mb, 0.66, 0.62, 0.142, 0.44, 0.12, 0.06, MINT, MAT_DISPLAY);
+    // Left pane: 3x2 6-architecture cross-platform build matrix (macOS / Linux / Windows x ARM64 / x64)
+    mb_decal(mb, -0.82, -0.12, 0.138, 1.30, 1.08, 0.07, PAPER, MAT_DISPLAY);
+    let ka_grid: Rgb[6] = [CYAN, SAPPHIRE, TEAL, EMERALD, AMBER, VIOLET];
+    for row in 0..3 {
+        for col in 0..2 {
+            let gx = -1.10 + (col as f32) * 0.56;
+            let gy = 0.20 - (row as f32) * 0.32;
+            let idx = row * 2 + col;
+            mb_decal(mb, gx, gy, 0.142, 0.46, 0.22, 0.05, ka_grid[idx], MAT_DISPLAY);
+        }
+    }
+    // Right pane: 3 stacked orchestration stages (kact up / kact vm / kact release)
+    let ka_acc: Rgb[3] = [CYAN, EMERALD, SAPPHIRE];
+    for idx in 0..3 {
+        let ty = 0.22 - (idx as f32) * 0.34;
+        mb_decal(mb, 0.46, ty, 0.138, 0.98, 0.28, 0.06, PAPER, MAT_DISPLAY);
+        mb_decal(mb, 0.10, ty, 0.142, 0.16, 0.12, 0.05, ka_acc[idx], MAT_DISPLAY);
+        mb_decal(mb, 0.50, ty + 0.04, 0.142, 0.48, 0.05, 0.025, UI_INK, MAT_DISPLAY);
+        mb_decal(mb, 0.46, ty - 0.05, 0.142, 0.38, 0.04, 0.02, UI_LINE, MAT_DISPLAY);
+        mb_decal(mb, 0.84, ty, 0.142, 0.065, 0.065, 0.032, EMERALD, MAT_DISPLAY);
+    }
+    mb_decal(mb, -0.26, 0.06, 0.146, 2.66, 1.52, 0.10, PAPER, MAT_GLASS);
+    write_mesh_part(out, mb);
+    // part 1: cyan runner core tile (bot fusion host)
+    mb_clear(mb);
+    mb_bevel_box(mb, 1.46, -0.20, 0.18, 1.06, 1.06, 0.20, 0.20, 0.035, SILVER, MAT_ALLOY);
+    mb_bevel_box(mb, 1.46, -0.20, 0.28, 0.92, 0.92, 0.20, 0.18, 0.035, CYAN, MAT_ENAMEL);
+    write_mesh_part(out, mb);
+    // part 2: pipeline ring + verified medallion
+    mb_clear(mb);
+    mb_hollow_frame(mb, -1.58, 0.80, 0.32, 0.48, 0.48, 0.14, 0.10, 0.12, CYAN_LIGHT, MAT_ENAMEL);
+    mb_verified_medallion(mb, -1.74, -0.62, 0.38, 0.35);
+    write_mesh_part(out, mb);
+    // host symbols: runner chevron + twin target pipeline nodes
+    mb_clear(mb);
+    mb.has_xform = true;
+    mb.xform = mat4_mul(mat4_translate(-0.14, 0.09, 0.0), mat4_rot_z(-0.70));
+    mb_decal(mb, 0.0, 0.0, 0.0, 0.26, 0.085, 0.03, PAPER, MAT_DISPLAY);
+    mb.xform = mat4_mul(mat4_translate(-0.14, -0.09, 0.0), mat4_rot_z(0.70));
+    mb_decal(mb, 0.0, 0.0, 0.0, 0.26, 0.085, 0.03, PAPER, MAT_DISPLAY);
+    mb.has_xform = false;
+    mb_decal(mb, 0.18, 0.12, 0.0, 0.13, 0.13, 0.06, CYAN_LIGHT, MAT_DISPLAY);
+    mb_decal(mb, 0.18, -0.12, 0.0, 0.13, 0.13, 0.06, MINT, MAT_DISPLAY);
     write_mesh_part(out, mb);
     mb_clear(mb); mb_kui_eyes(mb, 0.38, 0.024, PAPER); write_mesh_part(out, mb);
 }

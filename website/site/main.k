@@ -309,8 +309,8 @@ fn main() {
             kense_base, "", kui_site::company_page(site_root, en, kense_gpui_base),
             "Kense",
             kui_site::tr(en,
-                "Kense builds K, KStack, Kfik, KRun, KCode, KStudio, KGame, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, hardware microVM sandbox, local-first multi-agent command center, native K IDE, AI game creation studio, and cross-platform KGPUI interfaces.",
-                "Kense 开发 K 语言、KStack、Kfik、KRun、KCode、KStudio、KGame 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、硬件微虚拟机沙箱、全本地多智能体编程工作台、原生代码编辑器、AI 游戏创作工作台及跨端 KGPUI 组件库。"
+                "Kense builds K, KStack, Kfik, KAct, KRun, KCode, KStudio, KGame, and KUI: a self-hosted memory-safe systems language, GPU scheduling, AI gateway, local dev & 6-arch CI/CD orchestrator, hardware microVM sandbox, local-first multi-agent command center, native K IDE, AI game creation studio, and cross-platform KGPUI interfaces.",
+                "Kense 开发 K 语言、KStack、Kfik、KAct、KRun、KCode、KStudio、KGame 与 KUI：涵盖自举系统编程语言、异构 GPU 调度、AI 流量网关、本地开发编排与六平台 CI/CD、硬件微虚拟机沙箱、全本地多智能体编程工作台、原生代码编辑器、AI 游戏创作工作台及跨端 KGPUI 组件库。"
             ),
             en, kui_site::SiteKind.Company, appearance_js, stamp, kense_includes
         );

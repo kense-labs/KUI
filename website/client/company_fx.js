@@ -1015,6 +1015,7 @@ const SOLID_KIND_TO_IDX = {
   krun: 9,
   kfik: 10,
   kcode: 11,
+  kact: 12,
 };
 const IDX_TO_SOLID_KIND = [
   "runtime",
@@ -1029,6 +1030,7 @@ const IDX_TO_SOLID_KIND = [
   "krun",
   "kfik",
   "kcode",
+  "kact",
 ];
 
 function escapeHtmlChar(ch) {
