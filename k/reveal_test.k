@@ -1,0 +1,51 @@
+import kui from "./kui";
+import kgpui from "github.com/kense-labs/kgpui@6a3a3d7d43fe19168e728a03bc9b5c8675d79d6d";
+import std;
+import math;
+fn main() {
+    var s = kui::ImageReveal { .. };
+    s.init_reveal("Room", 1.5, 40);
+    s.begin_reveal(3);
+    let rgba = [255 as u8, 64, 0, 255];
+    assert(!s.set_progress(2, 0.4, 0));
+    assert(s.set_progress(3, 0.5, 0));
+    assert(s.set_preview(3, rgba, 1, 1));
+    assert(!s.set_preview(3, rgba, 2, 2));
+    let sample = s.reveal_sample(80);
+    assert(sample.active && sample.value > 0 && sample.value < 0.5);
+    assert(s.finish_reveal(3, rgba, 1, 1, 80));
+    assert(abs(sample.value - s.reveal_sample(80).value) < 0.001);
+    assert(!s.fail_reveal(3, "late") && !s.set_preview(3, rgba, 1, 1));
+    s.begin_reveal(4);
+    assert(s.target == 0 && s.source.len == 0 && !s.set_progress(3, 1, 0));
+    assert(s.fail_reveal(4, "Offline") && s.reveal_error());
+    assert(!s.finish_reveal(4, rgba, 1, 1, 90));
+    assert(kui::reveal_hash(1, 2) != 0);
+    var scene = kgpui::Scene { .. };
+    let view = kgpui::Rect { 0, 0, 320, 180 };
+    assert(s.paint_reveal(scene, view, view, kui::theme(false), 1, 0));
+    let cached = s.version;
+    scene.reset();
+    assert(s.paint_reveal(scene, view, view, kui::theme(false), 1, 0) && s.version == cached);
+    s.begin_reveal(5);
+    assert(s.set_preview(5, rgba, 1, 1));
+    assert(s.set_progress(5, 0.5, 0, true));
+    scene.reset();
+    assert(s.paint_reveal(scene, view, view, kui::theme(false), 1, 100));
+    assert(s.pixels[3] == 0 && s.pixels[4 * (320 * 20 + 100) + 2] == 0);
+    assert(s.pixels[4 * (320 * 120 + 100) + 2] > 0 && s.version > cached);
+    assert(s.finish_reveal(5, rgba, 1, 1, 100, true));
+    scene.reset();
+    assert(s.paint_reveal(scene, view, view, kui::theme(false), 1, 100));
+    assert(s.pixels[4 * (320 * 120 + 100) + 2] == 0);
+    var t = kgpui::Tree { .. };
+    let root = t.add(-1, 1, kgpui::Style { inset_x: 16, .. });
+    let image = t.add(root, 2, s.reveal_style());
+    for width in [64, 152, 400, 592, 960, 1280] {
+        t.layout(kgpui::Rect { 0, 0, width, 800 });
+        let r = t.nodes[image].bounds;
+        assert(r.w == clamp(width - 32, 120, 560));
+        assert(abs(r.h - clamp((width - 32) / 1.5, 80.0, 600.0)) < 0.001);
+    }
+    print("ImageReveal lifecycle, cache, pixels and sizing passed");
+}

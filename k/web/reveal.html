@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KUI / ImageReveal</title>
+<style>
+body {margin:0}
+main {position:relative;width:352px;height:232px}
+canvas {display:block}
+button {position:absolute;opacity:0;cursor:pointer}
+button:focus-visible {opacity:1;outline:2px solid black;border:0;border-radius:8px;background:white;font:500 14px KUI,system-ui}
+</style>
+<main role="group" aria-label="Studio">
+    <canvas width="352" height="232" role="img" aria-label="Queued · Studio"></canvas>
+    <span hidden role="alert">Preview interrupted</span>
+    <button hidden>Retry</button>
+</main>
+<script type="module" src="reveal.js"></script>
+</html>

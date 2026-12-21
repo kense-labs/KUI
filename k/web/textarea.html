@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KUI / Textarea</title>
+<style>
+body {margin:0}
+main {position:relative;width:400px;height:360px}
+canvas {display:block}
+textarea {position:absolute;left:24px;top:56px;width:352px;height:110px;resize:none;
+    font:500 14px/20px KUI,system-ui;box-sizing:border-box;padding:10px 12px;
+    color:transparent;caret-color:transparent;background:transparent;overflow:hidden;
+    outline:none;border:0;touch-action:none}
+textarea::selection {background:transparent}
+textarea.composing {color:black;caret-color:black;background:white;outline:1px solid;border-radius:8px}
+#grip {position:absolute;left:356px;top:146px;width:20px;height:20px;cursor:ns-resize;touch-action:none}
+#grip:focus-visible {outline:1px solid}
+</style>
+<main>
+    <canvas width="400" height="360" aria-hidden="true"></canvas>
+    <textarea dir="auto" maxlength="2048" aria-label="Project note" spellcheck="false">Ready for review.</textarea>
+    <div id="grip" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Resize height" aria-valuemin="110" aria-valuenow="110" aria-valuemax="260"></div>
+</main>
+<script type="module" src="textarea.js"></script>
+</html>

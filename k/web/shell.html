@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KUI / AppShell</title>
+<style>
+body {margin:0;overflow:hidden}
+canvas {display:block;width:100vw;height:100vh}
+main>* {position:absolute;background:transparent;border:none;padding:0;cursor:pointer;border-radius:8px}
+main>[role=separator] {cursor:col-resize;touch-action:none}
+main>:focus-visible {outline:2px solid black;outline-offset:-2px}
+main>input {font:500 14px KUI,system-ui;cursor:text;color:black;outline:none!important}
+main>input.address {box-sizing:border-box;cursor:text;background:white;padding:0 12px;border:1px solid #e5e5e5;font-size:13px}
+main>input.address:focus {border-color:black}
+</style>
+<canvas role="img"></canvas>
+<div role="status" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></div>
+<main aria-label="Workspace"></main>
+<script type="module" src="shell.js"></script>
+</html>

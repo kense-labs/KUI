@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KUI / Input</title>
+<style>
+body {margin:0}
+main {position:relative;width:360px;height:112px}
+canvas {width:360px;height:112px;display:block}
+input {position:absolute;left:24px;top:34px;width:312px;height:44px;padding:0 12px;
+       font:500 14px KUI, system-ui;box-sizing:border-box;outline:0;border:0;
+       background:transparent;color:transparent;caret-color:transparent}
+input::selection {background:transparent}
+input.composing {color:black;caret-color:black;background:white;border:2px solid;border-radius:8px;padding:0 10px}
+</style>
+<main>
+    <canvas aria-hidden="true"></canvas>
+    <input dir="auto" type="text" maxlength="2048" aria-label="Text" autocomplete="off" spellcheck="false">
+</main>
+<script type="module" src="field.js"></script>
+</html>

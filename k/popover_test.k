@@ -1,0 +1,36 @@
+import kgpui from "github.com/kense-labs/kgpui@6a3a3d7d43fe19168e728a03bc9b5c8675d79d6d";
+import kui from "./kui";
+fn main() {
+    var tree = kgpui::Tree { .. };
+    let stack = tree.add(-1, 1, kgpui::Style { flow: kgpui::Flow.Stack, .. });
+    let root = tree.add(stack, 2, kgpui::Style { scroll: true, .. });
+    let other = tree.add(root, 3, kgpui::Style { basis: 44, .. });
+    let trigger = tree.add(root, 4, kgpui::Style { basis: 44, .. });
+    let spacer = tree.add(root, 5, kgpui::Style { basis: 200, .. });
+    let panel = tree.add(stack, 6, kgpui::Style { clip: true, .. });
+    let button = tree.add(panel, 7, kgpui::Style { basis: 44, .. });
+    tree.interact(trigger, true, true);
+    tree.interact(other, true, true);
+    tree.interact(panel, false, true);
+    tree.interact(button, true, true);
+    tree.nodes[panel].hidden = true;
+    assert(!tree.pin_to(panel, button, 120, 64, 4));
+    assert(tree.pin_to(panel, trigger, 120, 64, 4));
+    tree.layout(kgpui::Rect { 0, 0, 200, 200 });
+    let p = kui::Popover { trigger, panel, button };
+    var state = kgpui::State { .. };
+    let click = kgpui::Input { x: 10, y: 60, down: true, up: true, .. };
+    assert(p.handle(tree, state, click, false) == 0 && state.focus == 7 && p.expanded(tree));
+    assert(tree.nodes[panel].bounds.y == 92);
+    tree.set_offset(root, 10);
+    assert(tree.nodes[panel].bounds.y == 82 && tree.targets[3].bounds.y == 82);
+    assert(p.handle(tree, state, kgpui::Input { .. }, true) == 0 && state.focus == 4 && !p.expanded(tree));
+    assert(p.handle(tree, state, kgpui::Input { activate: true, .. }, false) == 0 && p.expanded(tree));
+    assert(p.handle(tree, state, kgpui::Input { x: 10, y: 10, down: true, up: true, .. }, false) == 3);
+    assert(!p.expanded(tree) && state.focus == 3);
+    p.toggle(tree, state);
+    tree.nodes[root].hidden = true;
+    tree.layout(kgpui::Rect { 0, 0, 200, 200 });
+    assert(tree.targets.len == 0 && !tree.nodes[panel].active);
+    print("Nonmodal popover passed");
+}

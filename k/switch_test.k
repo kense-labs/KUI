@@ -1,0 +1,42 @@
+import kgpui from "github.com/kense-labs/kgpui@6a3a3d7d43fe19168e728a03bc9b5c8675d79d6d";
+import kui from "./kui";
+
+fn main() {
+    var s = kui::SwitchState { .. };
+    s.set_checked(true, 10, false);
+    assert(s.position(10, false) == 0);
+    let half = s.position(70, false);
+    assert(half > 0 && half < 1);
+    s.set_checked(false, 70, false);
+    assert(s.position(70, false) == half && s.position(370, false) > 0 && s.position(1000, false) == 0);
+    s.set_checked(true, 400, true);
+    assert(s.position(400, false) == 1);
+    var tree = kgpui::Tree { .. };
+    let root = tree.add(-1, 10, kgpui::Style { .. });
+    let on = kui::Switch { 1, "Setting", false };
+    let off = kui::Switch { 2, "Unavailable", true };
+    let a = on.mount(tree, root);
+    let b = off.mount(tree, root);
+    tree.layout(kgpui::Rect { 0, 0, 160, 100 });
+    var state = kgpui::State { .. };
+    let intent = kgpui::dispatch(state, tree.targets, kgpui::Input { x: 10, y: 55, down: true, up: true, .. });
+    assert(intent == 0 && state.focus == 0 && !tree.nodes[b].enabled);
+    let press = kgpui::dispatch(state, tree.targets, kgpui::Input { x: 10, y: 15, down: true, .. });
+    assert(press == 0 && state.capture == 1);
+    on.feedback(s, state, false, 500, false);
+    let partial = s.press.transition_sample(20.14, 550, false);
+    assert(partial.active && partial.value > 0 && partial.value < 1);
+    var scene = kgpui::Scene { .. };
+    on.paint_switch(tree.nodes[a], s, kui::theme(false), state, scene, 1500, false);
+    assert(scene.buttons[0].checked == 1);
+    let track = scene.commands[0];
+    let thumb = scene.commands[1];
+    assert(track.rect.w == 42 && track.rect.h == 24);
+    assert(match track.paint { Fill f => f.radius == 12, _ => false });
+    assert(thumb.rect.w == 23 && thumb.rect.h == 18);
+    assert(thumb.rect.x + thumb.rect.w == track.rect.x + 39);
+    scene.reset();
+    on.paint_switch(tree.nodes[a], s, kui::theme(false), state, scene, 1500, true);
+    assert(scene.commands[1].rect.w == 18);
+    print("Switch tests passed");
+}
