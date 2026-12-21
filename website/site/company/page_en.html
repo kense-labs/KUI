@@ -379,13 +379,13 @@
   <div class="kense-shell">
     <div class="kense-section-head kense-section-head--center kense-reveal">
       <h2 id="kense-arch-title">System architecture</h2>
-      <p>Desktop tools on the left, gateway, compute, and isolation on the right, linked by one protocol layer.</p>
+      <p>Kfik links desktop apps on the left with compute and sandbox infrastructure on the right, backed by KAct, K, and KBoot.</p>
     </div>
-    <div class="kense-ecosystem kense-reveal" data-kense-flow role="group" aria-label="How KCode, KStudio, KGame, KUI connect with Kfik, KStack, KAct, KRun, and K">
-      <div class="kense-eco-labels" aria-hidden="true"><span>Desktop &amp; UI</span><span>Gateway, Orchestration &amp; Core</span></div>
+    <div class="kense-ecosystem kense-reveal" data-kense-flow role="group" aria-label="Kfik gateway linking desktop apps on the left, infrastructure on the right, and KAct, K, and KBoot foundation below">
+      <div class="kense-eco-labels" aria-hidden="true"><span>Desktop &amp; Apps</span><span>Infrastructure</span></div>
       <div class="kense-eco-graph">
         <div class="kense-eco-col kense-eco-agents">
-          <p class="kense-eco-mobile-label">Desktop &amp; UI</p>
+          <p class="kense-eco-mobile-label">Desktop &amp; Apps</p>
           <article class="kense-eco-card" data-product-badge="kcode">
             <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="7" y="13" width="50" height="42" rx="10" fill="#9A3412"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#EA580C"/><path fill="#FB923C" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><circle cx="15.5" cy="16" r="2.2" fill="#FFF7ED" opacity="0.9"/><circle cx="22.5" cy="16" r="2.2" fill="#FED7AA" opacity="0.85"/><path d="m17 27 8.5 7-8.5 7" stroke="#FFF7ED" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="30" y="38.5" width="15" height="4.2" rx="2.1" fill="#FDE68A"/><circle cx="44" cy="27.5" r="3.2" fill="#FFF7ED"/><circle cx="35" cy="27.5" r="2.2" fill="#FED7AA"/></svg></span><h3>KCode · Agent Command Center</h3></div>
             <p class="kense-eco-note">Unifies 12 coding agents with 7-billet command &amp; K MCP</p>
@@ -412,47 +412,50 @@
   <circle cx="2" cy="60" r="1.8"/><circle cx="2" cy="180" r="1.8"/><circle cx="2" cy="300" r="1.8"/><circle cx="2" cy="420" r="1.8"/><circle cx="62" cy="240" r="1.8"/>
 </svg>
         <div class="kense-eco-core-wrap">
-          <div class="kense-eco-core">
-            <span class="kense-eco-core-mark"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#4F46E5" d="m9 42 23-11.4L55 42 32 53.6Z"/><path fill="#3730A3" d="m32 53.6 23-11.6v4.2L32 57.8Z"/><path fill="#6366F1" d="m9 30.2 23-11.4 23 11.4L32 41.8Z"/><path fill="#4338CA" d="m32 41.8 23-11.6v4.2L32 46Z"/><path fill="#A5B4FC" d="M32 7 55 18.5 32 30 9 18.5Z"/><path fill="#818CF8" d="m32 30 23-11.5v4.2L32 34.2Z"/><path fill="#EEF2FF" d="m32 13.4 9.2 4.6-9.2 4.6-9.2-4.6Z"/></svg></span>
-            <strong>Kense</strong>
-            <span>Protocols</span>
-          </div>
+          <a class="kense-eco-core" href="https://kense-labs.github.io/kfik/" data-product-badge="kfik">
+            <span class="kense-eco-core-mark"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#6EE7B7" d="M9 17 24 9l4.2 6.8L17.5 22v10H9Z"/><path fill="#10B981" d="M9 32h8.5v10l10.7 6.2L24 55 9 47Z"/><path fill="#34D399" d="M55 17 40 9l-4.2 6.8L46.5 22v10H55Z"/><path fill="#047857" d="M55 32h-8.5v10l-10.7 6.2L40 55l15-8Z"/><path fill="#059669" d="m32 21 10.5 11L32 43 21.5 32Z"/><path fill="#A7F3D0" d="m32 21 10.5 11H21.5Z"/><path fill="#ECFDF5" d="m32 26.8 5.2 5.2-5.2 5.2-5.2-5.2Z"/></svg></span>
+            <strong>Kfik</strong>
+            <span>AI Gateway</span>
+            <small>HTTP · gRPC · mTLS · MCP</small>
+          </a>
         </div>
         <svg class="kense-eco-connector" viewBox="0 0 64 480" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-  <path d="M2 240H18Q32 240 32 226V62Q32 48 46 48H62 M18 240Q32 240 32 226V158Q32 144 46 144H62 M2 240H62 M18 240Q32 240 32 254V322Q32 336 46 336H62 M18 240Q32 240 32 254V418Q32 432 46 432H62"/>
-  <path class="kense-data-dot" d="M2 240H18Q32 240 32 226V62Q32 48 46 48H62" pathLength="100" style="--flow-delay:1.0s"/>
-  <path class="kense-data-dot" d="M2 240H18Q32 240 32 226V158Q32 144 46 144H62" pathLength="100" style="--flow-delay:2.8s"/>
-  <path class="kense-data-dot" d="M2 240H62" pathLength="100" style="--flow-delay:4.6s"/>
-  <path class="kense-data-dot" d="M2 240H18Q32 240 32 254V322Q32 336 46 336H62" pathLength="100" style="--flow-delay:6.4s"/>
-  <path class="kense-data-dot" d="M2 240H18Q32 240 32 254V418Q32 432 46 432H62" pathLength="100" style="--flow-delay:8.2s"/>
-  <circle cx="2" cy="240" r="1.8"/><circle cx="62" cy="48" r="1.8"/><circle cx="62" cy="144" r="1.8"/><circle cx="62" cy="240" r="1.8"/><circle cx="62" cy="336" r="1.8"/><circle cx="62" cy="432" r="1.8"/>
+  <path d="M2 240H18Q32 240 32 226V134Q32 120 46 120H62 M18 240Q32 240 32 254V346Q32 360 46 360H62"/>
+  <path class="kense-data-dot" d="M2 240H18Q32 240 32 226V134Q32 120 46 120H62" pathLength="100" style="--flow-delay:1.4s"/>
+  <path class="kense-data-dot" d="M2 240H18Q32 240 32 254V346Q32 360 46 360H62" pathLength="100" style="--flow-delay:5.4s"/>
+  <circle cx="2" cy="240" r="1.8"/><circle cx="62" cy="120" r="1.8"/><circle cx="62" cy="360" r="1.8"/>
 </svg>
         <div class="kense-eco-col kense-eco-supply">
-          <p class="kense-eco-mobile-label">Gateway, Orchestration &amp; Core</p>
-          <article class="kense-eco-card" data-product-badge="kfik">
-            <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#6EE7B7" d="M9 17 24 9l4.2 6.8L17.5 22v10H9Z"/><path fill="#10B981" d="M9 32h8.5v10l10.7 6.2L24 55 9 47Z"/><path fill="#34D399" d="M55 17 40 9l-4.2 6.8L46.5 22v10H55Z"/><path fill="#047857" d="M55 32h-8.5v10l-10.7 6.2L40 55l15-8Z"/><path fill="#059669" d="m32 21 10.5 11L32 43 21.5 32Z"/><path fill="#A7F3D0" d="m32 21 10.5 11H21.5Z"/><path fill="#ECFDF5" d="m32 26.8 5.2 5.2-5.2 5.2-5.2-5.2Z"/></svg></span><h3>Kfik · AI Gateway</h3></div>
-            <p class="kense-eco-note">Edge key auth, scoped mTLS, and atomic snapshots</p>
-            <a class="kense-inline-action" href="https://kense-labs.github.io/kfik/" data-product-badge="kfik"><span class="kense-action-content"><span class="kense-action-label">Open Kfik</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
-          </article>
+          <p class="kense-eco-mobile-label">Infrastructure</p>
           <article class="kense-eco-card" data-product-badge="kstack">
-            <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#4F46E5" d="m9 42 23-11.4L55 42 32 53.6Z"/><path fill="#3730A3" d="m32 53.6 23-11.6v4.2L32 57.8Z"/><path fill="#6366F1" d="m9 30.2 23-11.4 23 11.4L32 41.8Z"/><path fill="#4338CA" d="m32 41.8 23-11.6v4.2L32 46Z"/><path fill="#A5B4FC" d="M32 7 55 18.5 32 30 9 18.5Z"/><path fill="#818CF8" d="m32 30 23-11.5v4.2L32 34.2Z"/><path fill="#EEF2FF" d="m32 13.4 9.2 4.6-9.2 4.6-9.2-4.6Z"/></svg></span><h3>KStack · GPU Pool</h3></div>
-            <p class="kense-eco-note">Pools multi-cloud GPUs with one-click /v1 serving</p>
+            <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#4F46E5" d="m9 42 23-11.4L55 42 32 53.6Z"/><path fill="#3730A3" d="m32 53.6 23-11.6v4.2L32 57.8Z"/><path fill="#6366F1" d="m9 30.2 23-11.4 23 11.4L32 41.8Z"/><path fill="#4338CA" d="m32 41.8 23-11.6v4.2L32 46Z"/><path fill="#A5B4FC" d="M32 7 55 18.5 32 30 9 18.5Z"/><path fill="#818CF8" d="m32 30 23-11.5v4.2L32 34.2Z"/><path fill="#EEF2FF" d="m32 13.4 9.2 4.6-9.2 4.6-9.2-4.6Z"/></svg></span><h3>KStack · GPU Pool &amp; MaaS</h3></div>
+            <p class="kense-eco-note">Pools multi-cloud GPUs with upfront VRAM sizing and one-click /v1 serving</p>
             <a class="kense-inline-action" href="https://kense-labs.github.io/kstack-docs/" data-product-badge="kstack"><span class="kense-action-content"><span class="kense-action-label">Open KStack</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
           </article>
+          <article class="kense-eco-card" data-product-badge="krun">
+            <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#FDA4AF" d="M8 14h14l16 18-16 18H8l16-18Z"/><path fill="#FB7185" d="M21 14h14.5l16 18-16 18H21l16-18Z"/><path fill="#E11D48" d="m35.5 18 20.5 14-20.5 14 7.5-14Z"/><path fill="#9F1239" d="m43 32 13 0-20.5 14Z"/></svg></span><h3>KRun · MicroVM Sandbox</h3></div>
+            <p class="kense-eco-note">Hardware-isolated Linux microVMs on WHP, HVF &amp; KVM with 1.2 ms warm pool</p>
+            <a class="kense-inline-action" href="https://kense-labs.github.io/krun/" data-product-badge="krun"><span class="kense-action-content"><span class="kense-action-label">Open KRun</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
+          </article>
+        </div>
+      </div>
+      <div class="kense-eco-foundation">
+        <p class="kense-eco-foundation-label">Engineering Foundation</p>
+        <div class="kense-eco-foundation-grid">
           <article class="kense-eco-card" data-product-badge="kact">
             <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="7" y="13" width="50" height="42" rx="10" fill="#0369A1"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#0284C7"/><path fill="#38BDF8" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><circle cx="15.5" cy="16" r="2.2" fill="#F0F9FF" opacity="0.9"/><circle cx="22.5" cy="16" r="2.2" fill="#BAE6FD" opacity="0.85"/><path fill="#FFFFFF" d="m15 24 12 7-12 7Z"/><path d="M29 31h6l8-7M35 31l8 7" stroke="#BAE6FD" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="46" cy="24" r="3.4" fill="#F0F9FF"/><circle cx="46" cy="38" r="3.4" fill="#7DD3FC"/></svg></span><h3>KAct · Dev &amp; CI/CD</h3></div>
             <p class="kense-eco-note">kact.kcl orchestration, 6-arch builds &amp; local Actions</p>
             <a class="kense-inline-action" href="https://kense-labs.github.io/kact/en/" data-product-badge="kact"><span class="kense-action-content"><span class="kense-action-label">Open KAct</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
           </article>
-          <article class="kense-eco-card" data-product-badge="krun">
-            <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="#FDA4AF" d="M8 14h14l16 18-16 18H8l16-18Z"/><path fill="#FB7185" d="M21 14h14.5l16 18-16 18H21l16-18Z"/><path fill="#E11D48" d="m35.5 18 20.5 14-20.5 14 7.5-14Z"/><path fill="#9F1239" d="m43 32 13 0-20.5 14Z"/></svg></span><h3>KRun · MicroVM Sandbox</h3></div>
-            <p class="kense-eco-note">Hardware-isolated Linux microVMs, 1.2 ms warm pool</p>
-            <a class="kense-inline-action" href="https://kense-labs.github.io/krun/" data-product-badge="krun"><span class="kense-action-content"><span class="kense-action-label">Open KRun</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
-          </article>
           <article class="kense-eco-card" data-product-badge="klang">
             <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path fill="var(--klang-stem, #18181B)" d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v40a3 3 0 0 1-3 3h-5a3 3 0 0 1-3-3Z"/><path fill="var(--klang-cap, #52525B)" d="M11 12a3 3 0 0 1 3-3h5a3 3 0 0 1 3 3v8H11Z"/><path fill="var(--klang-wing-top, #3F3F46)" d="M23 29.5 40.5 9H52.5L33.5 31.5H23Z"/><path fill="var(--klang-wing-bot, #09090B)" d="M32.5 29.5 53.5 55H40.5L23 34V29.5Z"/><path fill="var(--klang-fold, #000000)" d="m32.5 29.5 6.8 8.2-9.5 1.8L23 34Z"/><path fill="var(--klang-spark, #FFFFFF)" d="m27.5 27.2 4.8 4.8-4.8 4.8-4.8-4.8Z"/></svg></span><h3>K · Systems Core</h3></div>
-            <p class="kense-eco-note">Checked lifetimes for native modules and WASI</p>
+            <p class="kense-eco-note">100% self-hosted, 0 C++, checked lifetimes &amp; data stacks</p>
             <a class="kense-inline-action" href="https://kense-labs.github.io/klang/" data-product-badge="klang"><span class="kense-action-content"><span class="kense-action-label">Explore K Language</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
+          </article>
+          <article class="kense-eco-card" data-product-badge="kboot">
+            <div class="kense-eco-card-head"><span class="kense-eco-icon"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="7" y="13" width="50" height="42" rx="10" fill="#B45309"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#D97706"/><path fill="#FBBF24" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="16" y="23" width="32" height="5.5" rx="2.75" fill="#FFFBEB"/><rect x="16" y="31.5" width="25" height="5.5" rx="2.75" fill="#FEF3C7"/><rect x="16" y="40" width="32" height="5.5" rx="2.75" fill="#FDE68A"/><circle cx="45.5" cy="34.25" r="2.8" fill="#FFFBEB"/></svg></span><h3>KBoot · Pure-K Framework</h3></div>
+            <p class="kense-eco-note">Compile-time decorators, 4-layer DDD, async-first &amp; 34 TLA+ specs</p>
+            <a class="kense-inline-action" href="https://kense-labs.github.io/kboot/" data-product-badge="kboot"><span class="kense-action-content"><span class="kense-action-label">Open KBoot</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a>
           </article>
         </div>
       </div>
@@ -590,6 +593,17 @@
   <p class="kense-pop-summary">100% pure-K single binary combining declarative kact.kcl dev orchestration (with bundled k3s), 6-architecture builds on one Mac, Git-managed CoW VMs, and a local GitHub Actions runner.</p>
   <div class="kense-pop-metrics"><span>6-Arch Local Build</span><span>Git VM-as-Code</span><span>8 TLA+ · CBMC</span></div>
   <div class="kense-pop-foot"><button type="button" data-kui-control="button" data-variant="secondary" style="--kui-height:44px;--kui-radius:8px" class="kense-pop-copy" data-copy="curl -fsSL https://raw.githubusercontent.com/kense-labs/kact/main/scripts/install.sh | sh" data-kind="command" data-spring-copy data-kense-hint="Click to copy command" data-kense-body="" aria-label="Copy command · curl -fsSL https://raw.githubusercontent.com/kense-labs/kact/main/scripts/install.sh | sh"><code>curl -fsSL …/kact/…/install.sh | sh</code><span class="kense-copy-mark"><span class="kense-icon kense-icon-terminal" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 10 11 4 5M12 19h8"/></svg></span><span class="kense-icon kense-icon-check" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 9.5 17 19 7.5"/></svg></span></span></button><a class="kense-pop-link" href="https://kense-labs.github.io/kact/en/"><span class="kense-action-content"><span class="kense-action-label">Open KAct</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a></div>
+</div><div class="kense-pop-card" data-popover-card="kboot" hidden>
+  <div class="kense-pop-head" data-pop-domain="kboot">
+    <span class="kense-pop-emblem"><svg class="kense-emblem-svg" width="22" height="22" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="7" y="13" width="50" height="42" rx="10" fill="#B45309"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#D97706"/><path fill="#FBBF24" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="16" y="23" width="32" height="5.5" rx="2.75" fill="#FFFBEB"/><rect x="16" y="31.5" width="25" height="5.5" rx="2.75" fill="#FEF3C7"/><rect x="16" y="40" width="32" height="5.5" rx="2.75" fill="#FDE68A"/><circle cx="45.5" cy="34.25" r="2.8" fill="#FFFBEB"/></svg></span>
+    <div class="kense-pop-titles">
+      <strong>KBoot</strong>
+      <span>100% Pure K · 4-Layer DDD &amp; Microservices</span>
+    </div>
+  </div>
+  <p class="kense-pop-summary">Enterprise pure-K full-stack web, DDD, and microservices framework with compile-time decorators, async-first concurrency, RAII resource safety, and 34 TLA+ specs.</p>
+  <div class="kense-pop-metrics"><span>100% Pure K</span><span>4-Layer DDD · CQRS</span><span>34 TLA+ Specs</span></div>
+  <div class="kense-pop-foot"><span class="kense-pop-note">Foundation · Service framework</span><a class="kense-pop-link" href="https://kense-labs.github.io/kboot/"><span class="kense-action-content"><span class="kense-action-label">Open KBoot</span><svg class="kense-action-arrow" width="22" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="kense-action-shaft" d="M3 10H19"/><path class="kense-action-tip" d="m3 6 4 4-4 4"/></svg></span></a></div>
 </div></div><canvas class="kense-guide-trail" data-guide-trail aria-hidden="true"></canvas>
 <div class="kense-guide" id="kense-guide" data-copy-cmd-msg="Command copied" data-copy-prompt-msg="Agent index copied">
   <div class="kense-guide-shell">
