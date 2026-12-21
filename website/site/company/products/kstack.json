@@ -4,7 +4,7 @@
   "tagline": { "zh": "异构 GPU 算力调度与 OpenAI /v1 模型服务平台", "en": "Heterogeneous GPU Scheduler & OpenAI /v1 Model Serving" },
   "version": "~40 MB",
   "repo": "https://github.com/kense-labs/kfik/tree/main/deploy/kstack",
-  "homeUrl": "{prefix}/#products-kstack",
+  "homeUrl": "https://kense-labs.github.io/kstack-docs/",
   "groups": [
     {
       "id": "getting-started",
