@@ -309,8 +309,8 @@ fn main() {
             kense_base, "", kui_site::company_page(site_root, en, kense_gpui_base),
             "Kense",
             kui_site::tr(en,
-                "Kense builds ten core products across Desktop & Apps (KCode, KStudio, KGame, KUI), Gateway & Infrastructure (Kfik, KStack, KRun), and Engineering Foundation (KAct, K Language, KBoot).",
-                "Kense 打造十款核心产品：桌面与应用（KCode、KStudio、KGame、KUI）、网关与基础设施（Kfik、KStack、KRun）及工程底座（KAct、K 语言、KBoot）。"
+                "Kense builds eleven core products across Desktop & Apps (KCode, KStudio, KGame, KUI), Gateway & Infrastructure (Kfik, KStack, K3s, KRun), and Engineering Foundation (KAct, K Language, KBoot).",
+                "Kense 打造十一款核心产品：桌面与应用（KCode、KStudio、KGame、KUI）、网关与基础设施（Kfik、KStack、K3s、KRun）及工程底座（KAct、K 语言、KBoot）。"
             ),
             en, kui_site::SiteKind.Company, appearance_js, stamp, kense_includes
         );

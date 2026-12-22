@@ -1017,6 +1017,7 @@ const SOLID_KIND_TO_IDX = {
   kcode: 11,
   kact: 12,
   kboot: 13,
+  k3s: 14,
 };
 const IDX_TO_SOLID_KIND = [
   "runtime",
@@ -1033,6 +1034,7 @@ const IDX_TO_SOLID_KIND = [
   "kcode",
   "kact",
   "kboot",
+  "k3s",
 ];
 
 function escapeHtmlChar(ch) {

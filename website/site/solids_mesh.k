@@ -446,6 +446,8 @@ fn export_solids_bin(out: u8[>..]&) {
     let ORANGE_LIGHT = rgb_hex(0xfb923c);
     let CYAN = rgb_hex(0x0284c7);
     let CYAN_LIGHT = rgb_hex(0x38bdf8);
+    let CERULEAN = rgb_hex(0x0891b2);
+    let CERULEAN_LIGHT = rgb_hex(0x22d3ee);
     let CORAL = rgb_hex(0xf87171);
     let CRIMSON = rgb_hex(0xe11d48);
     let EMERALD_DEEP = rgb_hex(0x059669);
@@ -453,10 +455,10 @@ fn export_solids_bin(out: u8[>..]&) {
     let VIOLET = rgb_hex(0x7c3aed);
     let SLATE = rgb_hex(0x64748b);
 
-    // Header: magic "KSOL", version 1, 14 scenes
+    // Header: magic "KSOL", version 1, 15 scenes
     out.push('K'); out.push('S'); out.push('O'); out.push('L');
     binary::write_u32le(out, 1);
-    binary::write_u32le(out, 14);
+    binary::write_u32le(out, 15);
 
     var mb = MeshBuf { .. };
 
@@ -1094,6 +1096,64 @@ fn export_solids_bin(out: u8[>..]&) {
     mb_decal(mb, -0.05, 0.0, 0.0, 0.36, 0.08, 0.03, PORCELAIN, MAT_DISPLAY);
     mb_decal(mb, 0.20, 0.0, 0.0, 0.08, 0.08, 0.04, GOLD_LIGHT, MAT_DISPLAY);
     mb_decal(mb, 0.0, -0.16, 0.0, 0.46, 0.08, 0.03, PAPER, MAT_DISPLAY);
+    write_mesh_part(out, mb);
+    mb_clear(mb); mb_kui_eyes(mb, 0.38, 0.024, PAPER); write_mesh_part(out, mb);
+
+    // === Scene 14: K3s (Pure-K Single-Binary Kubernetes Control Plane + Cerulean Cluster Tile + Node Ring) ===
+    write_scene_hdr(out, 3, 1, 1.46, -0.20, 0.392, 0.92, 0.38);
+    mb_clear(mb); mb_ground_shadow(mb, -1.34, 2.62, 1.30); write_mesh_part(out, mb);
+    // part 0: Kubernetes control-plane & Pod scheduler console on alloy chassis
+    mb_clear(mb);
+    mb_bevel_box(mb, -0.26, 0.06, -0.04, 3.12, 1.98, 0.28, 0.20, 0.04, SILVER, MAT_ALLOY);
+    mb_bevel_box(mb, -0.26, 0.06, 0.09, 2.86, 1.72, 0.08, 0.14, 0.02, OBSIDIAN, MAT_ENAMEL);
+    let k3_bx: f32[4] = [-1.60, 1.08, -1.60, 1.08];
+    let k3_by: f32[4] = [0.80, 0.80, -0.68, -0.68];
+    for i in 0..4 { mb_bevel_disc(mb, k3_bx[i], k3_by[i], 0.125, 0.05, 0.045, 0.014, SILVER_DEEP, MAT_ALLOY); }
+    mb_decal(mb, -0.26, 0.06, 0.134, 2.66, 1.52, 0.10, PORCELAIN, MAT_DISPLAY);
+    // Top bar: cerulean cluster dot, API server title, TLS 1.3 badge
+    mb_decal(mb, -0.26, 0.62, 0.138, 2.42, 0.22, 0.06, PAPER, MAT_DISPLAY);
+    mb_decal(mb, -1.30, 0.62, 0.142, 0.10, 0.10, 0.05, CERULEAN, MAT_DISPLAY);
+    mb_decal(mb, -0.80, 0.62, 0.142, 0.68, 0.06, 0.03, UI_INK, MAT_DISPLAY);
+    mb_decal(mb, 0.66, 0.62, 0.142, 0.44, 0.12, 0.06, EMERALD, MAT_DISPLAY);
+    // Left pane: 3x2 Pod / Node scheduling cluster grid
+    mb_decal(mb, -0.86, -0.12, 0.138, 1.22, 1.08, 0.07, PAPER, MAT_DISPLAY);
+    let k3_pods: Rgb[6] = [CERULEAN, CERULEAN_LIGHT, EMERALD, SAPPHIRE, TEAL, CERULEAN];
+    for idx in 0..6 {
+        let col = idx % 3;
+        let row = idx / 3;
+        let px = -1.24 + (col as f32) * 0.38;
+        let py = 0.12 - (row as f32) * 0.44;
+        mb_decal(mb, px, py, 0.142, 0.28, 0.28, 0.07, k3_pods[idx], MAT_DISPLAY);
+        mb_decal(mb, px, py, 0.144, 0.10, 0.10, 0.04, PAPER, MAT_DISPLAY);
+    }
+    // Right pane: 3 stacked rows (SQLite WAL / krun CRI v1 / DNS + L7 Ingress)
+    let k3_acc: Rgb[3] = [CERULEAN, CRIMSON, EMERALD];
+    for idx in 0..3 {
+        let ty = 0.22 - (idx as f32) * 0.34;
+        mb_decal(mb, 0.44, ty, 0.138, 1.04, 0.28, 0.06, PAPER, MAT_DISPLAY);
+        mb_decal(mb, 0.06, ty, 0.142, 0.16, 0.12, 0.05, k3_acc[idx], MAT_DISPLAY);
+        mb_decal(mb, 0.46, ty + 0.04, 0.142, 0.48, 0.05, 0.025, UI_INK, MAT_DISPLAY);
+        mb_decal(mb, 0.42, ty - 0.05, 0.142, 0.40, 0.04, 0.02, UI_LINE, MAT_DISPLAY);
+        mb_decal(mb, 0.84, ty, 0.142, 0.065, 0.065, 0.032, EMERALD, MAT_DISPLAY);
+    }
+    mb_decal(mb, -0.26, 0.06, 0.146, 2.66, 1.52, 0.10, PAPER, MAT_GLASS);
+    write_mesh_part(out, mb);
+    // part 1: cerulean cluster core tile (bot fusion host)
+    mb_clear(mb);
+    mb_bevel_box(mb, 1.46, -0.20, 0.18, 1.06, 1.06, 0.20, 0.20, 0.035, SILVER, MAT_ALLOY);
+    mb_bevel_box(mb, 1.46, -0.20, 0.28, 0.92, 0.92, 0.20, 0.18, 0.035, CERULEAN, MAT_ENAMEL);
+    write_mesh_part(out, mb);
+    // part 2: cluster ring + verified medallion
+    mb_clear(mb);
+    mb_hollow_frame(mb, -1.58, 0.80, 0.32, 0.48, 0.48, 0.14, 0.10, 0.12, CERULEAN_LIGHT, MAT_ENAMEL);
+    mb_verified_medallion(mb, -1.74, -0.62, 0.38, 0.35);
+    write_mesh_part(out, mb);
+    // host symbols: 3-node cluster hub triad
+    mb_clear(mb);
+    mb_decal(mb, 0.0, 0.0, 0.0, 0.18, 0.18, 0.09, PAPER, MAT_DISPLAY);
+    mb_decal(mb, 0.0, 0.22, 0.0, 0.12, 0.12, 0.06, CERULEAN_LIGHT, MAT_DISPLAY);
+    mb_decal(mb, -0.20, -0.14, 0.0, 0.12, 0.12, 0.06, CERULEAN_LIGHT, MAT_DISPLAY);
+    mb_decal(mb, 0.20, -0.14, 0.0, 0.12, 0.12, 0.06, CERULEAN_LIGHT, MAT_DISPLAY);
     write_mesh_part(out, mb);
     mb_clear(mb); mb_kui_eyes(mb, 0.38, 0.024, PAPER); write_mesh_part(out, mb);
 }
