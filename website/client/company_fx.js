@@ -1072,7 +1072,6 @@ export function initKenseGuide() {
     "#kense-exp-title",
     "#kense-cap-title",
     "#kense-arch-title",
-    "#kense-future-title",
   ]) {
     const el = root.querySelector(sel);
     if (el) anchors.push(el);
