@@ -1999,7 +1999,7 @@ html[data-theme="dark"] [data-kense-gpui-slot][data-locale="en"][data-active-sto
 }
 
 .kense-eco-agents {
-  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
 }
 
 .kense-eco-supply {
@@ -2218,7 +2218,7 @@ html[data-theme="dark"] .kense-eco-card {
 
 .kense-eco-foundation-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -3371,6 +3371,9 @@ html[data-theme="dark"] .footer-company-legal {
     min-height: 200px;
   }
   .kense-docs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .kense-eco-foundation-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .footer-company-grid {
