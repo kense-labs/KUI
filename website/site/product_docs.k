@@ -293,7 +293,216 @@ recursive fn pd_render_blocks(blocks: json::Node?, en: bool, prefix: const u8[:]
     }
 }
 
-recursive fn pd_render_block(blk: json::Node?, en: bool, prefix: const u8[:], out: u8[>..]&) {
+recursive // Compute visual en-units of a localized table cell (ASCII=1, multi-byte CJK/wide=2).
+fn pd_visual_units(raw: const u8[:]) -> i64 {
+    var plain: u8[>..] = [];
+    pd_strip_md(raw, plain);
+    var units: i64 = 0;
+    var i: i64 = 0;
+    while i < plain.len {
+        let b = plain[i];
+        if (b & 0x80) == 0 {
+            units += 1;
+            i += 1;
+        } else if (b & 0xE0) == 0xC0 {
+            units += 2;
+            i += 2;
+        } else if (b & 0xF0) == 0xE0 {
+            units += 2;
+            i += 3;
+        } else {
+            units += 2;
+            i += 4;
+        }
+    }
+    units
+}
+
+fn pd_col_min_px(hdr_u: i64, max_u: i64, avg_u: i64) -> i64 {
+    var hdr_px: i64 = hdr_u * 8 + 34;
+    if hdr_px > 180 { hdr_px = 180; }
+    if max_u <= 16 && hdr_u <= 16 {
+        var cpx: i64 = max_u * 8 + 34;
+        if cpx > 152 { cpx = 152; }
+        if hdr_px > cpx { cpx = hdr_px; }
+        if cpx < 88 { cpx = 88; }
+        return cpx;
+    }
+    if avg_u <= 34 {
+        var rep: i64 = (avg_u * 3 + max_u) / 4;
+        if hdr_u > rep { rep = hdr_u; }
+        if rep > 26 { rep = 26; }
+        var lpx: i64 = rep * 6 + 26;
+        if lpx > 168 { lpx = 168; }
+        if hdr_px > lpx { lpx = hdr_px; }
+        if lpx < 124 { lpx = 124; }
+        return lpx;
+    }
+    var rep2: i64 = (avg_u * 4 + max_u) / 5;
+    if hdr_u > rep2 { rep2 = hdr_u; }
+    if rep2 > 120 { rep2 = 120; }
+    var ppx: i64 = 145 + rep2 / 2;
+    if ppx > 220 { ppx = 220; }
+    if hdr_px > ppx { ppx = hdr_px; }
+    if ppx < 172 { ppx = 172; }
+    ppx
+}
+
+fn pd_col_grow_weight(hdr_u: i64, max_u: i64, avg_u: i64) -> i64 {
+    if max_u <= 14 && hdr_u <= 14 { return 8; }
+    if max_u <= 16 && hdr_u <= 16 { return 16; }
+    if avg_u <= 34 {
+        var rep: i64 = (avg_u * 3 + max_u) / 4;
+        if hdr_u > rep { rep = hdr_u; }
+        var g: i64 = rep * 4;
+        if g < 35 { g = 35; }
+        if g > 130 { g = 130; }
+        return g;
+    }
+    var rep2: i64 = (avg_u * 4 + max_u) / 5;
+    if hdr_u > rep2 { rep2 = hdr_u; }
+    var g2: i64 = 150 + rep2 * 2;
+    if g2 < 150 { g2 = 150; }
+    if g2 > 600 { g2 = 600; }
+    g2
+}
+
+fn pd_render_table_block(blk: json::Node?, en: bool, prefix: const u8[:], out: u8[>..]&) {
+    let headers .= json::member(blk, "headers");
+    let rows .= json::member(blk, "rows");
+    var hdr_u: i64[16] = [0; 16];
+    var max_u: i64[16] = [0; 16];
+    var sum_u: i64[16] = [0; 16];
+    var cnt_u: i64[16] = [0; 16];
+    var ncols: i64 = 0;
+    if headers {
+        var h .= headers.first;
+        while h && ncols < 16 {
+            hdr_u[ncols] = pd_visual_units(pd_node_loc(h, en));
+            ncols += 1;
+            h .= h.next;
+        }
+    }
+    if rows {
+        var r .= rows.first;
+        while r {
+            var ci: i64 = 0;
+            var cell .= r.first;
+            while cell && ci < 16 {
+                let u = pd_visual_units(pd_node_loc(cell, en));
+                if u > max_u[ci] { max_u[ci] = u; }
+                sum_u[ci] += u;
+                cnt_u[ci] += 1;
+                ci += 1;
+                cell .= cell.next;
+            }
+            if ci > ncols { ncols = ci; }
+            r .= r.next;
+        }
+    }
+
+    var min_px: i64[16] = [0; 16];
+    var grow: i64[16] = [0; 16];
+    var is_compact: bool[16] = [false; 16];
+    var sum_min: i64 = 0;
+    var tot_grow: i64 = 0;
+    var ci0: i64 = 0;
+    while ci0 < ncols {
+        let avg_u = if cnt_u[ci0] > 0 { sum_u[ci0] / cnt_u[ci0] } else { 0 };
+        min_px[ci0] = pd_col_min_px(hdr_u[ci0], max_u[ci0], avg_u);
+        grow[ci0] = pd_col_grow_weight(hdr_u[ci0], max_u[ci0], avg_u);
+        is_compact[ci0] = (max_u[ci0] <= 14 && hdr_u[ci0] <= 14);
+        sum_min += min_px[ci0];
+        tot_grow += grow[ci0];
+        ci0 += 1;
+    }
+    if tot_grow <= 0 { tot_grow = 1; }
+    let ref_w = if sum_min > 800 { sum_min } else { 800 };
+    let surplus = if ref_w > sum_min { ref_w - sum_min } else { 0 };
+    var widths: i64[16] = [0; 16];
+    var tot_w: i64 = 0;
+    var ci1: i64 = 0;
+    while ci1 < ncols {
+        widths[ci1] = min_px[ci1] + (surplus * grow[ci1]) / tot_grow;
+        tot_w += widths[ci1];
+        ci1 += 1;
+    }
+    if tot_w <= 0 { tot_w = 1; }
+    var pcts: i64[16] = [0; 16];
+    var sum_pct: i64 = 0;
+    var max_idx: i64 = 0;
+    var ci2: i64 = 0;
+    while ci2 < ncols {
+        pcts[ci2] = (widths[ci2] * 1000 + tot_w / 2) / tot_w;
+        sum_pct += pcts[ci2];
+        if pcts[ci2] > pcts[max_idx] { max_idx = ci2; }
+        ci2 += 1;
+    }
+    if ncols > 0 {
+        pcts[max_idx] += 1000 - sum_pct;
+    }
+    let tbl_min = if sum_min > 1280 { 1280 } else { sum_min };
+
+    out.append("<div class=\"kpd-table-wrap\"><table class=\"kpd-table\"");
+    if ncols >= 2 {
+        out.append(str(" data-cols=\"", ncols, "\" style=\"--tbl-min-w:", tbl_min, "px\""));
+    }
+    out.append(">");
+    if ncols >= 2 {
+        out.append("<colgroup>");
+        var ci3: i64 = 0;
+        while ci3 < ncols {
+            let whole = pcts[ci3] / 10;
+            let frac = pcts[ci3] % 10;
+            out.append(str("<col style=\"width:", whole, ".", frac, "%\""));
+            if is_compact[ci3] { out.append(" class=\"col-compact\""); }
+            out.append(">");
+            ci3 += 1;
+        }
+        out.append("</colgroup>");
+    }
+    out.append("<thead><tr>");
+    if headers {
+        var hi: i64 = 0;
+        var h2 .= headers.first;
+        while h2 {
+            if hi < 16 && is_compact[hi] {
+                out.append("<th class=\"col-compact\">");
+            } else {
+                out.append("<th>");
+            }
+            pd_render_inline(pd_node_loc(h2, en), prefix, out);
+            out.append("</th>");
+            hi += 1;
+            h2 .= h2.next;
+        }
+    }
+    out.append("</tr></thead><tbody>\n");
+    if rows {
+        var r2 .= rows.first;
+        while r2 {
+            out.append("  <tr>");
+            var ri: i64 = 0;
+            var cell2 .= r2.first;
+            while cell2 {
+                if ri < 16 && is_compact[ri] {
+                    out.append("<td class=\"col-compact\">");
+                } else {
+                    out.append("<td>");
+                }
+                pd_render_inline(pd_node_loc(cell2, en), prefix, out);
+                out.append("</td>");
+                ri += 1;
+                cell2 .= cell2.next;
+            }
+            out.append("</tr>\n");
+            r2 .= r2.next;
+        }
+    }
+    out.append("</tbody></table></div>\n");
+}
+
+fn pd_render_block(blk: json::Node?, en: bool, prefix: const u8[:], out: u8[>..]&) {
     let kind = pd_str(blk, "type");
 
     if kind == "h2" {
@@ -530,35 +739,7 @@ recursive fn pd_render_block(blk: json::Node?, en: bool, prefix: const u8[:], ou
     }
 
     if kind == "table" {
-        out.append("<div class=\"kpd-table-wrap\"><table class=\"kpd-table\"><thead><tr>");
-        let headers .= json::member(blk, "headers");
-        if headers {
-            var h .= headers.first;
-            while h {
-                out.append("<th>");
-                pd_render_inline(pd_node_loc(h, en), prefix, out);
-                out.append("</th>");
-                h .= h.next;
-            }
-        }
-        out.append("</tr></thead><tbody>\n");
-        let rows .= json::member(blk, "rows");
-        if rows {
-            var r .= rows.first;
-            while r {
-                out.append("  <tr>");
-                var cell .= r.first;
-                while cell {
-                    out.append("<td>");
-                    pd_render_inline(pd_node_loc(cell, en), prefix, out);
-                    out.append("</td>");
-                    cell .= cell.next;
-                }
-                out.append("</tr>\n");
-                r .= r.next;
-            }
-        }
-        out.append("</tbody></table></div>\n");
+        pd_render_table_block(blk, en, prefix, out);
         return;
     }
 
