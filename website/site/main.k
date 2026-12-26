@@ -333,8 +333,8 @@ fn main() {
             kense_base, "", kui_site::company_page(site_root, en, kense_gpui_base),
             "Kense",
             kui_site::tr(en,
-                "Kense builds eleven core products across Applications (KCode, KStudio, KGame), Infrastructure (Kfik, KStack, K3s, KRun), and Engineering Foundation (KAct, K Language, KBoot, KUI).",
-                "Kense 打造十一款核心产品：产品应用（KCode、KStudio、KGame）、基础设施（Kfik、KStack、K3s、KRun）及工程底座（KAct、K 语言、KBoot、KUI）。"
+                "Kense builds a vertically integrated software stack across Applications (KStudio, KStore, KTrade, KGame, KX, KOffice, Koko), Infrastructure (Kfik, KStack, K3s, KRun, KFS, KMQ), and Engineering Foundation (K Language, KAct, KBoot, KUI, KGPUI).",
+                "Kense 构建全栈自研软件生态：产品应用（KStudio、KStore、KTrade、KGame、KX、KOffice、Koko）、基础设施（Kfik、KStack、K3s、KRun、KFS、KMQ）与工程底座（K 语言、KAct、KBoot、KUI、KGPUI）。"
             ),
             en, kui_site::SiteKind.Company, appearance_js, stamp, kense_includes
         );
@@ -342,10 +342,10 @@ fn main() {
 
         write_route_page(
             kense_base, "store", kui_site::store_page(en, store_catalog),
-            kui_site::tr(en, "Kense Store — Verified Pure-K Applications & KAP v1 Catalog", "Kense 应用商店 — 可信纯 K 应用与 KStore 目录"),
+            kui_site::tr(en, "Kense App Store — Curated Desktop & Agent Applications", "Kense 应用商店 — 精选桌面与智能体应用目录"),
             kui_site::tr(en,
-                "Browse, filter, try live, and install verified KStore applications for Kense OS and AI agents — with KAP v1 schemas, zero-permission sandboxes, and k verify formal proofs.",
-                "浏览、在线试跑并安装托管于 KStore 的纯 K 应用，覆盖办公、游戏、工具、金融、研发、智能体、数据与安全八大分类。"
+                "Browse, filter, try live, and install security-reviewed KStore applications across productivity, finance, dev, games, AI, and security.",
+                "浏览、在线体验并安装经过安全审核与隔离验证的 KStore 桌面与智能体应用，覆盖办公、金融、研发、游戏、智能体与安全等分类。"
             ),
             en, kui_site::SiteKind.Store, appearance_js, stamp, kense_includes
         );

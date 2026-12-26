@@ -39,6 +39,21 @@ fn silhouette_paths(kind: const u8[:]) -> const u8[:] {
     if kind == "k3s" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.88\" d=\"M32 6 54 18.5v25L32 56 10 43.5v-25Z\"/><path stroke=\"var(--bg, #fff)\" stroke-width=\"4\" stroke-linecap=\"round\" d=\"M32 18v13m0 0-11 6.5M32 31l11 6.5\"/><circle cx=\"32\" cy=\"31\" r=\"5.6\" fill=\"var(--bg, #fff)\"/><circle cx=\"32\" cy=\"18\" r=\"3.2\" fill=\"var(--bg, #fff)\"/><circle cx=\"21\" cy=\"37.5\" r=\"3.2\" fill=\"var(--bg, #fff)\"/><circle cx=\"43\" cy=\"37.5\" r=\"3.2\" fill=\"var(--bg, #fff)\"/>";
     }
+    if kind == "kstore" {
+        return "<rect x=\"8\" y=\"12\" width=\"48\" height=\"42\" rx=\"11\" fill=\"currentColor\" fill-opacity=\"0.88\"/><rect x=\"17\" y=\"21\" width=\"12\" height=\"11\" rx=\"3\" fill=\"var(--bg, #fff)\"/><rect x=\"35\" y=\"21\" width=\"12\" height=\"11\" rx=\"3\" fill=\"var(--bg, #fff)\" fill-opacity=\"0.72\"/><rect x=\"17\" y=\"36\" width=\"30\" height=\"9\" rx=\"3\" fill=\"var(--bg, #fff)\" fill-opacity=\"0.9\"/>";
+    }
+    if kind == "ktrade" {
+        return "<rect x=\"7\" y=\"10\" width=\"50\" height=\"44\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.88\"/><path stroke=\"var(--bg, #fff)\" stroke-width=\"3.2\" stroke-linecap=\"round\" d=\"M19 20v24M32 17v28M45 22v20\"/><rect x=\"15.5\" y=\"25\" width=\"7\" height=\"12\" rx=\"2\" fill=\"var(--bg, #fff)\"/><rect x=\"28.5\" y=\"21\" width=\"7\" height=\"14\" rx=\"2\" fill=\"var(--bg, #fff)\"/><rect x=\"41.5\" y=\"28\" width=\"7\" height=\"10\" rx=\"2\" fill=\"var(--bg, #fff)\"/>";
+    }
+    if kind == "kx" {
+        return "<path fill=\"currentColor\" fill-opacity=\"0.46\" d=\"M32 7 54 19.5 32 32 10 19.5Z\"/><path fill=\"currentColor\" fill-opacity=\"0.72\" d=\"M54 19.5v25L32 57V32Z\"/><path fill=\"currentColor\" fill-opacity=\"0.94\" d=\"M10 19.5 32 32v25L10 44.5Z\"/>";
+    }
+    if kind == "kfs" {
+        return "<rect x=\"9\" y=\"12\" width=\"46\" height=\"12\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.92\"/><rect x=\"9\" y=\"27\" width=\"46\" height=\"12\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.68\"/><rect x=\"9\" y=\"42\" width=\"46\" height=\"12\" rx=\"5\" fill=\"currentColor\" fill-opacity=\"0.46\"/>";
+    }
+    if kind == "kmq" {
+        return "<rect x=\"7\" y=\"10\" width=\"50\" height=\"44\" rx=\"10\" fill=\"currentColor\" fill-opacity=\"0.88\"/><path d=\"m17 24 8 8-8 8m12-16 8 8-8 8m12-16 8 8-8 8\" stroke=\"var(--bg, #fff)\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>";
+    }
     if kind == "aios" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.44\" d=\"M32 6 52 17.5 42.5 23 32 17 21.5 23 12 17.5Z\"/><path fill=\"currentColor\" fill-opacity=\"0.7\" d=\"M54 21v22L35 54v-11l9.5-5.5V26.5Z\"/><path fill=\"currentColor\" fill-opacity=\"0.92\" d=\"M10 21 19.5 26.5v11L29 43v11L10 43Z\"/><circle cx=\"32\" cy=\"32\" r=\"6.2\" fill=\"currentColor\"/>";
     }
@@ -87,6 +102,21 @@ fn detail_paths(kind: const u8[:]) -> const u8[:] {
     }
     if kind == "k3s" {
         return "<path fill=\"#0E7490\" d=\"M32 10 54 22.5v25L32 60 10 47.5v-25Z\"/><path fill=\"#0891B2\" d=\"M32 6 54 18.5v25L32 56 10 43.5v-25Z\"/><path fill=\"#22D3EE\" d=\"M32 6 54 18.5 32 31 10 18.5Z\"/><path stroke=\"#ECFEFF\" stroke-width=\"4\" stroke-linecap=\"round\" d=\"M32 18v13m0 0-11 6.5M32 31l11 6.5\"/><circle cx=\"32\" cy=\"31\" r=\"6\" fill=\"#ECFEFF\"/><circle cx=\"32\" cy=\"18\" r=\"3.4\" fill=\"#CFFAFE\"/><circle cx=\"21\" cy=\"37.5\" r=\"3.4\" fill=\"#CFFAFE\"/><circle cx=\"43\" cy=\"37.5\" r=\"3.4\" fill=\"#CFFAFE\"/>";
+    }
+    if kind == "kstore" {
+        return "<rect x=\"8\" y=\"14\" width=\"48\" height=\"42\" rx=\"11\" fill=\"#1D4ED8\"/><rect x=\"8\" y=\"10\" width=\"48\" height=\"42\" rx=\"11\" fill=\"#2563EB\"/><path fill=\"#60A5FA\" d=\"M19 10h26a11 11 0 0 1 11 11v4H8v-4a11 11 0 0 1 11-11Z\"/><rect x=\"16\" y=\"21\" width=\"13\" height=\"11\" rx=\"3\" fill=\"#EFF6FF\"/><rect x=\"35\" y=\"21\" width=\"13\" height=\"11\" rx=\"3\" fill=\"#BFDBFE\"/><rect x=\"16\" y=\"36\" width=\"32\" height=\"9\" rx=\"3\" fill=\"#DBEAFE\"/>";
+    }
+    if kind == "ktrade" {
+        return "<rect x=\"7\" y=\"13\" width=\"50\" height=\"42\" rx=\"10\" fill=\"#065F46\"/><rect x=\"7\" y=\"9\" width=\"50\" height=\"42\" rx=\"10\" fill=\"#047857\"/><path fill=\"#34D399\" d=\"M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z\" opacity=\"0.35\"/><path stroke=\"#A7F3D0\" stroke-width=\"3\" stroke-linecap=\"round\" d=\"M19 19v24M32 16v28M45 21v20\"/><rect x=\"15.5\" y=\"25\" width=\"7\" height=\"12\" rx=\"2\" fill=\"#34D399\"/><rect x=\"28.5\" y=\"20\" width=\"7\" height=\"14\" rx=\"2\" fill=\"#ECFDF5\"/><rect x=\"41.5\" y=\"27\" width=\"7\" height=\"10\" rx=\"2\" fill=\"#F59E0B\"/>";
+    }
+    if kind == "kx" {
+        return "<path fill=\"#A78BFA\" d=\"M32 7 54 19.5 32 32 10 19.5Z\"/><path fill=\"#6D28D9\" d=\"M54 19.5v25L32 57V32Z\"/><path fill=\"#4C1D95\" d=\"M10 19.5 32 32v25L10 44.5Z\"/><path fill=\"#EDE9FE\" d=\"M32 15 44 22 32 29 20 22Z\"/>";
+    }
+    if kind == "kfs" {
+        return "<rect x=\"9\" y=\"42\" width=\"46\" height=\"12\" rx=\"5\" fill=\"#1E40AF\"/><rect x=\"9\" y=\"27\" width=\"46\" height=\"12\" rx=\"5\" fill=\"#2563EB\"/><rect x=\"9\" y=\"12\" width=\"46\" height=\"12\" rx=\"5\" fill=\"#60A5FA\"/><circle cx=\"46\" cy=\"18\" r=\"2.4\" fill=\"#EFF6FF\"/><circle cx=\"46\" cy=\"33\" r=\"2.4\" fill=\"#DBEAFE\"/><circle cx=\"46\" cy=\"48\" r=\"2.4\" fill=\"#BFDBFE\"/>";
+    }
+    if kind == "kmq" {
+        return "<rect x=\"7\" y=\"13\" width=\"50\" height=\"42\" rx=\"10\" fill=\"#6D28D9\"/><rect x=\"7\" y=\"9\" width=\"50\" height=\"42\" rx=\"10\" fill=\"#7C3AED\"/><path fill=\"#A78BFA\" d=\"M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z\" opacity=\"0.4\"/><path d=\"m16 23 8 8-8 8m12-16 8 8-8 8m12-16 8 8-8 8\" stroke=\"#F5F3FF\" stroke-width=\"3.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" fill=\"none\"/>";
     }
     if kind == "aios" {
         return "<path fill=\"#C4B5FD\" d=\"M32 6 52.8 18 43 23.6 32 17.2 21 23.6 11.2 18Z\"/><path fill=\"#8B5CF6\" d=\"M54.5 21.2V45.2L33.8 57.2V45.8L44.7 39.5V26.8Z\"/><path fill=\"#5B21B6\" d=\"M9.5 21.2 19.3 26.8V39.5L30.2 45.8V57.2L9.5 45.2Z\"/><path fill=\"#EDE9FE\" d=\"m32 23.2 7.6 4.4v8.8L32 40.8l-7.6-4.4v-8.8Z\"/><circle cx=\"32\" cy=\"32\" r=\"3.6\" fill=\"#4C1D95\"/>";

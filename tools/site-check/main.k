@@ -222,8 +222,12 @@ fn main() {
         write_stderr("error: Kense index.html missing link to standalone KUI site\n");
         exit(1);
     }
-    if !str_contains(home_zh, "id=\"products-kcode\"") || !str_contains(home_zh, "data-kense-solid=\"kcode\"") || !str_contains(home_zh, "https://github.com/kense-labs/kcode") {
-        write_stderr("error: Kense index.html missing KCode product card, 3D solid, or GitHub link\n");
+    if !str_contains(home_zh, "id=\"products-kstudio\"") || !str_contains(home_zh, "data-kense-solid=\"studio\"") || !str_contains(home_zh, "https://github.com/kense-labs/kstudio") {
+        write_stderr("error: Kense index.html missing KStudio product card, 3D solid, or GitHub link\n");
+        exit(1);
+    }
+    if !str_contains(home_zh, "id=\"products-ktrade\"") || !str_contains(home_zh, "data-kense-solid=\"kcode\"") || !str_contains(home_zh, "https://kense-labs.github.io/ktrade/") {
+        write_stderr("error: Kense index.html missing KTrade product card, 3D solid, or site link\n");
         exit(1);
     }
     if !str_contains(home_zh, "id=\"products-kact\"") || !str_contains(home_zh, "data-kense-solid=\"kact\"") || !str_contains(home_zh, "https://kense-labs.github.io/kact/") {
@@ -234,14 +238,14 @@ fn main() {
         write_stderr("error: Kense index.html must link KStack to https://kense-labs.github.io/kstack-docs/README.zh-CN.html\n");
         exit(1);
     }
-    if !str_contains(home_zh, "kense-eco-foundation") || !str_contains(home_zh, "https://kense-labs.github.io/kboot/README.zh-CN.html") || !str_contains(home_zh, "class=\"kense-eco-core\" href=\"https://kense-labs.github.io/kfik/\"") || !str_contains(home_zh, "id=\"products-kboot\"") || !str_contains(home_zh, "data-kense-solid=\"kboot\"") || !str_contains(home_zh, "id=\"products-k3s\"") || !str_contains(home_zh, "data-kense-solid=\"k3s\"") || !str_contains(home_zh, "https://github.com/kense-labs/k3s") || !str_contains(home_zh, "产品应用") || !str_contains(home_zh, "基础设施") || !str_contains(home_zh, "工程底座") {
-        write_stderr("error: Kense index.html missing aligned 3-layer nav/products/architecture or KBoot solid\n");
+    if !str_contains(home_zh, "kense-eco-foundation") || !str_contains(home_zh, "kense-eco-more") || !str_contains(home_zh, "https://kense-labs.github.io/kboot/README.zh-CN.html") || !str_contains(home_zh, "https://kense-labs.github.io/kfik/README.zh-CN.html") || !str_contains(home_zh, "id=\"products-kboot\"") || !str_contains(home_zh, "data-kense-solid=\"kboot\"") || !str_contains(home_zh, "id=\"products-k3s\"") || !str_contains(home_zh, "data-kense-solid=\"k3s\"") || !str_contains(home_zh, "https://kense-labs.github.io/k3s/README.zh-CN.html") || !str_contains(home_zh, "产品应用") || !str_contains(home_zh, "基础设施") || !str_contains(home_zh, "工程底座") {
+        write_stderr("error: Kense index.html missing aligned 3-layer nav/products/architecture or KBoot/K3s/Kfik links\n");
         exit(1);
     }
 
     var home_en: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "en/index.html"), home_en);
-    if !str_contains(home_en, "lang=\"en\"") || !str_contains(home_en, "data-kense-nav-cluster") || !str_contains(home_en, "kense-mega-products") || !str_contains(home_en, "href=\"/en/store/\"") || !str_contains(home_en, "href=\"/en/#capabilities\"") || !str_contains(home_en, "href=\"/en/#architecture\"") || !str_contains(home_en, "id=\"products-kcode\"") || !str_contains(home_en, "data-kense-solid=\"kcode\"") || !str_contains(home_en, "https://github.com/kense-labs/kcode") || !str_contains(home_en, "id=\"products-kact\"") || !str_contains(home_en, "data-kense-solid=\"kact\"") || !str_contains(home_en, "https://kense-labs.github.io/kact/en/") || !str_contains(home_en, "id=\"products-kboot\"") || !str_contains(home_en, "data-kense-solid=\"kboot\"") || !str_contains(home_en, "id=\"products-k3s\"") || !str_contains(home_en, "data-kense-solid=\"k3s\"") || !str_contains(home_en, "https://github.com/kense-labs/k3s") || !str_contains(home_en, "Applications") || !str_contains(home_en, "Infrastructure") || !str_contains(home_en, "Engineering Foundation") || str_contains(home_en, "kense-mega-head") || !str_contains(home_en, "https://kense-labs.github.io/kstack-docs/") || !str_contains(home_en, "kense-eco-foundation") || !str_contains(home_en, "https://kense-labs.github.io/kboot/") || !str_contains(home_en, "class=\"kense-eco-core\" href=\"https://kense-labs.github.io/kfik/\"") || str_contains(home_en, "href=\"/en/#products-kstack\"") || str_contains(home_en, "id=\"start\"") || str_contains(home_en, "href=\"/en/#start\"") || str_contains(home_en, "id=\"principles\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
+    if !str_contains(home_en, "lang=\"en\"") || !str_contains(home_en, "data-kense-nav-cluster") || !str_contains(home_en, "kense-mega-products") || !str_contains(home_en, "href=\"/en/store/\"") || !str_contains(home_en, "href=\"/en/#capabilities\"") || !str_contains(home_en, "href=\"/en/#architecture\"") || !str_contains(home_en, "id=\"products-kstudio\"") || !str_contains(home_en, "data-kense-solid=\"studio\"") || !str_contains(home_en, "id=\"products-ktrade\"") || !str_contains(home_en, "https://kense-labs.github.io/ktrade/?lang=en") || !str_contains(home_en, "id=\"products-kact\"") || !str_contains(home_en, "data-kense-solid=\"kact\"") || !str_contains(home_en, "https://kense-labs.github.io/kact/en/") || !str_contains(home_en, "id=\"products-kboot\"") || !str_contains(home_en, "data-kense-solid=\"kboot\"") || !str_contains(home_en, "id=\"products-k3s\"") || !str_contains(home_en, "data-kense-solid=\"k3s\"") || !str_contains(home_en, "https://kense-labs.github.io/k3s/") || !str_contains(home_en, "Applications") || !str_contains(home_en, "Infrastructure") || !str_contains(home_en, "Engineering Foundation") || str_contains(home_en, "kense-mega-head") || !str_contains(home_en, "https://kense-labs.github.io/kstack-docs/") || !str_contains(home_en, "kense-eco-foundation") || !str_contains(home_en, "kense-eco-more") || !str_contains(home_en, "https://kense-labs.github.io/kboot/") || !str_contains(home_en, "https://kense-labs.github.io/kfik/") || str_contains(home_en, "href=\"/en/#products-kstack\"") || str_contains(home_en, "id=\"start\"") || str_contains(home_en, "href=\"/en/#start\"") || str_contains(home_en, "id=\"principles\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
         write_stderr("error: Kense en/index.html failed clean navigation checks\n");
         exit(1);
     }
@@ -419,8 +423,12 @@ fn main() {
         write_stderr("error: dist-kui/index.html missing flagship story or /KUI base markers\n");
         exit(1);
     }
-    if str_contains(cover_zh, "id=\"cover-guide\"") || str_contains(cover_zh, "data-kense-nav-cluster") || str_contains(cover_zh, "kense-mega-products") || str_contains(cover_zh, "kense-mega-developers") || str_contains(cover_zh, "data-kense-menu-toggle=") {
-        write_stderr("error: dist-kui/index.html contains removed cover-guide or topbar center navigation\n");
+    if str_contains(cover_zh, "id=\"cover-guide\"") || str_contains(cover_zh, "kense-mega-developers") {
+        write_stderr("error: dist-kui/index.html contains removed cover-guide or legacy developers menu\n");
+        exit(1);
+    }
+    if !str_contains(cover_zh, "data-kense-nav-cluster") || !str_contains(cover_zh, "kense-mega-products") || !str_contains(cover_zh, "footer-company-shell") {
+        write_stderr("error: dist-kui/index.html missing unified Kense topnav mega-menu or footer\n");
         exit(1);
     }
     if !str_contains(cover_zh, "id=\"k-btt-fab\"") || !str_contains(cover_zh, "k-btt-ring-fill") {
@@ -434,8 +442,8 @@ fn main() {
         write_stderr("error: dist-kui/components/button/index.html missing expected preview controls or /KUI story base\n");
         exit(1);
     }
-    if str_contains(btn_zh, "data-kense-nav-cluster") || str_contains(btn_zh, "kense-mega-products") || !str_contains(btn_zh, "id=\"k-btt-fab\"") {
-        write_stderr("error: dist-kui/components/button/index.html failed topbar cleanup or back-to-top FAB check\n");
+    if !str_contains(btn_zh, "data-kense-nav-cluster") || !str_contains(btn_zh, "kense-mega-products") || !str_contains(btn_zh, "footer-company-shell") || !str_contains(btn_zh, "id=\"k-btt-fab\"") {
+        write_stderr("error: dist-kui/components/button/index.html missing unified Kense nav, footer, or back-to-top FAB\n");
         exit(1);
     }
 

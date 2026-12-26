@@ -569,6 +569,61 @@ html[lang^="en"] .kense-home {
 }
 
 :is(
+    [data-domain="kstore"],
+    [data-belt-item="kstore"],
+    [data-hint-domain="kstore"],
+    [data-pop-domain="kstore"]
+  ) {
+  --domain-bg: #e8f0ff;
+  --domain-ink: #1e3a8a;
+  --domain-rim: #2563eb;
+}
+
+:is(
+    [data-domain="ktrade"],
+    [data-belt-item="ktrade"],
+    [data-hint-domain="ktrade"],
+    [data-pop-domain="ktrade"]
+  ) {
+  --domain-bg: #e6f5ee;
+  --domain-ink: #064e3b;
+  --domain-rim: #059669;
+}
+
+:is(
+    [data-domain="kx"],
+    [data-belt-item="kx"],
+    [data-hint-domain="kx"],
+    [data-pop-domain="kx"]
+  ) {
+  --domain-bg: #f3e8ff;
+  --domain-ink: #4c1d95;
+  --domain-rim: #7c3aed;
+}
+
+:is(
+    [data-domain="kfs"],
+    [data-belt-item="kfs"],
+    [data-hint-domain="kfs"],
+    [data-pop-domain="kfs"]
+  ) {
+  --domain-bg: #eff6ff;
+  --domain-ink: #1e3a8a;
+  --domain-rim: #2563eb;
+}
+
+:is(
+    [data-domain="kmq"],
+    [data-belt-item="kmq"],
+    [data-hint-domain="kmq"],
+    [data-pop-domain="kmq"]
+  ) {
+  --domain-bg: #f5f3ff;
+  --domain-ink: #4c1d95;
+  --domain-rim: #7c3aed;
+}
+
+:is(
     [data-domain="kfik"],
     [data-belt-item="kfik"],
     [data-hint-domain="kfik"],
@@ -739,6 +794,66 @@ html[data-theme="dark"]
   --domain-bg: #112c29;
   --domain-ink: #88eedf;
   --domain-rim: #2dd4bf;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="kstore"],
+    [data-belt-item="kstore"],
+    [data-hint-domain="kstore"],
+    [data-pop-domain="kstore"]
+  ) {
+  --domain-bg: #132245;
+  --domain-ink: #bfdbfe;
+  --domain-rim: #60a5fa;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="ktrade"],
+    [data-belt-item="ktrade"],
+    [data-hint-domain="ktrade"],
+    [data-pop-domain="ktrade"]
+  ) {
+  --domain-bg: #0f2920;
+  --domain-ink: #a7f3d0;
+  --domain-rim: #34d399;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="kx"],
+    [data-belt-item="kx"],
+    [data-hint-domain="kx"],
+    [data-pop-domain="kx"]
+  ) {
+  --domain-bg: #24163d;
+  --domain-ink: #ddd6fe;
+  --domain-rim: #a78bfa;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="kfs"],
+    [data-belt-item="kfs"],
+    [data-hint-domain="kfs"],
+    [data-pop-domain="kfs"]
+  ) {
+  --domain-bg: #132245;
+  --domain-ink: #bfdbfe;
+  --domain-rim: #60a5fa;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="kmq"],
+    [data-belt-item="kmq"],
+    [data-hint-domain="kmq"],
+    [data-pop-domain="kmq"]
+  ) {
+  --domain-bg: #24163d;
+  --domain-ink: #ddd6fe;
+  --domain-rim: #a78bfa;
 }
 
 html[data-theme="dark"]
@@ -3516,4 +3631,134 @@ html[data-theme="dark"] .footer-company-legal {
   font-weight: 620;
   letter-spacing: -0.02em;
   color: var(--ink);
+}
+
+/* Extended Ecosystem Directory (porcelain plinth grid inside #products) */
+.kense-eco-more {
+  margin-top: clamp(56px, 7vw, 96px);
+  padding-top: clamp(40px, 5vw, 64px);
+  border-top: 1px solid var(--hairline);
+}
+
+.kense-eco-more-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 24px;
+}
+
+.kense-eco-more-head h3 {
+  margin: 0;
+  font-size: clamp(1.22rem, 2vw, 1.52rem);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+}
+
+.kense-eco-more-head p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+.kense-eco-more-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.kense-eco-more-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+  background: #f6f6f5;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease;
+}
+
+html[data-theme="dark"] .kense-eco-more-card {
+  background: #15171b;
+  border-color: rgb(255 255 255 / 0.08);
+}
+
+@media (hover: hover) {
+  .kense-eco-more-card:hover {
+    opacity: 1;
+    transform: translateY(-2px);
+    background: #f0f0ee;
+    border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  html[data-theme="dark"] .kense-eco-more-card:hover {
+    background: #1b1e24;
+    border-color: rgb(255 255 255 / 0.18);
+  }
+}
+
+.kense-eco-more-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.kense-eco-more-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1rem;
+  font-weight: 620;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+}
+
+.kense-eco-more-tag {
+  font: 500 11px/1.2 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.kense-eco-more-card p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.62;
+  color: var(--text-secondary);
+}
+
+.kense-eco-more-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 500 0.78rem/1.3 var(--mono);
+  color: var(--muted);
+}
+
+.kense-eco-more-foot a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.kense-eco-more-foot a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 980px) {
+  .kense-eco-more-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .kense-eco-more-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
