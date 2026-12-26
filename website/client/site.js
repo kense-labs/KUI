@@ -6,6 +6,7 @@ import { initKenseGuide, initCompanyAmbient } from "./company_fx.js";
 import { initKgameFx } from "./kgame_fx.js";
 import { initCoverAffectUi } from "./cover_fx.js";
 import { initCompanyNav, initCompanyIntro, initCoverIntro } from "./intro_nav.js";
+import { initStoreFx } from "./store_fx.js";
 
 function getSiteBase() {
   return (document.querySelector('meta[name="kui-base"]')?.content || "").replace(/\/+$/, "");
@@ -2161,6 +2162,11 @@ export default function init() {
   // KGame page
   if (document.querySelector(".kgame-page") || document.querySelector("[data-kgame-aurora]") || document.querySelector("[data-kgame-factory]") || document.querySelector("[data-kgame-showcase]")) {
     initKgameFx();
+  }
+
+  // Kense App Store page
+  if (document.querySelector(".kense-store-page")) {
+    initStoreFx();
   }
 
   syncAllPreviewIframes();

@@ -1,0 +1,3284 @@
+{
+  "schema": "kense-store.catalog.v1",
+  "repository": "https://github.com/kense-labs/kstore",
+  "protocol": "kense-os.kap.v1",
+  "stats": {
+    "totalApps": 16,
+    "totalCategories": 8,
+    "totalActions": 23,
+    "totalConformanceCases": 30,
+    "totalFormalContracts": 56
+  },
+  "categories": [
+    {
+      "id": "office",
+      "icon": "briefcase",
+      "badgeColor": "blue",
+      "name": {
+        "zh": "办公",
+        "en": "Office"
+      },
+      "short": {
+        "zh": "文档纪要与表格计算",
+        "en": "Docs, briefs & sheets"
+      },
+      "description": {
+        "zh": "面向 KOffice 与日常协作的 AI Native 办公应用，支持会议纪要提炼、待办抽取与确定性表格公式求值。",
+        "en": "AI-Native productivity apps for KOffice and daily workflows: brief analysis, action extraction, and deterministic spreadsheet evaluation."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "games",
+      "icon": "gamepad",
+      "badgeColor": "violet",
+      "name": {
+        "zh": "游戏",
+        "en": "Games"
+      },
+      "short": {
+        "zh": "棋局引擎与规则推演",
+        "en": "Game engines & tabletop rules"
+      },
+      "description": {
+        "zh": "运行于 Kense OS 离线沙箱的确定性棋局分析、桌游骰子概率与交互式规则推演应用。",
+        "en": "Deterministic board evaluators, tabletop dice engines, and rule simulators running offline inside the Kense OS sandbox."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "tools",
+      "icon": "wrench",
+      "badgeColor": "cyan",
+      "name": {
+        "zh": "工具",
+        "en": "Tools"
+      },
+      "short": {
+        "zh": "文本处理与调度解析",
+        "en": "Text utilities & scheduling"
+      },
+      "description": {
+        "zh": "高频本地效率工具：文本编解码、规范化 Slug、Cron 调度表达式校验与人类可读解释。",
+        "en": "Everyday local-first utilities: text transforms, slug normalization, cron validation, and schedule inspection."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "finance",
+      "icon": "finance",
+      "badgeColor": "emerald",
+      "name": {
+        "zh": "金融",
+        "en": "Finance"
+      },
+      "short": {
+        "zh": "整数精算与量化风控",
+        "en": "Ledger math & quant risk"
+      },
+      "description": {
+        "zh": "面向 KTrade 与财务智能体的高精度金融计算应用，采用定点数整数精算与形式化边界校验，杜绝浮点漂移。",
+        "en": "Precision financial computation for KTrade and finance agents using integer-cent arithmetic and formally verified bounds."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "dev",
+      "icon": "code",
+      "badgeColor": "indigo",
+      "name": {
+        "zh": "研发",
+        "en": "Developer"
+      },
+      "short": {
+        "zh": "代码协议与发布门禁",
+        "en": "JSON tooling & release gates"
+      },
+      "description": {
+        "zh": "为 KHub、KPM 与工程智能体打造的研发工具：严格 JSON 校验压缩、SemVer 2.0.0 版本门禁与发布规划。",
+        "en": "Developer tools built for KHub, KPM, and coding agents: strict JSON validation, canonical minification, and SemVer 2.0.0 gates."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "ai",
+      "icon": "sparkles",
+      "badgeColor": "amber",
+      "name": {
+        "zh": "智能体",
+        "en": "AI & Agents"
+      },
+      "short": {
+        "zh": "提示词审计与 KAP 质检",
+        "en": "Prompt linting & KAP checks"
+      },
+      "description": {
+        "zh": "服务 KAgent 与 AI 编排工作流的元工具：提示词模板变量审计、Token 预算估算与 KAP v1 协议合规质检。",
+        "en": "Meta-tools for KAgent and agent workflows: prompt variable linting, token budgeting, and KAP v1 contract inspection."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "data",
+      "icon": "chart",
+      "badgeColor": "teal",
+      "name": {
+        "zh": "数据",
+        "en": "Data"
+      },
+      "short": {
+        "zh": "结构剖析与统计分析",
+        "en": "CSV profiling & statistics"
+      },
+      "description": {
+        "zh": "本地离线数据剖析与描述统计工具，用于 CSV 结构识别、行列计数、均值分位数与 Z-Score 异常检测。",
+        "en": "Offline data profiling and descriptive statistics: CSV shape inspection, summary stats, and Z-score anomaly checks."
+      },
+      "appCount": 2
+    },
+    {
+      "id": "security",
+      "icon": "shield",
+      "badgeColor": "rose",
+      "name": {
+        "zh": "安全",
+        "en": "Security"
+      },
+      "short": {
+        "zh": "摘要校验与网段守卫",
+        "en": "Digest checks & CIDR guards"
+      },
+      "description": {
+        "zh": "零外网依赖的安全合规核验应用：SHA-256 摘要格式核验、口令强度评估与 IPv4 CIDR 策略归属判定。",
+        "en": "Offline security verification apps: SHA-256 digest format validation, password policy scoring, and IPv4 CIDR membership checks."
+      },
+      "appCount": 2
+    }
+  ],
+  "apps": [
+    {
+      "id": "brief-kit",
+      "version": "1.0.0",
+      "category": "office",
+      "path": "apps/office/brief-kit",
+      "sourcePath": "apps/office/brief-kit/src/main.k",
+      "name": {
+        "zh": "公文与纪要摘要",
+        "en": "Brief Kit"
+      },
+      "tagline": {
+        "zh": "离线解析会议纪要字数、阅读时长并提取待办行动项",
+        "en": "Offline meeting brief stats and deterministic action-item extraction"
+      },
+      "description": {
+        "zh": "面向 KOffice 与办公智能体的纯 K 离线 KAP 应用。快速统计公文字符、词数、行数与预估阅读分钟数，并按规范解析 `- [ ]` 与 `TODO:` 待办行动项，全程零外网调用、零文档外泄。",
+        "en": "Pure-K offline KAP app for KOffice and productivity agents. Computes exact rune/word/line metrics, reading time, and extracts `- [ ]` / `TODO:` action items with zero network access."
+      },
+      "icon": "file-text",
+      "featured": true,
+      "subsystem": "KOffice · Kense OS",
+      "tags": [
+        "markdown",
+        "meeting",
+        "todo",
+        "koffice"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 160,
+        "contracts": {
+          "requires": 1,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 3
+        }
+      },
+      "actions": [
+        {
+          "id": "office.word_stats",
+          "title": "Compute brief word and reading stats",
+          "description": "Count UTF-8 characters, whitespace-separated words, lines, and estimated reading minutes at 200 WPM.",
+          "kind": "query",
+          "input": "schemas/text_input.json",
+          "output": "schemas/word_stats_output.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "text": "Kense OS roadmap review\nShip KAP v1 store"
+              },
+              "output": {
+                "chars": 41,
+                "words": 8,
+                "lines": 2,
+                "readMinutes": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "office.extract_actions",
+          "title": "Extract TODO and checklist action items",
+          "description": "Scan lines starting with `- [ ] ` or `TODO:` and return normalized newline-delimited action items.",
+          "kind": "query",
+          "input": "schemas/text_input.json",
+          "output": "schemas/actions_output.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "text": "# Sync\n- [ ] Publish kstore\nTODO: Verify KAP signatures\nDone"
+              },
+              "output": {
+                "count": 2,
+                "items": "Publish kstore\nVerify KAP signatures"
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "brief-metrics",
+          "name": "Document word & reading metrics",
+          "gui": "Console > Brief Metrics",
+          "actions": [
+            "office.word_stats"
+          ],
+          "tests": [
+            "brief.stats.basic"
+          ]
+        },
+        {
+          "id": "action-extract",
+          "name": "Meeting action item extraction",
+          "gui": "Console > Extract Actions",
+          "actions": [
+            "office.extract_actions"
+          ],
+          "tests": [
+            "brief.actions.basic"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/text_input.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/word_stats_output.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "chars": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "words": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lines": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "readMinutes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "chars",
+            "words",
+            "lines",
+            "readMinutes"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/actions_output.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "items": {
+              "type": "string",
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "count",
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "brief.stats.basic",
+          "action": "office.word_stats",
+          "input": {
+            "text": "Kense OS roadmap review\nShip KAP v1 store"
+          },
+          "output": {
+            "chars": 41,
+            "words": 8,
+            "lines": 2,
+            "readMinutes": 1
+          }
+        },
+        {
+          "id": "brief.actions.basic",
+          "action": "office.extract_actions",
+          "input": {
+            "text": "# Sync\n- [ ] Publish kstore\nTODO: Verify KAP signatures\nDone"
+          },
+          "output": {
+            "count": 2,
+            "items": "Publish kstore\nVerify KAP signatures"
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Brief Kit\n\nAnalyze meeting notes and documents offline inside Kense OS. Compute character/word/line metrics (`office.word_stats`) or extract checklist and `TODO:` action items (`office.extract_actions`).",
+        "agent": "# Brief Kit (Agent Guide)\n\nCall `office.word_stats` or `office.extract_actions` with `{\"text\":\"...\"}` (UTF-8, max 16,384 bytes). Both actions are pure, synchronous, offline queries safe to retry."
+      }
+    },
+    {
+      "id": "sheet-calc",
+      "version": "1.0.0",
+      "category": "office",
+      "path": "apps/office/sheet-calc",
+      "sourcePath": "apps/office/sheet-calc/src/main.k",
+      "name": {
+        "zh": "表格公式求值",
+        "en": "Sheet Calc"
+      },
+      "tagline": {
+        "zh": "确定性整数表格聚合与基点税额精算引擎",
+        "en": "Deterministic integer column aggregates and basis-point tax math"
+      },
+      "description": {
+        "zh": "为电子表格与报销审批流程设计的确定性离线求值器：提供列统计（计数、求和、最小、最大、整除均值）以及基于整数分与基点的税额合计，通过 K 原生证明器验证边界不溢出。",
+        "en": "Deterministic spreadsheet evaluator for KOffice and approval agents. Computes integer series aggregates and basis-point tax totals with formally proved non-negative and upper bounds."
+      },
+      "icon": "table",
+      "featured": false,
+      "subsystem": "KOffice · Kense OS",
+      "tags": [
+        "spreadsheet",
+        "formula",
+        "invoice",
+        "tax"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 166,
+        "contracts": {
+          "requires": 1,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 3
+        }
+      },
+      "actions": [
+        {
+          "id": "sheet.aggregate",
+          "title": "Aggregate comma-separated integers",
+          "description": "Compute count, sum, min, max, and integer mean over a comma-separated list of integers.",
+          "kind": "query",
+          "input": "schemas/aggregate_in.json",
+          "output": "schemas/aggregate_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "values": "10, 20, 30, 40"
+              },
+              "output": {
+                "count": 4,
+                "sum": 100,
+                "min": 10,
+                "max": 40,
+                "avgInt": 25
+              }
+            }
+          ]
+        },
+        {
+          "id": "sheet.tax_total",
+          "title": "Compute exact basis-point tax and total",
+          "description": "Calculate half-up rounded tax in integer cents from subtotalCents and taxBps (0..10000).",
+          "kind": "query",
+          "input": "schemas/tax_in.json",
+          "output": "schemas/tax_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "subtotalCents": 10000,
+                "taxBps": 1300
+              },
+              "output": {
+                "taxCents": 1300,
+                "totalCents": 11300
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "col-agg",
+          "name": "Column integer aggregates",
+          "gui": "Console > Aggregate",
+          "actions": [
+            "sheet.aggregate"
+          ],
+          "tests": [
+            "sheet.agg.basic"
+          ]
+        },
+        {
+          "id": "tax-calc",
+          "name": "Basis-point tax calculation",
+          "gui": "Console > Tax Total",
+          "actions": [
+            "sheet.tax_total"
+          ],
+          "tests": [
+            "sheet.tax.vat13"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/aggregate_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "string",
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/aggregate_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sum": {
+              "type": "integer"
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "avgInt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "count",
+            "sum",
+            "min",
+            "max",
+            "avgInt"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/tax_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "subtotalCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000000000
+            },
+            "taxBps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            }
+          },
+          "required": [
+            "subtotalCents",
+            "taxBps"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/tax_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "taxCents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "totalCents": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "taxCents",
+            "totalCents"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "sheet.agg.basic",
+          "action": "sheet.aggregate",
+          "input": {
+            "values": "10, 20, 30, 40"
+          },
+          "output": {
+            "count": 4,
+            "sum": 100,
+            "min": 10,
+            "max": 40,
+            "avgInt": 25
+          }
+        },
+        {
+          "id": "sheet.tax.vat13",
+          "action": "sheet.tax_total",
+          "input": {
+            "subtotalCents": 10000,
+            "taxBps": 1300
+          },
+          "output": {
+            "taxCents": 1300,
+            "totalCents": 11300
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Sheet Calc\n\nEvaluate integer spreadsheet ranges (`sheet.aggregate`) and exact basis-point invoice taxes (`sheet.tax_total`) offline.",
+        "agent": "# Sheet Calc (Agent Guide)\n\nPass comma-separated integers to `sheet.aggregate` or integer cents + basis points (e.g. `1300` for 13%) to `sheet.tax_total`. Zero floating-point error."
+      }
+    },
+    {
+      "id": "chess-eval",
+      "version": "1.0.0",
+      "category": "games",
+      "path": "apps/games/chess-eval",
+      "sourcePath": "apps/games/chess-eval/src/main.k",
+      "name": {
+        "zh": "棋局引擎与评分",
+        "en": "Chess Eval"
+      },
+      "tagline": {
+        "zh": "严格校验国际象棋 FEN 局面并计算百分兵子力平衡",
+        "en": "Strict chess FEN board validator and centipawn material evaluator"
+      },
+      "description": {
+        "zh": "为游戏智能体与对弈工具打造的纯 K 局面评分模块。严格验证 8×8 棋盘结构与双王合法性，输出黑白双方百分兵子力分值、子力差及当前行棋方。",
+        "en": "Pure-K chess FEN parser and material balance evaluator for game agents. Validates exact 8x8 rank/file geometry, single kings per side, and centipawn material balance."
+      },
+      "icon": "chess",
+      "featured": true,
+      "subsystem": "KX · Kense OS",
+      "tags": [
+        "chess",
+        "fen",
+        "board-game",
+        "evaluator"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 152,
+        "contracts": {
+          "requires": 0,
+          "ensures": 1,
+          "invariant": 0,
+          "total": 1
+        }
+      },
+      "actions": [
+        {
+          "id": "chess.material",
+          "title": "Evaluate FEN board validity and centipawn material",
+          "description": "Validate an 8x8 FEN placement and side-to-move, returning whiteScore, blackScore, and balance in centipawns.",
+          "kind": "query",
+          "input": "schemas/fen_in.json",
+          "output": "schemas/material_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+              },
+              "output": {
+                "valid": true,
+                "whiteScore": 4000,
+                "blackScore": 4000,
+                "balance": 0,
+                "sideToMove": "white"
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "fen-material",
+          "name": "FEN validation & centipawn scoring",
+          "gui": "Console > Evaluate FEN",
+          "actions": [
+            "chess.material"
+          ],
+          "tests": [
+            "chess.startpos",
+            "chess.white_up_queen"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/fen_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "fen": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "fen"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/material_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "whiteScore": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "blackScore": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "balance": {
+              "type": "integer"
+            },
+            "sideToMove": {
+              "type": "string",
+              "maxLength": 16
+            }
+          },
+          "required": [
+            "valid",
+            "whiteScore",
+            "blackScore",
+            "balance",
+            "sideToMove"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "chess.startpos",
+          "action": "chess.material",
+          "input": {
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+          },
+          "output": {
+            "valid": true,
+            "whiteScore": 4000,
+            "blackScore": 4000,
+            "balance": 0,
+            "sideToMove": "white"
+          }
+        },
+        {
+          "id": "chess.white_up_queen",
+          "action": "chess.material",
+          "input": {
+            "fen": "4k3/8/8/8/8/8/4Q3/4K3 b - - 0 1"
+          },
+          "output": {
+            "valid": true,
+            "whiteScore": 900,
+            "blackScore": 0,
+            "balance": 900,
+            "sideToMove": "black"
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Chess Eval\n\nPaste a standard FEN string to verify board legality and calculate exact centipawn material balance (P=100, N=320, B=330, R=500, Q=900).",
+        "agent": "# Chess Eval (Agent Guide)\n\nInvoke `chess.material` with `{\"fen\":\"...\"}` before planning tactical moves. Invalid board ranks or missing kings return `valid: false` cleanly."
+      }
+    },
+    {
+      "id": "dice-forge",
+      "version": "1.0.0",
+      "category": "games",
+      "path": "apps/games/dice-forge",
+      "sourcePath": "apps/games/dice-forge/src/main.k",
+      "name": {
+        "zh": "桌游与规则引擎",
+        "en": "Dice Forge"
+      },
+      "tagline": {
+        "zh": "可重放种子驱动的 TRPG 多面骰与区间校验引擎",
+        "en": "Replayable seeded tabletop RPG dice roller with proved bounds"
+      },
+      "description": {
+        "zh": "面向桌面角色扮演游戏（TRPG）与 AI 主持人（GM Agent）的可重放骰子引擎。显式传入种子即可得到完全可复现的投掷结果、理论上下界与下一状态种子。",
+        "en": "Deterministic tabletop dice engine for RPG campaigns and GM agents. Accepts explicit seeds so every roll is replayable and verifiable with proved min/max bounds."
+      },
+      "icon": "dice",
+      "featured": false,
+      "subsystem": "KX · Kense OS",
+      "tags": [
+        "rpg",
+        "tabletop",
+        "rng",
+        "deterministic"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 137,
+        "contracts": {
+          "requires": 2,
+          "ensures": 3,
+          "invariant": 0,
+          "total": 5
+        }
+      },
+      "actions": [
+        {
+          "id": "dice.roll",
+          "title": "Roll NdM+K deterministically from seed",
+          "description": "Roll `count` dice of `sides` faces plus `modifier` using a deterministic integer LCG from `seed`.",
+          "kind": "query",
+          "input": "schemas/roll_in.json",
+          "output": "schemas/roll_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "count": 2,
+                "sides": 6,
+                "modifier": 3,
+                "seed": 42
+              },
+              "output": {
+                "total": 7,
+                "minPossible": 5,
+                "maxPossible": 15,
+                "seedNext": 1310387594
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "seeded-roll",
+          "name": "Deterministic NdM+K roll",
+          "gui": "Console > Roll Dice",
+          "actions": [
+            "dice.roll"
+          ],
+          "tests": [
+            "dice.2d6_plus_3"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/roll_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "sides": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 1000
+            },
+            "modifier": {
+              "type": "integer",
+              "minimum": -1000,
+              "maximum": 1000
+            },
+            "seed": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483646
+            }
+          },
+          "required": [
+            "count",
+            "sides",
+            "modifier",
+            "seed"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/roll_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "total": {
+              "type": "integer"
+            },
+            "minPossible": {
+              "type": "integer"
+            },
+            "maxPossible": {
+              "type": "integer"
+            },
+            "seedNext": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "total",
+            "minPossible",
+            "maxPossible",
+            "seedNext"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "dice.2d6_plus_3",
+          "action": "dice.roll",
+          "input": {
+            "count": 2,
+            "sides": 6,
+            "modifier": 3,
+            "seed": 42
+          },
+          "output": {
+            "total": 7,
+            "minPossible": 5,
+            "maxPossible": 15,
+            "seedNext": 1310387594
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Dice Forge\n\nRoll tabletop dice (`count` d `sides` + `modifier`) with an explicit integer `seed` for auditable, replayable campaign outcomes.",
+        "agent": "# Dice Forge (Agent Guide)\n\nCall `dice.roll` with `{count, sides, modifier, seed}`. Chain `seedNext` into the next turn's `seed` for deterministic multi-turn play."
+      }
+    },
+    {
+      "id": "cron-pulse",
+      "version": "1.0.0",
+      "category": "tools",
+      "path": "apps/tools/cron-pulse",
+      "sourcePath": "apps/tools/cron-pulse/src/main.k",
+      "name": {
+        "zh": "调度表达式解析",
+        "en": "Cron Pulse"
+      },
+      "tagline": {
+        "zh": "严格校验 5 字段标准 Cron 调度表达式与字段边界",
+        "en": "Strict 5-field cron schedule syntax and bounds validator"
+      },
+      "description": {
+        "zh": "在提交定时任务或自动化策略前离线校验标准 5 字段 Cron 表达式（分/时/日/月/周），支持列表、范围与步长，并用形式化契约保证各字段区间边界准确。",
+        "en": "Offline validator for standard 5-field cron schedules supporting wildcards, ranges, lists, and step values with formally verified field bounds."
+      },
+      "icon": "clock",
+      "featured": false,
+      "subsystem": "KAct · Kense OS",
+      "tags": [
+        "cron",
+        "schedule",
+        "automation",
+        "parser"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 196,
+        "contracts": {
+          "requires": 3,
+          "ensures": 3,
+          "invariant": 0,
+          "total": 6
+        }
+      },
+      "actions": [
+        {
+          "id": "cron.validate",
+          "title": "Validate a 5-field cron expression",
+          "description": "Verify field count, syntax, and numeric ranges for minute, hour, day-of-month, month, and day-of-week.",
+          "kind": "query",
+          "input": "schemas/cron_in.json",
+          "output": "schemas/cron_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "expr": "*/5 9-18 * * 1-5"
+              },
+              "output": {
+                "valid": true,
+                "fields": 5,
+                "isEveryMinute": false
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "cron-check",
+          "name": "Cron 5-field syntax validator",
+          "gui": "Console > Validate Cron",
+          "actions": [
+            "cron.validate"
+          ],
+          "tests": [
+            "cron.workdays",
+            "cron.invalid_hour"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/cron_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "expr": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "expr"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/cron_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "fields": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "isEveryMinute": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "valid",
+            "fields",
+            "isEveryMinute"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "cron.workdays",
+          "action": "cron.validate",
+          "input": {
+            "expr": "*/5 9-18 * * 1-5"
+          },
+          "output": {
+            "valid": true,
+            "fields": 5,
+            "isEveryMinute": false
+          }
+        },
+        {
+          "id": "cron.invalid_hour",
+          "action": "cron.validate",
+          "input": {
+            "expr": "0 25 * * *"
+          },
+          "output": {
+            "valid": false,
+            "fields": 5,
+            "isEveryMinute": false
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Cron Pulse\n\nCheck standard 5-field cron expressions (`minute hour dom month dow`) before scheduling recurring automations.",
+        "agent": "# Cron Pulse (Agent Guide)\n\nAlways call `cron.validate` before registering a recurring job. Rejects out-of-range fields such as hour `25` or minute `60`."
+      }
+    },
+    {
+      "id": "text-craft",
+      "version": "1.0.0",
+      "category": "tools",
+      "path": "apps/tools/text-craft",
+      "sourcePath": "apps/tools/text-craft/src/main.k",
+      "name": {
+        "zh": "文本编解码工坊",
+        "en": "Text Craft"
+      },
+      "tagline": {
+        "zh": "KAP v1 标准参考文本工具：ASCII 大写转换与 URL Slug 规范化",
+        "en": "Canonical KAP v1 text utility: ASCII uppercase & URL slugifier"
+      },
+      "description": {
+        "zh": "延续 Kense OS 官方 KAP 示例的高频文本处理工具。在零权限离线 KNix 进程中完成 ASCII 大写转换与语义化短横线 Slug 规范化，保证 UTF-8 安全与幂等性。",
+        "en": "Reference pure-K text utility extending Kense OS's canonical KAP example with ASCII uppercase and deterministic kebab-case URL slug normalization."
+      },
+      "icon": "type",
+      "featured": true,
+      "subsystem": "Kense OS Core",
+      "tags": [
+        "text",
+        "slug",
+        "uppercase",
+        "kap-reference"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 132,
+        "contracts": {
+          "requires": 0,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 2
+        }
+      },
+      "actions": [
+        {
+          "id": "text.upper",
+          "title": "Uppercase ASCII letters",
+          "description": "Convert ASCII a-z to A-Z while preserving all other UTF-8 characters.",
+          "kind": "query",
+          "input": "schemas/text.json",
+          "output": "schemas/text.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "text": "hello kense"
+              },
+              "output": {
+                "text": "HELLO KENSE"
+              }
+            }
+          ]
+        },
+        {
+          "id": "text.slugify",
+          "title": "Normalize string into kebab-case slug",
+          "description": "Lowercase ASCII letters/digits and collapse non-alphanumeric separators into single hyphens.",
+          "kind": "query",
+          "input": "schemas/text.json",
+          "output": "schemas/slug.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "text": "Kense OS — AI Store v1!"
+              },
+              "output": {
+                "slug": "kense-os-ai-store-v1"
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "upper",
+          "name": "ASCII uppercase transform",
+          "gui": "Console > Uppercase",
+          "actions": [
+            "text.upper"
+          ],
+          "tests": [
+            "text.upper.basic"
+          ]
+        },
+        {
+          "id": "slug",
+          "name": "Kebab-case slug normalization",
+          "gui": "Console > Slugify",
+          "actions": [
+            "text.slugify"
+          ],
+          "tests": [
+            "text.slugify.basic"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/text.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/slug.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          "required": [
+            "slug"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "text.upper.basic",
+          "action": "text.upper",
+          "input": {
+            "text": "hello kense"
+          },
+          "output": {
+            "text": "HELLO KENSE"
+          }
+        },
+        {
+          "id": "text.slugify.basic",
+          "action": "text.slugify",
+          "input": {
+            "text": "Kense OS — AI Store v1!"
+          },
+          "output": {
+            "slug": "kense-os-ai-store-v1"
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Text Craft\n\nConvert ASCII text to uppercase (`text.upper`) or generate clean URL-safe slugs (`text.slugify`) offline.",
+        "agent": "# Text Craft (Agent Guide)\n\nUse `text.upper` or `text.slugify` with `{\"text\":\"...\"}` (up to 512 UTF-8 runes). Safe, idempotent, zero permissions."
+      }
+    },
+    {
+      "id": "ledger-math",
+      "version": "1.0.0",
+      "category": "finance",
+      "path": "apps/finance/ledger-math",
+      "sourcePath": "apps/finance/ledger-math/src/main.k",
+      "name": {
+        "zh": "复利与账务精算",
+        "en": "Ledger Math"
+      },
+      "tagline": {
+        "zh": "零浮点误差的整数分复利精算与分账守恒引擎",
+        "en": "Zero-float integer-cent compounding and cent-conserving bill split"
+      },
+      "description": {
+        "zh": "专为 KBill 账务对账与金融 Agent 打造的纯整数精算应用。采用分（cents）与基点（bps）进行半入复利计算与精确分账，由 K 证明器严格证明分账守恒恒等式 `base * parts + rem == total`。",
+        "en": "Exact fixed-point finance engine for KBill and finance agents. Computes integer-cent compounding and exact bill splits with K-proved cent conservation (`base * parts + rem == total`)."
+      },
+      "icon": "landmark",
+      "featured": true,
+      "subsystem": "KBill · KTrade",
+      "tags": [
+        "finance",
+        "compound",
+        "ledger",
+        "fixed-point"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 156,
+        "contracts": {
+          "requires": 4,
+          "ensures": 6,
+          "invariant": 0,
+          "total": 10
+        }
+      },
+      "actions": [
+        {
+          "id": "finance.compound",
+          "title": "Compute integer-cent compound interest",
+          "description": "Compound principalCents at rateBps per period over `periods` steps using half-up integer rounding.",
+          "kind": "query",
+          "input": "schemas/compound_in.json",
+          "output": "schemas/compound_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "principalCents": 100000,
+                "rateBps": 500,
+                "periods": 3
+              },
+              "output": {
+                "finalCents": 115763,
+                "interestCents": 15763
+              }
+            }
+          ]
+        },
+        {
+          "id": "finance.split_even",
+          "title": "Split integer cents with exact conservation",
+          "description": "Divide totalCents across `parts` shares with remainder accounted explicitly so zero cents are lost.",
+          "kind": "query",
+          "input": "schemas/split_in.json",
+          "output": "schemas/split_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "totalCents": 1000,
+                "parts": 3
+              },
+              "output": {
+                "baseCents": 333,
+                "remainderCents": 1,
+                "firstShareCents": 334
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "compound",
+          "name": "Fixed-point compound interest",
+          "gui": "Console > Compound",
+          "actions": [
+            "finance.compound"
+          ],
+          "tests": [
+            "finance.compound.5pct"
+          ]
+        },
+        {
+          "id": "split",
+          "name": "Exact cent-conserving split",
+          "gui": "Console > Split Even",
+          "actions": [
+            "finance.split_even"
+          ],
+          "tests": [
+            "finance.split.thirds"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/compound_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "principalCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000000000
+            },
+            "rateBps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5000
+            },
+            "periods": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            }
+          },
+          "required": [
+            "principalCents",
+            "rateBps",
+            "periods"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/compound_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "finalCents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "interestCents": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "finalCents",
+            "interestCents"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/split_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "totalCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000000
+            },
+            "parts": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            }
+          },
+          "required": [
+            "totalCents",
+            "parts"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/split_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "baseCents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "remainderCents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "firstShareCents": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "baseCents",
+            "remainderCents",
+            "firstShareCents"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "finance.compound.5pct",
+          "action": "finance.compound",
+          "input": {
+            "principalCents": 100000,
+            "rateBps": 500,
+            "periods": 3
+          },
+          "output": {
+            "finalCents": 115763,
+            "interestCents": 15763
+          }
+        },
+        {
+          "id": "finance.split.thirds",
+          "action": "finance.split_even",
+          "input": {
+            "totalCents": 1000,
+            "parts": 3
+          },
+          "output": {
+            "baseCents": 333,
+            "remainderCents": 1,
+            "firstShareCents": 334
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Ledger Math\n\nPerform audit-grade financial calculations in integer cents (`finance.compound`, `finance.split_even`) without IEEE-754 floating-point drift.",
+        "agent": "# Ledger Math (Agent Guide)\n\nPass currency in minor units (`principalCents`, `totalCents`) and rates in basis points (`500` = 5.00%). Guaranteed cent conservation."
+      }
+    },
+    {
+      "id": "risk-gauge",
+      "version": "1.0.0",
+      "category": "finance",
+      "path": "apps/finance/risk-gauge",
+      "sourcePath": "apps/finance/risk-gauge/src/main.k",
+      "name": {
+        "zh": "风控与仓位计算",
+        "en": "Risk Gauge"
+      },
+      "tagline": {
+        "zh": "面向 KTrade 的回撤基点预警与凯利公式仓位精算",
+        "en": "Drawdown breach detector and clamped Kelly sizing for KTrade"
+      },
+      "description": {
+        "zh": "服务 KTrade 与量化研究 Agent 的离线风控计算模块。实时衡量账户峰值到谷底的回撤基点并判定是否触发 10% 止损线，同时提供全凯利与半凯利安全仓位比例。",
+        "en": "Offline risk calculator for KTrade and quant agents. Measures peak-to-trough drawdown in basis points with 10% limit breach detection and clamped full/half Kelly sizing."
+      },
+      "icon": "trending-up",
+      "featured": false,
+      "subsystem": "KTrade · Kense OS",
+      "tags": [
+        "quant",
+        "kelly",
+        "drawdown",
+        "ktrade"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 138,
+        "contracts": {
+          "requires": 1,
+          "ensures": 3,
+          "invariant": 0,
+          "total": 4
+        }
+      },
+      "actions": [
+        {
+          "id": "risk.drawdown_bps",
+          "title": "Compute peak-to-trough drawdown in bps",
+          "description": "Return drawdown in basis points (0..10000) and whether the 10% (1000 bps) risk limit is breached.",
+          "kind": "query",
+          "input": "schemas/drawdown_in.json",
+          "output": "schemas/drawdown_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "peakCents": 100000,
+                "troughCents": 88000
+              },
+              "output": {
+                "drawdownBps": 1200,
+                "breachLimit": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "risk.kelly_bps",
+          "title": "Compute clamped Kelly & half-Kelly allocation",
+          "description": "Compute optimal Kelly fraction in bps from winProbBps (0..10000) and payoffBps (10000 = 1:1 odds).",
+          "kind": "query",
+          "input": "schemas/kelly_in.json",
+          "output": "schemas/kelly_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "winProbBps": 6000,
+                "payoffBps": 10000
+              },
+              "output": {
+                "kellyBps": 2000,
+                "halfKellyBps": 1000
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "dd-check",
+          "name": "Drawdown limit monitor",
+          "gui": "Console > Drawdown",
+          "actions": [
+            "risk.drawdown_bps"
+          ],
+          "tests": [
+            "risk.dd.breach"
+          ]
+        },
+        {
+          "id": "kelly-size",
+          "name": "Clamped Kelly position sizing",
+          "gui": "Console > Kelly Sizing",
+          "actions": [
+            "risk.kelly_bps"
+          ],
+          "tests": [
+            "risk.kelly.60pct"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/drawdown_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "peakCents": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000000000
+            },
+            "troughCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000000000
+            }
+          },
+          "required": [
+            "peakCents",
+            "troughCents"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/drawdown_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "drawdownBps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "breachLimit": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "drawdownBps",
+            "breachLimit"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/kelly_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "winProbBps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "payoffBps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "winProbBps",
+            "payoffBps"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/kelly_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "kellyBps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "halfKellyBps": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5000
+            }
+          },
+          "required": [
+            "kellyBps",
+            "halfKellyBps"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "risk.dd.breach",
+          "action": "risk.drawdown_bps",
+          "input": {
+            "peakCents": 100000,
+            "troughCents": 88000
+          },
+          "output": {
+            "drawdownBps": 1200,
+            "breachLimit": true
+          }
+        },
+        {
+          "id": "risk.kelly.60pct",
+          "action": "risk.kelly_bps",
+          "input": {
+            "winProbBps": 6000,
+            "payoffBps": 10000
+          },
+          "output": {
+            "kellyBps": 2000,
+            "halfKellyBps": 1000
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Risk Gauge\n\nEvaluate portfolio drawdown against a 10% risk ceiling (`risk.drawdown_bps`) and calculate bounded full/half Kelly fractions (`risk.kelly_bps`).",
+        "agent": "# Risk Gauge (Agent Guide)\n\nUse `risk.drawdown_bps` and `risk.kelly_bps` before sizing positions. Negative edge automatically clamps to `0` bps."
+      }
+    },
+    {
+      "id": "json-lens",
+      "version": "1.0.0",
+      "category": "dev",
+      "path": "apps/dev/json-lens",
+      "sourcePath": "apps/dev/json-lens/src/main.k",
+      "name": {
+        "zh": "JSON 结构校验器",
+        "en": "JSON Lens"
+      },
+      "tagline": {
+        "zh": "基于纯 K 解析器的 RFC 8259 严格语法校验与根类型探测",
+        "en": "Strict RFC 8259 JSON syntax validator and root kind detector"
+      },
+      "description": {
+        "zh": "为 KCode 与 CI 流水线提供的零依赖 JSON 校验器，拒绝尾逗号与畸形载荷，准确报告字节长度及根节点类型（object/array/string/number/boolean/null）。",
+        "en": "Zero-dependency RFC 8259 JSON validator for KCode and CI agents. Reports validity, payload byte size, and root value kind without executing untrusted code."
+      },
+      "icon": "braces",
+      "featured": true,
+      "subsystem": "KHub · KCode",
+      "tags": [
+        "json",
+        "rfc8259",
+        "validator",
+        "developer"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 126,
+        "contracts": {
+          "requires": 0,
+          "ensures": 1,
+          "invariant": 0,
+          "total": 1
+        }
+      },
+      "actions": [
+        {
+          "id": "json.validate",
+          "title": "Validate RFC 8259 JSON payload",
+          "description": "Parse a JSON string strictly and report valid status, byte count, and root JSON value kind.",
+          "kind": "query",
+          "input": "schemas/json_in.json",
+          "output": "schemas/json_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "payload": "{\"app\":\"kstore\",\"v\":1}"
+              },
+              "output": {
+                "valid": true,
+                "bytes": 22,
+                "rootKind": "object"
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "json-check",
+          "name": "Strict JSON syntax & root check",
+          "gui": "Console > Validate JSON",
+          "actions": [
+            "json.validate"
+          ],
+          "tests": [
+            "json.valid_obj",
+            "json.invalid_trailing"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/json_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "payload": {
+              "type": "string",
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/json_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rootKind": {
+              "type": "string",
+              "maxLength": 16
+            }
+          },
+          "required": [
+            "valid",
+            "bytes",
+            "rootKind"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "json.valid_obj",
+          "action": "json.validate",
+          "input": {
+            "payload": "{\"app\":\"kstore\",\"v\":1}"
+          },
+          "output": {
+            "valid": true,
+            "bytes": 22,
+            "rootKind": "object"
+          }
+        },
+        {
+          "id": "json.invalid_trailing",
+          "action": "json.validate",
+          "input": {
+            "payload": "[1, 2,]"
+          },
+          "output": {
+            "valid": false,
+            "bytes": 7,
+            "rootKind": "invalid"
+          }
+        }
+      ],
+      "docs": {
+        "user": "# JSON Lens\n\nVerify whether a JSON document conforms strictly to RFC 8259 and inspect its root value kind and byte length.",
+        "agent": "# JSON Lens (Agent Guide)\n\nPass raw serialized JSON inside `{\"payload\":\"...\"}` to `json.validate` before feeding configs into downstream KHub/KAct pipelines."
+      }
+    },
+    {
+      "id": "semver-gate",
+      "version": "1.0.0",
+      "category": "dev",
+      "path": "apps/dev/semver-gate",
+      "sourcePath": "apps/dev/semver-gate/src/main.k",
+      "name": {
+        "zh": "版本与依赖门禁",
+        "en": "SemVer Gate"
+      },
+      "tagline": {
+        "zh": "SemVer 2.0.0 严格比对、兼容性判定与发布版本号递增",
+        "en": "Strict SemVer 2.0.0 comparator, compatibility check & release bumper"
+      },
+      "description": {
+        "zh": "为 KHub 灰度发布与 KPM 依赖锁设计的版本门禁应用：支持三段式严格 SemVer 大小比较、API 兼容性判断以及 major/minor/patch 升级规划。",
+        "en": "Release gate utility for KHub and KPM. Performs strict 3-segment SemVer comparisons, API compatibility checks, and deterministic major/minor/patch bumps."
+      },
+      "icon": "git-branch",
+      "featured": false,
+      "subsystem": "KHub · KPM",
+      "tags": [
+        "semver",
+        "release",
+        "version",
+        "kpm"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 171,
+        "contracts": {
+          "requires": 0,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 2
+        }
+      },
+      "actions": [
+        {
+          "id": "semver.compare",
+          "title": "Compare two SemVer versions",
+          "description": "Return -1, 0, or 1 ordering and whether left and right share API compatibility.",
+          "kind": "query",
+          "input": "schemas/cmp_in.json",
+          "output": "schemas/cmp_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "left": "1.2.0",
+                "right": "1.5.3"
+              },
+              "output": {
+                "order": -1,
+                "compatible": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "semver.bump",
+          "title": "Bump a SemVer version",
+          "description": "Increment major, minor, or patch segment according to SemVer 2.0.0 reset rules.",
+          "kind": "query",
+          "input": "schemas/bump_in.json",
+          "output": "schemas/bump_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "version": "1.4.2",
+                "level": "minor"
+              },
+              "output": {
+                "next": "1.5.0"
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "ver-cmp",
+          "name": "SemVer compare & compatibility",
+          "gui": "Console > Compare",
+          "actions": [
+            "semver.compare"
+          ],
+          "tests": [
+            "semver.cmp.minor"
+          ]
+        },
+        {
+          "id": "ver-bump",
+          "name": "SemVer release bump",
+          "gui": "Console > Bump",
+          "actions": [
+            "semver.bump"
+          ],
+          "tests": [
+            "semver.bump.minor"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/cmp_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "right": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/cmp_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "order": {
+              "type": "integer",
+              "minimum": -1,
+              "maximum": 1
+            },
+            "compatible": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "order",
+            "compatible"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/bump_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "level": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          "required": [
+            "version",
+            "level"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/bump_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "next": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "required": [
+            "next"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "semver.cmp.minor",
+          "action": "semver.compare",
+          "input": {
+            "left": "1.2.0",
+            "right": "1.5.3"
+          },
+          "output": {
+            "order": -1,
+            "compatible": true
+          }
+        },
+        {
+          "id": "semver.bump.minor",
+          "action": "semver.bump",
+          "input": {
+            "version": "1.4.2",
+            "level": "minor"
+          },
+          "output": {
+            "next": "1.5.0"
+          }
+        }
+      ],
+      "docs": {
+        "user": "# SemVer Gate\n\nCompare semantic versions (`semver.compare`) and plan next release numbers (`semver.bump` with `major`, `minor`, or `patch`).",
+        "agent": "# SemVer Gate (Agent Guide)\n\nUse `semver.compare` before calling `kense app update` (which requires strictly higher versions) and `semver.bump` to compute release tags."
+      }
+    },
+    {
+      "id": "kap-probe",
+      "version": "1.0.0",
+      "category": "ai",
+      "path": "apps/ai/kap-probe",
+      "sourcePath": "apps/ai/kap-probe/src/main.k",
+      "name": {
+        "zh": "KAP 协议质检仪",
+        "en": "KAP Probe"
+      },
+      "tagline": {
+        "zh": "按 KAP-01 与 KAP-10 规范核验应用标识与版本号合规性",
+        "en": "Verify KAP-01 / KAP-10 app ID and SemVer compliance"
+      },
+      "description": {
+        "zh": "帮助开发者与编程 Agent 在打包 `.kapp` 前离线核验应用标识符（`^[a-z0-9][a-z0-9-]{0,23}$`）和三段无前导零版本号，确保一步通过 Kense OS 准入检查。",
+        "en": "Pre-flight KAP v1 compliance probe checking exact Kense OS app ID regex and strict 3-segment SemVer rules before `.kapp` packaging."
+      },
+      "icon": "cpu",
+      "featured": false,
+      "subsystem": "Kense OS KAP v1",
+      "tags": [
+        "kap",
+        "protocol",
+        "manifest",
+        "compliance"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 147,
+        "contracts": {
+          "requires": 0,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 2
+        }
+      },
+      "actions": [
+        {
+          "id": "kap.check_id",
+          "title": "Verify KAP v1 app id and version rules",
+          "description": "Check whether an app id and version string satisfy Kense OS KAP-01 and KAP-10 constraints.",
+          "kind": "query",
+          "input": "schemas/kap_in.json",
+          "output": "schemas/kap_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "id": "ledger-math",
+                "version": "1.0.0"
+              },
+              "output": {
+                "idValid": true,
+                "versionValid": true,
+                "compliant": true
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "kap-id",
+          "name": "KAP identity & version compliance",
+          "gui": "Console > Check KAP ID",
+          "actions": [
+            "kap.check_id"
+          ],
+          "tests": [
+            "kap.valid",
+            "kap.invalid_upper"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/kap_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "version": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "id",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/kap_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "idValid": {
+              "type": "boolean"
+            },
+            "versionValid": {
+              "type": "boolean"
+            },
+            "compliant": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "idValid",
+            "versionValid",
+            "compliant"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "kap.valid",
+          "action": "kap.check_id",
+          "input": {
+            "id": "ledger-math",
+            "version": "1.0.0"
+          },
+          "output": {
+            "idValid": true,
+            "versionValid": true,
+            "compliant": true
+          }
+        },
+        {
+          "id": "kap.invalid_upper",
+          "action": "kap.check_id",
+          "input": {
+            "id": "BadApp",
+            "version": "01.0.0"
+          },
+          "output": {
+            "idValid": false,
+            "versionValid": false,
+            "compliant": false
+          }
+        }
+      ],
+      "docs": {
+        "user": "# KAP Probe\n\nCheck whether a proposed Kense OS application ID and version string comply with KAP v1 admission rules.",
+        "agent": "# KAP Probe (Agent Guide)\n\nCall `kap.check_id` when scaffolding new KStore apps so manifest IDs and versions never fail `kense app validate`."
+      }
+    },
+    {
+      "id": "prompt-lint",
+      "version": "1.0.0",
+      "category": "ai",
+      "path": "apps/ai/prompt-lint",
+      "sourcePath": "apps/ai/prompt-lint/src/main.k",
+      "name": {
+        "zh": "提示词与令牌审计",
+        "en": "Prompt Lint"
+      },
+      "tagline": {
+        "zh": "离线估算提示词 Token 预算、剩余额度与模板变量数量",
+        "en": "Offline prompt token budget estimator and `{{var}}` linter"
+      },
+      "description": {
+        "zh": "面向 KAgent 与 KStack 提示词治理的离线质检工具：快速估算提示词字节对应的 Token 消耗、核对上下文预算上限并统计 `{{variable}}` 模板槽位数。",
+        "en": "Offline prompt governance tool for KAgent and KStack. Estimates token usage against budget limits and counts `{{variable}}` template placeholders."
+      },
+      "icon": "sparkles",
+      "featured": true,
+      "subsystem": "KAgent · KStack",
+      "tags": [
+        "prompt",
+        "tokens",
+        "llm",
+        "kagent"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 148,
+        "contracts": {
+          "requires": 2,
+          "ensures": 4,
+          "invariant": 0,
+          "total": 6
+        }
+      },
+      "actions": [
+        {
+          "id": "prompt.budget",
+          "title": "Estimate token budget and template variables",
+          "description": "Estimate token count, remaining context budget, compliance flag, and `{{var}}` placeholder count.",
+          "kind": "query",
+          "input": "schemas/budget_in.json",
+          "output": "schemas/budget_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "text": "Summarize {{topic}} for {{audience}} in 3 bullets.",
+                "maxTokens": 64
+              },
+              "output": {
+                "estimatedTokens": 13,
+                "withinBudget": true,
+                "remainingTokens": 51,
+                "variableCount": 2
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "prompt-budget",
+          "name": "Token budget & template lint",
+          "gui": "Console > Prompt Budget",
+          "actions": [
+            "prompt.budget"
+          ],
+          "tests": [
+            "prompt.budget.ok"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/budget_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "maxLength": 32768
+            },
+            "maxTokens": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "text",
+            "maxTokens"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/budget_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "estimatedTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "withinBudget": {
+              "type": "boolean"
+            },
+            "remainingTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "variableCount": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "estimatedTokens",
+            "withinBudget",
+            "remainingTokens",
+            "variableCount"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "prompt.budget.ok",
+          "action": "prompt.budget",
+          "input": {
+            "text": "Summarize {{topic}} for {{audience}} in 3 bullets.",
+            "maxTokens": 64
+          },
+          "output": {
+            "estimatedTokens": 13,
+            "withinBudget": true,
+            "remainingTokens": 51,
+            "variableCount": 2
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Prompt Lint\n\nAudit prompt templates offline: verify token budgets against context limits and count valid `{{variable}}` slots.",
+        "agent": "# Prompt Lint (Agent Guide)\n\nCall `prompt.budget` before dispatching prompts to KStack inference gateways. `remainingTokens` is proved non-negative."
+      }
+    },
+    {
+      "id": "csv-pulse",
+      "version": "1.0.0",
+      "category": "data",
+      "path": "apps/data/csv-pulse",
+      "sourcePath": "apps/data/csv-pulse/src/main.k",
+      "name": {
+        "zh": "表格数据剖析",
+        "en": "CSV Pulse"
+      },
+      "tagline": {
+        "zh": "离线剖析 CSV 行列结构、数据行数与矩形表完整性",
+        "en": "Offline CSV shape profiler and rectangular integrity checker"
+      },
+      "description": {
+        "zh": "面向 KTrain 数据集登记与 KBase 表格入库的轻量离线剖析工具。快速统计总行数、列数、去除表头后的数据行数，并校验是否存在错列或残缺行。",
+        "en": "Lightweight offline CSV shape profiler for KTrain datasets and KBase ingestion. Reports rows, columns, data rows, and rectangular alignment."
+      },
+      "icon": "database",
+      "featured": true,
+      "subsystem": "KBase · KTrain",
+      "tags": [
+        "csv",
+        "etl",
+        "dataset",
+        "profiler"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 130,
+        "contracts": {
+          "requires": 1,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 3
+        }
+      },
+      "actions": [
+        {
+          "id": "csv.profile",
+          "title": "Profile CSV shape and rectangular integrity",
+          "description": "Count total non-empty rows, header columns, dataRows, and whether every row has equal columns.",
+          "kind": "query",
+          "input": "schemas/csv_in.json",
+          "output": "schemas/csv_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "csv": "id,name,score\n1,alpha,95\n2,beta,88"
+              },
+              "output": {
+                "rows": 3,
+                "columns": 3,
+                "dataRows": 2,
+                "rectangular": true
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "csv-shape",
+          "name": "CSV row/column shape profiling",
+          "gui": "Console > Profile CSV",
+          "actions": [
+            "csv.profile"
+          ],
+          "tests": [
+            "csv.rect.ok",
+            "csv.jagged"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/csv_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "csv": {
+              "type": "string",
+              "maxLength": 32768
+            }
+          },
+          "required": [
+            "csv"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/csv_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dataRows": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rectangular": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "rows",
+            "columns",
+            "dataRows",
+            "rectangular"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "csv.rect.ok",
+          "action": "csv.profile",
+          "input": {
+            "csv": "id,name,score\n1,alpha,95\n2,beta,88"
+          },
+          "output": {
+            "rows": 3,
+            "columns": 3,
+            "dataRows": 2,
+            "rectangular": true
+          }
+        },
+        {
+          "id": "csv.jagged",
+          "action": "csv.profile",
+          "input": {
+            "csv": "a,b\n1,2,3"
+          },
+          "output": {
+            "rows": 2,
+            "columns": 2,
+            "dataRows": 1,
+            "rectangular": false
+          }
+        }
+      ],
+      "docs": {
+        "user": "# CSV Pulse\n\nInspect CSV payloads offline to verify row counts, column counts, and rectangular consistency before dataset import.",
+        "agent": "# CSV Pulse (Agent Guide)\n\nCall `csv.profile` before ingesting tabular text into KTrain or KBase. Reject inputs with `rectangular: false`."
+      }
+    },
+    {
+      "id": "stats-kit",
+      "version": "1.0.0",
+      "category": "data",
+      "path": "apps/data/stats-kit",
+      "sourcePath": "apps/data/stats-kit/src/main.k",
+      "name": {
+        "zh": "描述统计工具包",
+        "en": "Stats Kit"
+      },
+      "tagline": {
+        "zh": "离线整数序列描述统计：极值、极差与均值计算",
+        "en": "Offline descriptive statistics: min, max, range & integer mean"
+      },
+      "description": {
+        "zh": "面向 KObserve 指标快检与实验评估的离线统计工具，接受整数样本序列并返回样本量、最小值、最大值、极差及整数均值，由 K 原生证明器确保极差非负。",
+        "en": "Offline descriptive statistics helper for KObserve metrics and evaluation runs, returning count, min, max, proved non-negative range, and integer mean."
+      },
+      "icon": "bar-chart",
+      "featured": false,
+      "subsystem": "KObserve · KTrain",
+      "tags": [
+        "statistics",
+        "metrics",
+        "summary",
+        "analytics"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 142,
+        "contracts": {
+          "requires": 1,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 3
+        }
+      },
+      "actions": [
+        {
+          "id": "stats.summary",
+          "title": "Compute descriptive summary over integers",
+          "description": "Compute count, min, max, range (max - min), and integer mean for comma-separated integers.",
+          "kind": "query",
+          "input": "schemas/stats_in.json",
+          "output": "schemas/stats_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "values": "12, 18, 24, 30, 36"
+              },
+              "output": {
+                "count": 5,
+                "min": 12,
+                "max": 36,
+                "range": 24,
+                "meanInt": 24
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "desc-stats",
+          "name": "Descriptive summary statistics",
+          "gui": "Console > Summary Stats",
+          "actions": [
+            "stats.summary"
+          ],
+          "tests": [
+            "stats.basic"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/stats_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "string",
+              "maxLength": 4096
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/stats_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            },
+            "range": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "meanInt": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "count",
+            "min",
+            "max",
+            "range",
+            "meanInt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "stats.basic",
+          "action": "stats.summary",
+          "input": {
+            "values": "12, 18, 24, 30, 36"
+          },
+          "output": {
+            "count": 5,
+            "min": 12,
+            "max": 36,
+            "range": 24,
+            "meanInt": 24
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Stats Kit\n\nCompute quick descriptive statistics (count, min, max, range, integer mean) from a comma-separated integer list.",
+        "agent": "# Stats Kit (Agent Guide)\n\nCall `stats.summary` with `{\"values\":\"12, 18, 24, 30, 36\"}` for deterministic latency or benchmark summaries."
+      }
+    },
+    {
+      "id": "cidr-guard",
+      "version": "1.0.0",
+      "category": "security",
+      "path": "apps/security/cidr-guard",
+      "sourcePath": "apps/security/cidr-guard/src/main.k",
+      "name": {
+        "zh": "网段与访问守卫",
+        "en": "CIDR Guard"
+      },
+      "tagline": {
+        "zh": "离线 IPv4 CIDR 网段归属判定与 RFC 1918 内网识别",
+        "en": "Offline IPv4 CIDR membership checker and RFC 1918 detector"
+      },
+      "description": {
+        "zh": "为 KPolicy 访问控制与 KFiK 边缘网段白名单设计的纯整数 IPv4 校验器：精确解析点分十进制地址与 `/0..32` 掩码，判定 IP 是否落入目标 CIDR 及是否属于私网/回环地址。",
+        "en": "Pure-integer IPv4 CIDR matcher for KPolicy and KFiK allowlists. Parses dotted IPv4 addresses and `/0..32` prefixes, checking membership and RFC 1918 / loopback ranges."
+      },
+      "icon": "network",
+      "featured": false,
+      "subsystem": "KPolicy · KFiK",
+      "tags": [
+        "cidr",
+        "ipv4",
+        "firewall",
+        "network"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 177,
+        "contracts": {
+          "requires": 0,
+          "ensures": 2,
+          "invariant": 0,
+          "total": 2
+        }
+      },
+      "actions": [
+        {
+          "id": "net.ip_in_cidr",
+          "title": "Check IPv4 membership in a CIDR block",
+          "description": "Parse IPv4 address and CIDR prefix, returning validity, subnet match, and RFC 1918/loopback status.",
+          "kind": "query",
+          "input": "schemas/cidr_in.json",
+          "output": "schemas/cidr_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "ip": "10.24.1.8",
+                "cidr": "10.24.0.0/16"
+              },
+              "output": {
+                "valid": true,
+                "matched": true,
+                "isPrivate": true
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "cidr-match",
+          "name": "IPv4 CIDR & RFC 1918 check",
+          "gui": "Console > Check CIDR",
+          "actions": [
+            "net.ip_in_cidr"
+          ],
+          "tests": [
+            "cidr.private_hit",
+            "cidr.public_miss"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/cidr_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "ip": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "cidr": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          "required": [
+            "ip",
+            "cidr"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/cidr_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "matched": {
+              "type": "boolean"
+            },
+            "isPrivate": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "valid",
+            "matched",
+            "isPrivate"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "cidr.private_hit",
+          "action": "net.ip_in_cidr",
+          "input": {
+            "ip": "10.24.1.8",
+            "cidr": "10.24.0.0/16"
+          },
+          "output": {
+            "valid": true,
+            "matched": true,
+            "isPrivate": true
+          }
+        },
+        {
+          "id": "cidr.public_miss",
+          "action": "net.ip_in_cidr",
+          "input": {
+            "ip": "8.8.8.8",
+            "cidr": "192.168.0.0/16"
+          },
+          "output": {
+            "valid": true,
+            "matched": false,
+            "isPrivate": false
+          }
+        }
+      ],
+      "docs": {
+        "user": "# CIDR Guard\n\nVerify whether an IPv4 address falls inside a CIDR subnet and whether it belongs to RFC 1918 private or loopback ranges.",
+        "agent": "# CIDR Guard (Agent Guide)\n\nCall `net.ip_in_cidr` before applying firewall or KFiK allowlist rules. Rejects malformed octets, leading zeros, and prefix lengths outside 0..32."
+      }
+    },
+    {
+      "id": "digest-seal",
+      "version": "1.0.0",
+      "category": "security",
+      "path": "apps/security/digest-seal",
+      "sourcePath": "apps/security/digest-seal/src/main.k",
+      "name": {
+        "zh": "摘要与口令核验",
+        "en": "Digest Seal"
+      },
+      "tagline": {
+        "zh": "SHA-256 规范摘要格式核验与离线口令强度评估",
+        "en": "Canonical SHA-256 digest verification and offline password scoring"
+      },
+      "description": {
+        "zh": "配合 KAP-07 信任策略与 KAuth 口令合规使用的零外网安全应用：严格验证 64 位小写十六进制 SHA-256 摘要，并离线评估口令复杂度得分（0–100）。",
+        "en": "Zero-network security utility for KAP-07 trust digests and KAuth password checks. Validates 64-char lowercase SHA-256 hex strings and scores password strength (0-100)."
+      },
+      "icon": "shield-check",
+      "featured": true,
+      "subsystem": "KVault · KAuth",
+      "tags": [
+        "sha256",
+        "security",
+        "password",
+        "kap-07"
+      ],
+      "maintainer": "kense-labs",
+      "license": "Apache-2.0",
+      "status": "verified",
+      "runtime": {
+        "schema": "kense-os.app.v2",
+        "protocol": "kense-os.kap.v1",
+        "entry": "bin/linux-arm64",
+        "surface": "console",
+        "network": "offline",
+        "permissions": [],
+        "language": "Pure-K 0.9.3",
+        "loc": 151,
+        "contracts": {
+          "requires": 0,
+          "ensures": 3,
+          "invariant": 0,
+          "total": 3
+        }
+      },
+      "actions": [
+        {
+          "id": "security.check_digest",
+          "title": "Validate canonical 64-char lowercase SHA-256 hex",
+          "description": "Verify that a digest string is exactly 64 lowercase hexadecimal characters as required by KAP-07.",
+          "kind": "query",
+          "input": "schemas/digest_in.json",
+          "output": "schemas/digest_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+              },
+              "output": {
+                "valid": true,
+                "length": 64,
+                "lowercaseHex": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "security.password_score",
+          "title": "Score password complexity offline",
+          "description": "Evaluate length and character diversity into a 0..100 score and strong (>=70) boolean offline.",
+          "kind": "query",
+          "input": "schemas/pwd_in.json",
+          "output": "schemas/pwd_out.json",
+          "permissions": [],
+          "effects": [],
+          "supportsDryRun": false,
+          "idempotency": "safe",
+          "execution": "sync",
+          "errors": [
+            "INVALID_INPUT"
+          ],
+          "examples": [
+            {
+              "input": {
+                "password": "Kense#2026!Secure"
+              },
+              "output": {
+                "score": 100,
+                "strong": true,
+                "length": 17
+              }
+            }
+          ]
+        }
+      ],
+      "features": [
+        {
+          "id": "sha-check",
+          "name": "Canonical SHA-256 format check",
+          "gui": "Console > Check Digest",
+          "actions": [
+            "security.check_digest"
+          ],
+          "tests": [
+            "sec.digest.ok"
+          ]
+        },
+        {
+          "id": "pwd-score",
+          "name": "Offline password complexity score",
+          "gui": "Console > Password Score",
+          "actions": [
+            "security.password_score"
+          ],
+          "tests": [
+            "sec.pwd.strong",
+            "sec.pwd.weak"
+          ]
+        }
+      ],
+      "schemas": {
+        "schemas/digest_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "sha256"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/digest_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "valid": {
+              "type": "boolean"
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lowercaseHex": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "valid",
+            "length",
+            "lowercaseHex"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/pwd_in.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "password": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "password"
+          ],
+          "additionalProperties": false
+        },
+        "schemas/pwd_out.json": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "score": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "strong": {
+              "type": "boolean"
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "score",
+            "strong",
+            "length"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "conformance": [
+        {
+          "id": "sec.digest.ok",
+          "action": "security.check_digest",
+          "input": {
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "output": {
+            "valid": true,
+            "length": 64,
+            "lowercaseHex": true
+          }
+        },
+        {
+          "id": "sec.pwd.strong",
+          "action": "security.password_score",
+          "input": {
+            "password": "Kense#2026!Secure"
+          },
+          "output": {
+            "score": 100,
+            "strong": true,
+            "length": 17
+          }
+        },
+        {
+          "id": "sec.pwd.weak",
+          "action": "security.password_score",
+          "input": {
+            "password": "abc"
+          },
+          "output": {
+            "score": 10,
+            "strong": false,
+            "length": 3
+          }
+        }
+      ],
+      "docs": {
+        "user": "# Digest Seal\n\nVerify canonical lowercase SHA-256 package digests (`security.check_digest`) and score password policy strength (`security.password_score`) completely offline.",
+        "agent": "# Digest Seal (Agent Guide)\n\nUse `security.check_digest` to pre-validate KAP archive hashes before `kense approval status`. Never pass production secrets to persistent logs."
+      }
+    }
+  ]
+}

@@ -133,9 +133,14 @@ fn main() {
     // =========================================================================
     // 1. Verify Kense main landing site (`website/dist`)
     // =========================================================================
-    let kense_required: (const u8[:])[18] = [
+    let kense_required: (const u8[:])[23] = [
         "index.html",
         "en/index.html",
+        "store/index.html",
+        "en/store/index.html",
+        "store/apps/brief-kit/index.html",
+        "en/store/apps/brief-kit/index.html",
+        "assets/kstore-catalog.json",
         "kgame/index.html",
         "en/kgame/index.html",
         "kgame/download/index.html",
@@ -186,7 +191,7 @@ fn main() {
         write_stderr("error: Kense index.html missing expected home markers\n");
         exit(1);
     }
-    if !str_contains(home_zh, "data-kense-nav-cluster") || !str_contains(home_zh, "kense-mega-products") || !str_contains(home_zh, "data-kense-menu-toggle=\"products\"") || !str_contains(home_zh, "data-kense-nav-veil") || !str_contains(home_zh, "href=\"/#capabilities\"") || !str_contains(home_zh, "href=\"/#architecture\"") {
+    if !str_contains(home_zh, "data-kense-nav-cluster") || !str_contains(home_zh, "kense-mega-products") || !str_contains(home_zh, "data-kense-menu-toggle=\"products\"") || !str_contains(home_zh, "data-kense-nav-veil") || !str_contains(home_zh, "href=\"/store/\"") || !str_contains(home_zh, "href=\"/#capabilities\"") || !str_contains(home_zh, "href=\"/#architecture\"") {
         write_stderr("error: Kense index.html missing expected topbar horizontal navigation\n");
         exit(1);
     }
@@ -229,8 +234,21 @@ fn main() {
 
     var home_en: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "en/index.html"), home_en);
-    if !str_contains(home_en, "lang=\"en\"") || !str_contains(home_en, "data-kense-nav-cluster") || !str_contains(home_en, "kense-mega-products") || !str_contains(home_en, "href=\"/en/#capabilities\"") || !str_contains(home_en, "href=\"/en/#architecture\"") || !str_contains(home_en, "id=\"products-kcode\"") || !str_contains(home_en, "data-kense-solid=\"kcode\"") || !str_contains(home_en, "https://github.com/kense-labs/kcode") || !str_contains(home_en, "id=\"products-kact\"") || !str_contains(home_en, "data-kense-solid=\"kact\"") || !str_contains(home_en, "https://kense-labs.github.io/kact/en/") || !str_contains(home_en, "id=\"products-kboot\"") || !str_contains(home_en, "data-kense-solid=\"kboot\"") || !str_contains(home_en, "id=\"products-k3s\"") || !str_contains(home_en, "data-kense-solid=\"k3s\"") || !str_contains(home_en, "https://github.com/kense-labs/k3s") || !str_contains(home_en, "Applications") || !str_contains(home_en, "Infrastructure") || !str_contains(home_en, "Engineering Foundation") || str_contains(home_en, "kense-mega-head") || !str_contains(home_en, "https://kense-labs.github.io/kstack-docs/") || !str_contains(home_en, "kense-eco-foundation") || !str_contains(home_en, "https://kense-labs.github.io/kboot/") || !str_contains(home_en, "class=\"kense-eco-core\" href=\"https://kense-labs.github.io/kfik/\"") || str_contains(home_en, "href=\"/en/#products-kstack\"") || str_contains(home_en, "id=\"start\"") || str_contains(home_en, "href=\"/en/#start\"") || str_contains(home_en, "id=\"principles\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
+    if !str_contains(home_en, "lang=\"en\"") || !str_contains(home_en, "data-kense-nav-cluster") || !str_contains(home_en, "kense-mega-products") || !str_contains(home_en, "href=\"/en/store/\"") || !str_contains(home_en, "href=\"/en/#capabilities\"") || !str_contains(home_en, "href=\"/en/#architecture\"") || !str_contains(home_en, "id=\"products-kcode\"") || !str_contains(home_en, "data-kense-solid=\"kcode\"") || !str_contains(home_en, "https://github.com/kense-labs/kcode") || !str_contains(home_en, "id=\"products-kact\"") || !str_contains(home_en, "data-kense-solid=\"kact\"") || !str_contains(home_en, "https://kense-labs.github.io/kact/en/") || !str_contains(home_en, "id=\"products-kboot\"") || !str_contains(home_en, "data-kense-solid=\"kboot\"") || !str_contains(home_en, "id=\"products-k3s\"") || !str_contains(home_en, "data-kense-solid=\"k3s\"") || !str_contains(home_en, "https://github.com/kense-labs/k3s") || !str_contains(home_en, "Applications") || !str_contains(home_en, "Infrastructure") || !str_contains(home_en, "Engineering Foundation") || str_contains(home_en, "kense-mega-head") || !str_contains(home_en, "https://kense-labs.github.io/kstack-docs/") || !str_contains(home_en, "kense-eco-foundation") || !str_contains(home_en, "https://kense-labs.github.io/kboot/") || !str_contains(home_en, "class=\"kense-eco-core\" href=\"https://kense-labs.github.io/kfik/\"") || str_contains(home_en, "href=\"/en/#products-kstack\"") || str_contains(home_en, "id=\"start\"") || str_contains(home_en, "href=\"/en/#start\"") || str_contains(home_en, "id=\"principles\"") || str_contains(home_en, "kense-mega-developers") || str_contains(home_en, "id=\"experience\"") || str_contains(home_en, "href=\"/en/#experience") || str_contains(home_en, "href=\"/en/docs/") || str_contains(home_en, "href=\"/en/kui/") {
         write_stderr("error: Kense en/index.html failed clean navigation checks\n");
+        exit(1);
+    }
+
+    var store_zh: u8[>..] = [];
+    let _ = read_file(kui_catalog::path_join(dist_kense, "store/index.html"), store_zh);
+    if !str_contains(store_zh, "lang=\"zh-CN\"") || !str_contains(store_zh, "data-kstore-root") || !str_contains(store_zh, "id=\"apps\"") || !str_contains(store_zh, "id=\"kstore-catalog-data\"") || !str_contains(store_zh, "href=\"/store/\" aria-current=\"page\"") {
+        write_stderr("error: Kense store/index.html missing expected store markers\n");
+        exit(1);
+    }
+    var store_en: u8[>..] = [];
+    let _ = read_file(kui_catalog::path_join(dist_kense, "en/store/index.html"), store_en);
+    if !str_contains(store_en, "lang=\"en\"") || !str_contains(store_en, "data-kstore-root") || !str_contains(store_en, "id=\"apps\"") || !str_contains(store_en, "id=\"kstore-catalog-data\"") || !str_contains(store_en, "href=\"/en/store/\" aria-current=\"page\"") {
+        write_stderr("error: Kense en/store/index.html missing expected store markers\n");
         exit(1);
     }
 

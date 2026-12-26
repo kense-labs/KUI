@@ -18,6 +18,7 @@ import .cover;
 import .company;
 import .product_docs;
 import .kgame;
+import .store;
 import .docs;
 import .solids_mesh;
 
@@ -148,13 +149,15 @@ fn write_route_page(
 }
 
 fn emit_client_bundle(client_root: const u8[:], assets_dir: const u8[:], client_hash: const u8[:], solids_bin: const u8[:]) {
-    let client_files: (const u8[:])[6] = [
+    let client_files: (const u8[:])[8] = [
         "site.js",
         "solids.js",
         "company_fx.js",
         "kgame_fx.js",
         "cover_fx.js",
         "intro_nav.js",
+        "store_fx.js",
+        "store_kap.js",
     ];
     let client_dir = kui_catalog::path_join(assets_dir, str("client/", client_hash));
     put_file(kui_catalog::path_join(client_dir, "solids.bin"), solids_bin);
@@ -221,13 +224,15 @@ fn main() {
     var solids_bin: u8[>..] = [];
     kui_site::export_solids_bin(solids_bin);
 
-    let client_files: (const u8[:])[6] = [
+    let client_files: (const u8[:])[8] = [
         "site.js",
         "solids.js",
         "company_fx.js",
         "kgame_fx.js",
         "cover_fx.js",
         "intro_nav.js",
+        "store_fx.js",
+        "store_kap.js",
     ];
     var client_concat: u8[>..] = [];
     client_concat.append(solids_bin);
@@ -240,7 +245,7 @@ fn main() {
 
     // 3. Concatenate CSS -> /assets/site-<hash>.css (Kense) & /KUI/assets/site-<hash>.css (KUI with /KUI/assets/ URLs)
     var css: u8[>..] = [];
-    let css_files: (const u8[:])[7] = [
+    let css_files: (const u8[:])[8] = [
         "assets/controls.css",
         "shell/shell.css",
         "docs/docs.css",
@@ -248,6 +253,7 @@ fn main() {
         "company/company.css",
         "company/product_docs.css",
         "kgame/kgame.css",
+        "store/store.css",
     ];
     for cf in css_files {
         if css.len > 0 { css.push('\n'); }
@@ -287,6 +293,11 @@ fn main() {
     let stamp = sha256_prefix16(stamp_seed);
     let kense_gpui_base = str("/stories/v/", rev);
 
+    // 5b. Load KStore catalog (prefers sibling ../kstore/web/public/catalog.json, falls back to website/site/store/catalog.json)
+    let store_catalog = kui_site::load_kstore_catalog(root, site_root);
+    let store_app_ids = kui_site::store_collect_app_ids(store_catalog);
+    put_file(kui_catalog::path_join(assets_kense, "kstore-catalog.json"), store_catalog);
+
     let locales: bool[2] = [false, true];
     var kense_pages: i64 = 0;
     var kui_pages: i64 = 0;
@@ -315,6 +326,37 @@ fn main() {
             en, kui_site::SiteKind.Company, appearance_js, stamp, kense_includes
         );
         kense_pages += 1;
+
+        write_route_page(
+            kense_base, "store", kui_site::store_page(en, store_catalog),
+            kui_site::tr(en, "Kense Store — Verified Pure-K Applications & KAP v1 Catalog", "Kense 应用商店 — 可信纯 K 应用与 KStore 目录"),
+            kui_site::tr(en,
+                "Browse, filter, try live, and install verified KStore applications for Kense OS and AI agents — with KAP v1 schemas, zero-permission sandboxes, and k verify formal proofs.",
+                "浏览、在线试跑并安装托管于 KStore 的纯 K 应用，覆盖办公、游戏、工具、金融、研发、智能体、数据与安全八大分类。"
+            ),
+            en, kui_site::SiteKind.Store, appearance_js, stamp, kense_includes
+        );
+        kense_pages += 1;
+
+        // Emit dedicated static bilingual per-app pages (`/store/apps/<id>/` & `/en/store/apps/<id>/`)
+        var aid_st: i64 = 0;
+        for ai in 0..store_app_ids.len {
+            if store_app_ids[ai] == '\n' {
+                let aid = store_app_ids[aid_st..ai];
+                aid_st = ai + 1;
+                if aid.len == 0 { continue; }
+                write_route_page(
+                    kense_base, str("store/apps/", aid), kui_site::store_app_page(en, aid, store_catalog),
+                    str(aid, kui_site::tr(en, " · Kense Store", " · Kense 应用商店")),
+                    kui_site::tr(en,
+                        "Inspect KAP v1 actions, run live in the browser Playground, verify conformance vectors, and install from KStore.",
+                        "查看应用 KAP v1 能力动作、在线试跑、运行一致性测试向量并获取 Kense OS 审批安装命令。"
+                    ),
+                    en, kui_site::SiteKind.Store, appearance_js, stamp, kense_includes
+                );
+                kense_pages += 1;
+            }
+        }
 
         write_route_page(
             kense_base, "kgame", kui_site::kgame_page(site_root, en, kense_gpui_base),
