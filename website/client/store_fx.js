@@ -1,7 +1,6 @@
 // Interactive client runtime for the Kense App Store (`/store/`, `/en/store/`, and `/store/apps/<id>/`).
-// Hosts KStore (`kense-labs/kstore`) applications with Rustyard-inspired search,
-// category tiles, multi-tag popover, grid/table views, live KAP v1 Playground,
-// interactive conformance runner, and monorepo scaffold generator.
+// Kense Studio Edition: monochrome porcelain plinths, real-time search & filtering,
+// grid/table views, 4-tab live KAP v1 Playground, 30/30 conformance runner, and scaffold builder.
 
 import { simulateKapInvoke, verifyConformanceCase } from "./store_kap.js";
 
@@ -46,17 +45,6 @@ const KAP_RULES = [
   { id: "KAP-10", zh: "兼容", en: "Compatible", descZh: "严格协议版本、包格式、CPU 架构与能力匹配，未知字段与未支持权限默认拒绝。", descEn: "Exact protocol/format/arch matching; unknown fields and unsupported permissions fail closed." },
 ];
 
-const SUBSYSTEM_SWAPS = [
-  { cat: "office", zh: "KOffice 办公协作", en: "KOffice Productivity" },
-  { cat: "finance", zh: "KTrade 财务精算", en: "KTrade & Quant" },
-  { cat: "dev", zh: "KHub & KPM 研发", en: "KHub & KPM Dev" },
-  { cat: "ai", zh: "KAgent 智能体治理", en: "KAgent Workflows" },
-  { cat: "security", zh: "Kfik 安全合规", en: "Kfik Security" },
-  { cat: "data", zh: "离线数据剖析", en: "Offline Data Ops" },
-  { cat: "tools", zh: "本地效率工具", en: "Local CLI Tools" },
-  { cat: "games", zh: "KGame 规则引擎", en: "KGame Engines" },
-];
-
 function escHtml(val) {
   return String(val ?? "")
     .replace(/&/g, "&amp;")
@@ -75,11 +63,12 @@ function loc(val, en) {
   return en ? (val.en || val.zh || "") : (val.zh || val.en || "");
 }
 
-function appIconTile(icon, tone, sizeClass = "") {
+// Monochrome Studio medallion (replaces rainbow pastel AI template squares)
+function appIconTile(icon, sizeClass = "") {
   const path = ICON_PATHS[icon] || ICON_PATHS.code;
-  const px = sizeClass === "ks-app-tile--lg" ? 24 : sizeClass === "ks-app-tile--sm" ? 16 : 19;
+  const px = sizeClass === "ks-app-tile--lg" ? 23 : sizeClass === "ks-app-tile--sm" ? 15 : 18;
   const cls = sizeClass ? `ks-app-tile ${sizeClass}` : "ks-app-tile";
-  return `<span class="${cls}" data-tone="${escHtml(tone || "blue")}" aria-hidden="true"><svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+  return `<span class="${cls}" aria-hidden="true"><svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
 }
 
 function copyMarkSvg() {
@@ -123,12 +112,11 @@ function formatSimpleDoc(md) {
     if (inCode) { codeLines.push(raw); continue; }
     const line = raw.trim();
     if (!line) continue;
-    const inlineFmt = (s) => escHtml(s).replace(/`([^`]+)`/g, "<code>$1</code>");
-    if (line.startsWith("### ")) blocks.push(`<h5 class="ks-doc-h">${inlineFmt(line.slice(4))}</h5>`);
-    else if (line.startsWith("## ")) blocks.push(`<h4 class="ks-doc-h">${inlineFmt(line.slice(3))}</h4>`);
-    else if (line.startsWith("# ")) blocks.push(`<h4 class="ks-doc-h">${inlineFmt(line.slice(2))}</h4>`);
-    else if (line.startsWith("- ")) blocks.push(`<p class="ks-detail-docs">• ${inlineFmt(line.slice(2))}</p>`);
-    else blocks.push(`<p class="ks-detail-docs">${inlineFmt(line)}</p>`);
+    if (line.startsWith("### ")) blocks.push(`<h5 class="ks-doc-h">${fmtInline(line.slice(4))}</h5>`);
+    else if (line.startsWith("## ")) blocks.push(`<h4 class="ks-doc-h">${fmtInline(line.slice(3))}</h4>`);
+    else if (line.startsWith("# ")) blocks.push(`<h4 class="ks-doc-h">${fmtInline(line.slice(2))}</h4>`);
+    else if (line.startsWith("- ")) blocks.push(`<p class="ks-detail-docs">• ${fmtInline(line.slice(2))}</p>`);
+    else blocks.push(`<p class="ks-detail-docs">${fmtInline(line)}</p>`);
   }
   if (inCode && codeLines.length) {
     blocks.push(`<pre class="ks-code-block">${escHtml(codeLines.join("\n"))}</pre>`);
@@ -153,7 +141,7 @@ function normalizeCatalog(raw) {
       conformance,
       features,
       schemas,
-      _cat: cat || { id: a.category, badgeColor: "blue", icon: a.icon || "code", name: { zh: a.category, en: a.category } },
+      _cat: cat || { id: a.category, icon: a.icon || "code", name: { zh: a.category, en: a.category } },
       _contractsTotal: Number(contracts.total || 0),
       _actionsCount: actions.length,
       _conformanceCount: conformance.length || a.conformanceCount || actions.length,
@@ -182,6 +170,41 @@ function normalizeCatalog(raw) {
   };
 }
 
+function renderAppCardHtml(a, en, storePrefix, withModalHook = true) {
+  const t = (zh, eng) => (en ? eng : zh);
+  const catName = loc(a._cat.name, en);
+  const openAttr = withModalHook ? ` data-open-app="${escHtml(a.id)}"` : "";
+  return `
+    <a class="ks-card" href="${escHtml(`${storePrefix}/apps/${encodeURIComponent(a.id)}/`)}"${openAttr}>
+      <div class="ks-card-top">
+        ${appIconTile(a.icon || a._cat.icon)}
+        <div class="ks-card-right">
+          ${a.featured ? `<span class="ks-card-featured">${t("精选", "Featured")}</span>` : ""}
+          <span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>${a._contractsTotal} ${t("契约", "proofs")}</span>
+        </div>
+      </div>
+      <div class="ks-card-body">
+        <div class="ks-card-title-row">
+          <strong class="ks-card-name">${escHtml(loc(a.name, en))}</strong>
+          <span class="ks-card-id">${escHtml(a.id)}</span>
+        </div>
+        <span class="ks-card-sub">${escHtml(catName)} · ${escHtml(a.subsystem || "Kense OS · KAP v1")}</span>
+        <p class="ks-card-desc">${escHtml(loc(a.tagline, en) || loc(a.description, en))}</p>
+      </div>
+      <div class="ks-card-meta">
+        <span class="ks-card-meta-left">
+          <span>${a._actionsCount} ${t("动作", "actions")}</span>
+          <span>·</span>
+          <span>${a._conformanceCount} ${t("用例", "tests")}</span>
+          <span>·</span>
+          <span>${a._offline ? t("离线", "Offline") : escHtml(a.runtime?.network || "sandbox")}</span>
+        </span>
+        <span class="ks-card-ver">v${escHtml(a.version)} <span class="ks-card-go" aria-hidden="true">↗</span></span>
+      </div>
+    </a>
+  `;
+}
+
 // Shared 4-Tab App Detail Renderer (used in both `#ks-detail-modal` and `/store/apps/<id>/`)
 function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp) {
   const t = (zh, eng) => (en ? eng : zh);
@@ -191,7 +214,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
   const contracts = app.runtime?.contracts || { requires: 0, ensures: 0, invariant: 0, total: 0 };
   const permsText = (app.runtime?.permissions && app.runtime.permissions.length > 0)
     ? app.runtime.permissions.join(", ")
-    : t("零外部权限（完全离线）", "Zero permissions (offline)");
+    : t("零权限 · 完全离线", "Zero permissions · Offline");
 
   const firstAct = app.actions[0];
   let activeTab = "overview";
@@ -207,7 +230,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
             <code class="ks-action-id">${escHtml(act.id)}</code>
             ${act.kind ? `<span class="ks-badge">${escHtml(act.kind)}</span>` : ""}
             ${act.execution ? `<span class="ks-badge">${escHtml(act.execution)}</span>` : ""}
-            ${act.idempotency ? `<span class="ks-badge ks-badge--verified">${escHtml(act.idempotency)}</span>` : ""}
+            ${act.idempotency ? `<span class="ks-badge ks-badge--ok">${escHtml(act.idempotency)}</span>` : ""}
           </div>
           <span class="ks-card-id">${escHtml(act.title || "")}</span>
         </div>
@@ -244,7 +267,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
       </div>
       <div class="ks-detail-chips">
         ${(f.actions || []).map((a) => `<span class="ks-badge">${escHtml(a)}</span>`).join("")}
-        ${(f.tests || []).map((tid) => `<span class="ks-badge ks-badge--verified">${escHtml(tid)}</span>`).join("")}
+        ${(f.tests || []).map((tid) => `<span class="ks-badge ks-badge--ok">${escHtml(tid)}</span>`).join("")}
       </div>
     </div>
   `).join("");
@@ -254,9 +277,9 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
 
   container.innerHTML = `
     <div class="ks-detail-head">
-      ${appIconTile(app.icon || app._cat.icon, app._cat.badgeColor, "ks-app-tile--lg")}
+      ${appIconTile(app.icon || app._cat.icon, "ks-app-tile--lg")}
       <div class="ks-detail-head-copy">
-        <h2 id="ks-modal-title">${escHtml(loc(app.name, en))} <span class="ks-badge ks-badge--verified">k verify · KAP v1</span></h2>
+        <h2 id="ks-modal-title">${escHtml(loc(app.name, en))} <span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>k verify · KAP v1</span></h2>
         <p class="ks-detail-desc">${fmtInline(loc(app.description, en) || loc(app.tagline, en))}</p>
         <div class="ks-detail-chips">
           <span class="ks-badge">${escHtml(catName)}</span>
@@ -283,20 +306,22 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
         <div class="ks-proof-cell"><strong>${app.runtime?.loc || "—"}</strong><span>${t("纯 K 源码行数", "Pure-K LOC")}</span></div>
       </div>
 
-      <div class="ks-detail-box">
-        <div class="ks-detail-tabs">
-          <span class="ks-box-label">${t("1. 拉取 KStore 并运行原生形式化验证", "1. Clone KStore & Run Formal Verification")}</span>
-          <button type="button" class="ks-copy-btn" data-copy="${escHtml(step1Cmd)}" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
+      <div class="ks-install-stack">
+        <div class="ks-detail-box">
+          <div class="ks-detail-tabs">
+            <span class="ks-box-label">${t("1. 拉取 KStore 并运行原生形式化验证", "1. Clone KStore & Run Formal Verification")}</span>
+            <button type="button" class="ks-copy-btn" data-copy="${escHtml(step1Cmd)}" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
+          </div>
+          <pre class="ks-code-block">${escHtml(step1Cmd)}</pre>
         </div>
-        <pre class="ks-code-block">${escHtml(step1Cmd)}</pre>
-      </div>
 
-      <div class="ks-detail-box">
-        <div class="ks-detail-tabs">
-          <span class="ks-box-label">${t("2. 桌面审批（KAP-07）、显式安装与语义调用", "2. Desktop Approval (KAP-07), Install & Invoke")}</span>
-          <button type="button" class="ks-copy-btn" data-copy="${escHtml(step2Cmd)}" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
+        <div class="ks-detail-box">
+          <div class="ks-detail-tabs">
+            <span class="ks-box-label">${t("2. 桌面审批（KAP-07）、显式安装与语义调用", "2. Desktop Approval (KAP-07), Install & Invoke")}</span>
+            <button type="button" class="ks-copy-btn" data-copy="${escHtml(step2Cmd)}" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
+          </div>
+          <pre class="ks-code-block">${escHtml(step2Cmd)}</pre>
         </div>
-        <pre class="ks-code-block">${escHtml(step2Cmd)}</pre>
       </div>
 
       <div class="ks-detail-chips">
@@ -306,43 +331,43 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
 
       <div class="ks-detail-links">
         <button type="button" class="kense-pill kense-pill--solid" data-jump-playground>${t("在线试跑 KAP v1 动作 →", "Try in Live Playground →")}</button>
-        <a class="kense-pill kense-pill--secondary" href="${escHtml(`${repo}/tree/main/${app.path}`)}" target="_blank" rel="noreferrer">${t("查看 KStore 源码 ↗", "View Source on GitHub ↗")}</a>
-        <a class="kense-pill kense-pill--secondary" href="${escHtml(`${repo}/blob/main/${app.sourcePath}`)}" target="_blank" rel="noreferrer">src/main.k ↗</a>
+        <a class="kense-pill kense-pill--outline" href="${escHtml(`${repo}/tree/main/${app.path}`)}" target="_blank" rel="noreferrer">${t("查看 KStore 源码 ↗", "View Source on GitHub ↗")}</a>
+        <a class="kense-pill kense-pill--outline" href="${escHtml(`${repo}/blob/main/${app.sourcePath}`)}" target="_blank" rel="noreferrer">src/main.k ↗</a>
       </div>
     </div>
 
     <div class="ks-dtab-pane" data-dtab-pane="playground" hidden>
       <div class="ks-playground" data-ks-playground>
-        <div class="ks-detail-tabs">
-          <div class="ks-pg-actions" data-pg-actions>
-            ${app.actions.map((a, idx) => `<button type="button" class="ks-tab-btn" aria-selected="${idx === 0 ? "true" : "false"}" data-pg-action="${escHtml(a.id)}">${escHtml(a.id)}</button>`).join("")}
+        <div class="ks-pg-bar">
+          <div class="ks-sub-tabs" data-pg-actions>
+            ${app.actions.map((a, idx) => `<button type="button" class="ks-sub-tab" aria-selected="${idx === 0 ? "true" : "false"}" data-pg-action="${escHtml(a.id)}">${escHtml(a.id)}</button>`).join("")}
           </div>
-          <span class="ks-badge ks-badge--verified">kense-os.kap.v1 · sync/offline</span>
+          <span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>kense-os.kap.v1 · offline</span>
         </div>
         <p class="ks-pg-desc" data-pg-desc>${fmtInline(firstAct?.description || "")}</p>
         <div class="ks-pg-grid">
-          <div class="ks-pg-col">
-            <div class="ks-detail-tabs">
+          <div class="ks-pg-pane">
+            <div class="ks-pg-pane-head">
               <label class="ks-box-label" for="ks-pg-input-${escHtml(app.id)}">${t("输入载荷 (JSON)", "Input Payload (JSON)")}</label>
               <button type="button" class="ks-copy-btn ks-run-btn" data-pg-run>▶ ${t("执行 kap.invoke", "Run kap.invoke")}</button>
             </div>
-            <textarea id="ks-pg-input-${escHtml(app.id)}" class="ks-pg-textarea" rows="6" spellcheck="false" data-pg-input>${escHtml(JSON.stringify(actionSampleInput(firstAct), null, 2))}</textarea>
+            <textarea id="ks-pg-input-${escHtml(app.id)}" class="ks-pg-textarea" rows="7" spellcheck="false" data-pg-input>${escHtml(JSON.stringify(actionSampleInput(firstAct), null, 2))}</textarea>
             <p class="ks-pg-err" data-pg-err hidden></p>
           </div>
-          <div class="ks-pg-col">
-            <div class="ks-detail-tabs">
+          <div class="ks-pg-pane">
+            <div class="ks-pg-pane-head">
               <span class="ks-box-label">${t("KAP v1 响应帧", "KAP v1 Response Frame")}</span>
-              <span class="ks-badge ks-badge--verified" data-pg-status>ok: true</span>
+              <span class="ks-badge ks-badge--ok" data-pg-status>ok: true</span>
             </div>
-            <pre class="ks-code-block ks-pg-out" data-pg-output></pre>
+            <pre class="ks-code-block ks-pg-output" data-pg-output></pre>
           </div>
         </div>
-        <div class="ks-detail-box" style="margin-top:4px">
+        <div class="ks-detail-box">
           <div class="ks-detail-tabs">
             <span class="ks-box-label">${t("等效 Kense OS CLI 命令", "Equivalent Kense OS CLI")}</span>
             <button type="button" class="ks-copy-btn" data-pg-cli-copy data-copy="" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
           </div>
-          <pre class="ks-code-block ks-code-block--nowrap" data-pg-cli></pre>
+          <pre class="ks-code-block ks-code-block--wrap" data-pg-cli></pre>
         </div>
       </div>
 
@@ -353,7 +378,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
     </div>
 
     <div class="ks-dtab-pane" data-dtab-pane="conformance" hidden>
-      <div class="ks-detail-tabs">
+      <div class="ks-conf-bar">
         <span class="ks-box-label">${t("可执行一致性测试向量 (conformance.json)", "Executable Conformance Vectors (conformance.json)")}</span>
         <button type="button" class="ks-copy-btn ks-run-btn" data-run-conformance>▶ ${t("一键运行全部测试", "Run All Vectors")}</button>
       </div>
@@ -375,13 +400,13 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
     </div>
 
     <div class="ks-dtab-pane" data-dtab-pane="docs" hidden>
-      <div class="ks-detail-tabs">
-        <div class="ks-tab-group" role="tablist">
-          ${app.docs?.user ? `<button type="button" class="ks-tab-btn" role="tab" aria-selected="true" data-doc-tab="user">${t("人类指南 (user.md)", "User Guide (user.md)")}</button>` : ""}
-          ${app.docs?.agent ? `<button type="button" class="ks-tab-btn" role="tab" aria-selected="${app.docs?.user ? "false" : "true"}" data-doc-tab="agent">${t("智能体协议 (agent.md)", "Agent Guide (agent.md)")}</button>` : ""}
+      <div class="ks-wb-bar">
+        <div class="ks-sub-tabs" role="tablist">
+          ${app.docs?.user ? `<button type="button" class="ks-sub-tab" role="tab" aria-selected="true" data-doc-tab="user">${t("人类指南 (user.md)", "User Guide (user.md)")}</button>` : ""}
+          ${app.docs?.agent ? `<button type="button" class="ks-sub-tab" role="tab" aria-selected="${app.docs?.user ? "false" : "true"}" data-doc-tab="agent">${t("智能体协议 (agent.md)", "Agent Guide (agent.md)")}</button>` : ""}
         </div>
       </div>
-      <div class="ks-doc-pane" data-ks-doc-pane>${formatSimpleDoc(app.docs?.user || app.docs?.agent || "")}</div>
+      <div class="ks-doc-card" data-ks-doc-pane>${formatSimpleDoc(app.docs?.user || app.docs?.agent || "")}</div>
     </div>
   `;
 
@@ -396,7 +421,6 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
   });
   container.querySelector("[data-jump-playground]")?.addEventListener("click", () => switchTab("playground"));
 
-  // Playground Wiring
   const pgInput = container.querySelector("[data-pg-input]");
   const pgOut = container.querySelector("[data-pg-output]");
   const pgStatus = container.querySelector("[data-pg-status]");
@@ -422,7 +446,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
     pgOut.textContent = JSON.stringify(sim.responseFrame, null, 2);
     if (pgStatus) {
       pgStatus.textContent = sim.ok ? "ok: true" : "INVALID_INPUT";
-      pgStatus.className = sim.ok ? "ks-badge ks-badge--verified" : "ks-badge ks-badge--danger";
+      pgStatus.className = sim.ok ? "ks-badge ks-badge--ok" : "ks-badge ks-badge--err";
     }
     const cli = `kense app invoke ${app.id} ${selectedActionId} --input '${JSON.stringify(parsed)}' --json`;
     if (pgCli) pgCli.textContent = cli;
@@ -442,7 +466,6 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
   container.querySelector("[data-pg-run]")?.addEventListener("click", runPlayground);
   if (firstAct) runPlayground();
 
-  // Conformance Vector Live Runner
   const runConfBtn = container.querySelector("[data-run-conformance]");
   runConfBtn?.addEventListener("click", () => {
     let passed = 0;
@@ -452,13 +475,12 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
       const badge = container.querySelector(`[data-conf-status="${i}"]`);
       if (badge) {
         badge.textContent = res.passed ? "PASS" : "FAIL";
-        badge.className = res.passed ? "ks-badge ks-badge--verified" : "ks-badge ks-badge--danger";
+        badge.className = res.passed ? "ks-badge ks-badge--ok" : "ks-badge ks-badge--err";
       }
     });
     runConfBtn.textContent = `✓ ${passed}/${app.conformance.length} PASS`;
   });
 
-  // Docs Tabs
   const docPane = container.querySelector("[data-ks-doc-pane]");
   container.querySelectorAll("[data-doc-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -522,18 +544,7 @@ export function initStoreFx() {
       const peers = catalog.apps.filter((a) => a.category === app.category && a.id !== app.id);
       if (relSec && relGrid && peers.length > 0) {
         relSec.hidden = false;
-        relGrid.innerHTML = peers.map((p) => `
-          <a class="ks-card" href="${escHtml(`${storePrefix}/apps/${encodeURIComponent(p.id)}/`)}">
-            <div class="ks-card-top">
-              ${appIconTile(p.icon || p._cat.icon, p._cat.badgeColor)}
-              <div class="ks-card-badges"><span class="ks-badge ks-badge--verified">k verify · ${p._contractsTotal}</span></div>
-            </div>
-            <div class="ks-card-body">
-              <div class="ks-card-title-row"><strong class="ks-card-name">${escHtml(loc(p.name, en))}</strong><span class="ks-card-id">${escHtml(p.id)}</span></div>
-              <p class="ks-card-desc">${escHtml(loc(p.tagline, en))}</p>
-            </div>
-          </a>
-        `).join("");
+        relGrid.innerHTML = peers.map((p) => renderAppCardHtml(p, en, storePrefix, false)).join("");
       }
     }
     renderStandalone();
@@ -586,9 +597,6 @@ export function initStoreFx() {
   const moreBtn = document.getElementById("ks-more");
   const emptyEl = document.getElementById("ks-empty");
   const picksEl = root.querySelector("[data-ks-picks]");
-  const swapsEl = root.querySelector("[data-ks-swaps]");
-  const rankVerifiedEl = root.querySelector("[data-ks-rank-verified]");
-  const rankActionsEl = root.querySelector("[data-ks-rank-actions]");
   const modal = document.getElementById("ks-detail-modal");
   const modalCrumb = root.querySelector("[data-ks-modal-crumb]");
   const modalPermalink = root.querySelector("[data-ks-modal-permalink]");
@@ -611,7 +619,7 @@ export function initStoreFx() {
     } catch {}
   }
 
-  // Quick-Install Segmented Panel (`#cli`)
+  // CLI & Agent Presets inside Workbench Tab 1
   const installPanel = root.querySelector("[data-ks-install-panel]");
   if (installPanel) {
     const installPre = installPanel.querySelector("[data-ks-install-pre]");
@@ -648,16 +656,7 @@ export function initStoreFx() {
     setInstallTab("kense");
   }
 
-  // Protocol & Interactive Submit Scaffold Builder (`#protocol` / `#submit`)
-  const protoTabs = root.querySelector("[data-ks-proto-tabs]");
-  protoTabs?.addEventListener("click", (e) => {
-    const btn = e.target?.closest?.("[data-proto-tab]");
-    if (!btn) return;
-    const key = btn.dataset.protoTab;
-    protoTabs.querySelectorAll("[data-proto-tab]").forEach((b) => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
-    root.querySelectorAll("[data-proto-panel]").forEach((p) => { p.hidden = p.dataset.protoPanel !== key; });
-  });
-
+  // KAP-01 .. KAP-10 Rules Table inside Workbench Tab 3
   const rulesWrap = root.querySelector("[data-ks-rules-table]");
   if (rulesWrap) {
     rulesWrap.innerHTML = `
@@ -676,6 +675,7 @@ export function initStoreFx() {
     `;
   }
 
+  // Interactive Submit Scaffold Builder inside Workbench Tab 2
   const submitCatsEl = root.querySelector("[data-ks-submit-cats]");
   const submitIdInput = document.getElementById("ks-submit-id");
   const submitStatusEl = root.querySelector("[data-ks-submit-status]");
@@ -691,7 +691,7 @@ export function initStoreFx() {
     const cat = catalog.catMap.get(state.submitCat) || catalog.categories[0] || { id: "office", icon: "briefcase" };
     if (submitStatusEl) {
       submitStatusEl.textContent = valid ? `apps/${cat.id}/${safeId}/` : t("ID 须匹配 ^[a-z0-9][a-z0-9-]{0,23}$", "Invalid KAP ID");
-      submitStatusEl.className = valid ? "ks-badge ks-badge--verified" : "ks-badge ks-badge--danger";
+      submitStatusEl.className = valid ? "ks-path-tag" : "ks-path-tag ks-path-tag--err";
     }
     const cmd = `git clone git@github.com:kense-labs/kstore.git\ncd kstore\nmkdir -p apps/${cat.id}/${safeId}/{src,package/schemas,package/tests,package/docs}\n\n# Verify formal contracts, build Pure-K binary & check KAP v1 conformance\nmake check`;
     const meta = JSON.stringify({
@@ -721,7 +721,7 @@ export function initStoreFx() {
     renderSubmitBuilder();
   });
 
-  function updateStatsAndShelves() {
+  function updateStatsAndHeroPicks() {
     const totalApps = catalog.apps.length;
     const totalCats = catalog.categories.length;
     const totalActions = catalog.apps.reduce((s, a) => s + a._actionsCount, 0);
@@ -740,85 +740,22 @@ export function initStoreFx() {
 
     const browseLbl = root.querySelector("[data-ks-browse-label]");
     if (browseLbl) browseLbl.textContent = t(`浏览全部 ${totalApps} 款应用`, `Browse all ${totalApps} apps`);
-    const seeAll = root.querySelector("[data-ks-see-all]");
-    if (seeAll) seeAll.textContent = t(`查看全部 ${totalApps} 款 →`, `See all ${totalApps} →`);
 
     if (picksEl) {
       const picks = [...catalog.apps]
         .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b._contractsTotal - a._contractsTotal)
-        .slice(0, 6);
+        .slice(0, 3);
       picksEl.innerHTML = picks.map((a) => `
-        <li>
-          <button type="button" class="ks-pick-btn" data-open-app="${escHtml(a.id)}">
-            ${appIconTile(a.icon || a._cat.icon, a._cat.badgeColor, "ks-app-tile--sm")}
-            <span class="ks-pick-copy">
-              <strong>${escHtml(loc(a.name, en))}</strong>
-              <span>${escHtml(loc(a._cat.name, en))} · ${escHtml(a.id)}</span>
-            </span>
-          </button>
-        </li>
-      `).join("");
-    }
-
-    // Subsystem Swaps Matrix (mirrors Rustyard `#swaps`)
-    if (swapsEl) {
-      swapsEl.innerHTML = SUBSYSTEM_SWAPS.map((sw) => {
-        const cat = catalog.catMap.get(sw.cat);
-        const matched = catalog.apps.filter((a) => a.category === sw.cat);
-        if (!cat || !matched.length) return "";
-        return `
-          <button type="button" class="ks-swap-card" data-jump-cat="${escHtml(sw.cat)}">
-            <span class="ks-swap-head"><strong>${escHtml(t(sw.zh, sw.en))}</strong><span class="ks-swap-arrow" aria-hidden="true">→</span></span>
-            <span class="ks-swap-apps">
-              ${appIconTile(cat.icon, cat.badgeColor, "ks-app-tile--sm")}
-              <span class="ks-swap-names">${matched.map((a) => escHtml(loc(a.name, en))).join(" · ")}</span>
-            </span>
-          </button>
-        `;
-      }).join("");
-    }
-
-    if (rankVerifiedEl) {
-      const topV = [...catalog.apps]
-        .sort((a, b) => b._contractsTotal - a._contractsTotal || b._conformanceCount - a._conformanceCount)
-        .slice(0, 5);
-      rankVerifiedEl.innerHTML = topV.map((a, idx) => `
-        <li>
-          <button type="button" class="ks-rank-btn" data-open-app="${escHtml(a.id)}">
-            <span class="ks-rank-num">${idx + 1}</span>
-            ${appIconTile(a.icon || a._cat.icon, a._cat.badgeColor, "ks-app-tile--sm")}
-            <span class="ks-rank-copy">
-              <strong>${escHtml(loc(a.name, en))}</strong>
-              <span>${escHtml(loc(a.tagline, en))}</span>
-            </span>
-            <span class="ks-rank-metric">${a._contractsTotal} ${t("契约", "proofs")}</span>
-          </button>
-        </li>
-      `).join("");
-    }
-
-    if (rankActionsEl) {
-      const topA = [...catalog.apps]
-        .sort((a, b) => b._actionsCount - a._actionsCount || b._conformanceCount - a._conformanceCount || (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
-        .slice(0, 5);
-      rankActionsEl.innerHTML = topA.map((a, idx) => `
-        <li>
-          <button type="button" class="ks-rank-btn" data-open-app="${escHtml(a.id)}">
-            <span class="ks-rank-num">${idx + 1}</span>
-            ${appIconTile(a.icon || a._cat.icon, a._cat.badgeColor, "ks-app-tile--sm")}
-            <span class="ks-rank-copy">
-              <strong>${escHtml(loc(a.name, en))}</strong>
-              <span>v${escHtml(a.version)} · ${a._conformanceCount} ${t("用例", "tests")}</span>
-            </span>
-            <span class="ks-rank-metric">${a._actionsCount} ${t("动作", "actions")}</span>
-          </button>
-        </li>
+        <button type="button" class="ks-pick-pill" data-open-app="${escHtml(a.id)}">
+          <span>${escHtml(loc(a.name, en))}</span>
+          <span class="ks-pick-arrow" aria-hidden="true">↗</span>
+        </button>
       `).join("");
     }
 
     if (submitCatsEl) {
       submitCatsEl.innerHTML = catalog.categories.map((cat) => `
-        <button type="button" class="ks-tab-btn" aria-selected="${state.submitCat === cat.id ? "true" : "false"}" data-submit-cat="${escHtml(cat.id)}">${escHtml(loc(cat.name, en))}</button>
+        <button type="button" class="ks-sub-tab" aria-selected="${state.submitCat === cat.id ? "true" : "false"}" data-submit-cat="${escHtml(cat.id)}">${escHtml(loc(cat.name, en))}</button>
       `).join("");
       renderSubmitBuilder();
     }
@@ -832,26 +769,26 @@ export function initStoreFx() {
     renderSubmitBuilder();
   });
 
-  function renderCategoryTiles() {
+  function renderCategoryPills() {
     if (!catsWrap) return;
     const total = catalog.apps.length;
-    const allTile = `
-      <button type="button" class="ks-cat-tile" data-category="" aria-pressed="${state.category === "" ? "true" : "false"}">
-        <strong><span class="ks-cat-dot" aria-hidden="true"></span>${t("全部应用", "All apps")}</strong>
-        <span>${t(`${total} 个应用`, `${total} apps`)}</span>
+    const allBtn = `
+      <button type="button" class="ks-cat-pill" data-category="" aria-pressed="${state.category === "" ? "true" : "false"}">
+        <span>${t("全部", "All")}</span>
+        <span class="ks-cat-n">${total}</span>
       </button>
     `;
-    const tiles = catalog.categories.map((cat) => {
+    const pills = catalog.categories.map((cat) => {
       const n = catalog.apps.filter((a) => a.category === cat.id).length;
       const pressed = state.category === cat.id ? "true" : "false";
       return `
-        <button type="button" class="ks-cat-tile" data-category="${escHtml(cat.id)}" aria-pressed="${pressed}">
-          <strong><span class="ks-cat-dot" style="--ks-tile-accent:var(--ks-cat-${escHtml(cat.badgeColor || "blue")})" aria-hidden="true"></span>${escHtml(loc(cat.name, en))}</strong>
-          <span>${t(`${n} 个应用`, `${n} apps`)}</span>
+        <button type="button" class="ks-cat-pill" data-category="${escHtml(cat.id)}" aria-pressed="${pressed}">
+          <span>${escHtml(loc(cat.name, en))}</span>
+          <span class="ks-cat-n">${n}</span>
         </button>
       `;
     }).join("");
-    catsWrap.innerHTML = allTile + tiles;
+    catsWrap.innerHTML = allBtn + pills;
   }
 
   function renderTagOptions(filterText = "") {
@@ -951,7 +888,7 @@ export function initStoreFx() {
                 <th>${t("应用", "Application")}</th>
                 <th>${t("分类", "Category")}</th>
                 <th>${t("KAP 动作", "Actions")}</th>
-                <th>${t("契约 / 测试", "Proofs / Tests")}</th>
+                <th>${t("契约 / 用例", "Proofs / Tests")}</th>
                 <th>${t("版本", "Version")}</th>
                 <th></th>
               </tr>
@@ -961,13 +898,13 @@ export function initStoreFx() {
                 <tr>
                   <td>
                     <a class="ks-table-app" href="${escHtml(`${storePrefix}/apps/${encodeURIComponent(a.id)}/`)}" data-open-app="${escHtml(a.id)}">
-                      ${appIconTile(a.icon || a._cat.icon, a._cat.badgeColor, "ks-app-tile--sm")}
+                      ${appIconTile(a.icon || a._cat.icon, "ks-app-tile--sm")}
                       <span><strong>${escHtml(loc(a.name, en))}</strong><span class="ks-card-id">${escHtml(a.id)} · ${escHtml(loc(a.tagline, en))}</span></span>
                     </a>
                   </td>
                   <td><span class="ks-badge">${escHtml(loc(a._cat.name, en))}</span></td>
                   <td class="ks-mono">${a.actions.map((act) => escHtml(act.id)).join(", ")}</td>
-                  <td><span class="ks-badge ks-badge--verified">${a._contractsTotal} · ${a._conformanceCount}</span></td>
+                  <td><span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>${a._contractsTotal} · ${a._conformanceCount}</span></td>
                   <td class="ks-mono">v${escHtml(a.version)}</td>
                   <td><button type="button" class="ks-copy-btn" data-open-app="${escHtml(a.id)}">${t("试跑与详情", "Inspect")}</button></td>
                 </tr>
@@ -978,37 +915,7 @@ export function initStoreFx() {
       } else {
         tableWrap.hidden = true;
         gridEl.hidden = false;
-        gridEl.innerHTML = shown.map((a) => {
-          const catName = loc(a._cat.name, en);
-          const badges = [
-            `<span class="ks-badge ks-badge--verified">k verify · ${a._contractsTotal}</span>`,
-            a.featured ? `<span class="ks-badge">${t("精选", "Featured")}</span>` : "",
-          ].filter(Boolean).join("");
-          return `
-            <a class="ks-card" href="${escHtml(`${storePrefix}/apps/${encodeURIComponent(a.id)}/`)}" data-open-app="${escHtml(a.id)}">
-              <div class="ks-card-top">
-                ${appIconTile(a.icon || a._cat.icon, a._cat.badgeColor)}
-                <div class="ks-card-badges">${badges}</div>
-              </div>
-              <div class="ks-card-body">
-                <div class="ks-card-title-row">
-                  <strong class="ks-card-name">${escHtml(loc(a.name, en))}</strong>
-                  <span class="ks-card-id">${escHtml(a.id)}</span>
-                </div>
-                <span class="ks-card-sub">${escHtml(catName)} · ${escHtml(a.subsystem || "Kense OS · KAP v1")}</span>
-                <p class="ks-card-desc">${escHtml(loc(a.tagline, en) || loc(a.description, en))}</p>
-              </div>
-              <div class="ks-card-meta">
-                <span class="ks-card-meta-left">
-                  <span>${a._actionsCount} ${t("动作", "actions")}</span>
-                  <span>${a._conformanceCount} ${t("用例", "tests")}</span>
-                  <span>${a._offline ? t("离线零权限", "Offline") : escHtml(a.runtime?.network || "sandbox")}</span>
-                </span>
-                <span class="ks-card-ver">v${escHtml(a.version)}</span>
-              </div>
-            </a>
-          `;
-        }).join("");
+        gridEl.innerHTML = shown.map((a) => renderAppCardHtml(a, en, storePrefix, true)).join("");
       }
     }
 
@@ -1043,7 +950,7 @@ export function initStoreFx() {
     suggestList.innerHTML = hits.map((a) => `
       <li role="option" aria-selected="false">
         <button type="button" class="ks-suggest-item" data-suggest-app="${escHtml(a.id)}">
-          ${appIconTile(a.icon || a._cat.icon, a._cat.badgeColor, "ks-app-tile--sm")}
+          ${appIconTile(a.icon || a._cat.icon, "ks-app-tile--sm")}
           <span class="ks-suggest-copy">
             <strong>${escHtml(loc(a.name, en))}</strong>
             <span>${escHtml(loc(a.tagline, en))}</span>
@@ -1104,7 +1011,7 @@ export function initStoreFx() {
     profileWrap?.querySelectorAll("button[data-profile]").forEach((b) => {
       b.setAttribute("aria-pressed", b.dataset.profile === "all" ? "true" : "false");
     });
-    renderCategoryTiles();
+    renderCategoryPills();
     renderTagOptions(featsFind?.value || "");
     renderCatalog();
   }
@@ -1214,6 +1121,11 @@ export function initStoreFx() {
 
   resetAllBtn?.addEventListener("click", resetAllFilters);
   root.querySelector("[data-ks-empty-reset]")?.addEventListener("click", resetAllFilters);
+  root.querySelector("[data-ks-jump-submit]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    root.querySelector('[data-kense-tab="submit"]')?.click();
+    document.getElementById("cli")?.scrollIntoView({ behavior: "smooth" });
+  });
 
   root.addEventListener("click", (e) => {
     const sug = e.target?.closest?.("[data-suggest-app]");
@@ -1222,18 +1134,8 @@ export function initStoreFx() {
       openAppDetail(sug.dataset.suggestApp);
       return;
     }
-    const swap = e.target?.closest?.("[data-jump-cat]");
-    if (swap) {
-      state.category = swap.dataset.jumpCat || "";
-      state.limit = PAGE_STEP;
-      renderCategoryTiles();
-      renderCatalog();
-      document.getElementById("apps")?.scrollIntoView({ behavior: "smooth" });
-      return;
-    }
     const opener = e.target?.closest?.("[data-open-app]");
     if (opener) {
-      // Allow Cmd/Ctrl/Middle-click to open standalone `/store/apps/<id>/` in a new tab!
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
       e.preventDefault();
       openAppDetail(opener.dataset.openApp);
@@ -1274,13 +1176,15 @@ export function initStoreFx() {
   });
 
   function renderAll() {
-    updateStatsAndShelves();
-    renderCategoryTiles();
+    updateStatsAndHeroPicks();
+    renderCategoryPills();
     renderTagOptions(featsFind?.value || "");
     renderCatalog();
     if (location.hash.startsWith("#app=")) {
       const id = decodeURIComponent(location.hash.slice(5));
       if (id) openAppDetail(id, false);
+    } else if (location.hash === "#submit") {
+      root.querySelector('[data-kense-tab="submit"]')?.click();
     }
   }
 

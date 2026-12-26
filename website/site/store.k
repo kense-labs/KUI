@@ -1,7 +1,8 @@
 // Bilingual Kense App Store (`/store/`, `/en/store/`, and `/store/apps/<id>/`).
-// Hosts KStore (`kense-labs/kstore`) applications with Rustyard-inspired layout,
-// interactive KAP v1 Playground, conformance test runner, protocol spec, and scaffold builder
-// — 100% consistent with Kense main-site visual tokens, theme reveal wipe, and accent presets.
+// Kense Studio Edition: real interactive Pure-K WebGL 3D industrial sculptures (`solids.bin`),
+// optical gradient floor, WebGL heat-flow capsule, liquid-meniscus command dock, borderless
+// warm-porcelain plinths (`--plinth-bg`), interactive KAP v1 Playground, 30/30 conformance runner,
+// KAP-01..10 spec, and monorepo scaffold generator.
 
 namespace kui_site;
 
@@ -86,7 +87,7 @@ fn store_collect_app_ids(catalog_json: const u8[:]) -> u8[>..] {
 }
 
 fn store_search_icon() -> const u8[:] {
-    "<svg class=\"ks-icon\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/></svg>"
+    "<svg class=\"ks-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"m16 16 4.5 4.5\"/></svg>"
 }
 
 fn store_arrow_svg() -> const u8[:] {
@@ -111,186 +112,145 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
     ));
 
     // =========================================================================
-    // 1. Hero Split: Store Pitch + Live Search Combobox | Featured Picks Window
+    // 1. Studio Kinetic Optical Hero + Floating Pure-K WebGL 3D App Dock
     // =========================================================================
-    out.append("<section class=\"ks-hero\" aria-labelledby=\"ks-hero-title\">\n");
+    out.append("<section class=\"kense-hero ks-hero\" data-kense-hero aria-labelledby=\"ks-hero-title\">\n");
+    out.append("  <div class=\"kense-hero-optics\" data-kense-optics aria-hidden=\"true\">\n");
+    out.append("    <div class=\"kense-optics-glow\"></div>\n");
+    out.append("    <canvas class=\"kense-hero-floor\" data-hero-floor width=\"160\" height=\"96\" hidden></canvas>\n");
+    out.append("  </div>\n");
     out.append("  <div class=\"kense-shell ks-hero-grid\">\n");
     out.append("    <div class=\"ks-hero-pitch\">\n");
     out.append(str(
-        "      <a class=\"ks-eyebrow\" href=\"https://github.com/kense-labs/kstore\" target=\"_blank\" rel=\"noreferrer\">",
-        "<span class=\"ks-eyebrow-dot\" aria-hidden=\"true\"></span>",
-        "<span>KStore · kense-os.kap.v1</span>",
-        "<span class=\"ks-eyebrow-sep\" aria-hidden=\"true\">·</span>",
-        "<span>", tr(en, "Open Registry", "开源应用目录"), " ↗</span></a>\n"
-    ));
-    out.append(str(
+        "      <p class=\"kense-family-layer ks-hero-kicker\">KStore · kense-os.kap.v1</p>\n",
         "      <h1 id=\"ks-hero-title\" class=\"ks-hero-title\">",
-        tr(en, "Kense App Store<br><span>built for humans and agents.</span>", "Kense 应用商店<br><span>面向人类与智能体的可信应用目录。</span>"),
-        "</h1>\n"
-    ));
-    out.append(str(
+        tr(en, "Kense App Store", "Kense 应用商店"),
+        "</h1>\n",
         "      <p class=\"ks-hero-lead\">",
         tr(
             en,
-            "Discover, try live in the browser, and install verified KStore applications running inside the Kense OS Subsystem (KRun + KNix) — with KAP v1 JSONL schemas, zero-permission offline sandboxes, and built-in SMT formal proofs.",
-            "浏览、在线试跑并安装托管于 KStore 的可信纯 K 应用。每款应用运行于 Kense OS 子系统（KRun + KNix）离线沙箱，具备标准 KAP v1 协议、显式权限边界与 k verify 形式化证明。"
+            "Verified pure-K applications for humans and agents. Every package carries k verify formal proofs, KAP&#8209;07 archive approval, and deterministic JSONL execution inside an offline KNix sandbox.",
+            "面向人机协同的可信纯 K 应用目录。每款应用经 k verify 形式化证明、KAP&#8209;07 摘要审批，并在离线 KNix 沙箱内通过确定性 JSONL 协议运行。"
         ),
         "</p>\n"
     ));
 
-    // Hero Search Combobox (`/` shortcut + live suggestions)
+    // Sculpted Capsule Search Combobox (`/` shortcut + live suggestions)
     out.append("      <form role=\"search\" action=\"#apps\" method=\"get\" class=\"ks-hero-search\" data-ks-hero-search>\n");
     out.append(str("        <label class=\"sr-only\" for=\"ks-hero-q\">", tr(en, "Search KStore apps, categories, or KAP actions", "搜索 KStore 应用、分类或 KAP 动作"), "</label>\n"));
     out.append(str(
         "        ", store_search_icon(),
         "<input id=\"ks-hero-q\" name=\"q\" type=\"search\" placeholder=\"",
-        tr(en, "Search apps, KAP actions, or subsystems — e.g. ledger, cron, cidr", "搜索应用、KAP 动作或子系统，例如 ledger、cron、cidr"),
+        tr(en, "Search apps, actions, or subsystems", "搜索应用、动作或子系统"),
         "\" autocomplete=\"off\" role=\"combobox\" aria-autocomplete=\"list\" aria-expanded=\"false\" aria-controls=\"ks-suggest\">",
         "<kbd class=\"ks-kbd\" aria-hidden=\"true\">/</kbd>\n"
     ));
     out.append(str("        <ul id=\"ks-suggest\" class=\"ks-suggest\" role=\"listbox\" aria-label=\"", tr(en, "Matching applications", "匹配的应用"), "\" hidden></ul>\n"));
     out.append("      </form>\n");
 
-    // Hero CTAs
+    // Signature Kense WebGL Heat-Flow Primary Capsule + Outline Secondary Pill
     out.append("      <div class=\"ks-hero-actions\">\n");
     out.append(str(
-        "        <a class=\"kense-pill kense-pill--solid\" href=\"#apps\"><span class=\"kense-action-content\"><span class=\"kense-action-label\" data-ks-browse-label>",
+        "        <a class=\"kense-pill kense-pill--heat\" data-heat-flow href=\"#apps\">",
+        "<canvas class=\"kense-heat-canvas\" aria-hidden=\"true\"></canvas>",
+        "<span class=\"kense-pill-content\"><span class=\"kense-action-content\"><span class=\"kense-action-label\" data-ks-browse-label>",
         tr(en, "Browse all apps", "浏览全部应用"),
-        "</span>", store_arrow_svg(), "</span></a>\n"
+        "</span>", store_arrow_svg(), "</span></span></a>\n"
     ));
     out.append(str(
-        "        <a class=\"kense-pill kense-pill--secondary\" href=\"#protocol\"><span>",
-        tr(en, "KAP v1 & Submit App", "KAP v1 协议与上架"), "</span></a>\n"
+        "        <a class=\"kense-pill kense-pill--outline\" href=\"#protocol\"><span>",
+        tr(en, "KAP&nbsp;v1 &amp; Publish", "KAP&nbsp;v1 协议与上架"), "</span></a>\n"
     ));
     out.append("      </div>\n");
+
+    // Quiet Monochrome Spec Summary (zero boxed KPI dashboard clutter, zero orphan wrap dots)
+    out.append(str(
+        "      <p class=\"ks-hero-spec\" aria-label=\"", tr(en, "Catalog metrics", "目录指标"), "\">",
+        "<span class=\"ks-spec-item\"><strong data-ks-stat=\"apps\">16</strong><span>", tr(en, "apps", "款应用"), "</span></span>",
+        "<span class=\"ks-spec-item\"><strong data-ks-stat=\"categories\">8</strong><span>", tr(en, "categories", "大分类"), "</span></span>",
+        "<span class=\"ks-spec-item\"><strong data-ks-stat=\"actions\">23</strong><span>", tr(en, "KAP actions", "项 KAP 动作"), "</span></span>",
+        "<span class=\"ks-spec-item\"><strong data-ks-stat=\"conformance\">30</strong><span>", tr(en, "vectors", "一致性用例"), "</span></span>",
+        "<span class=\"ks-spec-item\"><strong data-ks-stat=\"contracts\">56</strong><span>", tr(en, "proofs", "形式化契约"), "</span></span>",
+        "</p>\n"
+    ));
     out.append("    </div>\n");
 
-    // Right Column: Featured Picks Window
-    out.append("    <section class=\"ks-picks-window\" aria-labelledby=\"ks-picks-title\">\n");
-    out.append(str(
-        "      <div class=\"ks-picks-head\"><h2 id=\"ks-picks-title\">",
-        tr(en, "Featured in KStore", "KStore 精选应用"),
-        "</h2><a href=\"#apps\" data-ks-see-all>", tr(en, "See all", "查看全部"), "</a></div>\n"
-    ));
-    out.append("      <ul class=\"ks-picks-list\" data-ks-picks></ul>\n");
-    out.append("      <div class=\"ks-picks-foot\">\n");
-    out.append("        <div class=\"ks-picks-cli\"><span class=\"ks-cli-prompt\" aria-hidden=\"true\">$</span><code>git clone git@github.com:kense-labs/kstore.git &amp;&amp; cd kstore &amp;&amp; make check</code></div>\n");
-    out.append(str(
-        "        <button type=\"button\" class=\"ks-copy-btn\" data-copy=\"git clone git@github.com:kense-labs/kstore.git && cd kstore && make check\" data-kind=\"command\" aria-label=\"",
-        tr(en, "Copy KStore quickstart command", "复制 KStore 快速开始命令"),
-        "\" title=\"", tr(en, "Copy command", "复制命令"), "\">",
-        store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button>\n"
-    ));
+    // Right Column: Unframed Interactive WebGL PBR 3D App Dock (`solids.bin` scene: `agent`)
+    out.append("    <div class=\"ks-hero-stage\" data-solid-entrance=\"pending\">\n");
+    out.append("      <div class=\"kense-solid ks-hero-solid\" data-kense-solid=\"agent\" aria-hidden=\"true\">\n");
+    out.append("        <svg class=\"kense-solid-fallback\" viewBox=\"0 0 440 330\" fill=\"none\" aria-hidden=\"true\">\n");
+    out.append("          <ellipse cx=\"220\" cy=\"276\" rx=\"152\" ry=\"18\" fill=\"currentColor\" opacity=\"0.06\"/>\n");
+    out.append("          <rect x=\"96\" y=\"74\" width=\"84\" height=\"148\" rx=\"10\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/>\n");
+    out.append("          <rect x=\"178\" y=\"56\" width=\"84\" height=\"166\" rx=\"10\" fill=\"#2563EB\" opacity=\"0.9\"/>\n");
+    out.append("          <rect x=\"260\" y=\"82\" width=\"84\" height=\"140\" rx=\"10\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/>\n");
+    out.append("          <path d=\"M78 138h92l16-18h176v126a16 16 0 0 1-16 16H94a16 16 0 0 1-16-16Z\" fill=\"var(--surface-muted)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/>\n");
+    out.append("        </svg>\n");
+    out.append("        <canvas width=\"760\" height=\"570\"></canvas>\n");
     out.append("      </div>\n");
-    out.append("    </section>\n");
+    out.append(str(
+        "      <div class=\"ks-hero-picks-bar\" aria-label=\"", tr(en, "Featured quick launch", "精选快速试跑"), "\">\n",
+        "        <span class=\"ks-hero-picks-label\">", tr(en, "Featured", "精选直达"), "</span>\n",
+        "        <div class=\"ks-hero-picks\" data-ks-picks></div>\n",
+        "      </div>\n"
+    ));
+    out.append("    </div>\n");
     out.append("  </div>\n");
+
+    // Bottom Floating WebGL Liquid-Meniscus Command Dock (exact Kense homepage component)
+    out.append("  <div class=\"kense-command-dock\" data-command-dock>");
+    out.append(str(
+        "<button type=\"button\" data-kui-control=\"button\" data-variant=\"secondary\" style=\"--kui-height:44px;--kui-radius:8px\" class=\"kense-dock-btn\" data-dock-button ",
+        "data-copy=\"git clone git@github.com:kense-labs/kstore.git && cd kstore && make check\" data-kind=\"command\" ",
+        "aria-label=\"", tr(en, "Copy KStore quickstart command", "复制 KStore 快速验证命令"), "\">",
+        "<canvas class=\"kense-dock-shape\" data-dock-shape aria-hidden=\"true\"></canvas>",
+        "<span class=\"kense-dock-tag\"><span>kstore</span></span>",
+        "<code class=\"kense-dock-cmd\">git clone git@github.com:kense-labs/kstore.git &amp;&amp; cd kstore &amp;&amp; make check</code>",
+        "<span class=\"kense-dock-icons\" aria-hidden=\"true\">",
+        "<svg class=\"kense-dock-copy\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg>",
+        "<svg class=\"kense-dock-check\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12.5 9.5 17 19 7.5\"/></svg>",
+        "</span></button><span class=\"sr-only\" data-dock-status aria-live=\"polite\"></span></div>\n"
+    ));
     out.append("</section>\n");
 
     // =========================================================================
-    // 2. Catalog Stats Strip (5 live metrics)
+    // 2. Main Application Catalog (`#apps`) — Porcelain Plinth Grid & Table
     // =========================================================================
-    out.append(str("<section class=\"ks-stats-section\" aria-label=\"", tr(en, "Catalog overview", "目录统计概览"), "\">\n"));
-    out.append("  <div class=\"kense-shell ks-stats-grid\">\n");
-    out.append(str("    <a class=\"ks-stat-card\" href=\"#apps\"><span class=\"ks-stat-num\" data-ks-stat=\"apps\">16</span><span class=\"ks-stat-label\">", tr(en, "Verified KStore apps", "已验证 KStore 应用"), "</span></a>\n"));
-    out.append(str("    <a class=\"ks-stat-card\" href=\"#apps\"><span class=\"ks-stat-num\" data-ks-stat=\"categories\">8</span><span class=\"ks-stat-label\">", tr(en, "Canonical categories", "标准应用分类"), "</span></a>\n"));
-    out.append(str("    <div class=\"ks-stat-card\"><span class=\"ks-stat-num\" data-ks-stat=\"actions\">23</span><span class=\"ks-stat-label\">", tr(en, "Typed KAP v1 actions", "强类型 KAP v1 动作"), "</span></div>\n"));
-    out.append(str("    <div class=\"ks-stat-card\"><span class=\"ks-stat-num\" data-ks-stat=\"conformance\">30</span><span class=\"ks-stat-label\">", tr(en, "Executable test vectors", "可执行一致性用例"), "</span></div>\n"));
-    out.append(str("    <a class=\"ks-stat-card\" href=\"https://github.com/kense-labs/kstore\" target=\"_blank\" rel=\"noreferrer\"><span class=\"ks-stat-num\" data-ks-stat=\"contracts\">56</span><span class=\"ks-stat-label\">", tr(en, "SMT formal contracts →", "SMT 形式化契约 →"), "</span></a>\n"));
-    out.append("  </div>\n");
-    out.append("</section>\n");
-
-    // =========================================================================
-    // 3. Quick-Install & Agent Integration Band (`#cli` — mirrors Rustyard `#app`)
-    // =========================================================================
-    out.append("<section id=\"cli\" class=\"ks-cli-section\" aria-labelledby=\"ks-cli-title\">\n");
-    out.append("  <div class=\"kense-shell ks-cli-card\">\n");
-    out.append("    <div class=\"ks-cli-copy\">\n");
-    out.append(str("      <p class=\"ks-open-kicker\">", tr(en, "Kense OS Subsystem · KRun + KNix", "Kense OS 子系统 · KRun + KNix"), "</p>\n"));
-    out.append(str("      <h2 id=\"ks-cli-title\">", tr(en, "Verify, approve, and invoke from CLI or AI agents.", "命令行一键审批安装，或交由 AI 智能体直接调用。"), "</h2>\n"));
-    out.append(str("      <p>", tr(en, "Every KStore package is explicitly approved by full archive SHA-256 (KAP-07) and executes inside an offline KNix sandbox with deterministic JSONL control frames.", "每款应用均遵循 KAP-07 完整归档 SHA-256 桌面审批，在离线 KNix 进程沙箱内以标准 JSONL 控制帧确定性执行，无任何屏幕点击模拟或隐式权限。"), "</p>\n"));
-    out.append("    </div>\n");
-    out.append("    <div class=\"ks-cli-panel\" data-ks-install-panel>\n");
-    out.append("      <div class=\"ks-detail-tabs\">\n");
-    out.append("        <div class=\"ks-tab-group\" role=\"tablist\">\n");
-    out.append(str("          <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"true\" data-install-tab=\"kense\">Kense OS CLI</button>\n"));
-    out.append(str("          <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"false\" data-install-tab=\"source\">", tr(en, "Source & Verify", "源码与证明"), "</button>\n"));
-    out.append(str("          <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"false\" data-install-tab=\"agent\">", tr(en, "AI Agent JSONL", "智能体调用"), "</button>\n"));
-    out.append(str("          <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"false\" data-install-tab=\"api\">Catalog API</button>\n"));
-    out.append("        </div>\n");
-    out.append(str("        <button type=\"button\" class=\"ks-copy-btn\" data-ks-install-copy data-copy=\"\" data-kind=\"command\">", store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button>\n"));
-    out.append("      </div>\n");
-    out.append("      <pre class=\"ks-code-block\" data-ks-install-pre></pre>\n");
-    out.append("      <p class=\"ks-cli-note\" data-ks-install-note></p>\n");
-    out.append("    </div>\n");
-    out.append("  </div>\n");
-    out.append("</section>\n");
-
-    // =========================================================================
-    // 4. Subsystem Swaps Strip (`#ecosystems` — mirrors Rustyard `#swaps`)
-    // =========================================================================
-    out.append("<section id=\"ecosystems\" class=\"ks-swaps-section\" aria-labelledby=\"ks-swaps-title\">\n");
+    out.append("<section id=\"apps\" class=\"kense-section kense-opening-anchor ks-catalog-section\" aria-labelledby=\"apps-title\">\n");
+    out.append("  <div class=\"kense-opening-backdrop\" aria-hidden=\"true\"></div>\n");
     out.append("  <div class=\"kense-shell\">\n");
-    out.append("    <div class=\"ks-section-bar\">\n");
-    out.append(str("      <div><h2 id=\"ks-swaps-title\">", tr(en, "Matched to every Kense subsystem", "按 Kense 子系统与工作流匹配应用"), "</h2><p>", tr(en, "Jump straight from your subsystem or workflow into its verified KStore packages.", "点击任一场景卡片，直接筛选对应分类或打开应用在线试跑。"), "</p></div>\n"));
-    out.append(str("      <a class=\"ks-section-link\" href=\"#apps\">", tr(en, "View full catalog ↓", "查看完整目录 ↓"), "</a>\n"));
-    out.append("    </div>\n");
-    out.append("    <div class=\"ks-swaps-grid\" data-ks-swaps></div>\n");
-    out.append("  </div>\n");
-    out.append("</section>\n");
-
-    // =========================================================================
-    // 5. Two-Column Ranked Shelves
-    // =========================================================================
-    out.append(str("<section class=\"ks-shelves-section\" aria-label=\"", tr(en, "Curated rankings", "精选榜单"), "\">\n"));
-    out.append("  <div class=\"kense-shell ks-shelves-grid\">\n");
-    out.append(str("    <div class=\"ks-shelf-card\"><div class=\"ks-shelf-head\"><h2>", tr(en, "Most formally verified", "高契约验证榜单"), "</h2><span class=\"ks-shelf-sub\">k verify · SMT</span></div><ol class=\"ks-rank-list\" data-ks-rank-verified></ol></div>\n"));
-    out.append(str("    <div class=\"ks-shelf-card\"><div class=\"ks-shelf-head\"><h2>", tr(en, "Rich KAP v1 capabilities", "高频 KAP 能力榜单"), "</h2><span class=\"ks-shelf-sub\">kense-os.kap.v1</span></div><ol class=\"ks-rank-list\" data-ks-rank-actions></ol></div>\n"));
-    out.append("  </div>\n");
-    out.append("</section>\n");
-
-    // =========================================================================
-    // 6. Main Interactive Catalog (`#apps`) — Rustyard `#apps` Full Parity
-    // =========================================================================
-    out.append("<section id=\"apps\" class=\"ks-catalog-section\" aria-labelledby=\"apps-title\">\n");
-    out.append("  <div class=\"kense-shell\">\n");
-    out.append("    <div class=\"ks-catalog-head\">\n");
+    out.append("    <div class=\"kense-section-head kense-section-head--center kense-reveal\">\n");
+    out.append(str("      <h2 id=\"apps-title\">", tr(en, "Application Catalog", "应用目录"), "</h2>\n"));
     out.append(str(
-        "      <h2 id=\"apps-title\" class=\"ks-catalog-title\">",
-        tr(en, "The catalog,<br><span>filtered your way.</span>", "应用目录，<br><span>按你的方式筛选。</span>"),
-        "</h2>\n"
-    ));
-    out.append(str(
-        "      <p class=\"ks-catalog-trust\">",
+        "      <p>",
         tr(
             en,
-            "Every package in KStore ships with explicit permissions, deterministic KAP v1 JSONL schemas, executable conformance vectors, and k verify formal contracts.",
-            "KStore 中每个应用包均包含显式权限清单、确定性 KAP v1 JSONL 协议、可执行一致性测试向量以及 k verify 形式化契约。"
+            "Filter by category, runtime profile, or tags. Open any application to run live KAP&nbsp;v1 payloads and verify all conformance vectors in the browser.",
+            "按分类、运行形态或能力标签检索；点击任意应用即可在浏览器中直接试跑 KAP&nbsp;v1 载荷与一致性测试。"
         ),
         "</p>\n"
     ));
     out.append("    </div>\n");
 
-    // Filter Toolbar
+    // Category Capsule Bar + Single-Row Studio Filter Bar
     out.append("    <div class=\"ks-filters\">\n");
+    out.append(str("      <div class=\"ks-cats\" role=\"group\" aria-label=\"", tr(en, "Category", "应用分类"), "\" data-ks-cats></div>\n"));
     out.append("      <div class=\"ks-filter-bar\">\n");
     out.append("        <form class=\"ks-filter-search\" role=\"search\" action=\"#apps\" method=\"get\" data-ks-filter-form>\n");
     out.append(str("          <label class=\"sr-only\" for=\"ks-filter\">", tr(en, "Search the catalog", "搜索应用目录"), "</label>\n"));
-    out.append(str("          ", store_search_icon(), "<input id=\"ks-filter\" name=\"q\" type=\"search\" placeholder=\"", tr(en, "Search apps, actions, tags, or subsystems", "搜索应用名称、动作 ID、标签或子系统"), "\" autocomplete=\"off\">\n"));
+    out.append(str("          ", store_search_icon(), "<input id=\"ks-filter\" name=\"q\" type=\"search\" placeholder=\"", tr(en, "Filter apps, actions, or tags", "筛选应用名称、动作 ID 或标签"), "\" autocomplete=\"off\">\n"));
     out.append("        </form>\n");
 
-    // Runtime / Profile Chips
     out.append(str("        <div class=\"ks-profile-chips\" role=\"group\" aria-label=\"", tr(en, "Runtime profile", "运行形态筛选"), "\" data-ks-profiles>\n"));
     out.append(str("          <button type=\"button\" data-profile=\"all\" aria-pressed=\"true\">", tr(en, "All", "全部"), "</button>\n"));
     out.append(str("          <button type=\"button\" data-profile=\"featured\" aria-pressed=\"false\">", tr(en, "Featured", "精选"), "</button>\n"));
-    out.append(str("          <button type=\"button\" data-profile=\"offline\" aria-pressed=\"false\">", tr(en, "Offline · 0 Net", "离线零权限"), "</button>\n"));
+    out.append(str("          <button type=\"button\" data-profile=\"offline\" aria-pressed=\"false\">", tr(en, "Offline", "离线"), "</button>\n"));
     out.append(str("          <button type=\"button\" data-profile=\"multi-action\" aria-pressed=\"false\">", tr(en, "Multi-Action", "多动作"), "</button>\n"));
     out.append("        </div>\n");
 
-    // Multi-Select Tags Popover
     out.append("        <div class=\"ks-feats\" data-ks-feats>\n");
     out.append(str(
         "          <button type=\"button\" id=\"ks-feats-btn\" class=\"ks-feats-btn\" aria-haspopup=\"dialog\" aria-expanded=\"false\" aria-controls=\"ks-feats-panel\"><span>",
-        tr(en, "Tags", "标签筛选"),
+        tr(en, "Tags", "标签"),
         "</span><span id=\"ks-feats-n\" class=\"ks-feats-count\" hidden></span>",
         shell_icon("chevron", 13), "</button>\n"
     ));
@@ -303,112 +263,242 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
     out.append("          </div>\n");
     out.append("        </div>\n");
 
-    // Sort Select
     out.append(str(
         "        <label class=\"ks-sort\"><span>", tr(en, "Sort", "排序"), "</span>",
         "<select id=\"ks-sort\">",
         "<option value=\"suggested\">", tr(en, "Suggested", "推荐排序"), "</option>",
-        "<option value=\"contracts\">", tr(en, "Most contracts", "契约最多"), "</option>",
+        "<option value=\"contracts\">", tr(en, "Most proofs", "契约最多"), "</option>",
         "<option value=\"actions\">", tr(en, "Most actions", "动作最多"), "</option>",
-        "<option value=\"conformance\">", tr(en, "Most tests", "测试最多"), "</option>",
+        "<option value=\"conformance\">", tr(en, "Most tests", "用例最多"), "</option>",
         "<option value=\"name\">", tr(en, "Name A–Z", "名称 A–Z"), "</option>",
         "</select></label>\n"
     ));
 
-    // View Switcher (Grid vs Compact Table)
     out.append(str("        <div class=\"ks-view-switch\" role=\"group\" aria-label=\"", tr(en, "Display mode", "展示视图"), "\" data-ks-view-switch>\n"));
     out.append(str("          <button type=\"button\" data-view=\"grid\" aria-pressed=\"true\" title=\"", tr(en, "Card grid", "卡片视图"), "\">", tr(en, "Cards", "卡片"), "</button>\n"));
     out.append(str("          <button type=\"button\" data-view=\"table\" aria-pressed=\"false\" title=\"", tr(en, "Compact table", "表格视图"), "\">", tr(en, "Table", "表格"), "</button>\n"));
     out.append("        </div>\n");
     out.append("      </div>\n");
-
-    // Category Tiles Grid (All + 8 canonical KStore categories)
-    out.append(str("      <div class=\"ks-cats\" role=\"group\" aria-label=\"", tr(en, "Category", "应用分类"), "\" data-ks-cats></div>\n"));
     out.append(str("      <div id=\"ks-picked\" class=\"ks-picked\" role=\"group\" aria-label=\"", tr(en, "Selected filters", "已选筛选条件"), "\" hidden></div>\n"));
     out.append("    </div>\n");
 
     // Status Row
     out.append("    <div class=\"ks-status-row\">\n");
     out.append(str("      <p id=\"ks-count\" class=\"ks-shown\" aria-live=\"polite\">", tr(en, "Loading applications…", "正在加载应用目录…"), "</p>\n"));
-    out.append(str("      <button type=\"button\" id=\"ks-reset-all\" class=\"ks-reset-link\" hidden>", tr(en, "Clear all filters", "清空筛选条件"), "</button>\n"));
+    out.append(str("      <button type=\"button\" id=\"ks-reset-all\" class=\"ks-reset-link\" hidden>", tr(en, "Clear filters", "清空筛选"), "</button>\n"));
     out.append("    </div>\n");
 
-    // App Cards Grid + Compact Table Container
+    // Porcelain Plinth Grid & Table
     out.append("    <div class=\"ks-grid\" id=\"ks-grid\" data-ks-grid></div>\n");
     out.append("    <div class=\"ks-table-wrap\" id=\"ks-table-wrap\" data-ks-table hidden></div>\n");
 
-    // Pagination + Empty State
-    out.append(str("    <div class=\"ks-more-row\"><button type=\"button\" id=\"ks-more\" class=\"kense-pill kense-pill--secondary\" hidden>", tr(en, "Show more", "加载更多"), "</button></div>\n"));
+    out.append(str("    <div class=\"ks-more-row\"><button type=\"button\" id=\"ks-more\" class=\"kense-pill kense-pill--outline\" hidden>", tr(en, "Show more", "加载更多"), "</button></div>\n"));
     out.append(str(
         "    <div id=\"ks-empty\" class=\"ks-empty\" hidden><h3>", tr(en, "No matching applications", "未找到匹配的应用"), "</h3><p>",
-        tr(en, "Try another keyword, clear active filters, or submit a new KAP v1 package to KStore.", "请尝试更换关键词、重置筛选条件，或向 KStore 提交新的 KAP v1 应用包。"),
-        "</p><div class=\"ks-empty-actions\"><button type=\"button\" class=\"kense-pill kense-pill--secondary\" data-ks-empty-reset>",
+        tr(en, "Try another keyword, clear active filters, or scaffold a new KAP v1 package below.", "请尝试更换关键词、重置筛选条件，或在下方直接生成新的 KAP v1 应用脚手架。"),
+        "</p><div class=\"ks-empty-actions\"><button type=\"button\" class=\"kense-pill kense-pill--outline\" data-ks-empty-reset>",
         tr(en, "Reset filters", "重置筛选"),
-        "</button><a class=\"kense-pill kense-pill--solid\" href=\"#submit\">",
+        "</button><a class=\"kense-pill kense-pill--solid\" href=\"#submit\" data-ks-jump-submit>",
         tr(en, "Build app scaffold ↓", "生成应用脚手架 ↓"), "</a></div></div>\n"
     ));
     out.append("  </div>\n");
     out.append("</section>\n");
 
     // =========================================================================
-    // 7. KAP v1 Protocol (KAP-01..10) & Interactive Submit App Scaffold Builder
+    // 3. Kense 3D Porcelain Bento (`#guarantees`) — 4 Real WebGL Matte-Clay Solids
     // =========================================================================
-    out.append("<section id=\"protocol\" class=\"ks-protocol-section\" aria-labelledby=\"ks-proto-title\">\n");
+    out.append("<section id=\"guarantees\" class=\"kense-section ks-bento-section\" aria-labelledby=\"ks-bento-title\">\n");
     out.append("  <div class=\"kense-shell\">\n");
-    out.append("    <div class=\"ks-section-bar\">\n");
-    out.append(str("      <div><p class=\"ks-open-kicker\">", tr(en, "Open Registry · Admission & Publishing", "开放准入规范 · 一键上架"), "</p><h2 id=\"ks-proto-title\">", tr(en, "KAP v1 protocol & interactive app scaffold", "KAP v1 准入协议与交互式应用脚手架"), "</h2></div>\n"));
-    out.append("      <div class=\"ks-tab-group\" role=\"tablist\" data-ks-proto-tabs>\n");
-    out.append(str("        <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"true\" data-proto-tab=\"submit\">", tr(en, "Submit to KStore", "提交应用脚手架"), "</button>\n"));
-    out.append(str("        <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"false\" data-proto-tab=\"rules\">", tr(en, "KAP-01 .. KAP-10 Rules", "KAP-01..10 规范"), "</button>\n"));
-    out.append(str("        <button type=\"button\" class=\"ks-tab-btn\" role=\"tab\" aria-selected=\"false\" data-proto-tab=\"handshake\">", tr(en, "8-Frame Handshake", "8 帧 JSONL 握手"), "</button>\n"));
-    out.append("      </div>\n");
-    out.append("    </div>\n");
-
-    // Panel A: Interactive Submit Scaffold Builder (`#submit`)
-    out.append("    <div id=\"submit\" class=\"ks-proto-panel\" data-proto-panel=\"submit\">\n");
-    out.append("      <div class=\"ks-submit-controls\">\n");
-    out.append(str("        <div class=\"ks-submit-field\"><label>", tr(en, "Target category", "目标分类"), "</label><div class=\"ks-submit-cats\" data-ks-submit-cats></div></div>\n"));
+    out.append("    <div class=\"kense-section-head kense-section-head--center kense-reveal\">\n");
+    out.append(str("      <h2 id=\"ks-bento-title\">", tr(en, "Verified Runtime Architecture", "可信运行时与沙箱保证"), "</h2>\n"));
     out.append(str(
-        "        <div class=\"ks-submit-field\"><label for=\"ks-submit-id\">", tr(en, "Application ID (a-z, 0-9, hyphen, <= 24 chars)", "应用 ID（小写字母、数字、连字符，≤ 24 字符）"),
-        "</label><div class=\"ks-submit-id-row\"><input id=\"ks-submit-id\" type=\"text\" value=\"my-kap-app\" spellcheck=\"false\" autocomplete=\"off\"><span class=\"ks-badge ks-badge--verified\" data-ks-submit-status>apps/office/my-kap-app/</span></div></div>\n"
+        "      <p>",
+        tr(
+            en,
+            "Archive-bound approval, offline KNix isolation, live conformance verification, and typed JSONL invocation.",
+            "完整归档摘要审批、离线 KNix 进程隔离、浏览器实时一致性校验与人机统一的强类型协议。"
+        ),
+        "</p>\n"
     ));
+    out.append("    </div>\n");
+    out.append("    <div class=\"kense-bento\" data-kense-bento>\n");
+
+    // Card 1 (Wide): clay-vault
+    out.append("      <article class=\"kense-bento-card kense-bento-card--wide\" data-kense-tilt data-solid-entrance=\"pending\">\n");
+    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
+    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-vault\" aria-hidden=\"true\">\n");
+    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 380 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"190\" cy=\"194\" rx=\"134\" ry=\"12\" fill=\"currentColor\" opacity=\"0.055\"/><circle cx=\"96\" cy=\"110\" r=\"24\" stroke=\"var(--border-strong)\" stroke-width=\"8\"/><rect x=\"120\" y=\"105\" width=\"44\" height=\"10\" rx=\"4\" fill=\"var(--border-strong)\"/><rect x=\"164\" y=\"48\" width=\"52\" height=\"124\" rx=\"14\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"228\" y=\"74\" width=\"76\" height=\"72\" rx=\"12\" fill=\"#10B981\" opacity=\"0.88\"/></svg>\n");
+    out.append("            <canvas width=\"560\" height=\"340\"></canvas>\n");
+    out.append("          </div></div>\n");
+    out.append(str("          <h3>", tr(en, "KAP-07 Archive Approval & Rollback", "KAP-07 归档摘要审批与原子回滚"), "</h3>\n"));
+    out.append(str("          <p>", tr(en, "Every .kapp release is pinned to its full archive SHA-256 and Ed25519 signature before desktop approval, with atomic receipt swaps on upgrade or rollback.", "每款应用包以完整归档 SHA-256 与 Ed25519 签名绑定桌面审批，升级与回滚原子切换且全量重新核验。"), "</p>\n"));
+    out.append("        </div>\n");
+    out.append("      </article>\n");
+
+    // Card 2: clay-shield
+    out.append("      <article class=\"kense-bento-card\" data-kense-tilt data-solid-entrance=\"pending\">\n");
+    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
+    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-shield\" aria-hidden=\"true\">\n");
+    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 320 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"160\" cy=\"194\" rx=\"96\" ry=\"12\" fill=\"currentColor\" opacity=\"0.06\"/><path d=\"M126 92V66a34 34 0 0 1 68 0v26\" stroke=\"var(--ink)\" stroke-width=\"10\" stroke-linecap=\"round\"/><rect x=\"96\" y=\"86\" width=\"128\" height=\"94\" rx=\"20\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><circle cx=\"160\" cy=\"132\" r=\"14\" fill=\"#10B981\"/></svg>\n");
+    out.append("            <canvas width=\"480\" height=\"340\"></canvas>\n");
+    out.append("          </div></div>\n");
+    out.append(str("          <h3>", tr(en, "Offline KNix Zero-Permission Sandbox", "离线 KNix 零权限沙箱"), "</h3>\n"));
+    out.append(str("          <p>", tr(en, "Zero ambient network or host credential access. Unknown fields and undeclared permissions fail closed inside isolated KNix processes.", "默认零网络、零宿主机凭证暴露；未声明权限与未知字段均在独立 KNix 沙箱中默认拒绝。"), "</p>\n"));
+    out.append("        </div>\n");
+    out.append("      </article>\n");
+
+    // Card 3: clay-release
+    out.append("      <article class=\"kense-bento-card\" data-kense-tilt data-solid-entrance=\"pending\">\n");
+    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
+    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-release\" aria-hidden=\"true\">\n");
+    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 320 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"160\" cy=\"194\" rx=\"112\" ry=\"12\" fill=\"currentColor\" opacity=\"0.055\"/><rect x=\"56\" y=\"54\" width=\"208\" height=\"118\" rx=\"18\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"78\" y=\"72\" width=\"44\" height=\"44\" rx=\"8\" fill=\"var(--surface-muted)\"/><rect x=\"138\" y=\"64\" width=\"44\" height=\"52\" rx=\"8\" fill=\"#2563EB\"/><rect x=\"198\" y=\"72\" width=\"44\" height=\"44\" rx=\"8\" fill=\"#10B981\"/></svg>\n");
+    out.append("            <canvas width=\"480\" height=\"340\"></canvas>\n");
+    out.append("          </div></div>\n");
+    out.append(str("          <h3>", tr(en, "Browser Playground & Conformance", "浏览器试跑与一致性回归"), "</h3>\n"));
+    out.append(str("          <p>", tr(en, "Open any app to send live JSON payloads over KAP v1 and execute all 30 real conformance vectors directly in the browser.", "点击任意应用即可直接发送 KAP v1 载荷并一键跑通全部 30 组真实一致性测试向量。"), "</p>\n"));
+    out.append("        </div>\n");
+    out.append("      </article>\n");
+
+    // Card 4 (Wide-end): clay-rust
+    out.append("      <article class=\"kense-bento-card kense-bento-card--wide-end\" data-kense-tilt data-solid-entrance=\"pending\">\n");
+    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
+    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-rust\" aria-hidden=\"true\">\n");
+    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 380 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"190\" cy=\"194\" rx=\"138\" ry=\"12\" fill=\"currentColor\" opacity=\"0.055\"/><rect x=\"58\" y=\"52\" width=\"152\" height=\"106\" rx=\"14\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"228\" y=\"56\" width=\"90\" height=\"122\" rx=\"14\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/></svg>\n");
+    out.append("            <canvas width=\"560\" height=\"340\"></canvas>\n");
+    out.append("          </div></div>\n");
+    out.append(str("          <h3>", tr(en, "Native k verify Proofs & Agent Schemas", "原生 k verify 证明与智能体直连"), "</h3>\n"));
+    out.append(str("          <p>", tr(en, "Closed JSON Schema 2020-12 contracts and built-in SMT proofs let Kense CLI and coding agents invoke every action semantically—zero GUI scraping.", "封闭 JSON Schema 2020-12 与内建 SMT 契约证明，让命令行与 AI 智能体按语义直连调用，彻底告别界面模拟点击。"), "</p>\n"));
+    out.append("        </div>\n");
+    out.append("      </article>\n");
+
+    out.append("    </div>\n");
+    out.append("  </div>\n");
+    out.append("</section>\n");
+
+    // =========================================================================
+    // 4. Protocol, CLI & Publish Studio (`#protocol`) — Dot-Matrix + 3D `kact`
+    //    + 4-Node Chevron Timeline + Sliding-Indicator Kense Tabs Workbench
+    // =========================================================================
+    out.append("<section id=\"protocol\" class=\"kense-section kense-section--panel kense-future ks-protocol-section\" aria-labelledby=\"ks-proto-title\">\n");
+    out.append("  <canvas class=\"kense-dot-field\" data-kense-dots aria-hidden=\"true\"></canvas>\n");
+    out.append("  <div class=\"kense-shell\">\n");
+
+    // Alternating 3D Hardware Showcase (`kact` solid)
+    out.append("    <article class=\"kense-family-item ks-proto-hero\" data-solid-entrance=\"pending\">\n");
+    out.append("      <div class=\"kense-solid\" data-kense-solid=\"kact\" aria-hidden=\"true\">\n");
+    out.append("        <svg class=\"kense-solid-fallback\" viewBox=\"0 0 440 330\" fill=\"none\" aria-hidden=\"true\"><ellipse cx=\"222\" cy=\"274\" rx=\"152\" ry=\"18\" fill=\"currentColor\" opacity=\"0.06\"/><rect x=\"92\" y=\"62\" width=\"236\" height=\"158\" rx=\"16\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"108\" y=\"80\" width=\"204\" height=\"122\" rx=\"10\" fill=\"var(--surface-muted)\" stroke=\"var(--border)\" stroke-width=\"1\"/><rect x=\"294\" y=\"132\" width=\"82\" height=\"82\" rx=\"16\" fill=\"#0284C7\" opacity=\"0.92\"/></svg>\n");
+    out.append("        <canvas width=\"760\" height=\"570\"></canvas>\n");
     out.append("      </div>\n");
-    out.append("      <div class=\"ks-submit-outputs\">\n");
-    out.append(str("        <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "1. Monorepo scaffold & verification gate", "1. 目录脚手架与三道门禁验收"), "</span><button type=\"button\" class=\"ks-copy-btn\" data-ks-submit-cmd-copy data-copy=\"\" data-kind=\"command\">", store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button></div><pre class=\"ks-code-block\" data-ks-submit-cmd></pre></div>\n"));
-    out.append(str("        <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\" data-ks-submit-meta-label>2. apps/office/my-kap-app/store.json</span><button type=\"button\" class=\"ks-copy-btn\" data-ks-submit-json-copy data-copy=\"\" data-kind=\"text\">", store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button></div><pre class=\"ks-code-block\" data-ks-submit-json></pre></div>\n"));
+    out.append("      <div class=\"kense-family-copy kense-reveal\">\n");
+    out.append(str("        <p class=\"kense-family-layer\">", tr(en, "Open Registry · Admission & Publishing", "开放应用目录 · 协议与上架"), "</p>\n"));
+    out.append(str("        <h2 id=\"ks-proto-title\" class=\"ks-proto-h2\">", tr(en, "Install via CLI, invoke from agents, or publish to KStore.", "命令行一键接入，或提交纯 K 应用上架。"), "</h2>\n"));
+    out.append(str(
+        "        <p>",
+        tr(
+            en,
+            "Every package submitted to kense-labs/kstore passes three automated admission gates: closed Schema catalog validation, native k verify SMT proofs, and live 8-frame JSONL conformance execution.",
+            "提交至 kense-labs/kstore 的应用均通过三道自动门禁：封闭 Schema 目录校验、原生 k verify 形式化证明以及真实 8 帧 JSONL 握手一致性验收。"
+        ),
+        "</p>\n"
+    ));
+    out.append("        <div class=\"kense-family-links\">\n");
+    out.append(str(
+        "          <a class=\"kense-pill kense-pill--outline\" href=\"https://github.com/kense-labs/kstore/pulls\" target=\"_blank\" rel=\"noreferrer\">",
+        "<span class=\"kense-action-content\"><span class=\"kense-action-label\">", tr(en, "Open PR on kstore", "前往 kstore 提 PR"), "</span>", store_arrow_svg(), "</span></a>\n"
+    ));
+    out.append(str(
+        "          <a class=\"kense-inline-link\" href=\"/assets/kstore-catalog.json\" target=\"_blank\" rel=\"noreferrer\">",
+        tr(en, "Inspect catalog.json", "查看 catalog.json"), "</a>\n"
+    ));
+    out.append("        </div>\n");
     out.append("      </div>\n");
-    out.append("      <div class=\"ks-gates-grid\">\n");
-    out.append(str("        <div class=\"ks-gate-card\"><strong>", tr(en, "Gate 1 · Catalog & Schema", "门禁 1 · 目录与封闭 Schema"), "</strong><p>", tr(en, "node scripts/build-catalog.mjs --check enforces category placement, closed JSON Schema 2020-12, zero orphan actions, and bilingual metadata.", "校验分类归属、封闭 JSON Schema 2020-12、无孤立动作以及完整双语文档元数据。"), "</p></div>\n"));
-    out.append(str("        <div class=\"ks-gate-card\"><strong>", tr(en, "Gate 2 · Native K Formal Proofs", "门禁 2 · 原生 K 形式化证明"), "</strong><p>", tr(en, "k verify src/main.k --solver builtin --stats must pass with zero counterexamples, unknowns, or vacuous proofs.", "必须通过 k verify 内置求解器验证，零反例、零未知、零空证明。"), "</p></div>\n"));
-    out.append(str("        <div class=\"ks-gate-card\"><strong>", tr(en, "Gate 3 · Live KAP v1 Conformance", "门禁 3 · KAP v1 实机一致性"), "</strong><p>", tr(en, "node scripts/verify-apps.mjs compiles the Pure-K binary and executes every conformance vector over the real 8-frame JSONL handshake.", "编译纯 K 二进制并通过真实 8 帧 JSONL 握手跑通全部 conformance.json 测试向量。"), "</p></div>\n"));
-    out.append("      </div>\n");
-    out.append("      <div class=\"ks-open-actions\" style=\"margin-top:16px\">\n");
-    out.append(str("        <a class=\"kense-pill kense-pill--solid\" href=\"https://github.com/kense-labs/kstore/pulls\" target=\"_blank\" rel=\"noreferrer\">", shell_icon("github", 15), "<span>", tr(en, "Open PR on kense-labs/kstore ↗", "前往 kense-labs/kstore 提 PR ↗"), "</span></a>\n"));
-    out.append(str("        <a class=\"kense-pill kense-pill--secondary\" href=\"/assets/kstore-catalog.json\" target=\"_blank\" rel=\"noreferrer\"><span>", tr(en, "Inspect catalog.json", "查看目录索引 JSON"), "</span></a>\n"));
+    out.append("    </article>\n");
+
+    // 4-Node Animated Chevron-Runner KAP Lifecycle Timeline (exact Kense homepage component)
+    out.append("    <div class=\"kense-transaction kense-reveal ks-lifecycle\" data-kense-flow>\n");
+    out.append(str("      <h3 class=\"kense-transaction-title\">", tr(en, "End-to-End KAP v1 Lifecycle", "KAP v1 端到端生命周期"), "</h3>\n"));
+    out.append("      <div class=\"kense-process\">\n");
+    out.append("        <div class=\"kense-process-timeline\" aria-hidden=\"true\"><span class=\"kense-process-runner\"><span class=\"kense-process-arrow\"></span></span></div>\n");
+    out.append("        <ol class=\"kense-process-steps\">\n");
+    out.append(str("          <li><span class=\"kense-process-node\" style=\"--process-delay:0s\" aria-hidden=\"true\"></span><h4>", tr(en, "Discover", "能力发现"), "</h4><p>", tr(en, "Inspect closed JSON Schema 2020&#8209;12 actions via kap.describe.", "通过 kap.describe 读取封闭 Schema 与类型化错误码"), "</p></li>\n"));
+    out.append(str("          <li><span class=\"kense-process-node\" style=\"--process-delay:1.7s\" aria-hidden=\"true\"></span><h4>", tr(en, "Approve", "摘要审批"), "</h4><p>", tr(en, "KAP&#8209;07 binds desktop approval to full archive SHA&#8209;256.", "KAP&#8209;07 绑定完整归档 SHA&#8209;256 与发布者签名授权"), "</p></li>\n"));
+    out.append(str("          <li><span class=\"kense-process-node\" style=\"--process-delay:3.4s\" aria-hidden=\"true\"></span><h4>", tr(en, "Execute", "离线执行"), "</h4><p>", tr(en, "Run deterministic 1 MiB JSONL frames in an offline KNix sandbox.", "在离线 KNix 进程内以 1 MiB 限帧 JSONL 确定性执行"), "</p></li>\n"));
+    out.append(str("          <li><span class=\"kense-process-node\" style=\"--process-delay:5.1s\" aria-hidden=\"true\"></span><h4>", tr(en, "Verify", "形式化门禁"), "</h4><p>", tr(en, "Prove contracts with k verify and replay all conformance vectors.", "通过 k verify 内置证明并全量回归 conformance 用例"), "</p></li>\n"));
+    out.append("        </ol>\n");
     out.append("      </div>\n");
     out.append("    </div>\n");
 
-    // Panel B: KAP-01 .. KAP-10 Rules Table (hydrated by store_fx.js)
-    out.append("    <div class=\"ks-proto-panel\" data-proto-panel=\"rules\" hidden><div class=\"ks-table-wrap\" data-ks-rules-table></div></div>\n");
+    // Kense Sliding-Indicator Pill Tabs + Rounded 24px Workbench Stage
+    out.append("    <div class=\"ks-workbench\" id=\"cli\">\n");
+    out.append(str("      <div class=\"kense-tabs\" role=\"tablist\" aria-label=\"", tr(en, "Developer & Protocol Workbench", "开发者接入与协议工作台"), "\" data-kense-tabs>\n"));
+    out.append("        <span class=\"kense-tab-indicator\" aria-hidden=\"true\"></span>\n");
+    out.append(str("        <button type=\"button\" class=\"kense-tab is-active\" role=\"tab\" aria-selected=\"true\" tabindex=\"0\" data-kense-tab=\"cli\">", tr(en, "CLI & Agent", "CLI 与智能体"), "</button>\n"));
+    out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"submit\">", tr(en, "App Scaffold", "上架脚手架"), "</button>\n"));
+    out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"rules\">", tr(en, "KAP-01..10", "KAP-01..10 规范"), "</button>\n"));
+    out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"handshake\">", tr(en, "8-Frame Handshake", "8 帧握手协议"), "</button>\n"));
+    out.append("      </div>\n");
 
-    // Panel C: 8-Frame Handshake & .kapp Layout
-    out.append("    <div class=\"ks-proto-panel\" data-proto-panel=\"handshake\" hidden>\n");
-    out.append("      <div class=\"ks-submit-outputs\">\n");
+    out.append("      <div class=\"kense-exp-stage ks-wb-stage\">\n");
+
+    // Panel 1: CLI & Agent Presets
+    out.append("        <div class=\"ks-wb-panel is-active\" data-kense-panel=\"cli\" data-ks-install-panel>\n");
+    out.append("          <div class=\"ks-wb-bar\">\n");
+    out.append("            <div class=\"ks-sub-tabs\" role=\"tablist\">\n");
+    out.append(str("              <button type=\"button\" class=\"ks-sub-tab\" role=\"tab\" aria-selected=\"true\" data-install-tab=\"kense\">Kense OS CLI</button>\n"));
+    out.append(str("              <button type=\"button\" class=\"ks-sub-tab\" role=\"tab\" aria-selected=\"false\" data-install-tab=\"source\">", tr(en, "Source & Verify", "源码与证明"), "</button>\n"));
+    out.append(str("              <button type=\"button\" class=\"ks-sub-tab\" role=\"tab\" aria-selected=\"false\" data-install-tab=\"agent\">", tr(en, "AI Agent JSONL", "智能体调用"), "</button>\n"));
+    out.append(str("              <button type=\"button\" class=\"ks-sub-tab\" role=\"tab\" aria-selected=\"false\" data-install-tab=\"api\">Catalog API</button>\n"));
+    out.append("            </div>\n");
+    out.append(str("            <button type=\"button\" class=\"ks-copy-btn\" data-ks-install-copy data-copy=\"\" data-kind=\"command\" data-spring-copy>", store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button>\n"));
+    out.append("          </div>\n");
+    out.append("          <pre class=\"ks-code-block ks-code-block--stage\" data-ks-install-pre></pre>\n");
+    out.append("          <p class=\"ks-cli-note\" data-ks-install-note></p>\n");
+    out.append("        </div>\n");
+
+    // Panel 2: Interactive Submit App Scaffold Builder (`#submit`)
+    out.append("        <div id=\"submit\" class=\"ks-wb-panel\" data-kense-panel=\"submit\" hidden>\n");
+    out.append("          <div class=\"ks-submit-controls\">\n");
+    out.append(str("            <div class=\"ks-submit-field\"><label>", tr(en, "Target category", "目标分类"), "</label><div class=\"ks-submit-cats\" data-ks-submit-cats></div></div>\n"));
     out.append(str(
-        "        <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "Canonical .kapp Package Layout", "标准 .kapp 应用包目录结构"), "</span></div>",
+        "            <div class=\"ks-submit-field\"><label for=\"ks-submit-id\">", tr(en, "Application ID (a-z, 0-9, hyphen, <= 24 chars)", "应用 ID（小写字母、数字、连字符，≤ 24 字符）"),
+        "</label><div class=\"ks-submit-id-row\"><input id=\"ks-submit-id\" type=\"text\" value=\"my-kap-app\" spellcheck=\"false\" autocomplete=\"off\"><span class=\"ks-path-tag\" data-ks-submit-status>apps/office/my-kap-app/</span></div></div>\n"
+    ));
+    out.append("          </div>\n");
+    out.append("          <div class=\"ks-submit-outputs\">\n");
+    out.append(str("            <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "1. Monorepo scaffold & three gates", "1. 目录脚手架与三道门禁验收"), "</span><button type=\"button\" class=\"ks-copy-btn\" data-ks-submit-cmd-copy data-copy=\"\" data-kind=\"command\" data-spring-copy>", store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button></div><pre class=\"ks-code-block ks-code-block--wrap\" data-ks-submit-cmd></pre></div>\n"));
+    out.append(str("            <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\" data-ks-submit-meta-label>2. apps/office/my-kap-app/store.json</span><button type=\"button\" class=\"ks-copy-btn\" data-ks-submit-json-copy data-copy=\"\" data-kind=\"text\" data-spring-copy>", store_copy_icons(), "<span>", tr(en, "Copy", "复制"), "</span></button></div><pre class=\"ks-code-block\" data-ks-submit-json></pre></div>\n"));
+    out.append("          </div>\n");
+    out.append("          <div class=\"ks-gates-grid\">\n");
+    out.append(str("            <div class=\"ks-gate-card\"><strong>", tr(en, "Gate 1 · Catalog & Schema", "门禁 1 · 目录与封闭 Schema"), "</strong><p>", tr(en, "build-catalog.mjs --check verifies category placement, closed JSON Schema 2020-12, zero orphan actions, and bilingual metadata.", "校验分类归属、封闭 JSON Schema 2020-12、无孤立动作及完整双语元数据。"), "</p></div>\n"));
+    out.append(str("            <div class=\"ks-gate-card\"><strong>", tr(en, "Gate 2 · Formal Proofs", "门禁 2 · 原生 K 形式化证明"), "</strong><p>", tr(en, "k verify src/main.k --solver builtin --stats passes with zero counterexamples, unknowns, or vacuous proofs.", "k verify 内置求解器验证通过，零反例、零未知、零空证明。"), "</p></div>\n"));
+    out.append(str("            <div class=\"ks-gate-card\"><strong>", tr(en, "Gate 3 · Live Conformance", "门禁 3 · KAP v1 实机一致性"), "</strong><p>", tr(en, "verify-apps.mjs builds the Pure-K binary and executes every conformance vector over the real 8-frame JSONL handshake.", "编译纯 K 二进制并通过真实 8 帧 JSONL 握手跑通全部 conformance.json 用例。"), "</p></div>\n"));
+    out.append("          </div>\n");
+    out.append("        </div>\n");
+
+    // Panel 3: KAP-01 .. KAP-10 Rules Table
+    out.append("        <div class=\"ks-wb-panel\" data-kense-panel=\"rules\" hidden><div class=\"ks-table-wrap ks-table-wrap--flush\" data-ks-rules-table></div></div>\n");
+
+    // Panel 4: 8-Frame Handshake & .kapp Layout
+    out.append("        <div class=\"ks-wb-panel\" data-kense-panel=\"handshake\" hidden>\n");
+    out.append("          <div class=\"ks-submit-outputs\">\n");
+    out.append(str(
+        "            <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "Canonical .kapp Package Layout", "标准 .kapp 应用包目录结构"), "</span></div>",
         "<pre class=\"ks-code-block\">apps/&lt;category&gt;/&lt;app-id&gt;/\n├── k.kcl                           # Pure-K package (zero vendor/)\n├── store.json                      # KStore catalog metadata (zh/en)\n├── src/main.k                      # Pure-K KAP v1 binary + requires/ensures\n└── package/\n    ├── manifest.json               # kense-os.app.v2 + kense-os.kap.v1\n    ├── capabilities.json           # Typed actions, errors &amp; examples\n    ├── features.json               # UI-to-action-to-test traceability\n    ├── permissions.json            # Explicit permissions ([] offline)\n    ├── schemas/*.json              # Closed JSON Schema 2020-12 subset\n    ├── tests/conformance.json      # Executable conformance vectors\n    └── docs/{user.md,agent.md}     # Human &amp; AI Agent guides</pre></div>\n"
     ));
     out.append(str(
-        "        <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "8-Frame UTF-8 JSONL Control Handshake (<= 1 MiB)", "标准 8 帧 UTF-8 JSONL 控制握手（≤ 1 MiB）"), "</span></div>",
+        "            <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "8-Frame UTF-8 JSONL Control Handshake (<= 1 MiB)", "标准 8 帧 UTF-8 JSONL 控制握手（≤ 1 MiB）"), "</span></div>",
         "<pre class=\"ks-code-block\">{\"protocol\":\"kense-os.kap.v1\",\"requestId\":1,\"method\":\"kap.hello\",\"params\":{}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":2,\"method\":\"kap.describe\",\"params\":{}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":3,\"method\":\"kap.health\",\"params\":{}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":4,\"method\":\"kap.state\",\"params\":{}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":5,\"method\":\"kap.events\",\"params\":{}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":6,\"method\":\"kap.validate\",\"params\":{\"action\":\"...\",\"input\":{}}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":7,\"method\":\"kap.invoke\",\"params\":{\"action\":\"...\",\"input\":{}}}\n{\"protocol\":\"kense-os.kap.v1\",\"requestId\":8,\"method\":\"kap.shutdown\",\"params\":{}}</pre></div>\n"
     ));
+    out.append("          </div>\n");
+    out.append("        </div>\n");
+
     out.append("      </div>\n");
     out.append("    </div>\n");
     out.append("  </div>\n");
     out.append("</section>\n");
 
     // =========================================================================
-    // 8. Interactive 4-Tab App Detail Dialog (`#ks-detail-modal`)
+    // 5. Interactive 4-Tab App Detail Dialog (`#ks-detail-modal`)
     // =========================================================================
     out.append(str(
         "<dialog id=\"ks-detail-modal\" class=\"ks-modal\" aria-labelledby=\"ks-modal-title\" data-ks-modal>\n",
@@ -430,8 +520,7 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
     out
 }
 
-// Standalone SEO-friendly App Detail Page (`/store/apps/<id>/` & `/en/store/apps/<id>/`),
-// mirroring `rustyard.store/apps/<id>/` with full 4-tab Playground, Schemas, Conformance & Docs.
+// Standalone SEO-friendly App Detail Page (`/store/apps/<id>/` & `/en/store/apps/<id>/`).
 fn store_app_page(en: bool, app_id: const u8[:], catalog_json: const u8[:]) -> u8[>..] {
     let lang_attr = tr(en, "en", "zh");
     let store_prefix = if en { "/en/store" } else { "/store" };

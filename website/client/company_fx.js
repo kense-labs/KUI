@@ -500,6 +500,7 @@ void main() {
   btn.addEventListener("pointerleave", () => { springVel -= 65; hoverUntil = performance.now() + 260; req(); });
   btn.addEventListener("click", () => { springVel += 160; req(); });
   new MutationObserver(req).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  if (gl) window.addEventListener("pagehide", () => { try { gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} }, { once: true });
   req();
 }
 
@@ -601,6 +602,7 @@ void main(){
   if ("IntersectionObserver" in window) {
     new IntersectionObserver((es) => { vis = es.some((e) => e.isIntersecting); if (vis) requestAnimationFrame(tick); }).observe(target);
   }
+  window.addEventListener("pagehide", () => { try { gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {} }, { once: true });
   requestAnimationFrame(tick);
 }
 

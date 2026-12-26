@@ -541,5 +541,8 @@ export async function initSolids() {
   }
   new MutationObserver(() => { for (const s of slots) s.dirty = true; requestTick(); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  window.addEventListener("pagehide", () => {
+    try { gl.getExtension("WEBGL_lose_context")?.loseContext(); } catch {}
+  }, { once: true });
   requestTick();
 }

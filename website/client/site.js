@@ -1535,7 +1535,7 @@ function initCoverLiveTabs() {
 
 function initCompanyAndKgameControls() {
   const reducedMq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const pageRoot = document.querySelector(".kense-home, .kgame-page") || document.documentElement;
+  const pageRoot = document.querySelector(".kense-home, .kgame-page, .kense-store-page") || document.documentElement;
 
   // Scroll reveal + stagger + flow activation (exact port of workbench.rs & kwork.rs)
   const reveals = [...document.querySelectorAll(".kense-reveal")];
@@ -2164,9 +2164,11 @@ export default function init() {
     initKgameFx();
   }
 
-  // Kense App Store page
+  // Kense App Store page (Studio Edition: store runtime + Kense WebGL ambient floor, heat-flow, dock, dot-field & 3D solids)
   if (document.querySelector(".kense-store-page")) {
     initStoreFx();
+    initCompanyAmbient();
+    setTimeout(() => initSolids(), 48);
   }
 
   syncAllPreviewIframes();

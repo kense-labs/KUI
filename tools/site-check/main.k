@@ -248,13 +248,13 @@ fn main() {
 
     var store_zh: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "store/index.html"), store_zh);
-    if !str_contains(store_zh, "lang=\"zh-CN\"") || !str_contains(store_zh, "data-kstore-root") || !str_contains(store_zh, "id=\"apps\"") || !str_contains(store_zh, "id=\"kstore-catalog-data\"") || !str_contains(store_zh, "href=\"/store/\" aria-current=\"page\"") {
+    if !str_contains(store_zh, "lang=\"zh-CN\"") || !str_contains(store_zh, "data-kstore-root") || !str_contains(store_zh, "id=\"apps\"") || !str_contains(store_zh, "id=\"kstore-catalog-data\"") || !str_contains(store_zh, "data-kense-solid=\"agent\"") || !str_contains(store_zh, "data-hero-floor") || !str_contains(store_zh, "href=\"/store/\" aria-current=\"page\"") {
         write_stderr("error: Kense store/index.html missing expected store markers\n");
         exit(1);
     }
     var store_en: u8[>..] = [];
     let _ = read_file(kui_catalog::path_join(dist_kense, "en/store/index.html"), store_en);
-    if !str_contains(store_en, "lang=\"en\"") || !str_contains(store_en, "data-kstore-root") || !str_contains(store_en, "id=\"apps\"") || !str_contains(store_en, "id=\"kstore-catalog-data\"") || !str_contains(store_en, "href=\"/en/store/\" aria-current=\"page\"") {
+    if !str_contains(store_en, "lang=\"en\"") || !str_contains(store_en, "data-kstore-root") || !str_contains(store_en, "id=\"apps\"") || !str_contains(store_en, "id=\"kstore-catalog-data\"") || !str_contains(store_en, "data-kense-solid=\"agent\"") || !str_contains(store_en, "data-hero-floor") || !str_contains(store_en, "href=\"/en/store/\" aria-current=\"page\"") {
         write_stderr("error: Kense en/store/index.html missing expected store markers\n");
         exit(1);
     }
