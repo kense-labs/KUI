@@ -27,7 +27,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/k-v0.8.3
-          key: klang-v0.8.3-${{ runner.os }}-v1
+          key: klang-v0.8.3-${{ runner.os }}-v2
 
       - name: Check out K compiler (v0.8.3)
         if: steps.k-cache.outputs.cache-hit != 'true'
@@ -45,11 +45,13 @@ jobs:
           cmake --build "$RUNNER_TEMP/klang/build" --target k -j "$(nproc)"
           mkdir -p "$HOME/.local/k-v0.8.3"
           cp "$RUNNER_TEMP/klang/build/k" "$HOME/.local/k-v0.8.3/k"
+          cp -a "$RUNNER_TEMP/klang/stdlib" "$HOME/.local/k-v0.8.3/stdlib"
 
       - name: Activate cached K compiler (v0.8.3)
         run: |
           mkdir -p "$HOME/.local/bin"
           ln -sf "$HOME/.local/k-v0.8.3/k" "$HOME/.local/bin/k"
+          echo "K_STDLIB=$HOME/.local/k-v0.8.3/stdlib" >> "$GITHUB_ENV"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/k" --version
 
