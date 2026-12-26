@@ -22,7 +22,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Cache K compiler (v0.8.3)
+        id: k-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/k-v0.8.3
+          key: klang-v0.8.3-${{ runner.os }}-v1
+
       - name: Check out K compiler (v0.8.3)
+        if: steps.k-cache.outputs.cache-hit != 'true'
         uses: actions/checkout@v4
         with:
           repository: kense-labs/klang
@@ -30,12 +38,18 @@ jobs:
           path: _klang
 
       - name: Build K compiler (v0.8.3)
+        if: steps.k-cache.outputs.cache-hit != 'true'
         run: |
           mv _klang "$RUNNER_TEMP/klang"
           cmake -S "$RUNNER_TEMP/klang" -B "$RUNNER_TEMP/klang/build" -DCMAKE_BUILD_TYPE=Release -DK_VERSION=0.8.3
           cmake --build "$RUNNER_TEMP/klang/build" --target k -j "$(nproc)"
+          mkdir -p "$HOME/.local/k-v0.8.3"
+          cp "$RUNNER_TEMP/klang/build/k" "$HOME/.local/k-v0.8.3/k"
+
+      - name: Activate cached K compiler (v0.8.3)
+        run: |
           mkdir -p "$HOME/.local/bin"
-          ln -sf "$RUNNER_TEMP/klang/build/k" "$HOME/.local/bin/k"
+          ln -sf "$HOME/.local/k-v0.8.3/k" "$HOME/.local/bin/k"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/k" --version
 
@@ -50,9 +64,27 @@ jobs:
           "$BUILD_BIN" verify-preview --root "$PWD"
           rm -f "$BUILD_BIN"
 
-      - name: Build pure-K KGPUI web previews and bilingual sites (Kense + KUI)
+      - name: Cache WASI SDK 25
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/kui-wasi-sdk
+          key: wasi-sdk-25-${{ runner.os }}-v1
+
+      - name: Cache KUI 396-component WASM & Frame-0 previews
+        id: web-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/web/www/kui_web.wasm
+            apps/web/www/frames
+          key: kui-web-wasm-${{ runner.os }}-${{ hashFiles('k.kcl', 'k.lock', 'kui.k', 'engine/**', 'foundation/**', 'primitives/**', 'components/**', 'apps/story/**', 'apps/web/main.k', 'apps/web/wasm.k', 'apps/web/k.kcl', 'scripts/build-web.sh', 'scripts/wasi-clang.sh') }}
+
+      - name: Build KUI 396-component WASM previews (on cache miss only)
+        if: steps.web-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-web.sh
+
+      - name: Build bilingual sites (Kense + KUI) & verify
         run: |
-          ./scripts/build-web.sh
           ./scripts/build-site.sh
           CHECK_BIN="${TMPDIR:-/tmp}/kui-site-check"
           k build --locked tools/site-check/main.k -o "$CHECK_BIN"

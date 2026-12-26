@@ -118,22 +118,35 @@ fn check_css_and_client(dist: const u8[:]) -> i64, i64 {
 
 fn main() {
     let argv = args();
-    let dist_kense: const u8[:] = if argv.len > 1 { argv[1] } else { "website/dist" };
-    let dist_kui: const u8[:] = if argv.len > 2 { argv[2] } else { "website/dist-kui" };
+    var dist_kense: const u8[:] = "website/dist";
+    var dist_kui: const u8[:] = "website/dist-kui";
+    var kense_only = false;
+    var pos: i64 = 0;
+    for i in 1..argv.len {
+        if argv[i] == "--kense-only" {
+            kense_only = true;
+        } else if pos == 0 {
+            dist_kense = argv[i];
+            pos += 1;
+        } else if pos == 1 {
+            dist_kui = argv[i];
+            pos += 1;
+        }
+    }
 
     if !is_dir(dist_kense) {
         write_stderr(str("error: missing Kense dist directory: ", dist_kense, "\n"));
         exit(1);
     }
-    if !is_dir(dist_kui) {
+    if !kense_only && !is_dir(dist_kui) {
         write_stderr(str("error: missing KUI dist directory: ", dist_kui, "\n"));
         exit(1);
     }
 
     // =========================================================================
-    // 1. Verify Kense main landing site (`website/dist`)
+    // 1. Verify Kense main landing site (`website/dist`) — ZERO 396-component WASM bloat!
     // =========================================================================
-    let kense_required: (const u8[:])[23] = [
+    let kense_required: (const u8[:])[15] = [
         "index.html",
         "en/index.html",
         "store/index.html",
@@ -149,21 +162,13 @@ fn main() {
         "en/kui/index.html",
         "docs/kui/index.html",
         "en/docs/kui/index.html",
-        "stories/v/kui-k/index.html",
-        "stories/v/kui-k/preview.js",
-        "stories/v/kui-k/kui_web.wasm",
-        "stories/v/kui-k/fonts/KUIStorySans.ttf",
-        "stories/v/kui-k/frames/kense-gateway.light.json",
-        "stories/v/kui-k/frames/kense-sandbox.light.json",
-        "stories/v/kui-k/frames/kense-workbench.light.json",
-        "stories/v/kui-k/frames/kense-klang.light.json",
     ];
     for rel in kense_required {
         let _ = check_nonempty_file(kui_catalog::path_join(dist_kense, rel));
     }
 
-    // Ensure Kense main site does NOT self-contain other products' docs or KUI component catalog
-    let kense_forbidden: (const u8[:])[14] = [
+    // Ensure Kense main site does NOT self-contain other products' docs or KUI 396-component WASM/catalog
+    let kense_forbidden: (const u8[:])[16] = [
         "docs/index.html",
         "en/docs/index.html",
         "docs/kstack/index.html",
@@ -178,6 +183,8 @@ fn main() {
         "kui/library/index.html",
         "kui/components/button/index.html",
         "r/catalog.json",
+        "stories/v/kui-k/kui_web.wasm",
+        "stories/v/kui-k/index.html",
     ];
     for rel in kense_forbidden {
         check_absent_file(kui_catalog::path_join(dist_kense, rel));
@@ -257,6 +264,14 @@ fn main() {
     if !str_contains(kui_redir, "https://kense-labs.github.io/KUI/") {
         write_stderr("error: Kense kui/index.html must redirect to https://kense-labs.github.io/KUI/\n");
         exit(1);
+    }
+
+    if kense_only {
+        write_stdout(str(
+            "ok: website/dist (Kense landing + KStore + KGame, CSS=", kense_css_size,
+            " B, solids.bin=", kense_solids, " B, 0 embedded docs, 0 WASM bloat) verified!\n"
+        ));
+        return;
     }
 
     // =========================================================================

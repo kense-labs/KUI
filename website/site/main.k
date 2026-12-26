@@ -174,11 +174,15 @@ fn emit_client_bundle(client_root: const u8[:], assets_dir: const u8[:], client_
 fn main() {
     let argv = args();
     var root: const u8[:] = ".";
+    var kense_only = false;
     var i: i64 = 1;
     while i < argv.len {
         if argv[i] == "--root" && i + 1 < argv.len {
             root = argv[i + 1];
             i += 2;
+        } else if argv[i] == "--kense-only" {
+            kense_only = true;
+            i += 1;
         } else {
             i += 1;
         }
@@ -190,7 +194,7 @@ fn main() {
     let web_root = kui_catalog::path_join(root, "apps/web/www");
     let rev: const u8[:] = "kui-k";
 
-    // Output 1: Kense main website (landing page + product navigation + KGame showcase)
+    // Output 1: Kense main website (landing page + KStore + KGame showcase; ZERO 396-component WASM!)
     let out_kense = kui_catalog::path_join(root, "website/dist");
     let assets_kense = kui_catalog::path_join(out_kense, "assets");
     let _ = kui_catalog::ensure_dir_all(out_kense);
@@ -199,26 +203,27 @@ fn main() {
     // Output 2: KUI standalone GitHub Pages site (`https://kense-labs.github.io/KUI/`)
     let out_kui = kui_catalog::path_join(root, "website/dist-kui");
     let assets_kui = kui_catalog::path_join(out_kui, "assets");
-    let _ = kui_catalog::ensure_dir_all(out_kui);
-    let _ = kui_catalog::ensure_dir_all(assets_kui);
+    if !kense_only {
+        let _ = kui_catalog::ensure_dir_all(out_kui);
+        let _ = kui_catalog::ensure_dir_all(assets_kui);
+    }
 
     // 1. Copy public assets
-    // Kense main site: ONLY static assets, favicon, robots, and story runtime for landing workbench panels (NO md/, r/, llms.txt!)
+    // Kense main site: static assets, favicon, robots ONLY (NO md/, r/, llms.txt, NO 396-component WASM/frames!)
     copy_tree_depth(kui_catalog::path_join(public_root, "assets"), assets_kense, 3);
     copy_file_exact(kui_catalog::path_join(public_root, "favicon.ico"), kui_catalog::path_join(out_kense, "favicon.ico"));
     copy_file_exact(kui_catalog::path_join(public_root, "robots.txt"), kui_catalog::path_join(out_kense, "robots.txt"));
-    let kense_story_dir = kui_catalog::path_join(out_kense, str("stories/v/", rev));
-    let _ = kui_catalog::ensure_dir_all(kense_story_dir);
-    copy_tree_depth(web_root, kense_story_dir, 2);
 
-    // KUI standalone site: full public tree (assets, favicon, robots, llms.txt, r/, md/, preview/) + story runtime
-    copy_tree_depth(public_root, out_kui, 3);
-    let kui_story_dir = kui_catalog::path_join(out_kui, str("stories/v/", rev));
-    let _ = kui_catalog::ensure_dir_all(kui_story_dir);
-    copy_tree_depth(web_root, kui_story_dir, 2);
-    let entry = kui_site::read_text(kui_catalog::path_join(web_root, "index.html"));
-    let legacy = kui_site::replace_all(entry, "<head>", str("<head><base href=\"", kui_site::kui_site_base(), "/stories/v/", rev, "/\">"));
-    put_file(kui_catalog::path_join(out_kui, "preview/index.html"), legacy);
+    // KUI standalone site: full public tree (assets, favicon, robots, llms.txt, r/, md/, preview/) + 396-component WASM story runtime
+    if !kense_only {
+        copy_tree_depth(public_root, out_kui, 3);
+        let kui_story_dir = kui_catalog::path_join(out_kui, str("stories/v/", rev));
+        let _ = kui_catalog::ensure_dir_all(kui_story_dir);
+        copy_tree_depth(web_root, kui_story_dir, 2);
+        let entry = kui_site::read_text(kui_catalog::path_join(web_root, "index.html"));
+        let legacy = kui_site::replace_all(entry, "<head>", str("<head><base href=\"", kui_site::kui_site_base(), "/stories/v/", rev, "/\">"));
+        put_file(kui_catalog::path_join(out_kui, "preview/index.html"), legacy);
+    }
 
     // 2. Generate pure-K binary 3D solids pack (`solids.bin`) & emit client bundle into both sites
     var solids_bin: u8[>..] = [];
@@ -241,7 +246,9 @@ fn main() {
     }
     let client_hash = sha256_prefix16(client_concat);
     emit_client_bundle(client_root, assets_kense, client_hash, solids_bin);
-    emit_client_bundle(client_root, assets_kui, client_hash, solids_bin);
+    if !kense_only {
+        emit_client_bundle(client_root, assets_kui, client_hash, solids_bin);
+    }
 
     // 3. Concatenate CSS -> /assets/site-<hash>.css (Kense) & /KUI/assets/site-<hash>.css (KUI with /KUI/assets/ URLs)
     var css: u8[>..] = [];
@@ -266,7 +273,9 @@ fn main() {
     let kui_css = kui_site::replace_all(css, "url(\"/assets/", str("url(\"", kui_site::kui_site_base(), "/assets/"));
     let kui_css_hash = sha256_prefix16(kui_css);
     let kui_css_file = str("site-", kui_css_hash, ".css");
-    put_file(kui_catalog::path_join(assets_kui, kui_css_file), kui_css);
+    if !kense_only {
+        put_file(kui_catalog::path_join(assets_kui, kui_css_file), kui_css);
+    }
 
     let appearance_js = kui_site::read_text(kui_catalog::path_join(site_root, "shell/appearance.js"));
     let kense_includes = str(
@@ -281,9 +290,11 @@ fn main() {
         "/site.js\"><script type=\"module\" src=\"", kui_base_url, "/assets/client/", client_hash, "/boot.js\"></script>"
     );
 
-    // 4. Load all 36 localized KUI component documentation JSONs + labels.json
+    // 4. Load all 36 localized KUI component documentation JSONs + labels.json (skipped in --kense-only mode)
     var db = kui_site::DocsDb { .. };
-    kui_site::load_docs_db(site_root, db);
+    if !kense_only {
+        kui_site::load_docs_db(site_root, db);
+    }
 
     // 5. Compute deterministic SPA stamp
     var stamp_seed: u8[>..] = [];
@@ -309,7 +320,9 @@ fn main() {
         let kense_base = if en { kui_catalog::path_join(out_kense, "en") } else { str(out_kense) };
         let kui_base = if en { kui_catalog::path_join(out_kui, "en") } else { str(out_kui) };
         let _ = kui_catalog::ensure_dir_all(kense_base);
-        let _ = kui_catalog::ensure_dir_all(kui_base);
+        if !kense_only {
+            let _ = kui_catalog::ensure_dir_all(kui_base);
+        }
 
         // =================================================================
         // A. KENSE MAIN WEBSITE (`website/dist` -> https://kense-labs.github.io/)
@@ -391,6 +404,7 @@ fn main() {
         // =================================================================
         // B. KUI STANDALONE WEBSITE & DOCS (`website/dist-kui` -> https://kense-labs.github.io/KUI/)
         // =================================================================
+        if kense_only { continue; }
         var bundle: u8[>..] = [];
         bundle.push('{');
         var frag: u8[>..] = [];
@@ -479,6 +493,11 @@ fn main() {
     put_file(kui_catalog::path_join(out_kense, "zh/index.html"), redirect_html("/", "Kense"));
     put_file(kui_catalog::path_join(out_kense, ".nojekyll"), "");
     put_file(kui_catalog::path_join(out_kense, "site-release.txt"), stamp);
+
+    if kense_only {
+        write_stdout(str("ok: generated Kense main site only (", kense_pages, " pages -> website/dist, css=", css_file, ")\n"));
+        return;
+    }
 
     put_file(kui_catalog::path_join(out_kui, "zh/index.html"), redirect_html(str(kui_base_url, "/"), "KUI"));
     put_file(kui_catalog::path_join(out_kui, "docs/llms.txt"), kui_docs_llms_md);
