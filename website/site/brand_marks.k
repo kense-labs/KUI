@@ -15,6 +15,9 @@ fn silhouette_paths(kind: const u8[:]) -> const u8[:] {
     if kind == "kstudio" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.46\" fill-rule=\"evenodd\" d=\"M12 11h40a6 6 0 0 1 6 6v24a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6V17a6 6 0 0 1 6-6Zm3 7v20h34V18H15Z\"/><path fill=\"currentColor\" fill-opacity=\"0.9\" d=\"M21 23h9v10h-9Zm13 0h9v4h-9Zm0 6h9v4h-9ZM20 51h24l3 4H17Z\"/>";
     }
+    if kind == "kchat" {
+        return "<path fill=\"currentColor\" fill-opacity=\"0.88\" d=\"M14 11h36a7 7 0 0 1 7 7v22a7 7 0 0 1-7 7H29l-11 8v-8h-4a7 7 0 0 1-7-7V18a7 7 0 0 1 7-7Z\"/><circle cx=\"23\" cy=\"29\" r=\"3.2\" fill=\"var(--bg, #fff)\"/><circle cx=\"32\" cy=\"29\" r=\"3.2\" fill=\"var(--bg, #fff)\"/><circle cx=\"41\" cy=\"29\" r=\"3.2\" fill=\"var(--bg, #fff)\"/>";
+    }
     if kind == "kui" {
         return "<path fill=\"currentColor\" fill-opacity=\"0.44\" fill-rule=\"evenodd\" d=\"M18 8h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H18A10 10 0 0 1 8 34V18A10 10 0 0 1 18 8Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V19a2 2 0 0 0-2-2H19Z\"/><path fill=\"currentColor\" fill-opacity=\"0.88\" fill-rule=\"evenodd\" d=\"M30 20h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V31a2 2 0 0 0-2-2H31Z\"/>";
     }
@@ -78,6 +81,9 @@ fn detail_paths(kind: const u8[:]) -> const u8[:] {
     }
     if kind == "kstudio" {
         return "<rect x=\"7\" y=\"10\" width=\"50\" height=\"36\" rx=\"8\" fill=\"#0F766E\"/><path fill=\"#14B8A6\" d=\"M15 10h34a8 8 0 0 1 8 8v5H7v-5a8 8 0 0 1 8-8Z\"/><rect x=\"13\" y=\"18\" width=\"16\" height=\"20\" rx=\"3.5\" fill=\"#CCFBF1\"/><rect x=\"33\" y=\"18\" width=\"18\" height=\"8.5\" rx=\"2.5\" fill=\"#5EEAD4\"/><rect x=\"33\" y=\"29.5\" width=\"18\" height=\"8.5\" rx=\"2.5\" fill=\"#99F6E4\"/><path fill=\"#115E59\" d=\"M24 46h16l4 7.5a2 2 0 0 1-1.8 2.9H21.8a2 2 0 0 1-1.8-2.9Z\"/>";
+    }
+    if kind == "kchat" {
+        return "<path fill=\"#047857\" d=\"M14 14h36a7 7 0 0 1 7 7v22a7 7 0 0 1-7 7H29l-11 8v-8h-4a7 7 0 0 1-7-7V21a7 7 0 0 1 7-7Z\"/><path fill=\"#10B981\" d=\"M14 10h36a7 7 0 0 1 7 7v22a7 7 0 0 1-7 7H29l-11 8v-8h-4a7 7 0 0 1-7-7V17a7 7 0 0 1 7-7Z\"/><path fill=\"#6EE7B7\" d=\"M14 10h36a7 7 0 0 1 7 7v4H7v-4a7 7 0 0 1 7-7Z\" opacity=\"0.45\"/><circle cx=\"23\" cy=\"28\" r=\"3.2\" fill=\"#ECFDF5\"/><circle cx=\"32\" cy=\"28\" r=\"3.2\" fill=\"#ECFDF5\"/><circle cx=\"41\" cy=\"28\" r=\"3.2\" fill=\"#A7F3D0\"/>";
     }
     if kind == "kui" {
         return "<path fill=\"#60A5FA\" fill-rule=\"evenodd\" d=\"M18 8h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H18A10 10 0 0 1 8 34V18A10 10 0 0 1 18 8Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V19a2 2 0 0 0-2-2H19Z\"/><path fill=\"#2563EB\" fill-rule=\"evenodd\" d=\"M30 20h16a10 10 0 0 1 10 10v16a10 10 0 0 1-10 10H30a10 10 0 0 1-10-10V30a10 10 0 0 1 10-10Zm1 9a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V31a2 2 0 0 0-2-2H31Z\"/><path fill=\"#1E3A8A\" d=\"M35 20h9v9h-9z\" opacity=\"0.32\"/><path fill=\"#93C5FD\" d=\"M35 16h9v15h-9z\"/><path fill=\"#1D4ED8\" d=\"M20 35h9v9h-9z\"/><path fill=\"#DBEAFE\" d=\"m32 27.2 4.8 4.8-4.8 4.8-4.8-4.8Z\"/>";
