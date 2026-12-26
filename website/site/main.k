@@ -333,8 +333,8 @@ fn main() {
             kense_base, "", kui_site::company_page(site_root, en, kense_gpui_base),
             "Kense",
             kui_site::tr(en,
-                "Kense builds a vertically integrated software stack across Applications (KStudio, KStore, KTrade, KGame, KX, KOffice, Koko), Infrastructure (Kfik, KStack, K3s, KRun, KFS, KMQ), and Engineering Foundation (K Language, KAct, KBoot, KUI, KGPUI).",
-                "Kense 构建全栈自研软件生态：产品应用（KStudio、KStore、KTrade、KGame、KX、KOffice、Koko）、基础设施（Kfik、KStack、K3s、KRun、KFS、KMQ）与工程底座（K 语言、KAct、KBoot、KUI、KGPUI）。"
+                "Kense builds desktop apps, cloud infrastructure, and engineering foundations designed to work independently or as one cohesive stack.",
+                "Kense 打造从云端算力到桌面端的一体化软件生态，覆盖产品应用、基础设施与工程底座。"
             ),
             en, kui_site::SiteKind.Company, appearance_js, stamp, kense_includes
         );

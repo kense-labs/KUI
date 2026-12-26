@@ -569,6 +569,17 @@ html[lang^="en"] .kense-home {
 }
 
 :is(
+    [data-domain="kchat"],
+    [data-belt-item="kchat"],
+    [data-hint-domain="kchat"],
+    [data-pop-domain="kchat"]
+  ) {
+  --domain-bg: #e6f7ef;
+  --domain-ink: #065f46;
+  --domain-rim: #10b981;
+}
+
+:is(
     [data-domain="kstore"],
     [data-belt-item="kstore"],
     [data-hint-domain="kstore"],
@@ -794,6 +805,18 @@ html[data-theme="dark"]
   --domain-bg: #112c29;
   --domain-ink: #88eedf;
   --domain-rim: #2dd4bf;
+}
+
+html[data-theme="dark"]
+  :is(
+    [data-domain="kchat"],
+    [data-belt-item="kchat"],
+    [data-hint-domain="kchat"],
+    [data-pop-domain="kchat"]
+  ) {
+  --domain-bg: #0f2c21;
+  --domain-ink: #a7f3d0;
+  --domain-rim: #34d399;
 }
 
 html[data-theme="dark"]
@@ -1602,7 +1625,7 @@ html[data-client="ready"] .kense-reveal.is-visible,
 /* Section 2: Alternating Studio 3D Hardware Family (#products) */
 .kense-family {
   display: grid;
-  gap: clamp(48px, 5.5vw, 76px);
+  gap: clamp(36px, 4.6vw, 62px);
   max-width: 1120px;
   margin-inline: auto;
 }
@@ -1697,10 +1720,62 @@ html:not([data-theme="dark"]) :is(.kense-solid, .kense-clay-stage) canvas {
 }
 
 .kense-family-copy p {
-  margin: 18px 0 0;
+  margin: 16px 0 0;
+  max-width: 44ch;
   font-size: 1rem;
-  line-height: 1.82;
+  line-height: 1.78;
   color: var(--text-secondary);
+}
+
+.kense-family-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.kense-family-tags span {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--plinth-bg);
+  font-size: 0.78rem;
+  font-weight: 520;
+  color: var(--text-secondary);
+  letter-spacing: -0.005em;
+}
+
+.kense-layer-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 22px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--plinth-bg);
+}
+
+.kense-layer-nav a {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 540;
+  color: var(--text-secondary);
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.kense-layer-nav a:hover {
+  background: var(--surface);
+  color: var(--ink);
 }
 
 .kense-family-copy .kense-family-detail {
