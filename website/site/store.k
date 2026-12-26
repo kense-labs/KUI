@@ -1,7 +1,7 @@
 // Bilingual Kense App Store (`/store/`, `/en/store/`, and `/store/apps/<id>/`).
 // Clean Kense Studio Edition storefront: interactive Pure-K WebGL 3D sculptures (`solids.bin`),
 // optical gradient floor, WebGL heat-flow CTA, category icons, 64x64 Kense sculpted app emblems,
-// borderless porcelain plinth catalog, live in-browser app try-out, and a quiet developer submit footer.
+// borderless porcelain plinth catalog, and live in-browser app try-out.
 
 namespace kui_site;
 
@@ -153,8 +153,8 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
         "</span>", store_arrow_svg(), "</span></span></a>\n"
     ));
     out.append(str(
-        "        <a class=\"kense-pill kense-pill--outline\" href=\"#publish\"><span>",
-        tr(en, "Submit an App", "提交应用"), "</span></a>\n"
+        "        <a class=\"kense-pill kense-pill--outline\" href=\"https://github.com/kense-labs/kstore\" target=\"_blank\" rel=\"noreferrer\"><span>",
+        tr(en, "Submit an App ↗", "提交应用 ↗"), "</span></a>\n"
     ));
     out.append("      </div>\n");
 
@@ -279,116 +279,7 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
     out.append("</section>\n");
 
     // =========================================================================
-    // 3. Kense 3D Porcelain Bento (`#guarantees`) — Plain-Language Store Promise
-    // =========================================================================
-    out.append("<section id=\"guarantees\" class=\"kense-section ks-bento-section\" aria-labelledby=\"ks-bento-title\">\n");
-    out.append("  <div class=\"kense-shell\">\n");
-    out.append("    <div class=\"kense-section-head kense-section-head--center kense-reveal\">\n");
-    out.append(str("      <h2 id=\"ks-bento-title\">", tr(en, "Built for Peace of Mind", "安心体验每一款应用"), "</h2>\n"));
-    out.append(str(
-        "      <p>",
-        tr(
-            en,
-            "Reviewed before release, isolated by default, and ready to try right in your browser.",
-            "每一款上架应用都经过独立审核、隐私隔离与在线试用验证。"
-        ),
-        "</p>\n"
-    ));
-    out.append("    </div>\n");
-    out.append("    <div class=\"kense-bento\" data-kense-bento>\n");
-
-    // Card 1 (Wide): clay-vault
-    out.append("      <article class=\"kense-bento-card kense-bento-card--wide\" data-kense-tilt data-solid-entrance=\"pending\">\n");
-    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
-    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-vault\" aria-hidden=\"true\">\n");
-    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 380 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"190\" cy=\"194\" rx=\"134\" ry=\"12\" fill=\"currentColor\" opacity=\"0.055\"/><circle cx=\"96\" cy=\"110\" r=\"24\" stroke=\"var(--border-strong)\" stroke-width=\"8\"/><rect x=\"120\" y=\"105\" width=\"44\" height=\"10\" rx=\"4\" fill=\"var(--border-strong)\"/><rect x=\"164\" y=\"48\" width=\"52\" height=\"124\" rx=\"14\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"228\" y=\"74\" width=\"76\" height=\"72\" rx=\"12\" fill=\"#10B981\" opacity=\"0.88\"/></svg>\n");
-    out.append("            <canvas width=\"560\" height=\"340\"></canvas>\n");
-    out.append("          </div></div>\n");
-    out.append(str("          <h3>", tr(en, "Verified & Signed Releases", "安全审核与签名保障"), "</h3>\n"));
-    out.append(str("          <p>", tr(en, "Every release is reviewed and integrity-signed before publishing, with clean upgrades and instant rollback.", "每款上架应用均经过独立审核与完整签名，安装升级全程可追溯，随时一键回滚。"), "</p>\n"));
-    out.append("        </div>\n");
-    out.append("      </article>\n");
-
-    // Card 2: clay-shield
-    out.append("      <article class=\"kense-bento-card\" data-kense-tilt data-solid-entrance=\"pending\">\n");
-    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
-    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-shield\" aria-hidden=\"true\">\n");
-    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 320 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"160\" cy=\"194\" rx=\"96\" ry=\"12\" fill=\"currentColor\" opacity=\"0.06\"/><path d=\"M126 92V66a34 34 0 0 1 68 0v26\" stroke=\"var(--ink)\" stroke-width=\"10\" stroke-linecap=\"round\"/><rect x=\"96\" y=\"86\" width=\"128\" height=\"94\" rx=\"20\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><circle cx=\"160\" cy=\"132\" r=\"14\" fill=\"#10B981\"/></svg>\n");
-    out.append("            <canvas width=\"480\" height=\"340\"></canvas>\n");
-    out.append("          </div></div>\n");
-    out.append(str("          <h3>", tr(en, "Private & Offline by Default", "离线隐私，零多余权限"), "</h3>\n"));
-    out.append(str("          <p>", tr(en, "Apps run locally in an isolated sandbox with zero ambient network access or exposure to your personal credentials.", "应用在本地隔离沙箱内独立运行，默认不联网、不触碰宿主机隐私文件与个人凭证。"), "</p>\n"));
-    out.append("        </div>\n");
-    out.append("      </article>\n");
-
-    // Card 3: clay-release
-    out.append("      <article class=\"kense-bento-card\" data-kense-tilt data-solid-entrance=\"pending\">\n");
-    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
-    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-release\" aria-hidden=\"true\">\n");
-    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 320 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"160\" cy=\"194\" rx=\"112\" ry=\"12\" fill=\"currentColor\" opacity=\"0.055\"/><rect x=\"56\" y=\"54\" width=\"208\" height=\"118\" rx=\"18\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"78\" y=\"72\" width=\"44\" height=\"44\" rx=\"8\" fill=\"var(--surface-muted)\"/><rect x=\"138\" y=\"64\" width=\"44\" height=\"52\" rx=\"8\" fill=\"#2563EB\"/><rect x=\"198\" y=\"72\" width=\"44\" height=\"44\" rx=\"8\" fill=\"#10B981\"/></svg>\n");
-    out.append("            <canvas width=\"480\" height=\"340\"></canvas>\n");
-    out.append("          </div></div>\n");
-    out.append(str("          <h3>", tr(en, "Try Instantly in Browser", "无需安装，打开即试"), "</h3>\n"));
-    out.append(str("          <p>", tr(en, "Click any listing to test its features live right here before deciding to install it on your machine.", "点击任意应用即可在页面内直接试用核心能力，确认顺手后再安装到本地。"), "</p>\n"));
-    out.append("        </div>\n");
-    out.append("      </article>\n");
-
-    // Card 4 (Wide-end): clay-rust
-    out.append("      <article class=\"kense-bento-card kense-bento-card--wide-end\" data-kense-tilt data-solid-entrance=\"pending\">\n");
-    out.append("        <div class=\"kense-tilt-surface\" data-kense-tilt-surface>\n");
-    out.append("          <div class=\"kense-bento-art\"><div class=\"kense-clay-stage\" data-kense-solid=\"clay-rust\" aria-hidden=\"true\">\n");
-    out.append("            <svg class=\"kense-solid-fallback\" viewBox=\"0 0 380 220\" fill=\"none\" aria-hidden=\"true\" focusable=\"false\"><ellipse cx=\"190\" cy=\"194\" rx=\"138\" ry=\"12\" fill=\"currentColor\" opacity=\"0.055\"/><rect x=\"58\" y=\"52\" width=\"152\" height=\"106\" rx=\"14\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"228\" y=\"56\" width=\"90\" height=\"122\" rx=\"14\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/></svg>\n");
-    out.append("            <canvas width=\"560\" height=\"340\"></canvas>\n");
-    out.append("          </div></div>\n");
-    out.append(str("          <h3>", tr(en, "Made for Humans & AI Assistants", "人与智能体共用一套应用"), "</h3>\n"));
-    out.append(str("          <p>", tr(en, "Every app works seamlessly for everyday desktop use and can also be invoked directly by your AI assistants.", "既支持日常桌面操作，也能直接交由你的 AI 助手按需调用，无缝融入个人工作流。"), "</p>\n"));
-    out.append("        </div>\n");
-    out.append("      </article>\n");
-
-    out.append("    </div>\n");
-    out.append("  </div>\n");
-    out.append("</section>\n");
-
-    // =========================================================================
-    // 4. Compact Studio Publish Invitation (`#publish`) — Zero Technical Clutter
-    // =========================================================================
-    out.append("<section id=\"publish\" class=\"kense-section kense-section--panel kense-future ks-publish-section\" aria-labelledby=\"ks-publish-title\">\n");
-    out.append("  <canvas class=\"kense-dot-field\" data-kense-dots aria-hidden=\"true\"></canvas>\n");
-    out.append("  <div class=\"kense-shell\">\n");
-    out.append("    <article class=\"kense-family-item ks-proto-hero\" data-solid-entrance=\"pending\">\n");
-    out.append("      <div class=\"kense-solid\" data-kense-solid=\"kact\" aria-hidden=\"true\">\n");
-    out.append("        <svg class=\"kense-solid-fallback\" viewBox=\"0 0 440 330\" fill=\"none\" aria-hidden=\"true\"><ellipse cx=\"222\" cy=\"274\" rx=\"152\" ry=\"18\" fill=\"currentColor\" opacity=\"0.06\"/><rect x=\"92\" y=\"62\" width=\"236\" height=\"158\" rx=\"16\" fill=\"var(--surface)\" stroke=\"var(--border-strong)\" stroke-width=\"1.2\"/><rect x=\"108\" y=\"80\" width=\"204\" height=\"122\" rx=\"10\" fill=\"var(--surface-muted)\" stroke=\"var(--border)\" stroke-width=\"1\"/><rect x=\"294\" y=\"132\" width=\"82\" height=\"82\" rx=\"16\" fill=\"#0284C7\" opacity=\"0.92\"/></svg>\n");
-    out.append("        <canvas width=\"760\" height=\"570\"></canvas>\n");
-    out.append("      </div>\n");
-    out.append("      <div class=\"kense-family-copy\">\n");
-    out.append(str("        <p class=\"kense-family-layer\">", tr(en, "For Developers", "开发者上架"), "</p>\n"));
-    out.append(str("        <h2 id=\"ks-publish-title\" class=\"ks-proto-h2\">", tr(en, "Publish your app to Kense Store.", "将你的应用发布到 Kense 商店"), "</h2>\n"));
-    out.append(str(
-        "        <p>",
-        tr(
-            en,
-            "Open and free for all builders. Package your app with a 64×64 SVG icon and submit a pull request to kense-labs/kstore—automated checks handle review and listing.",
-            "面向所有开发者免费开放。准备好应用包与 64×64 标准 SVG 图标，向 kense-labs/kstore 提交 PR，通过自动审核后即可同步上架。"
-        ),
-        "</p>\n"
-    ));
-    out.append("        <div class=\"kense-family-links\">\n");
-    out.append(str(
-        "          <a class=\"kense-pill kense-pill--outline\" href=\"https://github.com/kense-labs/kstore\" target=\"_blank\" rel=\"noreferrer\">",
-        "<span class=\"kense-action-content\"><span class=\"kense-action-label\">", tr(en, "Submit on GitHub", "前往 GitHub 提交应用"), "</span>", store_arrow_svg(), "</span></a>\n"
-    ));
-    out.append(str(
-        "          <a class=\"kense-inline-link\" href=\"https://github.com/kense-labs/kstore/blob/main/CONTRIBUTING.md\" target=\"_blank\" rel=\"noreferrer\">",
-        tr(en, "Submission & Icon Guide", "上架与图标规范"), "</a>\n"
-    ));
-    out.append("        </div>\n");
-    out.append("      </div>\n");
-    out.append("    </article>\n");
-    out.append("  </div>\n");
-    out.append("</section>\n");
-
-    // =========================================================================
-    // 5. Interactive App Detail & Live Try-Out Dialog (`#ks-detail-modal`)
+    // 3. Interactive App Detail & Live Try-Out Dialog (`#ks-detail-modal`)
     // =========================================================================
     out.append(str(
         "<dialog id=\"ks-detail-modal\" class=\"ks-modal\" aria-labelledby=\"ks-modal-title\" data-ks-modal>\n",

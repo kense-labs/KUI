@@ -1024,35 +1024,8 @@ html[data-theme="dark"] .ks-feats-panel {
 }
 
 /* =========================================================================
-   4. Compact Studio Publish Footer (`#publish`)
+   4. Shared Modal / Code Controls
    ========================================================================= */
-
-.ks-bento-section {
-  padding-top: clamp(32px, 4vw, 56px);
-}
-
-.ks-publish-section {
-  padding-block: clamp(56px, 6vw, 88px);
-}
-
-.ks-publish-section .kense-family-copy p {
-  text-wrap: pretty;
-}
-
-.ks-proto-hero {
-  max-width: 1120px;
-  margin-inline: auto;
-}
-
-.ks-proto-h2 {
-  margin: 0;
-  font-size: var(--kense-title-size);
-  font-weight: 630;
-  line-height: 1.22;
-  letter-spacing: -0.028em;
-  color: var(--ink);
-  text-wrap: balance;
-}
 
 .ks-wb-bar {
   display: flex;
