@@ -371,29 +371,47 @@ html[data-theme="dark"] .ks-pick-pill .ks-pick-arrow {
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 11px;
   flex: none;
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
-  color: var(--ink);
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+  background: transparent;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-theme="dark"] .ks-app-tile {
-  background: #1c1f26;
-  border-color: rgb(255 255 255 / 0.1);
+.ks-app-tile svg {
+  display: block;
+  filter: drop-shadow(0 2px 5px rgb(15 23 42 / 0.1));
+}
+
+html[data-theme="dark"] .ks-app-tile svg {
+  filter: drop-shadow(0 3px 8px rgb(0 0 0 / 0.38));
+}
+
+@media (hover: hover) {
+  .ks-card:hover .ks-app-tile {
+    transform: translateY(-1px) scale(1.03);
+  }
 }
 
 .ks-app-tile--sm {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
 }
 
 .ks-app-tile--lg {
   width: 52px;
   height: 52px;
-  border-radius: 14px;
+}
+
+.ks-cat-ico {
+  display: block;
+  flex: none;
+  opacity: 0.78;
+  transition: opacity 0.15s ease;
+}
+
+.ks-cat-pill:hover .ks-cat-ico,
+.ks-cat-pill[aria-pressed="true"] .ks-cat-ico,
+.ks-sub-tab[aria-selected="true"] .ks-cat-ico {
+  opacity: 1;
 }
 
 .ks-verified-mark {
@@ -921,6 +939,11 @@ html[data-theme="dark"] .ks-feats-panel {
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--text-secondary);
   vertical-align: middle;
+  text-wrap: pretty;
+}
+
+.ks-rule-id {
+  white-space: nowrap;
 }
 
 .ks-table tr:last-child td {
@@ -1094,6 +1117,141 @@ html[data-theme="dark"] .ks-feats-panel {
   color: var(--bg);
 }
 
+.ks-sub-tab--ico {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Interactive Application Icon Spec Panel (`#icon-spec`) */
+.ks-icon-spec-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ks-icon-spec-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ks-icon-bp-card {
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--plinth-bg);
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+.ks-icon-bp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ks-icon-bp-stage {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.ks-icon-blueprint-svg {
+  width: 160px;
+  height: 160px;
+  display: block;
+  color: var(--ink);
+}
+
+.ks-icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.ks-icon-pick-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.ks-icon-pick-btn:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+.ks-icon-pick-btn[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.ks-icon-swatches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ks-swatch {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.ks-swatch--light {
+  background: #f6f6f5;
+  color: #18181b;
+}
+
+.ks-swatch--dark {
+  background: #15171b;
+  color: #f4f4f5;
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+.ks-swatch-label {
+  display: block;
+  margin-bottom: 12px;
+  font: 500 11px/1.2 var(--mono);
+  opacity: 0.72;
+}
+
+.ks-swatch-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 10px;
+}
+
+.ks-swatch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ks-swatch-item small {
+  font: 500 10.5px/1 var(--mono);
+  opacity: 0.65;
+}
+
+.ks-icon-spec-rules {
+  min-width: 0;
+}
+
 .ks-copy-btn {
   display: inline-flex;
   align-items: center;
@@ -1123,6 +1281,7 @@ html[data-theme="dark"] .ks-feats-panel {
   background: var(--plinth-bg);
   color: var(--ink);
   font: 450 0.81rem/1.64 var(--mono);
+  font-variant-ligatures: none;
   overflow-x: auto;
   white-space: pre;
 }
@@ -1832,6 +1991,7 @@ html[data-theme="dark"] .ks-pg-textarea {
   }
   .ks-submit-controls,
   .ks-submit-outputs,
+  .ks-icon-spec-grid,
   .ks-gates-grid,
   .ks-pg-grid,
   .ks-schema-pair,

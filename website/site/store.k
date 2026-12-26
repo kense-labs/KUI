@@ -434,6 +434,7 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
     out.append("        <span class=\"kense-tab-indicator\" aria-hidden=\"true\"></span>\n");
     out.append(str("        <button type=\"button\" class=\"kense-tab is-active\" role=\"tab\" aria-selected=\"true\" tabindex=\"0\" data-kense-tab=\"cli\">", tr(en, "CLI & Agent", "CLI 与智能体"), "</button>\n"));
     out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"submit\">", tr(en, "App Scaffold", "上架脚手架"), "</button>\n"));
+    out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"icons\">", tr(en, "Icon Spec", "图标规范"), "</button>\n"));
     out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"rules\">", tr(en, "KAP-01..10", "KAP-01..10 规范"), "</button>\n"));
     out.append(str("        <button type=\"button\" class=\"kense-tab\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" data-kense-tab=\"handshake\">", tr(en, "8-Frame Handshake", "8 帧握手协议"), "</button>\n"));
     out.append("      </div>\n");
@@ -475,15 +476,18 @@ fn store_page(en: bool, catalog_json: const u8[:]) -> u8[>..] {
     out.append("          </div>\n");
     out.append("        </div>\n");
 
-    // Panel 3: KAP-01 .. KAP-10 Rules Table
+    // Panel 3: Application Icon Specification (`Kense App Icon v1` / `ICON-01..06`)
+    out.append("        <div id=\"icon-spec\" class=\"ks-wb-panel\" data-kense-panel=\"icons\" hidden data-ks-icon-spec></div>\n");
+
+    // Panel 4: KAP-01 .. KAP-10 Rules Table
     out.append("        <div class=\"ks-wb-panel\" data-kense-panel=\"rules\" hidden><div class=\"ks-table-wrap ks-table-wrap--flush\" data-ks-rules-table></div></div>\n");
 
-    // Panel 4: 8-Frame Handshake & .kapp Layout
+    // Panel 5: 8-Frame Handshake & .kapp Layout
     out.append("        <div class=\"ks-wb-panel\" data-kense-panel=\"handshake\" hidden>\n");
     out.append("          <div class=\"ks-submit-outputs\">\n");
     out.append(str(
         "            <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "Canonical .kapp Package Layout", "标准 .kapp 应用包目录结构"), "</span></div>",
-        "<pre class=\"ks-code-block\">apps/&lt;category&gt;/&lt;app-id&gt;/\n├── k.kcl                           # Pure-K package (zero vendor/)\n├── store.json                      # KStore catalog metadata (zh/en)\n├── src/main.k                      # Pure-K KAP v1 binary + requires/ensures\n└── package/\n    ├── manifest.json               # kense-os.app.v2 + kense-os.kap.v1\n    ├── capabilities.json           # Typed actions, errors &amp; examples\n    ├── features.json               # UI-to-action-to-test traceability\n    ├── permissions.json            # Explicit permissions ([] offline)\n    ├── schemas/*.json              # Closed JSON Schema 2020-12 subset\n    ├── tests/conformance.json      # Executable conformance vectors\n    └── docs/{user.md,agent.md}     # Human &amp; AI Agent guides</pre></div>\n"
+        "<pre class=\"ks-code-block\">apps/&lt;category&gt;/&lt;app-id&gt;/\n├── k.kcl                           # Pure-K package (zero vendor/)\n├── store.json                      # KStore catalog metadata (zh/en)\n├── src/main.k                      # Pure-K KAP v1 binary + requires/ensures\n└── package/\n    ├── manifest.json               # kense-os.app.v2 + kense-os.kap.v1\n    ├── assets/icon.svg             # 64×64 Kense App Icon SVG (&lt;= 16 KiB)\n    ├── capabilities.json           # Typed actions, errors &amp; examples\n    ├── features.json               # UI-to-action-to-test traceability\n    ├── permissions.json            # Explicit permissions ([] offline)\n    ├── schemas/*.json              # Closed JSON Schema 2020-12 subset\n    ├── tests/conformance.json      # Executable conformance vectors\n    └── docs/{user.md,agent.md}     # Human &amp; AI Agent guides</pre></div>\n"
     ));
     out.append(str(
         "            <div class=\"ks-detail-box\"><div class=\"ks-detail-tabs\"><span class=\"ks-box-label\">", tr(en, "8-Frame UTF-8 JSONL Control Handshake (<= 1 MiB)", "标准 8 帧 UTF-8 JSONL 控制握手（≤ 1 MiB）"), "</span></div>",

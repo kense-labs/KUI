@@ -1,36 +1,77 @@
 // Interactive client runtime for the Kense App Store (`/store/`, `/en/store/`, and `/store/apps/<id>/`).
-// Kense Studio Edition: monochrome porcelain plinths, real-time search & filtering,
-// grid/table views, 4-tab live KAP v1 Playground, 30/30 conformance runner, and scaffold builder.
+// Kense Studio Edition: architectural category glyphs, standardized 64x64 3-layer sculpted
+// Kense App Icon emblems (matching `brand_marks.k` + `ICON-01..06`), real-time search & filtering,
+// grid/table views, 4-tab live KAP v1 Playground, 30/30 conformance runner, Icon Spec & scaffold builder.
 
 import { simulateKapInvoke, verifyConformanceCase } from "./store_kap.js";
 
 const PAGE_STEP = 24;
 
-const ICON_PATHS = {
-  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/>',
-  "file-text": '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
-  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16M15 10v10"/>',
-  gamepad: '<rect x="2.5" y="6.5" width="19" height="11" rx="4"/><path d="M7.5 10v4M5.5 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13" r="1" fill="currentColor" stroke="none"/>',
-  chess: '<path d="M8 20h8M9 17h6l-1-6 2-3-2-3-2 2-2-2-2 3 2 3-1 6Z"/>',
-  dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/>',
+// 24x24 architectural monochrome glyphs for category filter capsules & navigation.
+const CATEGORY_ICON_PATHS = {
+  all: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/>',
+  briefcase: '<rect x="3" y="7" width="18" height="13" rx="2.2"/><path d="M8.5 7V5.2A1.7 1.7 0 0 1 10.2 3.5h3.6a1.7 1.7 0 0 1 1.7 1.7V7"/><path d="M3 12.2h18"/>',
+  gamepad: '<rect x="2.5" y="6.5" width="19" height="11" rx="4.2"/><path d="M7.5 10v4M5.5 12h4"/><circle cx="15.5" cy="10.8" r="1" fill="currentColor" stroke="none"/><circle cx="17.8" cy="13.2" r="1" fill="currentColor" stroke="none"/>',
   wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.1-3.1a5.5 5.5 0 0 1-7.4 7.4l-6.6 6.6a2.1 2.1 0 1 1-3-3l6.6-6.6a5.5 5.5 0 0 1 7.4-7.4Z"/>',
-  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  type: '<path d="M5 7V5h14v2M12 5v14M9 19h6"/>',
-  finance: '<path d="M3 17 9 11l4 4 8-8"/><path d="M16 7h5v5"/>',
-  landmark: '<path d="M3 20h18M4 10h16M12 4 3 9h18ZM6 10v7M10 10v7M14 10v7M18 10v7"/>',
-  "trending-up": '<path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/>',
+  finance: '<path d="M3.5 17 9 11.5l4 4 7.5-7.5"/><path d="M15.5 8h5v5"/>',
   code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5.5l-3 13"/>',
-  braces: '<path d="M8 4a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2M16 4a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2"/>',
-  "git-branch": '<circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 8.2c0 4.5-3.5 6.8-12 6.8"/>',
-  sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z"/>',
-  cpu: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/>',
-  chart: '<path d="M4 20h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="11" y="7" width="3" height="10" rx="1"/><rect x="16" y="4" width="3" height="13" rx="1"/>',
-  database: '<ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6M5 12c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6"/>',
-  "bar-chart": '<path d="M4 20h16"/><rect x="6" y="12" width="3" height="5" rx="1"/><rect x="11" y="8" width="3" height="9" rx="1"/><rect x="16" y="5" width="3" height="12" rx="1"/>',
-  shield: '<path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6Z"/><path d="m9.5 12 1.8 1.8 3.5-3.8"/>',
-  "shield-check": '<path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6Z"/><path d="m9 12 2 2 4-4"/>',
-  network: '<rect x="9.5" y="3.5" width="5" height="4" rx="1"/><rect x="3.5" y="16.5" width="5" height="4" rx="1"/><rect x="15.5" y="16.5" width="5" height="4" rx="1"/><path d="M12 7.5V12M6 16.5V12h12v4.5"/>',
+  sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 15.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z"/>',
+  chart: '<path d="M4 19.5h16"/><rect x="6" y="11" width="3" height="6" rx="1"/><rect x="10.8" y="7" width="3" height="10" rx="1"/><rect x="15.6" y="4" width="3" height="13" rx="1"/>',
+  shield: '<path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6Z"/><path d="m9.2 12 1.9 1.9 3.8-4"/>',
+  media: '<rect x="3" y="5" width="18" height="14" rx="2.6"/><path d="m10 9.2 5.2 2.8-5.2 2.8Z" fill="currentColor" stroke="none"/>',
+  education: '<path d="M3.5 6.5 12 3l8.5 3.5L12 10 3.5 6.5Z"/><path d="M6.5 8.5v6c0 1.6 2.5 3 5.5 3s5.5-1.4 5.5-3v-6"/><path d="M20.5 7.5v5.5"/>',
 };
+
+// Official Kense App Icon v1 (64x64 viewBox, 6px optical safe zone, 3-layer industrial bevel
+// matching Kense homepage `brand_marks.k` emblems — zero generic thin outline squares).
+const APP_EMBLEM_PATHS = {
+  "file-text": '<rect x="7" y="13" width="50" height="42" rx="10" fill="#1E3A8A"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#2563EB"/><path fill="#60A5FA" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="17" y="21" width="22" height="4.4" rx="2.2" fill="#EFF6FF"/><rect x="17" y="29" width="30" height="4.2" rx="2.1" fill="#DBEAFE"/><rect x="17" y="37" width="20" height="4.2" rx="2.1" fill="#BFDBFE"/><circle cx="44" cy="39.1" r="3.4" fill="#93C5FD"/>',
+  table: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#1D4ED8"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#3B82F6"/><path fill="#93C5FD" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="15" y="21" width="15" height="9.5" rx="2.8" fill="#EFF6FF"/><rect x="34" y="21" width="15" height="9.5" rx="2.8" fill="#BFDBFE"/><rect x="15" y="34" width="15" height="9.5" rx="2.8" fill="#DBEAFE"/><rect x="34" y="34" width="15" height="9.5" rx="2.8" fill="#60A5FA"/>',
+  chess: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#312E81"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#4F46E5"/><path fill="#818CF8" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path fill="#EEF2FF" d="M19 41h26v4H19Zm2-4 3-13 8 6 8-6 3 13Z"/><circle cx="24" cy="21" r="2.6" fill="#C7D2FE"/><circle cx="32" cy="18.5" r="2.8" fill="#EEF2FF"/><circle cx="40" cy="21" r="2.6" fill="#C7D2FE"/>',
+  dice: '<rect x="8" y="12" width="48" height="44" rx="12" fill="#4C1D95"/><rect x="8" y="8" width="48" height="44" rx="12" fill="#7C3AED"/><path fill="#A78BFA" d="M20 8h24a12 12 0 0 1 12 12v3H8v-3A12 12 0 0 1 20 8Z"/><circle cx="21" cy="21" r="3.4" fill="#F5F3FF"/><circle cx="43" cy="21" r="3.4" fill="#DDD6FE"/><circle cx="32" cy="30" r="3.6" fill="#FFFFFF"/><circle cx="21" cy="39" r="3.4" fill="#DDD6FE"/><circle cx="43" cy="39" r="3.4" fill="#F5F3FF"/>',
+  clock: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#0E7490"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#0891B2"/><path fill="#22D3EE" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><circle cx="32" cy="32.5" r="12.5" stroke="#ECFEFF" stroke-width="3.6" fill="none"/><path d="M32 25.5v7l5.2 3.2" stroke="#FFFFFF" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="32" cy="32.5" r="2.2" fill="#A5F3FC"/>',
+  type: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#0369A1"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#0284C7"/><path fill="#38BDF8" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="M19 23.5h26M32 23.5v19" stroke="#FFFFFF" stroke-width="4.6" stroke-linecap="round"/><rect x="23" y="40.5" width="18" height="3.8" rx="1.9" fill="#BAE6FD"/>',
+  landmark: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#065F46"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#059669"/><path fill="#34D399" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path fill="#ECFDF5" d="M32 17 16 25h32Z"/><rect x="18.5" y="28" width="4.8" height="12" rx="1.6" fill="#D1FAE5"/><rect x="29.6" y="28" width="4.8" height="12" rx="1.6" fill="#ECFDF5"/><rect x="40.7" y="28" width="4.8" height="12" rx="1.6" fill="#D1FAE5"/><rect x="16" y="41.5" width="32" height="3.6" rx="1.8" fill="#A7F3D0"/>',
+  "trending-up": '<rect x="7" y="13" width="50" height="42" rx="10" fill="#047857"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#10B981"/><path fill="#6EE7B7" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="m16 40 9.5-9.5 6.5 6 14-14" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M38 22.5h8v8" stroke="#ECFDF5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  braces: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#0F172A"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#1E293B"/><path fill="#475569" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="M24 21c-3.2 0-4.5 1.8-4.5 4.8v2.2c0 2-1.4 3.5-3.5 3.5 2.1 0 3.5 1.5 3.5 3.5v2.2c0 3 1.3 4.8 4.5 4.8M40 21c3.2 0 4.5 1.8 4.5 4.8v2.2c0 2 1.4 3.5 3.5 3.5-2.1 0-3.5 1.5-3.5 3.5v2.2c0 3-1.3 4.8-4.5 4.8" stroke="#F8FAFC" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path fill="#38BDF8" d="m32 27.5 4 4-4 4-4-4Z"/>',
+  "git-branch": '<rect x="7" y="13" width="50" height="42" rx="10" fill="#312E81"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#4338CA"/><path fill="#818CF8" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="M22 23v18M42 23c0 7-4.8 11-20 11" stroke="#E0E7FF" stroke-width="3.8" stroke-linecap="round" fill="none"/><circle cx="22" cy="22" r="4" fill="#FFFFFF"/><circle cx="42" cy="22" r="4" fill="#C7D2FE"/><circle cx="22" cy="41" r="4" fill="#FFFFFF"/>',
+  cpu: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#B45309"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#D97706"/><path fill="#FBBF24" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="22" y="22.5" width="20" height="20" rx="4.5" fill="#FFFBEB"/><rect x="27.5" y="28" width="9" height="9" rx="2" fill="#D97706"/><path d="M27 17.5v4M37 17.5v4M27 43.5v4M37 43.5v4M17 28h4M17 37h4M43 28h4M43 37h4" stroke="#FEF3C7" stroke-width="3.2" stroke-linecap="round"/>',
+  sparkles: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#9A3412"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#EA580C"/><path fill="#FB923C" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path fill="#FFF7ED" d="m29 19 3.4 9.2L41.5 31.5 32.4 34.8 29 44l-3.4-9.2-9.1-3.3 9.1-3.3Z"/><path fill="#FDE68A" d="m44.5 21 1.6 4.2 4.2 1.6-4.2 1.6-1.6 4.2-1.6-4.2-4.2-1.6 4.2-1.6Z"/>',
+  database: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#115E59"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#0F766E"/><path fill="#2DD4BF" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><ellipse cx="32" cy="23.5" rx="13" ry="4.4" fill="#CCFBF1"/><path d="M19 24v7.5c0 2.4 5.8 4.4 13 4.4s13-2 13-4.4V24" stroke="#99F6E4" stroke-width="3.6" fill="none"/><path d="M19 32v7.5c0 2.4 5.8 4.4 13 4.4s13-2 13-4.4V32" stroke="#5EEAD4" stroke-width="3.6" fill="none"/>',
+  "bar-chart": '<rect x="7" y="13" width="50" height="42" rx="10" fill="#0F766E"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#0D9488"/><path fill="#5EEAD4" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="17" y="33" width="6.5" height="10.5" rx="2.4" fill="#99F6E4"/><rect x="28.8" y="25.5" width="6.5" height="18" rx="2.4" fill="#CCFBF1"/><rect x="40.5" y="19.5" width="6.5" height="24" rx="2.4" fill="#FFFFFF"/>',
+  network: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#9F1239"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#E11D48"/><path fill="#FB7185" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="M32 25.5V33M21 38v-5h22v5" stroke="#FFE4E6" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/><rect x="27" y="18.5" width="10" height="8" rx="2.5" fill="#FFFFFF"/><rect x="16" y="37" width="10" height="8" rx="2.5" fill="#FECDD3"/><rect x="38" y="37" width="10" height="8" rx="2.5" fill="#FECDD3"/>',
+  "shield-check": '<path fill="#881337" d="M32 10 53 18.2V34c0 11.4-8.4 20.6-21 24.4C19.4 54.6 11 45.4 11 34V18.2Z"/><path fill="#BE123C" d="M32 7 53 15.2V31c0 11.4-8.4 20.6-21 24.4C19.4 51.6 11 42.4 11 31V15.2Z"/><path fill="#FB7185" d="M32 7 53 15.2v6.2L32 13.6 11 21.4v-6.2Z" opacity="0.65"/><path d="m22.5 31.5 6.4 6.4 13-13.4" stroke="#FFF1F2" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  // Category fallback emblems
+  briefcase: '<rect x="7" y="16" width="50" height="39" rx="10" fill="#1E3A8A"/><rect x="7" y="12" width="50" height="39" rx="10" fill="#2563EB"/><path d="M23 12V9.5a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3V12" stroke="#93C5FD" stroke-width="4" fill="none"/><rect x="7" y="27" width="50" height="4.5" fill="#1D4ED8"/><rect x="27" y="25" width="10" height="8.5" rx="2.5" fill="#EFF6FF"/>',
+  gamepad: '<path fill="#312E81" d="M18 18h28c7.2 0 12 5.4 12 12.6v9.4c0 5.4-4 9.6-9.2 9.6-3.1 0-5.8-1.5-7.6-4l-2.6-3.6H25.4l-2.6 3.6c-1.8 2.5-4.5 4-7.6 4C10 49.6 6 45.4 6 40v-9.4C6 23.4 10.8 18 18 18Z"/><path fill="#4F46E5" d="M18 14h28c7.2 0 12 5.2 12 12.2v8.8c0 5.2-4 9.2-9.2 9.2-3.1 0-5.8-1.4-7.6-3.8l-2.6-3.4H25.4l-2.6 3.4c-1.8 2.4-4.5 3.8-7.6 3.8C10 44.2 6 40.2 6 35v-8.8C6 19.2 10.8 14 18 14Z"/><path fill="#EEF2FF" d="M19.5 22h4v4.5H28v4h-4.5V35h-4v-4.5H15v-4h4.5V22Z"/><circle cx="44.5" cy="26" r="2.8" fill="#EEF2FF"/><circle cx="38.5" cy="31.5" r="2.8" fill="#C7D2FE"/>',
+  wrench: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#0E7490"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#0891B2"/><path fill="#22D3EE" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="M36 22a7.2 7.2 0 0 0-8.4 9.6l-7.2 7.2a2.8 2.8 0 0 0 4 4l7.2-7.2A7.2 7.2 0 0 0 41.2 27l-4.2 4.2-4-4Z" fill="#ECFEFF"/>',
+  finance: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#065F46"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#059669"/><path fill="#34D399" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="m17 39 9-9 6 6 13-13" stroke="#ECFDF5" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M37 23h8v8" stroke="#A7F3D0" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  code: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#1E293B"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#334155"/><path fill="#64748B" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path d="m24 25-7.5 7 7.5 7M40 25l7.5 7-7.5 7M34.5 22l-5 20" stroke="#F8FAFC" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  chart: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#0F766E"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#14B8A6"/><path fill="#5EEAD4" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><rect x="17" y="33" width="6.5" height="10.5" rx="2.4" fill="#CCFBF1"/><rect x="28.8" y="25.5" width="6.5" height="18" rx="2.4" fill="#FFFFFF"/><rect x="40.5" y="20" width="6.5" height="23.5" rx="2.4" fill="#99F6E4"/>',
+  shield: '<path fill="#881337" d="M32 10 53 18.2V34c0 11.4-8.4 20.6-21 24.4C19.4 54.6 11 45.4 11 34V18.2Z"/><path fill="#E11D48" d="M32 7 53 15.2V31c0 11.4-8.4 20.6-21 24.4C19.4 51.6 11 42.4 11 31V15.2Z"/><path d="m22.5 31.5 6.4 6.4 13-13.4" stroke="#FFF1F2" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  media: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#9A3412"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#EA580C"/><path fill="#FB923C" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path fill="#FFF7ED" d="m25 22 17 10-17 10Z"/>',
+  education: '<rect x="7" y="13" width="50" height="42" rx="10" fill="#1E40AF"/><rect x="7" y="9" width="50" height="42" rx="10" fill="#2563EB"/><path fill="#60A5FA" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/><path fill="#EFF6FF" d="M32 20 16 26.8 32 33.6 48 26.8Z"/><path d="M21 30.5v7.5c0 2.5 4.9 4.5 11 4.5s11-2 11-4.5v-7.5" stroke="#DBEAFE" stroke-width="3.6" stroke-linecap="round" fill="none"/>',
+};
+
+const ICON_SPEC_RULES = [
+  { id: "ICON-01", zh: "文件与体积", en: "Path & Budget", descZh: "自定义图标放置于 package/assets/icon.svg，纯 UTF-8 矢量 SVG，体积 ≤ 16 KiB（16,384 B）。", descEn: "Place custom SVG at package/assets/icon.svg, UTF-8 vector only, <= 16 KiB (16,384 bytes)." },
+  { id: "ICON-02", zh: "画布与安全区", en: "Canvas & Safe Zone", descZh: "固定 viewBox=\"0 0 64 64\" 与 fill=\"none\"；主轮廓置于 6..58（52×52 安全区），建议圆角 rx=\"10..14\"。", descEn: 'Declare viewBox="0 0 64 64" and fill="none"; keep live artwork within 6..58 (52x52 safe zone), rx="10..14".' },
+  { id: "ICON-03", zh: "3 层工业立体语法", en: "3-Layer Kense Grammar", descZh: "与主站徽标一致：4px 深色立体底座 + 主饱和面 + 顶部高光倒角 + 清晰前景符号（笔画 ≥ 2.5px），禁止内嵌小字。", descEn: "Match Kense core emblems: 4px lower bevel base + anodized face + top chamfer highlight + crisp symbol (stroke >= 2.5px, no text)." },
+  { id: "ICON-04", zh: "亮/暗双面对比度", en: "Light & Dark Parity", descZh: "须同时在浅瓷（#f6f6f5）与深曜石（#15171b）底座上保持 ≥ 3:1 外缘对比度，避免无边界纯白/纯黑剪影。", descEn: "Maintain >= 3:1 outer contrast on both light porcelain (#f6f6f5) and dark obsidian (#15171b) plinths." },
+  { id: "ICON-05", zh: "零不安全构造", en: "Fail-Closed Safety", descZh: "严禁 <script>、on* 事件属性、<foreignObject>、<style>、外链 http(s):// 及 javascript:，CI 门禁自动拦截。", descEn: "Forbids <script>, on* handlers, <foreignObject>, <style>, external URLs, and javascript:; rejected fail-closed by CI." },
+  { id: "ICON-06", zh: "声明与回退", en: "Manifest Binding", descZh: "store.json 中 \"icon\" 填 \"package/assets/icon.svg\" 或标准内置键名；由 build-catalog.mjs --check 校验。", descEn: 'Set store.json "icon" to "package/assets/icon.svg" or a canonical KStore key validated by build-catalog.mjs --check.' },
+];
+
+const STARTER_ICON_SVG = `<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- 1. 4px lower bevel extrusion (safe zone 6..58) -->
+  <rect x="7" y="13" width="50" height="42" rx="10" fill="#1E3A8A"/>
+  <!-- 2. Primary anodized face -->
+  <rect x="7" y="9" width="50" height="42" rx="10" fill="#2563EB"/>
+  <!-- 3. Top specular chamfer highlight -->
+  <path fill="#60A5FA" d="M17 9h30a10 10 0 0 1 10 10v4H7v-4A10 10 0 0 1 17 9Z"/>
+  <!-- 4. High-contrast geometric foreground glyph -->
+  <path d="m22 28 8 6-8 6m11 0h10" stroke="#EFF6FF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
 
 const KAP_RULES = [
   { id: "KAP-01", zh: "可发现", en: "Discoverable", descZh: "非空业务操作清单（capabilities.json），保留协议方法不计作业务操作。", descEn: "Non-empty declared business action list; reserved kap.* control frames excluded." },
@@ -63,12 +104,30 @@ function loc(val, en) {
   return en ? (val.en || val.zh || "") : (val.zh || val.en || "");
 }
 
-// Monochrome Studio medallion (replaces rainbow pastel AI template squares)
-function appIconTile(icon, sizeClass = "") {
-  const path = ICON_PATHS[icon] || ICON_PATHS.code;
-  const px = sizeClass === "ks-app-tile--lg" ? 23 : sizeClass === "ks-app-tile--sm" ? 15 : 18;
+function categoryIconSvg(iconKey, size = 15) {
+  const path = CATEGORY_ICON_PATHS[iconKey] || CATEGORY_ICON_PATHS.all;
+  return `<svg class="ks-cat-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+}
+
+function isSafeCustomIconSvg(svg) {
+  if (typeof svg !== "string" || svg.length === 0 || svg.length > 16384) return false;
+  const s = svg.trim();
+  if (!/^<svg\b/i.test(s) || !/<\/svg>\s*$/i.test(s)) return false;
+  if (!/\bviewBox\s*=\s*["']0\s+0\s+64\s+64["']/.test(s)) return false;
+  if (/<(?:script|foreignObject|iframe|object|embed|style|animate|animateTransform|set)\b|\bon[a-z]+\s*=|javascript:|https?:\/\/|@import/i.test(s)) return false;
+  return true;
+}
+
+// Official Kense App Icon v1 renderer (64x64 sculpted emblem matching homepage `brand_marks.k`)
+function appIconTile(icon, sizeClass = "", customSvg = "") {
+  const px = sizeClass === "ks-app-tile--lg" ? 52 : sizeClass === "ks-app-tile--sm" ? 28 : 40;
   const cls = sizeClass ? `ks-app-tile ${sizeClass}` : "ks-app-tile";
-  return `<span class="${cls}" aria-hidden="true"><svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">${path}</svg></span>`;
+  if (customSvg && isSafeCustomIconSvg(customSvg)) {
+    const sized = customSvg.trim().replace(/^<svg\b/i, `<svg class="kense-emblem-svg" width="${px}" height="${px}" aria-hidden="true"`);
+    return `<span class="${cls}" aria-hidden="true">${sized}</span>`;
+  }
+  const paths = APP_EMBLEM_PATHS[icon] || APP_EMBLEM_PATHS.code;
+  return `<span class="${cls}" aria-hidden="true"><svg class="kense-emblem-svg" width="${px}" height="${px}" viewBox="0 0 64 64" fill="none" aria-hidden="true">${paths}</svg></span>`;
 }
 
 function copyMarkSvg() {
@@ -177,7 +236,7 @@ function renderAppCardHtml(a, en, storePrefix, withModalHook = true) {
   return `
     <a class="ks-card" href="${escHtml(`${storePrefix}/apps/${encodeURIComponent(a.id)}/`)}"${openAttr}>
       <div class="ks-card-top">
-        ${appIconTile(a.icon || a._cat.icon)}
+        ${appIconTile(a.icon || a._cat.icon, "", a.iconSvg)}
         <div class="ks-card-right">
           ${a.featured ? `<span class="ks-card-featured">${t("精选", "Featured")}</span>` : ""}
           <span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>${a._contractsTotal} ${t("契约", "proofs")}</span>
@@ -277,7 +336,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
 
   container.innerHTML = `
     <div class="ks-detail-head">
-      ${appIconTile(app.icon || app._cat.icon, "ks-app-tile--lg")}
+      ${appIconTile(app.icon || app._cat.icon, "ks-app-tile--lg", app.iconSvg)}
       <div class="ks-detail-head-copy">
         <h2 id="ks-modal-title">${escHtml(loc(app.name, en))} <span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>k verify · KAP v1</span></h2>
         <p class="ks-detail-desc">${fmtInline(loc(app.description, en) || loc(app.tagline, en))}</p>
@@ -312,7 +371,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
             <span class="ks-box-label">${t("1. 拉取 KStore 并运行原生形式化验证", "1. Clone KStore & Run Formal Verification")}</span>
             <button type="button" class="ks-copy-btn" data-copy="${escHtml(step1Cmd)}" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
           </div>
-          <pre class="ks-code-block">${escHtml(step1Cmd)}</pre>
+          <pre class="ks-code-block ks-code-block--wrap">${escHtml(step1Cmd)}</pre>
         </div>
 
         <div class="ks-detail-box">
@@ -320,7 +379,7 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
             <span class="ks-box-label">${t("2. 桌面审批（KAP-07）、显式安装与语义调用", "2. Desktop Approval (KAP-07), Install & Invoke")}</span>
             <button type="button" class="ks-copy-btn" data-copy="${escHtml(step2Cmd)}" data-kind="command">${copyMarkSvg()}<span>${t("复制", "Copy")}</span></button>
           </div>
-          <pre class="ks-code-block">${escHtml(step2Cmd)}</pre>
+          <pre class="ks-code-block ks-code-block--wrap">${escHtml(step2Cmd)}</pre>
         </div>
       </div>
 
@@ -500,6 +559,103 @@ function mountAppDetail(container, app, catalog, en, storePrefix, onNavigateApp)
   }
 }
 
+function mountIconSpecPanel(host, en) {
+  if (!host) return;
+  const t = (zh, eng) => (en ? eng : zh);
+  const sampleKeys = ["file-text", "landmark", "sparkles", "braces", "database", "shield-check", "clock", "chess"];
+  let selectedKey = "file-text";
+
+  function renderBlueprint(key) {
+    const paths = APP_EMBLEM_PATHS[key] || APP_EMBLEM_PATHS["file-text"];
+    return `
+      <svg class="ks-icon-blueprint-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="63" height="63" stroke="currentColor" stroke-opacity="0.14" stroke-width="0.6"/>
+        <rect x="6" y="6" width="52" height="52" rx="10" stroke="currentColor" stroke-opacity="0.28" stroke-width="0.65" stroke-dasharray="2 2"/>
+        <line x1="32" y1="0" x2="32" y2="64" stroke="currentColor" stroke-opacity="0.12" stroke-width="0.5"/>
+        <line x1="0" y1="32" x2="64" y2="32" stroke="currentColor" stroke-opacity="0.12" stroke-width="0.5"/>
+        <g>${paths}</g>
+      </svg>
+    `;
+  }
+
+  function renderPreview() {
+    const bpEl = host.querySelector("[data-icon-bp]");
+    const lightEl = host.querySelector("[data-icon-swatch-light]");
+    const darkEl = host.querySelector("[data-icon-swatch-dark]");
+    if (bpEl) bpEl.innerHTML = renderBlueprint(selectedKey);
+    const makeSizes = () => [52, 40, 24].map((sz) => `
+      <span class="ks-swatch-item">
+        <svg class="kense-emblem-svg" width="${sz}" height="${sz}" viewBox="0 0 64 64" fill="none" aria-hidden="true">${APP_EMBLEM_PATHS[selectedKey] || APP_EMBLEM_PATHS.code}</svg>
+        <small>${sz}px</small>
+      </span>
+    `).join("");
+    if (lightEl) lightEl.innerHTML = makeSizes();
+    if (darkEl) darkEl.innerHTML = makeSizes();
+    host.querySelectorAll("[data-icon-pick]").forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.iconPick === selectedKey ? "true" : "false");
+    });
+  }
+
+  host.innerHTML = `
+    <div class="ks-icon-spec-grid">
+      <div class="ks-icon-spec-visual">
+        <div class="ks-icon-bp-card">
+          <div class="ks-icon-bp-head">
+            <span class="ks-box-label">Kense App Icon v1 · 64×64 Keyline</span>
+            <span class="ks-card-id">safe zone 6..58 (52×52)</span>
+          </div>
+          <div class="ks-icon-bp-stage" data-icon-bp></div>
+          <div class="ks-icon-picker" role="group" aria-label="${t("预览标准图标样例", "Preview standard emblems")}">
+            ${sampleKeys.map((k) => `<button type="button" class="ks-icon-pick-btn" data-icon-pick="${k}" aria-pressed="${k === selectedKey ? "true" : "false"}" title="${k}"><svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">${APP_EMBLEM_PATHS[k]}</svg></button>`).join("")}
+          </div>
+        </div>
+        <div class="ks-icon-swatches">
+          <div class="ks-swatch ks-swatch--light">
+            <span class="ks-swatch-label">${t("浅瓷底座 #f6f6f5", "Light Plinth #f6f6f5")}</span>
+            <div class="ks-swatch-row" data-icon-swatch-light></div>
+          </div>
+          <div class="ks-swatch ks-swatch--dark">
+            <span class="ks-swatch-label">${t("深曜石 #15171b", "Dark Plinth #15171b")}</span>
+            <div class="ks-swatch-row" data-icon-swatch-dark></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ks-icon-spec-rules">
+        <div class="ks-table-wrap ks-table-wrap--flush">
+          <table class="ks-table">
+            <thead><tr><th>${t("规则", "Rule")}</th><th>${t("规范项", "Requirement")}</th><th>${t("准入与设计标准", "Admission & Visual Standard")}</th></tr></thead>
+            <tbody>
+              ${ICON_SPEC_RULES.map((r) => `
+                <tr>
+                  <td class="ks-mono ks-rule-id"><strong>${r.id}</strong></td>
+                  <td><span class="ks-badge">${escHtml(t(r.zh, r.en))}</span></td>
+                  <td>${escHtml(t(r.descZh, r.descEn))}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div class="ks-detail-box" style="margin-top:14px">
+          <div class="ks-detail-tabs">
+            <span class="ks-box-label">${t("标准 package/assets/icon.svg 模板", "Starter package/assets/icon.svg Template")}</span>
+            <button type="button" class="ks-copy-btn" data-copy="${escHtml(STARTER_ICON_SVG)}" data-kind="text" data-spring-copy>${copyMarkSvg()}<span>${t("复制 SVG", "Copy SVG")}</span></button>
+          </div>
+          <pre class="ks-code-block ks-code-block--wrap">${escHtml(STARTER_ICON_SVG)}</pre>
+        </div>
+      </div>
+    </div>
+  `;
+
+  host.addEventListener("click", (e) => {
+    const btn = e.target?.closest?.("[data-icon-pick]");
+    if (!btn) return;
+    selectedKey = btn.dataset.iconPick;
+    renderPreview();
+  });
+  renderPreview();
+}
+
 export function initStoreFx() {
   const root = document.querySelector("[data-kstore-root]");
   if (!root || root.hasAttribute("data-kstore-bound")) return;
@@ -656,7 +812,10 @@ export function initStoreFx() {
     setInstallTab("kense");
   }
 
-  // KAP-01 .. KAP-10 Rules Table inside Workbench Tab 3
+  // Icon Specification Workbench Tab 3 (`ICON-01..06` + live 64x64 blueprint)
+  mountIconSpecPanel(root.querySelector("[data-ks-icon-spec]"), en);
+
+  // KAP-01 .. KAP-10 Rules Table inside Workbench Tab 4
   const rulesWrap = root.querySelector("[data-ks-rules-table]");
   if (rulesWrap) {
     rulesWrap.innerHTML = `
@@ -665,7 +824,7 @@ export function initStoreFx() {
         <tbody>
           ${KAP_RULES.map((r) => `
             <tr>
-              <td class="ks-mono"><strong>${r.id}</strong></td>
+              <td class="ks-mono ks-rule-id"><strong>${r.id}</strong></td>
               <td><span class="ks-badge">${escHtml(t(r.zh, r.en))}</span></td>
               <td>${escHtml(t(r.descZh, r.descEn))}</td>
             </tr>
@@ -693,13 +852,13 @@ export function initStoreFx() {
       submitStatusEl.textContent = valid ? `apps/${cat.id}/${safeId}/` : t("ID 须匹配 ^[a-z0-9][a-z0-9-]{0,23}$", "Invalid KAP ID");
       submitStatusEl.className = valid ? "ks-path-tag" : "ks-path-tag ks-path-tag--err";
     }
-    const cmd = `git clone git@github.com:kense-labs/kstore.git\ncd kstore\nmkdir -p apps/${cat.id}/${safeId}/{src,package/schemas,package/tests,package/docs}\n\n# Verify formal contracts, build Pure-K binary & check KAP v1 conformance\nmake check`;
+    const cmd = `git clone git@github.com:kense-labs/kstore.git\ncd kstore\nmkdir -p apps/${cat.id}/${safeId}/{src,package/assets,package/schemas,package/tests,package/docs}\n\n# Add 64x64 SVG icon (package/assets/icon.svg, ICON-01..06), then verify:\nmake check`;
     const meta = JSON.stringify({
       schema: "kense-store.app-meta.v1",
       id: safeId,
       category: cat.id,
       featured: false,
-      icon: cat.icon || "code",
+      icon: "package/assets/icon.svg",
       subsystem: "Kense OS Subsystem",
       tags: [cat.id, "kap-v1", "pure-k"],
       maintainer: "your-github-handle",
@@ -755,7 +914,7 @@ export function initStoreFx() {
 
     if (submitCatsEl) {
       submitCatsEl.innerHTML = catalog.categories.map((cat) => `
-        <button type="button" class="ks-sub-tab" aria-selected="${state.submitCat === cat.id ? "true" : "false"}" data-submit-cat="${escHtml(cat.id)}">${escHtml(loc(cat.name, en))}</button>
+        <button type="button" class="ks-sub-tab ks-sub-tab--ico" aria-selected="${state.submitCat === cat.id ? "true" : "false"}" data-submit-cat="${escHtml(cat.id)}">${categoryIconSvg(cat.icon, 14)}<span>${escHtml(loc(cat.name, en))}</span></button>
       `).join("");
       renderSubmitBuilder();
     }
@@ -774,6 +933,7 @@ export function initStoreFx() {
     const total = catalog.apps.length;
     const allBtn = `
       <button type="button" class="ks-cat-pill" data-category="" aria-pressed="${state.category === "" ? "true" : "false"}">
+        ${categoryIconSvg("all", 15)}
         <span>${t("全部", "All")}</span>
         <span class="ks-cat-n">${total}</span>
       </button>
@@ -783,6 +943,7 @@ export function initStoreFx() {
       const pressed = state.category === cat.id ? "true" : "false";
       return `
         <button type="button" class="ks-cat-pill" data-category="${escHtml(cat.id)}" aria-pressed="${pressed}">
+          ${categoryIconSvg(cat.icon || cat.id, 15)}
           <span>${escHtml(loc(cat.name, en))}</span>
           <span class="ks-cat-n">${n}</span>
         </button>
@@ -898,11 +1059,11 @@ export function initStoreFx() {
                 <tr>
                   <td>
                     <a class="ks-table-app" href="${escHtml(`${storePrefix}/apps/${encodeURIComponent(a.id)}/`)}" data-open-app="${escHtml(a.id)}">
-                      ${appIconTile(a.icon || a._cat.icon, "ks-app-tile--sm")}
+                      ${appIconTile(a.icon || a._cat.icon, "ks-app-tile--sm", a.iconSvg)}
                       <span><strong>${escHtml(loc(a.name, en))}</strong><span class="ks-card-id">${escHtml(a.id)} · ${escHtml(loc(a.tagline, en))}</span></span>
                     </a>
                   </td>
-                  <td><span class="ks-badge">${escHtml(loc(a._cat.name, en))}</span></td>
+                  <td><span class="ks-badge">${categoryIconSvg(a._cat.icon || a.category, 13)} ${escHtml(loc(a._cat.name, en))}</span></td>
                   <td class="ks-mono">${a.actions.map((act) => escHtml(act.id)).join(", ")}</td>
                   <td><span class="ks-verified-mark"><span class="ks-verified-dot" aria-hidden="true"></span>${a._contractsTotal} · ${a._conformanceCount}</span></td>
                   <td class="ks-mono">v${escHtml(a.version)}</td>
@@ -950,7 +1111,7 @@ export function initStoreFx() {
     suggestList.innerHTML = hits.map((a) => `
       <li role="option" aria-selected="false">
         <button type="button" class="ks-suggest-item" data-suggest-app="${escHtml(a.id)}">
-          ${appIconTile(a.icon || a._cat.icon, "ks-app-tile--sm")}
+          ${appIconTile(a.icon || a._cat.icon, "ks-app-tile--sm", a.iconSvg)}
           <span class="ks-suggest-copy">
             <strong>${escHtml(loc(a.name, en))}</strong>
             <span>${escHtml(loc(a.tagline, en))}</span>
@@ -1185,6 +1346,8 @@ export function initStoreFx() {
       if (id) openAppDetail(id, false);
     } else if (location.hash === "#submit") {
       root.querySelector('[data-kense-tab="submit"]')?.click();
+    } else if (location.hash === "#icon-spec") {
+      root.querySelector('[data-kense-tab="icons"]')?.click();
     }
   }
 
